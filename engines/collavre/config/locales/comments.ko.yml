@@ -16,6 +16,17 @@ ko:
       session_agent_not_assignable: "%{name}은(는) 실행 중인 에이전트 세션이라 자신의 세션 토픽에서만 응답합니다. 이 토픽의 Primary Agent로 지정할 수 없습니다."
       default_name_prefix: "토픽"
       branch_prefix: "분기"
+      sub_topic:
+        start_button: 하위 토픽
+        start_hint: 이 메시지를 하위 토픽에서 논의합니다. 텍스트를 먼저 선택하면 그 부분만 다룹니다.
+        default_name: 하위 토픽
+        not_startable: 이 메시지에서는 하위 토픽을 시작할 수 없습니다.
+        start_error: 하위 토픽을 시작하지 못했습니다.
+        back_title: 원문 메시지로 돌아가기
+        original_by: "원문 · %{name}"
+        original_missing: 원문 메시지가 삭제되었거나 옮겨졌습니다.
+        show_full: 원문 전체 보기
+        count_title: "하위 토픽 %{count}개"
       main_name: "메인"
       history_name: "이력"
       cannot_delete_main: "메인 토픽은 삭제할 수 없습니다."

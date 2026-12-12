@@ -22,6 +22,7 @@ import * as sources from './topics/selection_sources'
 import { handleTopicNotification } from './topics/topic_broadcast'
 import { handleLastTopicChanged } from './topics/last_topic_broadcast'
 import { reconcileLastTopicSnapshot } from './topics/last_topic_snapshot'
+import * as subTopics from './topics/sub_topics'
 
 // Orchestrates the topic strip of the comments popup. The controller owns the
 // topic caches, the selection and its persistence, and the TopicsChannel
@@ -30,7 +31,7 @@ import { reconcileLastTopicSnapshot } from './topics/last_topic_snapshot'
 // Methods other controllers, views or tests call stay on the controller,
 // most of them as one-line delegations into those modules.
 export default class extends Controller {
-    static targets = ["list", "creationContainer", "topicListButton"]
+    static targets = ["list", "creationContainer", "topicListButton", "anchorPanel"]
 
     get selectionState() {
         return this._selectionState || (this._selectionState = new TopicSelectionRestoreState())
@@ -115,6 +116,8 @@ export default class extends Controller {
         this.handleTopicMoved = this.handleTopicMoved.bind(this)
         this.handleTopicListClose = this.handleTopicListClose.bind(this)
         this.handleTopicScrollInput = this.handleTopicScrollInput.bind(this)
+        this.handleOwnTopicChange = event => subTopics.refreshAnchorPanel(this, event.detail?.topicId)
+        this.element.addEventListener('comments--topics:change', this.handleOwnTopicChange)
         window.addEventListener('comments--topics:new-message', this.handleNewMessage)
         window.addEventListener('collavre:topic-moved', this.handleTopicMoved)
         this.element.addEventListener('topic-list:close', this.handleTopicListClose)
@@ -125,6 +128,7 @@ export default class extends Controller {
     disconnect() {
         this.dnd?.destroy()
         this.cancelProgrammaticScroll()
+        this.element.removeEventListener('comments--topics:change', this.handleOwnTopicChange)
         window.removeEventListener('comments--topics:new-message', this.handleNewMessage)
         window.removeEventListener('collavre:topic-moved', this.handleTopicMoved)
         this.element.removeEventListener('topic-list:close', this.handleTopicListClose)
@@ -195,6 +199,7 @@ export default class extends Controller {
         this.archivedWithNewMessages.clear()
         this.archivedAwayTopicId = null
         delete this.element.dataset.effectiveCreativeId
+        subTopics.refreshAnchorPanel(this, "")
     }
 
     // Archived topics still accept messages, but their chips only exist in the
@@ -468,6 +473,12 @@ export default class extends Controller {
 
     setTopicPrimaryAgent(topicId, agent) { return creation.setTopicPrimaryAgent(this, topicId, agent) }
 
+    // --- Sub-topics (./topics/sub_topics)
+
+    startSubTopic(commentId, quote = null) { return subTopics.startSubTopic(this, commentId, quote) }
+
+    openAnchorSource(event) { subTopics.openAnchorSource(this, event) }
+
     // --- Drag & drop (./topics/topic_drag_drop)
 
     handleTopicReorderDrop(drop) { return dragDrop.handleTopicReorderDrop(this, drop) }
@@ -595,6 +606,7 @@ export default class extends Controller {
                 activeEl = el
             }
         })
+        subTopics.applySubTopicVisibility(this, id)
         if (activeEl) this.scrollTopicIntoView(activeEl)
     }
 

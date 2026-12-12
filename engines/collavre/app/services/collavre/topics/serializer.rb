@@ -13,12 +13,16 @@ module Collavre
       # Loop states that no longer run in the topic: its sidebar marker goes back to "#".
       FINISHED_LOOP_STATES = %w[completed max_reached].freeze
 
+      # parent_topic_id/anchor_comment_id mark a sub-topic: the client folds it
+      # under its parent chip and pins the anchor message above its chat.
+      IDENTITY_KEYS = %i[id name source_topic_id parent_topic_id anchor_comment_id].freeze
+
       module_function
 
       # +loop_run+ is the topic's live LoopRun (nil without one). Only callers that
       # looked it up pass it, so the payload carries :loop only when it is known.
       def call(topic, unread_count: nil, loop_run: :unknown)
-        data = topic.slice(:id, :name, :source_topic_id)
+        data = topic.slice(*IDENTITY_KEYS)
         agent = topic.effective_primary_agent
         data[:primary_agent] = agent ? agent_json(agent) : nil if topic.primary_agent
         data[:agent_locked] = topic.session_id.present?
@@ -40,7 +44,7 @@ module Collavre
 
       def with_agent(topic, agent)
         agent = topic.effective_primary_agent(agent)
-        data = topic.slice(:id, :name, :source_topic_id)
+        data = topic.slice(*IDENTITY_KEYS)
         data[:primary_agent] = agent ? agent_json(agent) : nil
         data[:agent_locked] = topic.session_id.present?
         data[:read_only] = topic.history?
@@ -91,6 +95,8 @@ module Collavre
           read_only: topic.history?,
           system: topic.creative.inbox? && topic.name == Creative::SYSTEM_TOPIC_NAME,
           source_topic_id: topic.source_topic_id,
+          parent_topic_id: topic.parent_topic_id,
+          anchor_comment_id: topic.anchor_comment_id,
           primary_agent: primary_agent_for_tool(topic),
           # A session topic's pin is session identity, not a routing choice, and
           # topic_update refuses to rewrite it. Say so here so an agent does not

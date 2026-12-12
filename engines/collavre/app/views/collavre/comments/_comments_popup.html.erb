@@ -107,6 +107,8 @@
      data-topic-delete-error="<%= t('collavre.comments.topic_delete_error') %>"
      data-topic-archive-error="<%= t('collavre.comments.topic_archive_error') %>"
      data-topic-restore-error="<%= t('collavre.comments.topic_restore_error') %>"
+     data-sub-topic-start-error="<%= t('collavre.topics.sub_topic.start_error') %>"
+     data-sub-topic-count-title="<%= t('collavre.topics.sub_topic.count_title', count: '%{count}') %>"
      data-inbox-reply-button="<%= t('collavre.comments.inbox_reply_button') %>"
      data-table-download-csv-text="<%= t('collavre.comments.table_download.csv') %>"
      data-table-download-excel-text="<%= t('collavre.comments.table_download.excel') %>"
@@ -235,6 +237,8 @@
       <% end %>
     </span>
   </div>
+  <%# Pinned original: the message the selected sub-topic was started from. %>
+  <div class="sub-topic-anchor-panel" data-comments--topics-target="anchorPanel" hidden></div>
   <%= render Collavre::UserMentionMenuComponent.new(menu_id: 'mention-menu') %>
   <%= render Collavre::CommandMenuComponent.new(menu_id: 'command-menu') %>
   <div id="comments-list" data-comments--popup-target="list" data-comments--list-target="list"

@@ -9,9 +9,22 @@ module Collavre
         before_validation :assign_main_topic, on: :create
         before_validation :stamp_topic_assignment
         before_create :lock_matching_topic
+        after_update :rehome_anchored_topics, if: -> { saved_change_to_topic_id? || saved_change_to_creative_id? }
       end
 
       private
+
+      # Sub-topics started from this message follow it to its new topic. They
+      # cannot follow it into another creative or into a sub-topic (one level
+      # only), so there they are detached and become ordinary topics.
+      def rehome_anchored_topics
+        scope = Topic.unscoped.where(anchor_comment_id: id)
+        if saved_change_to_creative_id? || topic.nil? || topic.sub_topic?
+          scope.update_all(parent_topic_id: nil, anchor_comment_id: nil)
+        else
+          scope.where.not(id: topic_id).update_all(parent_topic_id: topic_id)
+        end
+      end
 
       def assign_main_topic
         return if topic_id.present?

@@ -32,6 +32,7 @@ module Collavre
           topic.comments.update_all(creative_id: target_creative.id)
           topic.comment_snapshots.update_all(creative_id: target_creative.id)
           ReadPointerRelocator.new(topic: topic, target_creative: target_creative).call
+          detach_sub_topic_links
           topic.update!(creative: target_creative)
           release_unroutable_primary_agent
         end
@@ -84,6 +85,13 @@ module Collavre
                "last_topic_id = NULL, last_topic_all_messages = FALSE, " \
                  "last_topic_revision = last_topic_revision + 1"
              )
+      end
+
+      # Parent and anchor links never cross creatives: the moved topic leaves
+      # its parent, and the sub-topics it leaves behind become ordinary topics.
+      def detach_sub_topic_links
+        topic.sub_topics.update_all(parent_topic_id: nil, anchor_comment_id: nil)
+        topic.assign_attributes(parent_topic_id: nil, anchor_comment_id: nil)
       end
 
       def release_unroutable_primary_agent

@@ -2,6 +2,7 @@ import DOMPurify from 'dompurify'
 import { escapeHtmlText, safeHtml } from '../../../lib/html_escape'
 import { archivedTopicControls } from './reserved_topic_deletion'
 import { topicMarkerHtml, topicUnreadBadgeHtml } from '../../../lib/topic_markers'
+import { groupSubTopics, familyRootId } from './sub_topics'
 
 // HTML for the topic strip. Every builder reads the topics controller's state
 // but never writes it, so renderTopics() stays the single place the strip is
@@ -54,9 +55,26 @@ function cronBadgeHtml(topic) {
     return DOMPurify.sanitize(topic.cron_badge_html, { FORBID_TAGS: ['style'], FORBID_ATTR: ['style'] })
 }
 
-export function topicChipHtml(controller, topic, { canManage, canSetPrimaryAgent }) {
+// "↳ N" on a parent chip: how many sub-topics are folded under it, lit when
+// one of them has unread messages (their own chips may be hidden).
+function subTopicCountHtml(controller, subTopics) {
+    if (!subTopics.length) return ''
+
+    const unread = subTopics.some(topic => topic.unread_count > 0) ? ' topic-sub-count--unread' : ''
+    const title = (controller.element.dataset.subTopicCountTitle || '%{count} sub-topics')
+        .replace('%{count}', subTopics.length)
+    return `<span class="topic-sub-count${unread}" title="${escapeAttr(title)}">↳ ${subTopics.length}</span>`
+}
+
+// `subTopics` are the sub-topics folded under this chip; `parentId` is set
+// when the chip itself is a folded sub-topic.
+export function topicChipHtml(controller, topic, { canManage, canSetPrimaryAgent }, { subTopics = [], parentId = null } = {}) {
     const isActive = String(controller.currentTopicId) === String(topic.id) ? 'active' : ''
-    const reorderable = canManage && !topic.read_only
+    const reorderable = canManage && !topic.read_only && !parentId
+    const collapsed = parentId && familyRootId(controller, controller.currentTopicId) !== String(parentId)
+    const subClass = parentId ? ` topic-sub${collapsed ? ' topic-sub-collapsed' : ''}` : ''
+    const subAttr = parentId ? ` data-parent-topic-id="${escapeAttr(String(parentId))}"` : ''
+    const marker = parentId ? '<span class="topic-sub-marker" aria-hidden="true">↳</span>' : topicMarkerHtml(topic, controller.listTarget)
     // agent_locked marks a live agent session topic, whose primary agent is
     // session identity rather than a routing pin — the server refuses to
     // change it, so the avatar must not offer to release it.
@@ -67,10 +85,10 @@ export function topicChipHtml(controller, topic, { canManage, canSetPrimaryAgent
     const branchIcon = topic.source_topic_id ? '<span class="topic-branch-icon" title="Branched">↗</span>' : ''
     const unreadBadge = topicUnreadBadgeHtml(topic)
     const cronBadge = cronBadgeHtml(topic)
-    const s = `<span class="topic-tag topic-drop-target ${isActive}" draggable="true" data-topic-reorderable="${reorderable}"
+    const s = `<span class="topic-tag topic-drop-target ${isActive}${subClass}" draggable="true" data-topic-reorderable="${reorderable}"
                           data-action="click->comments--topics#select" data-dnd-read-only="${!!topic.read_only}"
-                          data-id="${escapeAttr(String(topic.id))}"${topic.source_topic_id ? ` data-source-topic-id="${escapeAttr(String(topic.source_topic_id))}"` : ''}>
-                        ${agentAvatar}${branchIcon}${topicMarkerHtml(topic, controller.listTarget)}<span class="topic-drag-label">${escapeHtmlText(topic.display_name || topic.name || "")}</span>${cronBadge}${unreadBadge}`
+                          data-id="${escapeAttr(String(topic.id))}"${topic.source_topic_id ? ` data-source-topic-id="${escapeAttr(String(topic.source_topic_id))}"` : ''}${subAttr}>
+                        ${agentAvatar}${branchIcon}${marker}<span class="topic-drag-label">${escapeHtmlText(topic.display_name || topic.name || "")}</span>${cronBadge}${unreadBadge}${subTopicCountHtml(controller, subTopics)}`
     return s + topicChipButtonsHtml(controller, topic, canManage) + `</span>`
 }
 
@@ -113,12 +131,19 @@ export function topicStripHtml(controller, topics, { canManage, canSetPrimaryAge
     const label = allMessagesLabel(controller)
     const mainTopicId = controller.mainTopicId
     const mainTopic = mainTopicId ? topics.find(t => String(t.id) === String(mainTopicId)) : null
-    const otherTopics = topics.filter(t => !mainTopic || String(t.id) !== String(mainTopicId))
+    // Sub-topics are folded directly after the chip of the topic they belong to.
+    const { roots, children } = groupSubTopics(topics)
+    const otherTopics = roots.filter(t => !mainTopic || String(t.id) !== String(mainTopicId))
     const chipOptions = { canManage, canSetPrimaryAgent }
+    const familyHtml = topic => {
+        const subTopics = children.get(String(topic.id)) || []
+        return topicChipHtml(controller, topic, chipOptions, { subTopics }) +
+            subTopics.map(sub => topicChipHtml(controller, sub, chipOptions, { parentId: topic.id })).join('')
+    }
 
     let html = ''
-    if (mainTopic) html += topicChipHtml(controller, mainTopic, chipOptions)
-    otherTopics.forEach(topic => { html += topicChipHtml(controller, topic, chipOptions) })
+    if (mainTopic) html += familyHtml(mainTopic)
+    otherTopics.forEach(topic => { html += familyHtml(topic) })
 
     html += `<span class="topic-tag topic-drop-target topic-all-messages ${controller.currentTopicId ? '' : 'active'}"
                       data-action="click->comments--topics#select"

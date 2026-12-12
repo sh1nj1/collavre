@@ -1,0 +1,139 @@
+/* Sub-topics: topics that discuss one message of another topic. */
+
+/* Folded under the parent chip; shown only while its family is open. */
+.topic-tag.topic-sub {
+    border-style: dashed;
+    font-size: 0.8em;
+}
+
+.topic-tag.topic-sub .topic-drag-label {
+    max-width: 14em;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.topic-tag.topic-sub.topic-sub-collapsed {
+    display: none;
+}
+
+.topic-sub-marker {
+    color: var(--color-muted);
+}
+
+.topic-sub-count {
+    padding: 0 0.4em;
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--color-border) 60%, transparent);
+    font-size: 0.85em;
+    line-height: 1.5;
+}
+
+.topic-sub-count--unread {
+    background: var(--color-danger);
+    color: var(--color-badge-text);
+    font-weight: bold;
+}
+
+/* Badges on the message a sub-topic was started from. */
+.comment-sub-topics {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-1);
+    margin-top: 0.4em;
+}
+
+.comment-sub-topic-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.3em;
+    max-width: 100%;
+    padding: 0.1em 0.6em;
+    border: 1px solid var(--color-border);
+    border-radius: 999px;
+    background: var(--color-secondary-background);
+    color: var(--color-text);
+    font-size: 0.8em;
+    font-weight: normal;
+}
+
+.comment-sub-topic-badge:hover {
+    border-color: var(--color-active);
+    text-decoration: none;
+}
+
+.comment-sub-topic-name {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.comment-sub-topic-count {
+    color: var(--color-active);
+    font-weight: bold;
+}
+
+/* Pinned original above a sub-topic's chat. */
+.sub-topic-anchor-panel {
+    flex-shrink: 0;
+    max-height: 35%;
+    margin: 0.3em 0;
+    padding: 0.4em 0.6em;
+    overflow-y: auto;
+    border: 1px solid var(--color-border);
+    border-left: 3px solid var(--color-active);
+    border-radius: var(--radius-2, 6px);
+    background: color-mix(in srgb, var(--color-section-bg) 50%, transparent);
+}
+
+.sub-topic-anchor-panel[hidden] {
+    display: none;
+}
+
+.sub-topic-anchor-header {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    margin-bottom: 0.3em;
+    font-size: 0.8em;
+    color: var(--color-muted);
+}
+
+.sub-topic-anchor-back {
+    padding: 0;
+    border: none;
+    background: none;
+    color: var(--color-active);
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.sub-topic-anchor-back:hover {
+    text-decoration: underline;
+}
+
+.sub-topic-anchor-quote {
+    margin: 0 0 0.3em;
+    padding: 0.2em 0.6em;
+    border-left: 3px solid var(--color-border);
+    background-color: var(--color-highlight);
+    color: var(--color-text);
+    font-size: 0.9em;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+}
+
+.sub-topic-anchor-full > summary {
+    color: var(--color-muted);
+    font-size: 0.8em;
+    cursor: pointer;
+}
+
+.sub-topic-anchor-content {
+    font-size: 0.9em;
+}
+
+.sub-topic-anchor-missing {
+    color: var(--color-muted);
+    font-size: 0.85em;
+    font-style: italic;
+}

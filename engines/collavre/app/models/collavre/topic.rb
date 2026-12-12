@@ -6,6 +6,11 @@ module Collavre
     belongs_to :user, class_name: Collavre.configuration.user_class_name
     belongs_to :source_topic, class_name: "Collavre::Topic", optional: true
     belongs_to :primary_agent, class_name: Collavre.configuration.user_class_name, optional: true
+    # A sub-topic discusses one message (anchor_comment) of its parent topic.
+    # Both links are nullified rather than cascaded: losing the parent or the
+    # message promotes the discussion to an ordinary topic instead of deleting it.
+    belongs_to :parent_topic, class_name: "Collavre::Topic", optional: true
+    belongs_to :anchor_comment, class_name: "Collavre::Comment", optional: true
 
     has_many :comments, class_name: "Collavre::Comment", dependent: :destroy
     has_many :channels, class_name: "Collavre::Channel", dependent: :destroy
@@ -16,6 +21,8 @@ module Collavre
     has_many :comment_snapshots, class_name: "Collavre::CommentSnapshot", dependent: :destroy
     has_many :loop_runs, class_name: "Collavre::LoopRun", dependent: :delete_all
     has_many :branches, class_name: "Collavre::Topic", foreign_key: :source_topic_id, dependent: :nullify
+    has_many :sub_topics, class_name: "Collavre::Topic", foreign_key: :parent_topic_id, dependent: :nullify,
+             inverse_of: :parent_topic
     has_many :user_creative_preferences_as_last_topic, class_name: "Collavre::UserCreativePreference",
              foreign_key: :last_topic_id, dependent: :nullify, inverse_of: :last_topic
 
@@ -108,6 +115,10 @@ module Collavre
 
     def history?
       system_kind == "history"
+    end
+
+    def sub_topic?
+      parent_topic_id.present?
     end
 
     private

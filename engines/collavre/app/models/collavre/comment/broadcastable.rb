@@ -152,6 +152,12 @@ module Collavre
         end
       end
 
+      # Re-renders this message for everyone so its sub-topic badges follow a
+      # sub-topic being started from it.
+      def broadcast_sub_topics_changed
+        broadcast_update
+      end
+
       private
 
       def broadcast_create

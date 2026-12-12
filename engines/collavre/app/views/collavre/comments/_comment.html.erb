@@ -93,6 +93,11 @@
           <%= t('collavre.comments.review_button') %>
         </button>
       <% end %>
+      <% if comment_topic.present? && !comment_topic.sub_topic? && !comment_topic.history? && !has_pending_action %>
+        <button class="sub-topic-comment-btn" type="button" data-action="click->comment#startSubTopic" data-comment-id="<%= comment.id %>" title="<%= t('collavre.topics.sub_topic.start_hint') %>">
+          <%= t('collavre.topics.sub_topic.start_button') %>
+        </button>
+      <% end %>
       <button class="copy-comment-link-btn" data-comment-id="<%= comment.id %>" data-comment-url="<%= collavre.creative_comment_url(comment.creative, comment, Rails.application.config.action_mailer.default_url_options) %>" title="<%= t('collavre.comments.copy_link_button') %>">
         <%= t('collavre.comments.copy_link_button') %>
       </button>
@@ -195,6 +200,7 @@
     </div>
   <% end %>
 
+  <%= render "collavre/comments/sub_topic_badges", comment: comment %>
   <% if comment_topic.present? && current_topic_id.blank? %>
     <div class="comment-topic-link">
       <a href="#" class="comment-topic-switch" data-topic-id="<%= comment_topic.id %>">#<%= comment_topic.name %></a>

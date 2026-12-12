@@ -83,6 +83,9 @@ Collavre::Engine.routes.draw do
     draw :creative_attachments
     resources :creative_shares, only: [ :index, :create, :update, :destroy ]
     resources :invitations, only: [ :update, :destroy ], controller: "creative_invitations"
+    # Sub-topics: start one from a message (create), and the pinned original
+    # message shown above a sub-topic's chat (show).
+    resources :sub_topics, only: [ :create, :show ]
     resources :topics, only: [ :index, :create, :update, :destroy ] do
       collection do
         post :reorder

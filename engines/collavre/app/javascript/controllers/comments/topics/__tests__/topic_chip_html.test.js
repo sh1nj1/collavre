@@ -245,3 +245,53 @@ describe('input and popup markup', () => {
         expect(root.querySelector('[data-topic-list-target="close"]')).not.toBeNull()
     })
 })
+
+describe('sub-topics in the strip', () => {
+    const topics = [
+        { id: 1, name: 'Main' },
+        { id: 2, name: 'Other' },
+        { id: 5, name: 'Item two', parent_topic_id: 1, unread_count: 2 },
+        { id: 6, name: 'Item three', parent_topic_id: 1 },
+        { id: 7, name: 'Orphan', parent_topic_id: 99 },
+    ]
+
+    test('folds sub-topics after their parent and hides them outside the open family', () => {
+        const controller = fakeController({ mainTopicId: '1', currentTopicId: '2', topics })
+        const root = fragment(topicStripHtml(controller, topics, { canManage: true }))
+
+        expect([...root.querySelectorAll('.topic-tag')].map(el => el.dataset.id)).toEqual(['1', '5', '6', '2', '7', ''])
+        const sub = root.querySelector('.topic-tag[data-id="5"]')
+        expect(sub.classList.contains('topic-sub')).toBe(true)
+        expect(sub.classList.contains('topic-sub-collapsed')).toBe(true)
+        expect(sub.dataset.parentTopicId).toBe('1')
+        expect(sub.dataset.topicReorderable).toBe('false')
+        expect(sub.querySelector('.topic-sub-marker').textContent).toBe('↳')
+        expect(root.querySelector('.topic-tag[data-id="7"]').classList.contains('topic-sub')).toBe(false)
+    })
+
+    test('shows the family of the open topic, whether the parent or a sub-topic is selected', () => {
+        for (const currentTopicId of ['1', '6']) {
+            const controller = fakeController({ mainTopicId: '1', currentTopicId, topics })
+            const root = fragment(topicStripHtml(controller, topics, {}))
+            expect(root.querySelectorAll('.topic-sub-collapsed').length).toBe(0)
+        }
+    })
+
+    test('the parent chip counts its sub-topics and lights up when one has unread messages', () => {
+        const controller = fakeController({ mainTopicId: '1', topics })
+        controller.element.dataset.subTopicCountTitle = 'Sub %{count}'
+        const root = fragment(topicStripHtml(controller, topics, {}))
+        const count = root.querySelector('.topic-tag[data-id="1"] .topic-sub-count')
+
+        expect(count.textContent).toBe('↳ 2')
+        expect(count.title).toBe('Sub 2')
+        expect(count.classList.contains('topic-sub-count--unread')).toBe(true)
+        expect(root.querySelector('.topic-tag[data-id="2"] .topic-sub-count')).toBeNull()
+
+        const read = topics.map(topic => ({ ...topic, unread_count: 0 }))
+        const quiet = fragment(topicStripHtml(fakeController({ topics: read }), read, {}))
+        const quietCount = quiet.querySelector('.topic-tag[data-id="1"] .topic-sub-count')
+        expect(quietCount.classList.contains('topic-sub-count--unread')).toBe(false)
+        expect(quietCount.title).toBe('2 sub-topics')
+    })
+})
