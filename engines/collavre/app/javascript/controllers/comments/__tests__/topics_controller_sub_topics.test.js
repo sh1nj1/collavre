@@ -84,15 +84,17 @@ describe('TopicsController sub-topics', () => {
         expect(select).toHaveBeenCalledWith('1', { userInitiated: true })
     })
 
-    test('startSubTopic delegates to the sub-topic module', async () => {
+    test('the message button starts a sub-topic and opens it', async () => {
         document.head.innerHTML = '<meta name="csrf-token" content="token">'
+        popup.insertAdjacentHTML('beforeend',
+            '<div class="comment-item" data-comment-id="9"><div class="comment-content">Body</div><button id="start"></button></div>')
         global.fetch = jest.fn().mockResolvedValue({
             ok: true, status: 201, headers: { get: () => null },
             json: () => Promise.resolve({ id: 6, name: 'New', parent_topic_id: 1 }),
             text: () => Promise.resolve(''),
         })
 
-        await controller.startSubTopic('9', 'picked')
+        await controller.startSubTopicFromMessage({ currentTarget: document.getElementById('start'), preventDefault() {} })
 
         expect(global.fetch.mock.calls[0][0]).toBe('/creatives/42/sub_topics')
         expect(String(controller.currentTopicId)).toBe('6')

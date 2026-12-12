@@ -1,6 +1,8 @@
 import csrfFetch from '../../../lib/api/csrf_fetch'
 import { alertDialog } from '../../../lib/utils/dialog'
 import { renderMarkdownInContainer } from '../../../lib/utils/markdown'
+import { escapeHtmlAttribute } from '../../../lib/html_escape'
+import { topicMarkerHtml } from '../../../lib/topic_markers'
 
 // Sub-topics: topics that discuss one message of another topic (the server
 // side is Topics::SubTopicStarter). In the strip they are folded under their
@@ -29,6 +31,40 @@ export function groupSubTopics(topics) {
         children.get(parentId).push(topic)
     })
     return { roots, children }
+}
+
+const SUB_MARKER = '<span class="topic-sub-marker" aria-hidden="true">↳</span>'
+
+// "↳ N" on a parent chip: how many sub-topics are folded under it, lit when
+// one of them has unread messages (their own chips may be hidden).
+function subTopicCountHtml(controller, subTopics) {
+    if (!subTopics.length) return ''
+
+    const unread = subTopics.some(topic => topic.unread_count > 0) ? ' topic-sub-count--unread' : ''
+    const title = (controller.element.dataset.subTopicCountTitle || '%{count} sub-topics')
+        .replace('%{count}', subTopics.length)
+    return `<span class="topic-sub-count${unread}" title="${escapeHtmlAttribute(title)}">↳ ${subTopics.length}</span>`
+}
+
+// What a chip needs to know about folding. `marker` renders what stands in
+// front of the name: the usual "#"/⚡ for a topic, "↳" for a folded sub-topic.
+export const NO_FOLD = { classes: '', attributes: '', reorderable: true, countHtml: '', marker: topicMarkerHtml }
+
+// For a top-level chip with `subTopics` folded under it.
+export function parentFold(controller, subTopics) {
+    return { ...NO_FOLD, countHtml: subTopicCountHtml(controller, subTopics) }
+}
+
+// For a sub-topic chip folded under `parentId`.
+export function childFold(controller, parentId) {
+    const collapsed = familyRootId(controller, controller.currentTopicId) !== String(parentId)
+    return {
+        ...NO_FOLD,
+        classes: ` topic-sub${collapsed ? ' topic-sub-collapsed' : ''}`,
+        attributes: ` data-parent-topic-id="${escapeHtmlAttribute(String(parentId))}"`,
+        reorderable: false,
+        marker: () => SUB_MARKER,
+    }
 }
 
 // The top-level topic whose family `topicId` belongs to: its parent for a
@@ -66,6 +102,29 @@ async function errorMessage(controller, response) {
     } catch {
         return fallback
     }
+}
+
+// The text selected inside the message body, if any: it narrows the
+// sub-topic to that passage.
+function selectedPassage(commentEl) {
+    const selection = window.getSelection()
+    if (!selection || selection.isCollapsed || !selection.rangeCount) return null
+
+    const content = commentEl.querySelector('.comment-content')
+    if (!content?.contains(selection.getRangeAt(0).commonAncestorContainer)) return null
+
+    return selection.toString().trim() || null
+}
+
+// The "Sub-topic" button on a message.
+export function startFromMessage(controller, event) {
+    event.preventDefault()
+    const commentEl = event.currentTarget.closest('.comment-item')
+    if (!commentEl) return
+
+    const quote = selectedPassage(commentEl)
+    window.getSelection()?.removeAllRanges()
+    return startSubTopic(controller, commentEl.dataset.commentId, quote)
 }
 
 // Starts the sub-topic for a message (or reopens the one that already exists

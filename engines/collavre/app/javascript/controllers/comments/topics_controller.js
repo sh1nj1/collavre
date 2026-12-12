@@ -23,6 +23,7 @@ import { handleTopicNotification } from './topics/topic_broadcast'
 import { handleLastTopicChanged } from './topics/last_topic_broadcast'
 import { reconcileLastTopicSnapshot } from './topics/last_topic_snapshot'
 import * as subTopics from './topics/sub_topics'
+import { topicI18n } from './topics/topic_i18n'
 
 // Orchestrates the topic strip of the comments popup. The controller owns the
 // topic caches, the selection and its persistence, and the TopicsChannel
@@ -475,7 +476,7 @@ export default class extends Controller {
 
     // --- Sub-topics (./topics/sub_topics)
 
-    startSubTopic(commentId, quote = null) { return subTopics.startSubTopic(this, commentId, quote) }
+    startSubTopicFromMessage(event) { return subTopics.startFromMessage(this, event) }
 
     openAnchorSource(event) { subTopics.openAnchorSource(this, event) }
 
@@ -1055,20 +1056,6 @@ export default class extends Controller {
 
     removeTopic(topicId) { listUpdates.removeTopic(this, topicId) }
 
-    // Localized strings are handed down from the ERB partial as data
-    // attributes; the English literals are last-resort fallbacks for when the
-    // controller is mounted without them.
-    _i18n(key) {
-        const translations = {
-            set_agent_error: this.element.dataset.topicSetAgentError || 'Unable to assign the agent to this topic.',
-            agent_assigned_title: this.element.dataset.topicAgentAssignedTitle || '%{name} is assigned to this topic — click to release',
-            clear_agent_confirm: this.element.dataset.topicClearAgentConfirm || 'Release %{name} from this topic? Every agent will be able to respond here again.',
-            create_error: this.element.dataset.topicCreateError || 'Unable to create the topic.',
-            update_error: this.element.dataset.topicUpdateError || 'Unable to update the topic.',
-            delete_error: this.element.dataset.topicDeleteError || 'Unable to delete the topic.',
-            archive_error: this.element.dataset.topicArchiveError || 'Unable to archive the topic.',
-            restore_error: this.element.dataset.topicRestoreError || 'Unable to restore the topic.'
-        }
-        return translations[key] || key
-    }
+    // Localized strings handed down from the ERB partial (./topics/topic_i18n).
+    _i18n(key) { return topicI18n(this, key) }
 }

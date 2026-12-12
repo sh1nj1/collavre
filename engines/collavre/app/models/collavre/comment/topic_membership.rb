@@ -6,6 +6,10 @@ module Collavre
       extend ActiveSupport::Concern
 
       included do
+        # Sub-topics started from this message. They outlive it as detached topics.
+        has_many :anchored_topics, -> { reorder(:id) }, class_name: "Collavre::Topic",
+                 foreign_key: :anchor_comment_id, dependent: :nullify, inverse_of: :anchor_comment
+
         before_validation :assign_main_topic, on: :create
         before_validation :stamp_topic_assignment
         before_create :lock_matching_topic

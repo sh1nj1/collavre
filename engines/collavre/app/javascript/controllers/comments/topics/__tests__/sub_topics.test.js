@@ -13,6 +13,7 @@ const {
     familyRootId,
     applySubTopicVisibility,
     startSubTopic,
+    startFromMessage,
     refreshAnchorPanel,
     openAnchorSource,
 } = await import('../sub_topics')
@@ -304,5 +305,77 @@ describe('openAnchorSource', () => {
         const detached = controller()
         openAnchorSource(detached, click({ topicId: '', commentId: '9' }))
         expect(detached.selectTopic).not.toHaveBeenCalled()
+    })
+})
+
+describe('startFromMessage', () => {
+    function build({ inMessage = true } = {}) {
+        document.body.innerHTML = inMessage
+            ? `<div class="comment-item" data-comment-id="9">
+                 <div class="comment-content"><p>First item</p><p id="second">Second item</p></div>
+                 <p id="outside">Author</p>
+                 <button id="start"></button>
+               </div>`
+            : '<button id="start"></button>'
+        csrfFetch.mockResolvedValue(response({ json: SUB }))
+        return { currentTarget: document.getElementById('start'), preventDefault: jest.fn() }
+    }
+
+    function select(id) {
+        const range = document.createRange()
+        range.selectNodeContents(document.getElementById(id))
+        window.getSelection().removeAllRanges()
+        window.getSelection().addRange(range)
+    }
+
+    afterEach(() => {
+        window.getSelection().removeAllRanges()
+        document.body.innerHTML = ''
+    })
+
+    test('starts a sub-topic for the whole message when nothing is selected', async () => {
+        const event = build()
+
+        await startFromMessage(controller(), event)
+
+        expect(event.preventDefault).toHaveBeenCalled()
+        expect(JSON.parse(csrfFetch.mock.calls[0][1].body)).toEqual({ comment_id: '9', quote: null })
+    })
+
+    test('narrows the sub-topic to the passage selected in the message body and clears the selection', async () => {
+        const event = build()
+        select('second')
+
+        await startFromMessage(controller(), event)
+
+        expect(JSON.parse(csrfFetch.mock.calls[0][1].body).quote).toBe('Second item')
+        expect(window.getSelection().rangeCount).toBe(0)
+    })
+
+    test('a selection outside the message body is not a passage', async () => {
+        const event = build()
+        select('outside')
+
+        await startFromMessage(controller(), event)
+
+        expect(JSON.parse(csrfFetch.mock.calls[0][1].body).quote).toBeNull()
+    })
+
+    test('a message without a body, or a missing selection API, means the whole message', async () => {
+        const event = build()
+        document.querySelector('.comment-content').remove()
+        select('outside')
+        await startFromMessage(controller(), event)
+        expect(JSON.parse(csrfFetch.mock.calls[0][1].body).quote).toBeNull()
+
+        const getSelection = jest.spyOn(window, 'getSelection').mockReturnValue(null)
+        await startFromMessage(controller(), build())
+        expect(JSON.parse(csrfFetch.mock.calls[1][1].body).quote).toBeNull()
+        getSelection.mockRestore()
+    })
+
+    test('does nothing outside a message', () => {
+        expect(startFromMessage(controller(), build({ inMessage: false }))).toBeUndefined()
+        expect(csrfFetch).not.toHaveBeenCalled()
     })
 })

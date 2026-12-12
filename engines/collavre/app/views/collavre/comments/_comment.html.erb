@@ -94,7 +94,7 @@
         </button>
       <% end %>
       <% if comment_topic.present? && !comment_topic.sub_topic? && !comment_topic.history? && !has_pending_action %>
-        <button class="sub-topic-comment-btn" type="button" data-action="click->comment#startSubTopic" data-comment-id="<%= comment.id %>" title="<%= t('collavre.topics.sub_topic.start_hint') %>">
+        <button class="sub-topic-comment-btn" type="button" data-action="click->comments--topics#startSubTopicFromMessage" data-comment-id="<%= comment.id %>" title="<%= t('collavre.topics.sub_topic.start_hint') %>">
           <%= t('collavre.topics.sub_topic.start_button') %>
         </button>
       <% end %>

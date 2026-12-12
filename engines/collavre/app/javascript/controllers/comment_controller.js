@@ -330,17 +330,6 @@ export default class extends Controller {
     }
   }
 
-  // Stimulus action: click->comment#startSubTopic. Opens the sub-topic for
-  // this message; a text selection inside it narrows the sub-topic to that part.
-  startSubTopic(event) {
-    event.preventDefault()
-    const quote = this._getSelectedTextInContent()
-    window.getSelection()?.removeAllRanges()
-    const popup = this.element.closest('#comments-popup')
-    const topics = popup && this.application.getControllerForElementAndIdentifier(popup, 'comments--topics')
-    topics?.startSubTopic(this.element.dataset.commentId, quote)
-  }
-
   _showReviewHint(button) {
     // Remove any existing hint
     document.querySelectorAll('.review-hint').forEach(el => el.remove())

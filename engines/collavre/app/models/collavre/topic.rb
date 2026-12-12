@@ -41,6 +41,7 @@ module Collavre
     validates :system_kind, inclusion: { in: %w[history] }, allow_nil: true
 
     before_create :set_default_position
+    before_update :leave_sub_topic_family, if: :will_save_change_to_creative_id?
     after_create :keep_history_topic_last
 
     default_scope { order(:position) }
@@ -134,6 +135,14 @@ module Collavre
       user_creative_preferences_as_last_topic.update_all(
         "last_topic_all_messages = FALSE, last_topic_revision = last_topic_revision + 1"
       )
+    end
+
+    # Parent and anchor links never cross creatives: a topic moved to another
+    # creative leaves its parent, and the sub-topics it leaves behind become
+    # ordinary topics.
+    def leave_sub_topic_family
+      sub_topics.update_all(parent_topic_id: nil, anchor_comment_id: nil)
+      assign_attributes(parent_topic_id: nil, anchor_comment_id: nil)
     end
 
     def set_default_position
