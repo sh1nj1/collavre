@@ -4,6 +4,8 @@ require "test_helper"
 
 module Collavre
   class SubTopicLinksTest < ActiveSupport::TestCase
+    include ActionCable::TestHelper
+
     setup do
       @user = users(:one)
       @creative = Creative.create!(description: "Plan", user: @user)
@@ -77,6 +79,27 @@ module Collavre
       assert_equal destination.id, @sub_topic.creative_id
     end
 
+    test "public reply creation and deletion refresh the anchor count" do
+      reply = nil
+      assert_equal [ "1" ], badge_counts { reply = create_reply }
+      assert_equal [ "0" ], badge_counts { reply.destroy! }
+    end
+
+    test "moving a reply refreshes both sub-topic counts" do
+      second = Topics::SubTopicStarter.new(creative: @creative, user: @user, comment: @comment, quote: "body").call.first
+      reply = create_reply
+
+      assert_equal [ "0", "1" ], badge_counts { reply.update!(topic: second) }.sort
+    end
+
+    test "private replies do not refresh the shared count until made public" do
+      reply = nil
+      assert_empty badge_counts { reply = create_reply(private: true) }
+      assert_equal [ "1" ], badge_counts { reply.update!(private: false) }
+      assert_equal [ "0" ], badge_counts { reply.update!(private: true) }
+      assert_empty badge_counts { reply.destroy! }
+    end
+
     test "the serializer exposes the parent to the client, and the parent and anchor to tools" do
       assert_equal @main.id, Topics::Serializer.call(@sub_topic)[:parent_topic_id]
       assert_equal @main.id, Topics::Serializer.with_agent(@sub_topic, nil)[:parent_topic_id]
@@ -84,6 +107,20 @@ module Collavre
       assert_equal @main.id, tool[:parent_topic_id]
       assert_equal @comment.id, tool[:anchor_comment_id]
       assert_not Topics::Serializer.for_tool(@main).key?(:parent_topic_id)
+    end
+
+    private
+
+    def create_reply(private: false)
+      @creative.comments.create!(content: "Reply", user: @user, topic: @sub_topic, skip_dispatch: true, private: private)
+    end
+
+    def badge_counts(&block)
+      stream = Turbo::StreamsChannel.send(:stream_name_from, [ @creative, :comments ])
+      capture_broadcasts(stream, &block).filter_map do |html|
+        update = Nokogiri::HTML.fragment(html).at_css("turbo-stream[action='update'][targets*='.comment-sub-topic-count'] template")
+        update&.text
+      end
     end
   end
 end
