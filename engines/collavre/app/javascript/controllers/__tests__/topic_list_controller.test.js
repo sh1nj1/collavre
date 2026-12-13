@@ -46,6 +46,75 @@ describe('TopicListController', () => {
         jest.clearAllMocks()
     })
 
+    describe('sub-topics of one topic', () => {
+        const SUBS = [
+            { id: 5, name: 'Item two', anchor_quote: 'Item two of the <plan>', message_count: 3, unread_count: 2 },
+            { id: 6, name: 'Whole message', anchor_quote: null },
+            { id: 7, name: 'Same text', anchor_quote: ' Same\n text ', message_count: 1 },
+        ]
+        const LABELS = { messageCount: '%{count} messages', remove: 'Delete "it"' }
+        const open = (overrides = {}, onSelect = () => {}) =>
+            controller.openForSubTopics({ subTopics: SUBS, currentTopicId: '6', canManage: true, labels: LABELS, ...overrides }, RECT, onSelect)
+
+        test('rows show the name, the passage, the message count and the unread count', () => {
+            open()
+
+            const [first, second, third] = items()
+            expect(first.querySelector('.topic-list-item-label').textContent).toBe('↳ Item two')
+            expect(first.querySelector('.sub-topic-list-item-quote').textContent).toBe('Item two of the <plan>')
+            expect(first.querySelector('.sub-topic-list-item-count').textContent).toBe('💬 3')
+            expect(first.querySelector('.sub-topic-list-item-count').title).toBe('3 messages')
+            expect(first.querySelector('.topic-unread-badge').textContent).toBe('2')
+            expect(first.querySelector('.sub-topic-list-item--current')).toBeNull()
+
+            expect(second.querySelector('.sub-topic-list-item-quote')).toBeNull()
+            expect(second.querySelector('.sub-topic-list-item-count').textContent).toBe('💬 0')
+            expect(second.querySelector('.topic-unread-badge')).toBeNull()
+            expect(second.querySelector('.sub-topic-list-item--current')).not.toBeNull()
+
+            // A passage that is the name itself is not repeated.
+            expect(third.querySelector('.sub-topic-list-item-quote')).toBeNull()
+        })
+
+        test('a manager gets a delete control that does not select the row', () => {
+            const onSelect = jest.fn()
+            open({}, onSelect)
+            const remove = items()[0].querySelector('.sub-topic-list-item-delete')
+
+            expect(remove.dataset.id).toBe('5')
+            expect(remove.dataset.action).toBe('click->comments--topics#deleteTopic')
+            expect(remove.getAttribute('aria-label')).toBe('Delete "it"')
+            remove.click()
+            expect(onSelect).not.toHaveBeenCalled()
+
+            open({ canManage: false })
+            expect(document.querySelector('.sub-topic-list-item-delete')).toBeNull()
+        })
+
+        test('selecting a row reports it and the search matches names and passages', () => {
+            const onSelect = jest.fn()
+            open({}, onSelect)
+            const input = document.querySelector('#topic-list-modal input')
+
+            input.value = 'of the'
+            input.dispatchEvent(new Event('input'))
+            expect(items().length).toBe(1)
+
+            items()[0].click()
+            expect(onSelect).toHaveBeenCalledWith(expect.objectContaining({ id: 5 }))
+        })
+
+        test('tolerates missing data and labels', () => {
+            controller.updateSubTopics({})
+            expect(items()).toEqual([])
+
+            controller.updateSubTopics({ subTopics: [{ id: 9 }], canManage: true })
+            expect(items()[0].querySelector('.topic-list-item-label').textContent).toBe('↳ ')
+            expect(items()[0].querySelector('.sub-topic-list-item-count').title).toBe('')
+            expect(items()[0].querySelector('.sub-topic-list-item-delete').title).toBe('')
+        })
+    })
+
     test('builds items in bar order: main, others, All Messages, archived', () => {
         controller.openForTopics(DATA, RECT, () => {})
         const labels = items().map((li) => li.textContent.trim())

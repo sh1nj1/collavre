@@ -396,9 +396,13 @@ describe('list_controller previous-message navigation', () => {
     const target = h.list.querySelector('[data-comment-id="c1"]')
     target.id = 'comment_c1'
     target.scrollIntoView = () => {}
+    h.controller.stickToBottom = true
     h.controller.highlightComment('c1')
 
     expect(h.controller.prevMsgNavigator.anchorId).toBeNull()
+    // The list stops following its latest message, or the content this load
+    // added would take it back to the bottom.
+    expect(h.controller.stickToBottom).toBe(false)
   })
 
   test('notifyProgrammaticScroll seam drops the anchor for sibling controllers', () => {

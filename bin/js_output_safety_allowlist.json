@@ -65,6 +65,18 @@
       "this.listTarget.insertAdjacentHTML('afterbegin', html)": 1
     }
   },
+  "engines/collavre/app/javascript/controllers/comments/topics/sub_topic_list_popup.js": {
+    "reason": "The topic popup builder escapes its input placeholder.",
+    "expressions": {
+      "modal.innerHTML = topicListModalHtml(controller.element.dataset.subTopicSearchPlaceholderText || 'Search sub-topics...')": 1
+    }
+  },
+  "engines/collavre/app/javascript/controllers/comments/topics/sub_topics.js": {
+    "reason": "The sub-topic crumb builder escapes topic names, the quote and ids; the loop marker builder escapes its attributes.",
+    "expressions": {
+      "controller.subTopicCrumbTarget.innerHTML = open ? subTopicCrumbHtml(controller, open) : ''": 1
+    }
+  },
   "engines/collavre/app/javascript/controllers/comments/topics/topic_inline_inputs.js": {
     "reason": "Topic input builders escape placeholders and values. Cancel restores the chip captured from the existing DOM.",
     "expressions": {

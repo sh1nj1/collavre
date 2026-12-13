@@ -1,4 +1,5 @@
 import { allMessagesLabel, topicListModalHtml } from './topic_chip_html'
+import { groupSubTopics } from './sub_topics'
 
 // The searchable topic-list popup (topic_list_controller), opened from the
 // strip's list button or a feature card. Its modal is created lazily inside
@@ -8,7 +9,8 @@ const MODAL_ID = 'topic-list-modal'
 
 export function topicListData(controller) {
     return {
-        topics: controller.topics || [],
+        // Sub-topics are listed behind their topic's "↳ N" badge instead.
+        topics: groupSubTopics(controller.topics || []).roots,
         archivedTopics: controller.archivedTopics || [],
         mainTopicId: controller.mainTopicId,
         allMessagesLabel: allMessagesLabel(controller)

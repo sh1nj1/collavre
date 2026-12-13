@@ -56,8 +56,9 @@ module Collavre
         topic_id = effective_topic_id(visible_scope)
         scope, all_messages = filtered_scope(visible_scope, topic_id)
         comments = paginated_comments(scope)
-        @reference = SubTopicReference.new(creative: creative, topic_id: topic_id, params: params)
-          .for_page(comments, scope, visible_scope)
+        sub_topic_reference = SubTopicReference.new(creative: creative, topic_id: topic_id, params: params)
+        @reference = sub_topic_reference.for_page(comments, scope, visible_scope)
+        @reference_quote = sub_topic_reference.quote
         [ comments, topic_id, all_messages ]
       end
 
@@ -127,7 +128,6 @@ module Collavre
 
       def render_options(comments, topic_id)
         read_receipts = ReadReceiptIndex.new(creative: creative, comments: comments, topic_id: topic_id).receipts
-        comments = [ @reference, *comments ] if @reference
         return pagination_options(comments, topic_id, read_receipts) if pagination_request?
 
         list_options(comments, topic_id, read_receipts)
@@ -139,7 +139,7 @@ module Collavre
 
       def pagination_options(comments, topic_id, read_receipts)
         {
-          partial: "collavre/comments/comment", collection: comments, as: :comment,
+          partial: "collavre/comments/comment", collection: [ @reference, *comments ].compact, as: :comment,
           locals: receipt_locals(read_receipts, topic_id)
         }
       end
@@ -148,14 +148,15 @@ module Collavre
         {
           partial: "collavre/comments/list",
           locals: receipt_locals(read_receipts, topic_id).merge(
-            comments: comments, creative: creative, search: params[:search], current_topic: current_topic(comments, topic_id)
+            comments: comments, reference: @reference, creative: creative, search: params[:search],
+            current_topic: current_topic(comments, topic_id)
           )
         }
       end
 
       def receipt_locals(read_receipts, topic_id)
         { read_receipts: read_receipts, present_user_ids: CommentPresenceStore.list(creative.id), current_topic_id: topic_id,
-          reference_comment_id: @reference&.id }
+          reference_comment_id: @reference&.id, reference_quote: @reference_quote }
       end
 
       def current_topic(comments, topic_id)

@@ -277,9 +277,10 @@ describe('clicking a quote', () => {
     expect(row('2').classList.contains(SOURCE_CLASS)).toBe(true)
   })
 
-  test.each(['document', 'workspace'])('centers the quoted line in the %s scroll area', (layout) => {
+  test.each(['document', 'workspace', 'pane'])('centers the quoted line in the %s scroll area', (layout) => {
     const source = row('2')
     const scroller = document.createElement(layout === 'workspace' ? 'main' : 'div')
+    if (layout === 'pane') scroller.className = 'sub-topic-source'
     const shell = document.createElement('div')
     shell.className = 'creative-workspace-shell'
     shell.append(scroller)
@@ -303,7 +304,7 @@ describe('clicking a quote', () => {
     try {
       click(quote)
 
-      const viewportTop = layout === 'workspace' ? 50 : 0
+      const viewportTop = layout === 'document' ? 0 : 50
       expect(scroller.scrollBy).toHaveBeenCalledWith({ top: 550 - viewportTop, behavior: 'smooth' })
       expect(source.scrollIntoView).not.toHaveBeenCalled()
       expect(painted()).toEqual(['beta'])

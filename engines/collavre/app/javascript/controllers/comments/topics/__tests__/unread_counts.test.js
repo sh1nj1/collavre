@@ -4,6 +4,7 @@ import {
     UNREAD_COUNT_REFRESH_DELAY,
     applyUnreadCounts,
     unreadCountsFrom,
+    messageCountsFrom,
     refreshRenderedUnreadCounts,
     scheduleUnreadCountRefresh,
     cancelUnreadCountRefresh,
@@ -24,9 +25,28 @@ describe('applyUnreadCounts', () => {
 
     test('overrides only the topics the counts name', () => {
         const untouched = { id: 2, unread_count: 5 }
-        const result = applyUnreadCounts([{ id: 1, unread_count: 0 }, untouched], new Map([['1', 3]]))
+        const result = applyUnreadCounts([{ id: 1, unread_count: 0 }, untouched], { counts: new Map([['1', 3]]) })
         expect(result).toEqual([{ id: 1, unread_count: 3 }, untouched])
         expect(result[1]).toBe(untouched)
+    })
+
+    test('carries the message count of the topics that have one', () => {
+        const result = applyUnreadCounts(
+            [{ id: 1, message_count: 0 }, { id: 2, name: 'Plain' }],
+            { counts: new Map([['1', 0], ['2', 1]]), messageCounts: new Map([['1', 4]]) }
+        )
+        expect(result).toEqual([{ id: 1, message_count: 4, unread_count: 0 }, { id: 2, name: 'Plain', unread_count: 1 }])
+    })
+})
+
+describe('messageCountsFrom', () => {
+    test('reads the counts of active and archived sub-topics only', () => {
+        const counts = messageCountsFrom({
+            topics: [{ id: 1 }, { id: 5, message_count: '3' }, { id: 6, message_count: null }],
+            archived_topics: [{ id: 9, message_count: 0 }],
+        })
+        expect([...counts]).toEqual([['5', 3], ['9', 0]])
+        expect([...messageCountsFrom([{ id: 3, message_count: 2 }])]).toEqual([['3', 2]])
     })
 })
 
@@ -151,6 +171,7 @@ describe('refreshUnreadCounts', () => {
         listTarget.innerHTML = '<span class="topic-tag" data-id="1">One</span>'
         return {
             creativeId: '42',
+            element: document.createElement('div'),
             _loadTopicsVersion: 3,
             currentTopicId: '',
             listTarget,
@@ -202,12 +223,31 @@ describe('refreshUnreadCounts', () => {
         const c = controller({ currentTopicId: '2' })
         await refreshUnreadCounts(c)
         expect(global.fetch).toHaveBeenCalledWith('/creatives/42/topics')
-        expect(c._unreadCountsOverlay).toEqual({ loadVersion: 3, counts: new Map([['1', 5], ['2', 1]]) })
+        expect(c._unreadCountsOverlay).toEqual({ loadVersion: 3, counts: new Map([['1', 5], ['2', 1]]), messageCounts: new Map() })
         expect(c.topics).toEqual([{ id: 1, unread_count: 5 }])
         expect(c.archivedTopics).toEqual([{ id: 2, unread_count: 1 }])
         expect(c.clearNewMessageBadge).toHaveBeenCalledWith('2')
         expect(c.listTarget.querySelector('.topic-unread-badge').textContent).toBe('5')
         expect(c.refreshOpenTopicListPopup).toHaveBeenCalled()
+    })
+
+    test('merges the sub-topic message counts and refreshes the open sub-topic list', async () => {
+        respond({ topics: [{ id: 1, unread_count: 0 }, { id: 5, unread_count: 0, message_count: 3 }] })
+        const subTopicList = { popup: { isOpen: () => true }, updateSubTopics: jest.fn(), close: jest.fn() }
+        const c = controller({
+            topics: [{ id: 1, unread_count: 0 }, { id: 5, parent_topic_id: 1, unread_count: 0, message_count: 0 }],
+            _subTopicListParentId: '1',
+            application: { getControllerForElementAndIdentifier: jest.fn(() => subTopicList) },
+        })
+        const modal = document.createElement('div')
+        modal.id = 'sub-topic-list-modal'
+        c.element.appendChild(modal)
+
+        await refreshUnreadCounts(c)
+
+        expect(c._unreadCountsOverlay.messageCounts).toEqual(new Map([['5', 3]]))
+        expect(c.topics[1].message_count).toBe(3)
+        expect(subTopicList.updateSubTopics.mock.calls[0][0].subTopics).toEqual([c.topics[1]])
     })
 
     test('skips the badge clear without a selection', async () => {

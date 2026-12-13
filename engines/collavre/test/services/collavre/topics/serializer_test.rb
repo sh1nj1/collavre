@@ -148,6 +148,34 @@ module Collavre
         assert Serializer.for_tool(inbox.system_topic)[:system]
       end
 
+      test "a sub-topic carries the message and passage it hangs off, and its message count when counted" do
+        comment = @creative.comments.create!(content: "Plan body", user: @user, topic: @topic, skip_dispatch: true)
+        sub_topic = @creative.topics.create!(name: "Body", user: @user, parent_topic: @topic, anchor_comment: comment,
+                                             anchor_quote: "body")
+
+        data = Serializer.call(sub_topic)
+        assert_equal @topic.id, data[:parent_topic_id]
+        assert_equal comment.id, data[:anchor_comment_id]
+        assert_equal "body", data[:anchor_quote]
+        assert_not data.key?(:message_count)
+        assert_equal 3, Serializer.call(sub_topic, message_count: 3)[:message_count]
+
+        ordinary = Serializer.call(@topic, message_count: 3)
+        assert_not ordinary.key?(:anchor_quote)
+        assert_not ordinary.key?(:message_count)
+      end
+
+      test "sub-topic message counts cover every sub-topic and nothing else" do
+        comment = @creative.comments.create!(content: "Plan body", user: @user, topic: @topic, skip_dispatch: true)
+        busy = @creative.topics.create!(name: "Busy", user: @user, parent_topic: @topic, anchor_comment: comment)
+        quiet = @creative.topics.create!(name: "Quiet", user: @user, parent_topic: @topic, anchor_comment: comment)
+        2.times { @creative.comments.create!(content: "Reply", user: @user, topic: busy, skip_dispatch: true) }
+        @creative.comments.create!(content: "Private", user: @user, topic: busy, private: true, skip_dispatch: true)
+
+        assert_equal({ busy.id => 2, quiet.id => 0 }, Serializer.sub_topic_message_counts([ @topic, busy, quiet ]))
+        assert_empty Serializer.sub_topic_message_counts([ @topic ])
+      end
+
       test "the tool payload drops absent stats instead of reporting them as zero" do
         data = Serializer.for_tool(@topic)
 

@@ -61,7 +61,8 @@ class SubTopicsControllerTest < ActionDispatch::IntegrationTest
     assert_equal [ @comment.id, reply.id ], rendered_comment_ids
     assert_select "#comment_#{@comment.id}.sub-topic-reference[data-topic-id='#{@main.id}']" do
       assert_select ".comment-content", text: /1\. First/
-      assert_select ".sub-topic-reference-source .comment-topic-switch[data-topic-id='#{@main.id}']",
+      assert_select ".sub-topic-reference-source .comment-topic-switch" \
+                    "[data-topic-id='#{@main.id}'][data-comment-id='#{@comment.id}']",
                     text: I18n.t("collavre.topics.sub_topic.reference_source", topic: @main.name)
     end
     assert_select "#comment_#{reply.id}.sub-topic-reference", count: 0
@@ -108,6 +109,75 @@ class SubTopicsControllerTest < ActionDispatch::IntegrationTest
     assert_equal [ replies.last.id ], rendered_comment_ids
   end
 
+  test "a chat with a source pane gets the reference with every list it loads, never with a page" do
+    sub_topic = start(quote: "Second")
+    replies = Array.new(Collavre::Comments::ListResponse::LIMIT + 2) do |index|
+      @creative.comments.create!(content: "Reply #{index}", user: @user, topic: sub_topic, skip_dispatch: true)
+    end
+
+    # The newest page does not hold the oldest message, and still leads with the reference.
+    get creative_comments_path(@creative, topic_id: sub_topic.id, source_pane: 1)
+    assert_equal [ @comment.id, *replies.last(Collavre::Comments::ListResponse::LIMIT).map(&:id) ], rendered_comment_ids
+    assert_select "#comment_#{@comment.id}.sub-topic-reference[data-sub-topic-quote='Second']"
+    assert_select "#comment_#{replies.last.id}[data-sub-topic-quote]", count: 0
+
+    get creative_comments_path(@creative, topic_id: sub_topic.id, source_pane: 1, around_comment_id: replies[5].id)
+    assert_equal @comment.id, rendered_comment_ids.first
+
+    # The pane already holds it when older or newer messages are paged in.
+    get creative_comments_path(@creative, topic_id: sub_topic.id, source_pane: 1, before_id: replies[2].id)
+    assert_equal [ replies[0].id, replies[1].id ], rendered_comment_ids
+    get creative_comments_path(@creative, topic_id: sub_topic.id, source_pane: 1, after_id: replies[-2].id)
+    assert_equal [ replies.last.id ], rendered_comment_ids
+  end
+
+  test "the source pane keeps the reference while searching, beside the matches or their absence" do
+    sub_topic = start
+    reply = @creative.comments.create!(content: "Needle", user: @user, topic: sub_topic, skip_dispatch: true)
+
+    get creative_comments_path(@creative, topic_id: sub_topic.id, source_pane: 1, search: "needle")
+    assert_equal [ @comment.id, reply.id ], rendered_comment_ids
+    # A sub-topic about the whole message has no passage to point at.
+    assert_select "#comment_#{@comment.id}.sub-topic-reference[data-sub-topic-quote]", count: 0
+
+    get creative_comments_path(@creative, topic_id: sub_topic.id, source_pane: 1, search: "nothing like it")
+    assert_equal [ @comment.id ], rendered_comment_ids
+    assert_select "#no-search-results"
+  end
+
+  test "an empty sub-topic shows its empty state beside the reference" do
+    get creative_comments_path(@creative, topic_id: start.id, source_pane: 1)
+
+    assert_equal [ @comment.id ], rendered_comment_ids
+    assert_select "#no-comments"
+  end
+
+  test "the source pane is not offered a reference outside a sub-topic" do
+    start
+
+    get creative_comments_path(@creative, topic_id: @main.id, source_pane: 1)
+    assert_select ".sub-topic-reference", count: 0
+
+    get creative_comments_path(@creative, source_pane: 1)
+    assert_select ".sub-topic-reference", count: 0
+  end
+
+  test "the topic list describes each sub-topic by its passage and message count" do
+    sub_topic = start(quote: "Second")
+    whole = start
+    @creative.comments.create!(content: "Reply", user: @user, topic: sub_topic, skip_dispatch: true)
+    @creative.comments.create!(content: "Private", user: @user, topic: sub_topic, private: true, skip_dispatch: true)
+
+    get creative_topics_path(@creative), as: :json
+
+    topics = JSON.parse(response.body)["topics"].index_by { |topic| topic["id"] }
+    assert_equal({ "anchor_comment_id" => @comment.id, "anchor_quote" => "Second", "message_count" => 1 },
+                 topics[sub_topic.id].slice("anchor_comment_id", "anchor_quote", "message_count"))
+    assert_equal({ "anchor_comment_id" => @comment.id, "anchor_quote" => nil, "message_count" => 0 },
+                 topics[whole.id].slice("anchor_comment_id", "anchor_quote", "message_count"))
+    assert_empty topics[@main.id].slice("anchor_comment_id", "anchor_quote", "message_count")
+  end
+
   test "a search inside a sub-topic lists only its matches" do
     sub_topic = start
     reply = @creative.comments.create!(content: "Needle", user: @user, topic: sub_topic, skip_dispatch: true)
@@ -146,6 +216,24 @@ class SubTopicsControllerTest < ActionDispatch::IntegrationTest
     assert_response :success
     assert_select "#comments-popup[data-sub-topic-button-text='#{I18n.t('collavre.topics.sub_topic.start_button')}']" \
                   "[data-new-topic-button-text='#{I18n.t('collavre.topics.quote_topic.button')}']"
+  end
+
+  test "the chat popup has the sub-topic breadcrumb, list labels and the pane beside its messages" do
+    get creatives_path(id: @creative.id)
+
+    assert_response :success
+    assert_select "#comments-popup[data-sub-topic-back-text='#{I18n.t('collavre.topics.sub_topic.back_to_parent', topic: '%{topic}')}']" \
+                  "[data-sub-topic-search-placeholder-text='#{I18n.t('collavre.topics.sub_topic.search_placeholder')}']" \
+                  "[data-sub-topic-message-count-text='#{I18n.t('collavre.topics.sub_topic.message_count', count: '%{count}')}']" \
+                  "[data-sub-topic-delete-text='#{I18n.t('collavre.topics.sub_topic.delete')}']" do
+      assert_select ".sub-topic-crumb[hidden][data-comments--topics-target='subTopicCrumb']"
+      # The lightbox listens on the pair, so images open from the pane as well.
+      assert_select ".comments-split[data-comments--list-target='split']" \
+                    "[data-controller='comment-image-lightbox'][data-action='click->comment-image-lightbox#open']" do
+        assert_select ".sub-topic-source[hidden][data-comments--list-target='sourcePane']"
+        assert_select "#comments-list"
+      end
+    end
   end
 
   private
