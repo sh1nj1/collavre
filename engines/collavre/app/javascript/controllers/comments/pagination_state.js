@@ -18,3 +18,11 @@ export function beginCommentsReload(controller) {
   controller.prevMsgNavigator.reset()
   return ++controller._loadCommentsVersion
 }
+
+export function paginationItems(list, topicId) {
+  // The referenced parent message is visible but belongs to a different history.
+  const comments = Array.from(list.querySelectorAll('.comment-item')).filter(({ dataset }) =>
+    !topicId || dataset.topicId === undefined || dataset.topicId === String(topicId)
+  )
+  return comments.length > 0 ? comments : list.querySelectorAll('.creative-history-item')
+}
