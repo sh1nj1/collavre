@@ -132,6 +132,33 @@ module Creatives
         assert_includes result, special_creative.id
       end
 
+      test "single-word candidates match comments once and respect the scope" do
+        Comment.create!(creative: @creative2, user: @owner, content: "Apple")
+        Comment.create!(creative: @creative2, user: @owner, content: "More apple")
+        filter = SearchFilter.new(params: { search: "apple" }, scope: @scope.where.not(id: @creative3.id))
+
+        assert_equal [ @creative1.id, @creative2.id ], filter.match.sort
+        refute_match(/\bJOIN\b|\bDISTINCT\b/i, filter.matched_relation.to_sql)
+      end
+
+      test "multi-word search requires words to match within the same comment and description" do
+        Comment.create!(creative: @creative2, user: @owner, content: "Timeline")
+        Comment.create!(creative: @creative2, user: @owner, content: "Plan")
+        Comment.create!(creative: @creative3, user: @owner, content: "Plan timeline")
+        filter = SearchFilter.new(params: { search: "plan timeline" }, scope: @scope)
+
+        assert_equal [ @creative3.id ], filter.match
+      end
+
+      test "single-word candidates treat LIKE wildcard characters literally" do
+        Comment.create!(creative: @creative1, user: @owner, content: "100%_done")
+        Comment.create!(creative: @creative2, user: @owner, content: "100xyzXdone")
+        @creative3.update!(description: "100%_done")
+        filter = SearchFilter.new(params: { search: "100%_done" }, scope: @scope)
+
+        assert_equal [ @creative1.id, @creative3.id ], filter.match.sort
+      end
+
       test "MAX_SEARCH_WORDS constant is 5" do
         assert_equal 5, SearchFilter::MAX_SEARCH_WORDS
       end
