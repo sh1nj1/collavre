@@ -286,14 +286,12 @@ export default class extends Controller {
   }
 
   pickQuoteAction(type) {
-    const commentId = this.element.dataset.commentId
     // Clear the message selection before focus so WebKit keeps the typing caret.
     window.getSelection().removeAllRanges()
     const quote = { type, text: this._pendingQuoteText, ...this._pendingQuote }
-    // A sub-topic takes the passage to its own chat; review / ask open the
-    // block's thread, or fall back to the composer where there is none.
+    // Sub-topic: its own chat. Review / ask: the block's thread, else the composer.
     if (!startPickedSubTopic(this, type, quote.text, quote.ranges) && !quoteInThread(this, quote)) {
-      this.findFormController()?.appendReviewQuote(commentId, quote.text, { type, ranges: quote.ranges })
+      this.findFormController()?.appendReviewQuote(this.element.dataset.commentId, quote.text, { type, ranges: quote.ranges })
     }
     this.hideReviewPopup()
   }

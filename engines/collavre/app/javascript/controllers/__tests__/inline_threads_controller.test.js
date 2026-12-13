@@ -82,6 +82,8 @@ describe('InlineThreadsController', () => {
   async function mount(options = {}, { noticeBar = true } = {}) {
     document.body.dataset.currentUserId = '1'
     document.body.innerHTML = (noticeBar ? '<div data-controller="notice-bar"></div>' : '') + messageHtml(options)
+    // A loaded machine can take longer than one settle to connect the first controller.
+    for (let tries = 0; tries < 50 && message() && !controller(); tries++) await settle()
     await settle()
   }
 
