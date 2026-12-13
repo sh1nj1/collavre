@@ -1,7 +1,7 @@
 import { Controller } from "@hotwired/stimulus"
 import { renderCommentMarkdown, renderMermaidDiagrams } from '../lib/utils/markdown'
 import { addTableDownloadButtons } from '../lib/utils/table_download'
-import QuoteSelectionPopup, { messageQuoteActionItems, startPickedSubTopic } from '../lib/quote_selection_popup'
+import QuoteSelectionPopup, { messageQuoteActionItems, startPickedSubTopic, watchMessageSelection } from '../lib/quote_selection_popup'
 import { commentQuoteRanges } from '../lib/creative_quote'
 import csrfFetch from '../lib/api/csrf_fetch'
 import { alertDialog, confirmDialog } from '../lib/utils/dialog'
@@ -135,8 +135,7 @@ export default class extends Controller {
     }
 
     // Text selection quote support
-    this.handleMouseUp = this.handleMouseUp.bind(this)
-    document.addEventListener('mouseup', this.handleMouseUp)
+    this._unwatchSelection = watchMessageSelection(this)
 
     this.currentUserId = document.body.dataset.currentUserId
     const commentAuthorId = this.element.dataset.userId
@@ -252,28 +251,24 @@ export default class extends Controller {
       clearTimeout(this._streamingTimeout)
       this._streamingTimeout = null
     }
-    document.removeEventListener('mouseup', this.handleMouseUp)
+    this._unwatchSelection?.()
     this._quotePopup?.destroy()
     this._quotePopup = null
   }
 
-  handleMouseUp() {
-    // Small delay to let selection finalize
-    requestAnimationFrame(() => {
-      this.hideReviewPopup()
+  // Shows the review / ask popup below a selection within this comment's content.
+  // An open popup is left alone otherwise: on touch, tapping it can clear the
+  // selection first, and an outside touch already closes it.
+  offerReviewPopup(options) {
+    const selectedText = this._getSelectedTextInContent()
+    if (!selectedText) return
 
-      // Only a selection within this comment's content
-      const selectedText = this._getSelectedTextInContent()
-      if (!selectedText) return
-
-      // Show the review / ask popup below the selection
-      const range = window.getSelection().getRangeAt(0)
-      this._pendingQuoteRanges = commentQuoteRanges(this.element, range)
-      this.showReviewPopup(range.getBoundingClientRect(), selectedText)
-    })
+    const range = window.getSelection().getRangeAt(0)
+    this._pendingQuoteRanges = commentQuoteRanges(this.element, range)
+    this.showReviewPopup(range.getBoundingClientRect(), selectedText, options)
   }
 
-  showReviewPopup(anchorRect, selectedText) {
+  showReviewPopup(anchorRect, selectedText, options) {
     const commentsPopup = this.element.closest('#comments-popup')
     if (!this._quotePopup) {
       this._quotePopup = new QuoteSelectionPopup({
@@ -282,7 +277,7 @@ export default class extends Controller {
       })
     }
     this._pendingQuoteText = selectedText
-    this._quotePopup.show(anchorRect, messageQuoteActionItems(this.element, commentsPopup))
+    this._quotePopup.show(anchorRect, messageQuoteActionItems(this.element, commentsPopup), options)
   }
 
   pickQuoteAction(type) {

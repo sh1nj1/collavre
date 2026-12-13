@@ -1,4 +1,5 @@
 import CommonPopup from './common_popup'
+import { TOUCH_HANDLE_CLEARANCE, watchTouchSelection } from './touch_selection_watch'
 
 // The "Review / Ask" popup shown under a text selection, shared by chat
 // messages and document mode so both offer the same two actions (plus one
@@ -51,6 +52,28 @@ export function startPickedSubTopic(commentController, type, text, ranges) {
   return true
 }
 
+// Offers a chat message's quote popup for the selections made in it, however
+// they were made. Returns the function that stops watching.
+export function watchMessageSelection(commentController) {
+  // A mouse selection is final a frame after mouseup; one made elsewhere
+  // closes this message's popup.
+  const handleMouseUp = () => requestAnimationFrame(() => {
+    commentController.hideReviewPopup()
+    commentController.offerReviewPopup()
+  })
+  document.addEventListener('mouseup', handleMouseUp)
+  // Touch selections (long press, selection handles) fire no mouseup. They
+  // never close the popup: see `offerReviewPopup`.
+  const unwatchTouch = watchTouchSelection(() => {
+    commentController.offerReviewPopup({ offset: TOUCH_HANDLE_CLEARANCE })
+  })
+
+  return () => {
+    document.removeEventListener('mouseup', handleMouseUp)
+    unwatchTouch()
+  }
+}
+
 export default class QuoteSelectionPopup {
   constructor({ container = document.body, onPick }) {
     const el = document.createElement('div')
@@ -73,13 +96,15 @@ export default class QuoteSelectionPopup {
 
   // Positioned below the selection end from a derived rect rather than a live
   // anchor provider: picking an action clears the selection, so there would be
-  // nothing left to re-measure.
-  show(anchorRect, items) {
+  // nothing left to re-measure. `offset` pushes it further down, clear of the
+  // selection handles a touch selection hangs below its last line.
+  show(anchorRect, items, { offset = 0 } = {}) {
+    const top = anchorRect.bottom + offset
     const belowRect = {
       left: anchorRect.left,
       right: anchorRect.right,
-      top: anchorRect.bottom,
-      bottom: anchorRect.bottom + 4,
+      top,
+      bottom: top + 4,
       width: anchorRect.width,
     }
     this.popup.setItems(items)

@@ -41,5 +41,5 @@ test.each([
   for (const control of element.children) {
     expect(control.classList.contains('comment-approve-hidden')).toBe(!visible)
   }
-  document.removeEventListener('mouseup', controller.handleMouseUp)
+  controller._unwatchSelection()
 })
