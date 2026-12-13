@@ -108,7 +108,7 @@ class SubTopicSplitViewTest < ApplicationSystemTestCase
     # The pane scrolled to the passage the sub-topic is about and highlights it.
     assert page.evaluate_script(<<~JS)
       (() => {
-        const pane = document.querySelector('.sub-topic-source')
+        const pane = document.querySelector('.sub-topic-source-body')
         const highlight = CSS.highlights.get('sub-topic-anchor')
         if (!highlight || pane.scrollTop === 0) return false
         const rect = [...highlight][0].getBoundingClientRect()
@@ -152,7 +152,9 @@ class SubTopicSplitViewTest < ApplicationSystemTestCase
     open_sub_topic_from_badge
     assert_selector ".sub-topic-source #comment_#{@original.id}", visible: :visible
 
-    find(".sub-topic-source .sub-topic-reference-source .comment-topic-switch").click
+    # The header carries the link; the message's own copy of it is not shown.
+    assert_selector ".sub-topic-source-body .sub-topic-reference-source", visible: :hidden
+    find(".sub-topic-source-header .sub-topic-source-link .comment-topic-switch", text: "Open in #Main").click
 
     assert_selector "#comments-list #comment_#{@original.id}[data-highlighted='true']"
     assert_selector ".sub-topic-source", visible: :hidden
@@ -168,6 +170,62 @@ class SubTopicSplitViewTest < ApplicationSystemTestCase
       })()
     JS
     assert in_view
+  end
+
+  test "the original message folds down to its header and is sized by the divider" do
+    open_chat
+    open_sub_topic_from_badge
+    assert_selector ".sub-topic-source #comment_#{@original.id}", visible: :visible
+
+    # The header says who wrote it; the message keeps the room for its text.
+    assert_selector ".sub-topic-source-header .sub-topic-source-meta", text: "SubTopicUser"
+    assert_selector ".sub-topic-source-body .comment-byline", visible: :hidden
+
+    height = -> { page.evaluate_script("document.querySelector('.sub-topic-source').getBoundingClientRect().height") }
+    default_height = height.call
+    divider = find(".sub-topic-source-resizer")
+    divider.send_keys(:home)
+    assert_operator height.call, :<, default_height
+    smallest = height.call
+    divider.send_keys(:end)
+    assert_operator height.call, :>, smallest
+    page.save_screenshot(Rails.root.join("tmp/screenshots/sub_topic_source_resized.png")) if ENV["SHOTS"]
+    divider.double_click
+    assert_in_delta default_height, height.call, 1
+
+    find(".sub-topic-source-toggle").click
+    assert_selector ".sub-topic-source.sub-topic-source--collapsed"
+    assert_selector ".sub-topic-source-body", visible: :hidden
+    assert_selector ".sub-topic-source-header .sub-topic-source-preview", text: PASSAGE
+    assert_selector "#comments-list #comment_#{@reply.id}"
+    page.save_screenshot(Rails.root.join("tmp/screenshots/sub_topic_source_collapsed.png")) if ENV["SHOTS"]
+
+    # Folded stays folded the next time the sub-topic is opened.
+    open_chat
+    open_sub_topic_from_badge
+    assert_selector ".sub-topic-source.sub-topic-source--collapsed"
+    assert_selector ".sub-topic-source-body", visible: :hidden
+
+    # Unfolded, it is at the passage the sub-topic is about.
+    find(".sub-topic-source-toggle").click
+    assert_selector ".sub-topic-source #comment_#{@original.id}", visible: :visible
+    in_view = page.evaluate_script(<<~JS)
+      (() => {
+        const pane = document.querySelector('.sub-topic-source-body')
+        const rect = [...CSS.highlights.get('sub-topic-anchor')][0].getBoundingClientRect()
+        const bounds = pane.getBoundingClientRect()
+        return pane.scrollTop > 0 && rect.top >= bounds.top && rect.bottom <= bounds.bottom
+      })()
+    JS
+    assert in_view
+
+    # Beside the messages it folds to a rail.
+    find(".sub-topic-source-toggle").click
+    find("#comments-popup .comments-popup-fullscreen").click
+    assert_selector ".comments-split.comments-split--wide"
+    rail_width = page.evaluate_script("document.querySelector('.sub-topic-source').getBoundingClientRect().width")
+    assert_operator rail_width, :<, 60
+    page.save_screenshot(Rails.root.join("tmp/screenshots/sub_topic_source_rail.png")) if ENV["SHOTS"]
   end
 
   test "starting a sub-topic from a passage opens it beside the original, with the passage quoted" do

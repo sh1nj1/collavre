@@ -31,6 +31,10 @@ ko:
         delete: "하위 토픽 삭제"
         crumb_label: "하위 토픽 위치"
         source_label: "원문 메시지"
+        source_link: "#%{topic}에서 보기"
+        source_collapse: "원문 메시지 접기"
+        source_expand: "원문 메시지 펼치기"
+        source_resize: "원문 메시지 크기 조절 (더블 클릭하면 기본 크기)"
       quote_topic:
         button: 새 토픽
         hint: 선택한 부분으로 새 토픽을 시작합니다

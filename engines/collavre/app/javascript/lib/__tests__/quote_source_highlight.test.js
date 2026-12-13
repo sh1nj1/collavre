@@ -280,7 +280,7 @@ describe('clicking a quote', () => {
   test.each(['document', 'workspace', 'pane'])('centers the quoted line in the %s scroll area', (layout) => {
     const source = row('2')
     const scroller = document.createElement(layout === 'workspace' ? 'main' : 'div')
-    if (layout === 'pane') scroller.className = 'sub-topic-source'
+    if (layout === 'pane') scroller.className = 'sub-topic-source-body'
     const shell = document.createElement('div')
     shell.className = 'creative-workspace-shell'
     shell.append(scroller)

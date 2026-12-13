@@ -327,6 +327,20 @@ describe('CommentsPopupController', () => {
         expect(controller.touchStartY).toBeNull()
     })
 
+    test('keeps the mobile chat open while dragging the sub-topic source divider down', () => {
+        const popup = document.getElementById('comments-popup')
+        const resizer = document.createElement('div')
+        resizer.className = 'sub-topic-source-resizer'
+        popup.appendChild(resizer)
+        jest.spyOn(controller, 'isMobile').mockReturnValue(true)
+        const close = jest.spyOn(controller, 'close')
+
+        controller.handleTouchStart({ target: resizer, touches: [{ clientY: 100 }] })
+        controller.handleTouchEnd({ changedTouches: [{ clientY: 180 }] })
+
+        expect(close).not.toHaveBeenCalled()
+    })
+
     test('keeps the mobile chat open while scrolling down inside the topic-list popup', () => {
 		const popup = document.getElementById('comments-popup')
 		const topicListModal = document.createElement('div')

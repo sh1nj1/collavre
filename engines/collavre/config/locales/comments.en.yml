@@ -31,6 +31,10 @@ en:
         delete: "Delete sub-topic"
         crumb_label: "Sub-topic location"
         source_label: "Original message"
+        source_link: "Open in #%{topic}"
+        source_collapse: "Collapse the original message"
+        source_expand: "Expand the original message"
+        source_resize: "Resize the original message (double-click to reset)"
       quote_topic:
         button: New topic
         hint: Start a new topic about the selected part
