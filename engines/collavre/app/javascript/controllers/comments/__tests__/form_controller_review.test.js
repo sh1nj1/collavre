@@ -315,7 +315,7 @@ describe('FormController - Review Quote Chips', () => {
     const commentController = Object.create(CommentController.prototype)
     Object.defineProperty(commentController, 'element', { value: comment })
     // A message without inline threads: its passage is quoted through the composer.
-    Object.defineProperty(commentController, 'application', { value: application })
+    Object.defineProperty(commentController, 'application', { value: application, configurable: true })
     commentController.findFormController = () => controller
     const selection = window.getSelection()
     const range = document.createRange()
@@ -369,7 +369,7 @@ describe('FormController - Review Quote Chips', () => {
       popupEl.appendChild(comment)
       commentController = Object.create(CommentController.prototype)
       Object.defineProperty(commentController, 'element', { value: comment })
-      Object.defineProperty(commentController, 'application', { value: application })
+      Object.defineProperty(commentController, 'application', { value: application, configurable: true })
       commentController.findFormController = () => controller
       controller.textareaTarget.scrollIntoView = jest.fn()
     })
@@ -390,7 +390,7 @@ describe('FormController - Review Quote Chips', () => {
 
     function withTopics(topics) {
       const application = { getControllerForElementAndIdentifier: jest.fn(() => topics) }
-      Object.defineProperty(commentController, 'application', { value: application })
+      Object.defineProperty(commentController, 'application', { value: application, configurable: true })
       return application
     }
 
