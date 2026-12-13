@@ -31,6 +31,16 @@ module Collavre
       assert_equal 0.7, SystemSetting.jev_routing_action_threshold
     end
 
+    test "tier markers are nil until set and clear_all_cache forgets them" do
+      assert_nil SystemSetting.llm_tier_markers(:deep)
+      SystemSetting.insert_all([ { key: "llm_tier_deep_markers", value: "fable" } ])
+      assert_nil SystemSetting.llm_tier_markers(:deep)
+
+      SystemSetting.clear_all_cache
+      assert_equal "fable", SystemSetting.llm_tier_markers(:deep)
+      assert_nil SystemSetting.llm_tier_markers(:light)
+    end
+
     test "clear_all_cache forgets the routing settings" do
       SystemSetting.jev_routing_timeout_ms
       SystemSetting.insert_all([ { key: "jev_routing_timeout_ms", value: "900" } ])

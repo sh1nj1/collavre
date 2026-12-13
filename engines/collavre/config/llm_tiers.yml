@@ -1,12 +1,16 @@
-# Maps an agent's users.llm_model onto a coarse capability tier used by AI
-# routing (Orchestration::LlmTier). The model id is lowercased and split into
-# tokens on anything that is not a letter, digit or dot ("claude-opus-4" ->
-# claude, opus, 4); a tier matches when any of its tokens appears. Tiers are
-# checked in the order listed and the first match wins, so a light marker
-# beats a deep one ("o3-mini" is light). Anything unmatched is the default.
+# Built-in defaults for the capability tier AI routing gives an agent's
+# users.llm_model (Orchestration::LlmTier). Administrators override the marker
+# lists at runtime under Admin > Settings > System (SystemSetting keys
+# llm_tier_light_markers / llm_tier_deep_markers); this file is what applies
+# until they do, and what a blank setting falls back to.
 #
-# Edit this file rather than adding a column: tiers are a routing heuristic
-# about model families, not per-agent configuration.
+# The model id is lowercased and split into tokens on anything that is not a
+# letter, digit or dot ("claude-opus-4" -> claude, opus, 4). A marker matches
+# when its own tokens appear in that order, next to each other: "opus" matches
+# any Opus, "gpt-6.3" matches gpt-6.3 and gpt-6.3-codex but not gpt-6.30.
+# Tiers are checked in the order listed and the first match wins, so a light
+# marker beats a deep one ("o3-mini" and "gpt-6.3-mini" are light). Anything
+# unmatched is the default.
 default: standard
 tiers:
   light:
@@ -16,7 +20,10 @@ tiers:
     - nano
     - lite
   deep:
+    - fable
+    - mythos
     - opus
+    - gpt-6.3
     - o1
     - o3
     - pro
