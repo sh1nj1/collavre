@@ -289,14 +289,46 @@ describe('CommentsPresenceController — pinned add/list buttons', () => {
         ])
     })
 
-    test.each([[202, 'Checking…'], [429, 'Wait'], [403, 'Failed']])('rechecks only a parked quota turn (%i)', async (status, label) => {
+    async function openQuotaButton() {
         global.requestAnimationFrame = fn => setTimeout(fn, 0)
         controller.participantsData = [USERS[0], { ...USERS[1], agent_quota: { exhausted: true, task_id: 57 } }]
         controller.openParticipantListPopup(anchorEvent())
         await new Promise(resolve => setTimeout(resolve, 0))
         const buttons = document.querySelectorAll('.quota-recheck')
         expect(buttons).toHaveLength(1)
-        const button = buttons[0]
+        return buttons[0]
+    }
+
+    async function startRecheck() {
+        const button = await openQuotaButton()
+        const recheck = application.getControllerForElementAndIdentifier(button, 'quota-recheck')
+        global.fetch.mockClear().mockResolvedValueOnce({ status: 202, headers: new Headers() })
+        const pending = recheck.check(new Event('click'))
+        return { button, recheck, pending }
+    }
+
+    test('skips cooldown if the button disappears during the request', async () => {
+        const { button, recheck, pending } = await startRecheck()
+        button.remove()
+        await pending
+        expect(recheck.timer).toBeUndefined()
+    })
+
+    test('cancels the cooldown timer when the button disappears', async () => {
+        const { button, recheck, pending } = await startRecheck()
+        await pending
+        await recheck.check(new Event('click'))
+        expect(global.fetch).toHaveBeenCalledTimes(1)
+        const timer = recheck.timer
+        expect(timer).toBeDefined()
+        const cancel = jest.spyOn(global, 'clearTimeout')
+        button.remove()
+        await Promise.resolve()
+        expect(cancel).toHaveBeenCalledWith(timer)
+    })
+
+    test.each([[202, 'Checking…'], [429, 'Wait'], [403, 'Failed']])('rechecks only a parked quota turn (%i)', async (status, label) => {
+        const button = await openQuotaButton()
         expect(button.textContent).toBe('Check again now')
         global.fetch.mockClear().mockResolvedValueOnce({ status, headers: new Headers() })
         const timeout = jest.spyOn(global, 'setTimeout')
