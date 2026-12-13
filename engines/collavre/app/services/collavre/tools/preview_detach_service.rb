@@ -30,10 +30,13 @@ module Tools
     end
     def call(topic_id:, worktree_id:)
       topic = Collavre::Topic.find(topic_id)
-      Collavre::Tools::TopicAuthorizer.authorize_write!(topic)
+      Collavre::Tools::TopicAuthorizer.authorize_feedback!(topic)
 
       channel = lookup_channel(topic, worktree_id)
       return { ok: true, status: :noop, worktree_id: worktree_id } if channel.nil?
+
+      # Feedback is enough to stop a chip you attached; anyone else's needs write.
+      Collavre::Tools::TopicAuthorizer.authorize_preview_chip_change!(topic, channel)
 
       status =
         if channel.preview_state == "stopped" && channel.detached?

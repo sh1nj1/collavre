@@ -33,6 +33,25 @@ module Collavre
         authorize!(topic, :write, user: user)
       end
 
+      # A preview chip is only a link plus a state badge, so anyone who may post
+      # in the topic (:feedback) may attach one. Changing a chip that already
+      # exists is narrower: the user who attached it may, and so may anyone with
+      # :write — the level the chip's X button (ChannelsController#destroy)
+      # already requires. A chip with no recorded attacher predates this rule and
+      # falls through to the :write check.
+      def authorize_preview_chip_change!(topic, channel, user: Collavre::Current.user)
+        authorize_feedback!(topic, user: user)
+        return if user && channel.attached_by_user_id == user.id
+
+        begin
+          authorize_write!(topic, user: user)
+        rescue Collavre::Tools::PermissionDeniedError
+          raise Collavre::Tools::PermissionDeniedError,
+            "Preview chip #{channel.worktree_id.inspect} on topic #{topic.id} was attached by " \
+            "another user; changing it needs write permission"
+        end
+      end
+
       # Renaming a topic rewrites a name other members' links and habits point
       # at, so TopicsController gates it at :admin. Tools must not be the softer
       # door onto the same mutation.
