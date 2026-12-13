@@ -56,7 +56,10 @@ module Collavre
         topic_id = effective_topic_id(visible_scope)
         # Inline-thread comments render inside their message, not as list rows.
         scope, all_messages = filtered_scope(visible_scope.main_stream, topic_id)
-        [ paginated_comments(scope), topic_id, all_messages ]
+        comments = paginated_comments(scope)
+        @reference = SubTopicReference.new(creative: creative, topic_id: topic_id, params: params)
+          .for_page(comments, scope, visible_scope)
+        [ comments, topic_id, all_messages ]
       end
 
       def effective_topic_id(visible_scope)
@@ -70,7 +73,7 @@ module Collavre
       end
 
       def filtered_scope(visible_scope, topic_id)
-        scope = visible_scope.with_attached_images.includes(:topic, :comment_reactions, :comment_versions, :snapshot_as_result, :task)
+        scope = visible_scope.with_attached_images.includes(:topic, :anchored_topics, :comment_reactions, :comment_versions, :snapshot_as_result, :task)
         scope = search_scope(scope)
         return [ scope.where(topic_id: topic_id).order(id: :desc), false ] if topic_id.present?
 
@@ -131,6 +134,7 @@ module Collavre
 
       def render_options(comments, topic_id)
         read_receipts = ReadReceiptIndex.new(creative: creative, comments: comments, topic_id: topic_id).receipts
+        comments = [ @reference, *comments ] if @reference
         @inline_threads = Comment.inline_threads_for(comments, user: Current.user)
         return pagination_options(comments, topic_id, read_receipts) if pagination_request?
 
@@ -159,7 +163,8 @@ module Collavre
 
       def receipt_locals(read_receipts, topic_id)
         { read_receipts: read_receipts, present_user_ids: CommentPresenceStore.list(creative.id), current_topic_id: topic_id,
-          inline_threads: @inline_threads }
+          inline_threads: @inline_threads,
+          reference_comment_id: @reference&.id }
       end
 
       def current_topic(comments, topic_id)

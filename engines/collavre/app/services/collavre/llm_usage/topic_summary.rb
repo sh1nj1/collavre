@@ -4,6 +4,7 @@ module Collavre
   class LlmUsage
     class TopicSummary
       DEFAULT_CONTEXT_LIMIT = 128_000
+      CUMULATIVE_LIMIT = 10_000_000
 
       def initialize(topic, user)
         @topic = topic
@@ -11,18 +12,26 @@ module Collavre
       end
 
       def call
-        measurement, input, output, vendor, model = latest_conversation_usage
-        context_limit = model_context_limit(vendor, model)
+        measurement, input, output, vendor, model, reported_tokens, reported_window = latest_conversation_usage
+        context_limit = reported_window || model_context_limit(vendor, model)
         {
-          context_tokens: context_tokens(measurement, input, output),
+          context_tokens: reported_tokens || context_tokens(measurement, input, output),
           context_limit: context_limit || DEFAULT_CONTEXT_LIMIT,
           default_context_limit: context_limit.nil?,
-          **totals
+          cumulative_tokens: cumulative_tokens,
+          cumulative_limit: CUMULATIVE_LIMIT
         }
       end
 
       private
 
+      def cumulative_tokens
+        @usage.pick(Arel.sql("SUM(input_tokens), SUM(output_tokens)")).compact.reduce(:+)
+      end
+
+      # A run's tokens sum every model call it made, each re-sending the
+      # conversation, so only a single call's tokens size the context. A runtime
+      # that reports its last call separately is read from that instead.
       def context_tokens(measurement, input, output)
         return unless measurement == "call" && input && output
 
@@ -31,9 +40,9 @@ module Collavre
 
       def latest_conversation_usage
         # A moved topic starts a different proxy session because the creative ID
-        # is part of its session key. Its cumulative usage still moves with it.
+        # is part of its session key.
         conversation_usage.order(occurred_at: :desc, id: :desc)
-          .pick(:measurement, :input_tokens, :output_tokens, :vendor, :model)
+          .pick(:measurement, :input_tokens, :output_tokens, :vendor, :model, :context_tokens, :context_window)
       end
 
       def conversation_usage
@@ -48,16 +57,8 @@ module Collavre
         SQL
       end
 
-      def totals
-        count, input_count, output_count, input, output = @usage.pick(
-          Arel.sql("COUNT(*), COUNT(input_tokens), COUNT(output_tokens), SUM(input_tokens), SUM(output_tokens)")
-        )
-        { input_tokens: input, output_tokens: output, partial: input_count < count || output_count < count }
-      end
-
       def model_context_limit(vendor, model)
         return if vendor == "cli_proxy" # The local runtime can override the model window.
-
 
         provider = AiClient::VENDOR_TO_PROVIDER[vendor]
         return unless provider

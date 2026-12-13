@@ -1,7 +1,7 @@
 import { Controller } from "@hotwired/stimulus"
 import { renderCommentMarkdown, renderMermaidDiagrams } from '../lib/utils/markdown'
 import { addTableDownloadButtons } from '../lib/utils/table_download'
-import QuoteSelectionPopup, { quoteActionItems } from '../lib/quote_selection_popup'
+import QuoteSelectionPopup, { messageQuoteActionItems, startPickedSubTopic } from '../lib/quote_selection_popup'
 import { commentQuoteRanges } from '../lib/creative_quote'
 import csrfFetch from '../lib/api/csrf_fetch'
 import { alertDialog, confirmDialog } from '../lib/utils/dialog'
@@ -282,16 +282,16 @@ export default class extends Controller {
       })
     }
     this._pendingQuoteText = selectedText
-    this._quotePopup.show(anchorRect, quoteActionItems(commentsPopup?.dataset))
+    this._quotePopup.show(anchorRect, messageQuoteActionItems(this.element, commentsPopup))
   }
 
   pickQuoteAction(type) {
     const commentId = this.element.dataset.commentId
-    const formController = this.findFormController()
+    const ranges = this._pendingQuoteRanges
     // Clear the message selection before focus so WebKit keeps the typing caret.
     window.getSelection().removeAllRanges()
-    if (formController) {
-      formController.appendReviewQuote(commentId, this._pendingQuoteText, { type, ranges: this._pendingQuoteRanges })
+    if (!startPickedSubTopic(this, type, this._pendingQuoteText, ranges)) {
+      this.findFormController()?.appendReviewQuote(commentId, this._pendingQuoteText, { type, ranges })
     }
     this.hideReviewPopup()
   }

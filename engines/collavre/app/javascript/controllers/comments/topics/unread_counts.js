@@ -21,12 +21,23 @@ export function unreadCountsFrom(data) {
     )
 }
 
+export function refreshParentUnreadMarkers(listEl, topics = []) {
+    const unreadParents = new Set()
+    for (const topic of topics) {
+        if (topic.parent_topic_id && topic.unread_count > 0) unreadParents.add(String(topic.parent_topic_id))
+    }
+    listEl.querySelectorAll('.topic-tag[data-id]').forEach(chip => {
+        chip.querySelector('.topic-sub-count')?.classList.toggle('topic-sub-count--unread', unreadParents.has(chip.dataset.id))
+    })
+}
+
 export function refreshRenderedUnreadCounts(listEl, topics, archivedTopics) {
     const topicsById = new Map(
         [...(topics || []), ...(archivedTopics || [])]
             .map(topic => [String(topic.id), topic])
     )
 
+    refreshParentUnreadMarkers(listEl, topics)
     listEl.querySelectorAll('.topic-tag[data-id]').forEach(topicEl => {
         const topic = topicsById.get(String(topicEl.dataset.id))
         if (!topic || topicEl.querySelector('.topic-edit-input')) return

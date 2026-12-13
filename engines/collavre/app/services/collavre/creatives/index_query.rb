@@ -348,7 +348,9 @@ module Creatives
         parent = Creative.find_by(id: params[:id])
         return [] unless parent && readable?(parent)
 
-        parent.children.where(id: allowed_ids_array).order(:sequence).to_a
+        # A linked (shell) creative owns no children of its own: the tree it
+        # shows belongs to its origin, the same base determine_scope filters.
+        parent.effective_origin.children.where(id: allowed_ids_array).order(:sequence).to_a
       else
         # Root view: only show creatives with parent_id = nil
         # This prevents Linked Creatives (which have parent_id) from appearing at root

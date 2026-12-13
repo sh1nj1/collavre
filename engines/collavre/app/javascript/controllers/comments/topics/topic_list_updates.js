@@ -1,5 +1,5 @@
 import { reloadDeletedReservedTopic } from './reserved_topic_deletion'
-import { scheduleUnreadCountRefresh } from './unread_counts'
+import { refreshParentUnreadMarkers, scheduleUnreadCountRefresh } from './unread_counts'
 import { mergeListedTopic } from '../../../lib/topic_markers'
 
 // Changes to the cached topic lists that arrive from outside a full reload:
@@ -127,6 +127,11 @@ export function removeTopic(controller, topicId) {
     rerender(controller)
 }
 
+function findCachedTopic(controller, topicId) {
+    return [...(controller.topics || []), ...(controller.archivedTopics || [])]
+        .find(candidate => String(candidate.id) === String(topicId))
+}
+
 export function handleNewMessage(controller, event) {
     const topicId = event.detail.topicId
     if (!topicId) return
@@ -140,6 +145,11 @@ export function handleNewMessage(controller, event) {
     const topicEl = controller.listTarget.querySelector(`.topic-tag[data-id="${topicId}"]`)
     if (topicEl) topicEl.classList.add('has-new-messages')
 
+    const topic = findCachedTopic(controller, topicId)
+    if (topic?.parent_topic_id) {
+        topic.unread_count = Math.max(1, topic.unread_count || 0)
+        refreshParentUnreadMarkers(controller.listTarget, controller.topics)
+    }
     scheduleUnreadCountRefresh(controller)
 
     // A collapsed archived section has no chip to badge, so the toggle carries
@@ -156,9 +166,11 @@ export function clearNewMessageBadge(controller, topicId) {
         topicEl.querySelector('.topic-unread-badge')?.remove()
     }
 
-    const topic = [...(controller.topics || []), ...(controller.archivedTopics || [])]
-        .find(candidate => String(candidate.id) === String(topicId))
+    const topic = findCachedTopic(controller, topicId)
     if (topic) topic.unread_count = 0
+    if (topic?.parent_topic_id) {
+        refreshParentUnreadMarkers(controller.listTarget, controller.topics)
+    }
 
     // The toggle aggregates every archived topic, so it only clears once none
     // of them is left unread.

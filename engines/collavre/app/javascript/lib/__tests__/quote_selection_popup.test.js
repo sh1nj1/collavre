@@ -2,7 +2,7 @@
  * @jest-environment jsdom
  */
 import { jest } from '@jest/globals'
-import QuoteSelectionPopup, { quoteActionItems } from '../quote_selection_popup'
+import QuoteSelectionPopup, { quoteActionItems, messageQuoteActionItems, startPickedSubTopic } from '../quote_selection_popup'
 
 describe('quoteActionItems', () => {
   test('falls back to English labels', () => {
@@ -19,6 +19,50 @@ describe('quoteActionItems', () => {
       { type: 'review', label: '검토', hint: 'Revise it' },
       { type: 'question', label: '질문', hint: 'Ask about it' },
     ])
+  })
+})
+
+describe('quoteActionItems extra action', () => {
+  test('adds the sub-topic or new-topic action after the usual two', () => {
+    expect(quoteActionItems({}, { extra: 'sub_topic' })[2]).toEqual({ type: 'sub_topic', label: 'Sub-topic', hint: '' })
+    expect(quoteActionItems({}, { extra: 'new_topic' })[2]).toEqual({ type: 'new_topic', label: 'New topic', hint: '' })
+    expect(quoteActionItems({
+      subTopicButtonText: '하위 토픽', subTopicButtonHint: 'h1', newTopicButtonText: '새 토픽', newTopicButtonHint: 'h2',
+    }, { extra: 'new_topic' })[2]).toEqual({ type: 'new_topic', label: '새 토픽', hint: 'h2' })
+    expect(quoteActionItems({ subTopicButtonText: '하위 토픽', subTopicButtonHint: 'h1' }, { extra: 'sub_topic' })[2])
+      .toEqual({ type: 'sub_topic', label: '하위 토픽', hint: 'h1' })
+  })
+
+  test('ignores an unknown or missing extra', () => {
+    expect(quoteActionItems({}, { extra: 'nope' })).toHaveLength(2)
+    expect(quoteActionItems({}, {})).toHaveLength(2)
+  })
+})
+
+describe('a chat message', () => {
+  const message = (startable) => {
+    const el = document.createElement('div')
+    el.dataset.subTopicStartable = startable
+    el.dataset.commentId = '9'
+    return el
+  }
+
+  test('offers Sub-topic only in the chat popup and outside a sub-topic', () => {
+    const popup = document.createElement('div')
+    popup.dataset.askButtonText = 'Ask it'
+
+    expect(messageQuoteActionItems(message('true'), popup).map(item => item.type)).toEqual(['review', 'question', 'sub_topic'])
+    expect(messageQuoteActionItems(message('true'), popup)[1].label).toBe('Ask it')
+    expect(messageQuoteActionItems(message('false'), popup)).toHaveLength(2)
+    expect(messageQuoteActionItems(message('true'), null)).toHaveLength(2)
+  })
+
+  test('a pick outside the chat popup, or of another action, starts nothing', () => {
+    const application = { getControllerForElementAndIdentifier: jest.fn() }
+
+    expect(startPickedSubTopic({ element: message('true'), application }, 'question', 'text', [])).toBe(false)
+    expect(startPickedSubTopic({ element: message('true'), application }, 'sub_topic', 'text', [])).toBe(true)
+    expect(application.getControllerForElementAndIdentifier).not.toHaveBeenCalled()
   })
 })
 

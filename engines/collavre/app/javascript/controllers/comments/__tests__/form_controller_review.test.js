@@ -385,6 +385,46 @@ describe('FormController - Review Quote Chips', () => {
       expect(items).toEqual(['Revise', 'Ask it'])
     })
 
+    function withTopics(topics) {
+      const application = { getControllerForElementAndIdentifier: jest.fn(() => topics) }
+      Object.defineProperty(commentController, 'application', { value: application })
+      return application
+    }
+
+    test('offers Sub-topic for a message a sub-topic can start from, and starts it with the selection', () => {
+      const startSubTopic = jest.fn()
+      const application = withTopics({ startSubTopic })
+      commentController.element.dataset.subTopicStartable = 'true'
+      commentController._pendingQuoteRanges = [{ id: 42, start: 0, end: 8 }]
+
+      commentController.showReviewPopup({ left: 0, right: 10, top: 0, bottom: 10, width: 10 }, 'Selected message')
+      const items = container.querySelectorAll('.quote-selection-popup li')
+      expect([...items].map(li => li.textContent)).toEqual(['Revise', 'Ask it', 'Sub-topic'])
+      items[2].click()
+
+      expect(application.getControllerForElementAndIdentifier)
+        .toHaveBeenCalledWith(container.querySelector('#comments-popup'), 'comments--topics')
+      expect(startSubTopic).toHaveBeenCalledWith('42', 'Selected message', { ranges: [{ id: 42, start: 0, end: 8 }] })
+      expect(getQuotes(controller)).toHaveLength(0)
+      expect(container.querySelector('.quote-selection-popup').style.display).toBe('none')
+    })
+
+    test('picking Sub-topic without a topic strip adds no quote', () => {
+      withTopics(null)
+      commentController.element.dataset.subTopicStartable = 'true'
+      commentController.showReviewPopup({ left: 0, right: 10, top: 0, bottom: 10, width: 10 }, 'Selected message')
+
+      expect(() => container.querySelectorAll('.quote-selection-popup li')[2].click()).not.toThrow()
+      expect(getQuotes(controller)).toHaveLength(0)
+    })
+
+    test('a pick without a composer is dropped', () => {
+      commentController.findFormController = () => null
+      commentController.showReviewPopup({ left: 0, right: 10, top: 0, bottom: 10, width: 10 }, 'Selected message')
+
+      expect(() => container.querySelectorAll('.quote-selection-popup li')[0].click()).not.toThrow()
+    })
+
     test('reuses one popup across selections', () => {
       commentController.showReviewPopup({ left: 0, right: 10, top: 0, bottom: 10, width: 10 }, 'one')
       const first = commentController._quotePopup

@@ -18,6 +18,7 @@ describe('comments--run-options', () => {
       <div data-controller="comment-agent-model">
         <button type="button" data-thinking-toggle style="--thinking-level: 1">Agent default: low</button>
       </div>
+      <div data-comments--list-target="list"></div>
       <form data-controller="comments--run-options" data-action="reset->comments--run-options#afterReset">
         <button type="button" data-comments--run-options-target="toggle"
                 data-action="click->comments--run-options#toggle keydown->comments--run-options#keydown mousedown->comments--run-options#keepOpen touchstart->comments--run-options#keepOpen" aria-expanded="false">⚙</button>
@@ -147,13 +148,31 @@ describe('comments--run-options', () => {
     expect(toggle().getAttribute('aria-expanded')).toBe('false')
   })
 
-  test('closes on outside click and topic change', async () => {
+  test('closes on outside click', async () => {
     toggle().click()
     await tick(30)
     document.body.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }))
     expect(toggle().getAttribute('aria-expanded')).toBe('false')
+  })
+
+  test('stays open and shows the resolved topic when the chat finishes loading', async () => {
+    localStorage.setItem(`${STORAGE_PREFIX}8:user:1`, JSON.stringify({ reasoning_effort: 'high' }))
+    const panel = popup.querySelector('[data-comments--run-options-target="panel"]')
+    const items = () => Array.from(popup.querySelectorAll('[data-popup-list] li'), (item) => item.textContent)
+
     toggle().click()
+    await tick(30)
+    expect(items()[0]).toBe('✓ Agent default')
+
     switchTopic(8)
+    expect(toggle().getAttribute('aria-expanded')).toBe('true')
+    expect(panel.style.display).toBe('block')
+    expect(items()).toEqual(['Agent default', '✓ high', 'max — Claude only'])
+
+    // A closed panel is left alone until it is opened again.
+    toggle().click()
+    switchTopic(9)
+    expect(panel.style.display).toBe('none')
     expect(toggle().getAttribute('aria-expanded')).toBe('false')
   })
 
@@ -164,19 +183,21 @@ describe('comments--run-options', () => {
          data-default-limit="%{tokens} / %{limit} default (%{percent})"
          data-model-limit="%{tokens} / %{limit} (%{percent})"></p>
       <div data-comments--run-options-target="contextBar" hidden></div>
-      <p data-comments--run-options-target="total" data-unavailable="Unavailable"
-         data-counts="Input %{input}, output %{output}" data-partial="Partial"></p>
+      <p data-comments--run-options-target="cumulative" data-unavailable="Unavailable"
+         data-total="%{tokens} tokens (scale %{limit})"></p>
+      <div data-comments--run-options-target="cumulativeBar" hidden></div>
     `)
     const context = popup.querySelector('[data-comments--run-options-target="context"]')
     const bar = popup.querySelector('[data-comments--run-options-target="contextBar"]')
-    const total = popup.querySelector('[data-comments--run-options-target="total"]')
+    const cumulative = popup.querySelector('[data-comments--run-options-target="cumulative"]')
+    const cumulativeBar = popup.querySelector('[data-comments--run-options-target="cumulativeBar"]')
     const originalFetch = global.fetch
     let resolveFirst
     global.fetch = jest.fn()
       .mockImplementationOnce(() => new Promise(resolve => { resolveFirst = resolve }))
       .mockResolvedValueOnce({ ok: true, json: async () => ({
         context_tokens: 16000, context_limit: 128000, default_context_limit: true,
-        input_tokens: 20000, output_tokens: 2000, partial: true
+        cumulative_tokens: 12000000, cumulative_limit: 10000000
       }) })
     try {
       switchTopic(7)
@@ -184,11 +205,13 @@ describe('comments--run-options', () => {
       await tick()
       expect(global.fetch.mock.calls[1][0]).toBe('/creatives/5/topics/8/token_usage')
       expect(context.textContent).toBe('16,000 / 128,000 default (12.5%)')
-      expect(total.textContent).toBe('Input 20,000, output 2,000 · Partial')
       expect(toggle().style.getPropertyValue('--context-progress')).toBe('12.5%')
 
       expect(bar.hidden).toBe(false)
       expect(bar.style.getPropertyValue('--context-progress')).toBe('12.5%')
+      expect(cumulative.textContent).toBe('12,000,000 tokens (scale 10,000,000)')
+      expect(cumulativeBar.hidden).toBe(false)
+      expect(cumulativeBar.style.getPropertyValue('--context-progress')).toBe('100%')
 
       resolveFirst({ ok: true, json: async () => null })
       await tick()
@@ -197,10 +220,40 @@ describe('comments--run-options', () => {
       switchTopic('', null)
       expect(context.textContent).toBe('Unavailable')
       expect(bar.hidden).toBe(true)
+      expect(cumulative.textContent).toBe('Unavailable')
+      expect(cumulativeBar.hidden).toBe(true)
       expect(toggle().style.getPropertyValue('--context-progress')).toBe('')
     } finally {
       global.fetch = originalFetch
     }
+  })
+
+  test('refreshes only for usage changes to the active topic, not for inserted messages', async () => {
+    const controller = application.getControllerForElementAndIdentifier(form(), 'comments--run-options')
+    const refresh = jest.spyOn(controller, 'refreshUsage')
+    const notify = (topicId) => popup.dispatchEvent(
+      new CustomEvent('comments--topics:token-usage-changed', { detail: { topicId } })
+    )
+    switchTopic('', 8)
+    refresh.mockClear()
+
+    popup.querySelector('[data-comments--list-target="list"]').prepend(document.createElement('div'))
+    notify(7)
+    await tick()
+    expect(refresh).not.toHaveBeenCalled()
+
+    notify(8)
+    expect(refresh).toHaveBeenCalledTimes(1)
+    switchTopic('9')
+    refresh.mockClear()
+    notify(8)
+    notify(9)
+    expect(refresh).toHaveBeenCalledTimes(1)
+
+    form().remove()
+    await tick()
+    notify(9)
+    expect(refresh).toHaveBeenCalledTimes(1)
   })
 
   test('remembers the choice per topic and restores it on switch', () => {

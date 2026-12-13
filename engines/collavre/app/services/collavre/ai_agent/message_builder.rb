@@ -292,6 +292,7 @@ module Collavre
         payload_text = ReviewHandler.prepend_context(trigger_payload_text, @original_comment, @agent)
         payload_text = CreativeQuoteContext.prepend_to(payload_text, @original_comment)
         payload_text = InlineThreadContext.prepend_to(payload_text, @original_comment, reviewed_by: @agent)
+        payload_text = SubTopicContext.prepend_to(payload_text, @original_comment)
 
         sender_name = @context.dig("sender", "name")
         if sender_name

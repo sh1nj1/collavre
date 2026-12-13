@@ -52,6 +52,26 @@ module Collavre
         end
       end
 
+      test "reviews from a sub-topic update only its public parent anchor" do
+        anchor = @creative.comments.create!(content: "Draft", user: @agent, topic: @topic)
+        other = @creative.comments.create!(content: "Other draft", user: @agent, topic: @topic)
+        sub_topic = @creative.topics.create!(
+          name: "Follow-up", user: @user, parent_topic: @topic, anchor_comment: anchor
+        )
+        review = @creative.comments.create!(content: "Review", user: @user, topic: sub_topic, quoted_comment: other)
+        task = Task.create!(name: "Review", status: "running", agent: @agent)
+        handler = ReviewHandler.new(review, @agent)
+
+        review.stub(:review_message?, true) do
+          refute handler.eligible?
+          review.quoted_comment = anchor
+          assert handler.handle("Revised", task: task)
+          assert_equal [ "Draft", "Revised" ], anchor.comment_versions.order(:version_number).pluck(:content)
+          assert_equal "Other draft", other.reload.content
+          anchor.stub(:private?, true) { refute handler.eligible? }
+        end
+      end
+
       test "eligible? returns true when all conditions met" do
         agent_comment = @creative.comments.create!(
           content: "agent reply", user: @agent, topic: @topic

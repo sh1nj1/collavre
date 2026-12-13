@@ -53,6 +53,37 @@ describe('CommentsListController docked startup', () => {
     expect(controller.resetToLatest).toHaveBeenCalledTimes(1)
   })
 
+  test.each(['13', ''])('clears the message selection when switching to topic %j', (topicId) => {
+    const controller = Object.create(CommentsListController.prototype)
+    const element = document.createElement('section')
+    const list = document.createElement('div')
+    list.innerHTML = '<div class="comment-item" data-comment-id="34"><input type="checkbox" class="comment-select-checkbox" value="34"></div>'
+    element.appendChild(list)
+    document.body.appendChild(element)
+    Object.defineProperty(controller, 'element', { value: element })
+    Object.defineProperty(controller, 'formController', { value: null })
+    controller.listTarget = list
+    controller.currentTopicId = '12'
+    controller.selection = new Set()
+    controller.loadInitialComments = jest.fn()
+
+    const checkbox = list.querySelector('.comment-select-checkbox')
+    try {
+      controller.selectCheckboxes([checkbox])
+      expect(controller.selection.size).toBe(1)
+      expect(element.querySelector('.selection-action-bar')).not.toBeNull()
+
+      controller.handleTopicChange({ detail: { topicId } })
+
+      expect(controller.selection.size).toBe(0)
+      expect(checkbox.checked).toBe(false)
+      expect(element.querySelector('.selection-action-bar')).toBeNull()
+      expect(controller.loadInitialComments).toHaveBeenCalledTimes(1)
+    } finally {
+      element.remove()
+    }
+  })
+
   test('suppresses only the topic event emitted during popup initialization', () => {
     const controller = Object.create(CommentsListController.prototype)
     controller.currentTopicId = '12'

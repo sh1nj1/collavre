@@ -16,6 +16,17 @@ ko:
       session_agent_not_assignable: "%{name}은(는) 실행 중인 에이전트 세션이라 자신의 세션 토픽에서만 응답합니다. 이 토픽의 Primary Agent로 지정할 수 없습니다."
       default_name_prefix: "토픽"
       branch_prefix: "분기"
+      sub_topic:
+        start_button: 하위 토픽
+        default_name: 하위 토픽
+        not_startable: 이 메시지에서는 하위 토픽을 시작할 수 없습니다.
+        start_error: 하위 토픽을 시작하지 못했습니다.
+        pick_hint: "선택한 부분을 하위 토픽에서 논의합니다 (이 메시지가 첫 메시지로 들어갑니다)"
+        reference_source: "원문 메시지 · #%{topic}에서 보기"
+        count_title: "하위 토픽 %{count}개"
+      quote_topic:
+        button: 새 토픽
+        hint: 선택한 부분으로 새 토픽을 시작합니다
       main_name: "메인"
       history_name: "이력"
       cannot_delete_main: "메인 토픽은 삭제할 수 없습니다."
@@ -57,11 +68,10 @@ ko:
         usage:
           context: "현재 세션 컨텍스트"
           unavailable: "확인할 수 없음"
+          cumulative: "토픽 누적 토큰"
+          cumulative_total: "%{tokens} 토큰 · 막대 기준 %{limit}"
           default_limit: "약 %{tokens} 토큰 · 기본 기준 %{limit}의 %{percent}"
           model_limit: "약 %{tokens} / %{limit} 토큰 (%{percent})"
-          total: "내가 볼 수 있는 토픽 누적 토큰"
-          counts: "입력 %{input} · 출력 %{output}"
-          partial: "일부 집계"
         button_title: CLI Proxy 에이전트 실행 옵션
         help: 이 토픽에서 보내는 메시지로 호출되는 CLI Proxy 에이전트에 적용됩니다. 에이전트 설정 자체는 바뀌지 않습니다.
         agent_default: 에이전트 기본값

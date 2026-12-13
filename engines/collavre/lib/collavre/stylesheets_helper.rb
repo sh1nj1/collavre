@@ -57,6 +57,7 @@ module Collavre
         collavre/comments_popup/composer
         collavre/comments_popup/header_chips
         collavre/comments_popup/topic_chips
+        collavre/comments_popup/sub_topics
         collavre/comments_popup/creative_history
         collavre/comments_popup/topic_list
         collavre/comments_popup/selection_streaming
