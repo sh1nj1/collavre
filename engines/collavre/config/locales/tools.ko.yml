@@ -40,6 +40,9 @@ ko:
           write_permission: 크리에이티브에 대한 쓰기 권한이 없습니다.
           unembedded_review: 삽입되지 않은 기존 첨부 파일은 검토 변경안으로 만들 수 없습니다.
           attachment_not_found: 이 크리에이티브에서 첨부 파일을 찾을 수 없습니다.
+      preview_chip:
+        errors:
+          not_attacher: '토픽 %{topic_id}의 프리뷰 칩 "%{worktree_id}"은(는) 다른 사용자가 붙였습니다. 변경하려면 쓰기 권한이 필요합니다.'
       topic_message_create:
         errors:
           current_user_required: Current.user가 필요합니다.

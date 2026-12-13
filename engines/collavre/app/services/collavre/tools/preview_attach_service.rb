@@ -37,29 +37,10 @@ module Tools
       validate_preview_url!(preview_url)
 
       topic = Collavre::Topic.find(topic_id)
-      Collavre::Tools::TopicAuthorizer.authorize_write!(topic)
+      Collavre::Tools::TopicAuthorizer.authorize_feedback!(topic)
+      user = Collavre::Current.user
 
-      refresh_config = ->(c) {
-        # Re-attach against the same worktree may carry a fresh URL/label
-        # (e.g. port reassignment after a restart). Refresh the persisted
-        # config so the chip link goes to the live server, not the dead one
-        # — applies both when reactivating a stopped chip and when the chip
-        # is still active (:noop), which is the common dev-restart case.
-        new_config = c.config.merge(
-          "preview_url" => preview_url,
-          "preview_state" => "running"
-        )
-        new_config["label"] = label if label
-        c.config = new_config
-        # Also refresh the cached chip fields that record_event! seeded on the
-        # first attach. The chip partial renders latest_link.presence ||
-        # default_link, so without this update a :noop reattach with a new port
-        # leaves the chip pointing at the dead URL even though config is fresh.
-        # (On :reactivate the subsequent inject_into_topic! would overwrite
-        # these via record_event! anyway, so updating here is harmless.)
-        c.latest_link = preview_url
-        c.latest_label = c.default_label
-      }
+      refresh = ->(c) { refresh_chip!(c, topic: topic, preview_url: preview_url, label: label, user: user) }
 
       channel, status = Collavre::ChannelAttacher.call(
         channel_class: Collavre::PreviewChannel,
@@ -70,11 +51,12 @@ module Tools
             "worktree_id" => worktree_id,
             "preview_url" => preview_url,
             "preview_state" => "running",
-            "label" => label
+            "label" => label,
+            "attached_by_user_id" => user.id
           }.compact
         },
-        on_reactivate: refresh_config,
-        on_noop: refresh_config
+        on_reactivate: refresh,
+        on_noop: refresh
       )
 
       # Mirror PR-channel UX: only the first attach (and a true reactivation
@@ -100,7 +82,7 @@ module Tools
 
     # The preview_url is rendered directly as the chip's <a href> via ERB,
     # which escapes quotes but does NOT reject dangerous URL schemes. Without
-    # this gate a write-capable MCP caller could persist `javascript:...` or
+    # this gate a feedback-capable MCP caller could persist `javascript:...` or
     # `data:...` and turn the chip into a one-click XSS for any topic viewer.
     sig { params(preview_url: String).void }
     def validate_preview_url!(preview_url)
@@ -111,6 +93,43 @@ module Tools
       raise ArgumentError, "preview_url must include a host" if uri.host.to_s.empty?
     rescue URI::InvalidURIError
       raise ArgumentError, "preview_url is not a valid URI: #{preview_url.inspect}"
+    end
+
+    # Re-attach against the same worktree may carry a fresh URL/label (e.g. port
+    # reassignment after a restart). Refresh the persisted config so the chip
+    # link goes to the live server, not the dead one — applies both when
+    # reactivating a stopped chip and when the chip is still active (:noop),
+    # which is the common dev-restart case.
+    sig do
+      params(
+        channel: Collavre::PreviewChannel,
+        topic: Collavre::Topic,
+        preview_url: String,
+        label: T.nilable(String),
+        user: T.untyped
+      ).void
+    end
+    def refresh_chip!(channel, topic:, preview_url:, label:, user:)
+      # Re-attach rewrites an existing chip's link and label, so a feedback
+      # user may only do it to a chip they attached. Checked here, not before
+      # the lookup, so the unique-violation race path is covered too; raising
+      # happens before save!, so a refused re-attach persists nothing.
+      Collavre::Tools::TopicAuthorizer.authorize_preview_chip_change!(topic, channel, user: user)
+
+      new_config = channel.config.merge("preview_url" => preview_url, "preview_state" => "running")
+      new_config["label"] = label if label
+      # A chip from before attachers were recorded is adopted by whoever
+      # re-attaches it (necessarily a write user); a recorded attacher is kept.
+      new_config["attached_by_user_id"] ||= user.id
+      channel.config = new_config
+      # Also refresh the cached chip fields that record_event! seeded on the
+      # first attach. The chip partial renders latest_link.presence ||
+      # default_link, so without this update a :noop reattach with a new port
+      # leaves the chip pointing at the dead URL even though config is fresh.
+      # (On :reactivate the subsequent inject_into_topic! would overwrite
+      # these via record_event! anyway, so updating here is harmless.)
+      channel.latest_link = preview_url
+      channel.latest_label = channel.default_label
     end
 
     # worktree_id is a real column denormalized from config (see

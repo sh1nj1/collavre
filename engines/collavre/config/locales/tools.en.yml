@@ -40,6 +40,9 @@ en:
           write_permission: No write permission on Creative.
           unembedded_review: An unembedded legacy attachment cannot be proposed for review.
           attachment_not_found: Attachment not found on this Creative.
+      preview_chip:
+        errors:
+          not_attacher: 'Preview chip "%{worktree_id}" on topic %{topic_id} was attached by another user; changing it needs write permission.'
       topic_message_create:
         errors:
           current_user_required: Current.user is required.

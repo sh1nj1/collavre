@@ -105,7 +105,114 @@ module Collavre
         assert_equal "http://localhost:4099", existing.preview_url
       end
 
-      test "denies attach when current user lacks write permission on the topic creative" do
+      def share_with!(user, permission)
+        Collavre::CreativeShare.create!(creative: @creative.effective_origin, user: user,
+                                        permission: permission, shared_by: @user)
+      end
+
+      def attach_as(user, url: "http://localhost:4001", label: nil)
+        Collavre::Current.user = user
+        PreviewAttachService.new.call(topic_id: @topic.id, preview_url: url, worktree_id: "wt-1", label: label)
+      end
+
+      test "records the attaching user on the chip" do
+        result = attach_as(@user)
+        assert_equal @user.id, Collavre::PreviewChannel.find(result[:channel_id]).attached_by_user_id
+      end
+
+      test "a feedback user can attach a new chip" do
+        member = users(:two)
+        share_with!(member, :feedback)
+
+        result = attach_as(member)
+        assert_equal :created, result[:status]
+        assert_equal member.id, Collavre::PreviewChannel.find(result[:channel_id]).attached_by_user_id
+      end
+
+      test "a read-only user cannot attach a chip" do
+        member = users(:two)
+        share_with!(member, :read)
+
+        assert_raises(Collavre::Tools::PermissionDeniedError) { attach_as(member) }
+        assert_equal 0, Collavre::PreviewChannel.where(topic_id: @topic.id).count
+      end
+
+      test "a feedback user can re-attach their own chip, active or stopped" do
+        member = users(:two)
+        share_with!(member, :feedback)
+        attach_as(member)
+
+        assert_equal :noop, attach_as(member, url: "http://localhost:4002")[:status]
+        channel = Collavre::PreviewChannel.find_by!(topic_id: @topic.id)
+        assert_equal "http://localhost:4002", channel.preview_url
+
+        PreviewDetachService.new.call(topic_id: @topic.id, worktree_id: "wt-1")
+        assert_equal :reactivated, attach_as(member, url: "http://localhost:4003")[:status]
+        assert_equal "http://localhost:4003", channel.reload.preview_url
+        assert_equal member.id, channel.attached_by_user_id
+      end
+
+      test "a feedback user cannot overwrite an active chip someone else attached" do
+        attach_as(@user, label: "Owner preview")
+        member = users(:two)
+        share_with!(member, :feedback)
+
+        error = assert_raises(Collavre::Tools::PermissionDeniedError) do
+          attach_as(member, url: "http://evil.example", label: "Hijacked")
+        end
+        assert_match(/attached by another user/, error.message)
+
+        channel = Collavre::PreviewChannel.find_by!(topic_id: @topic.id)
+        assert_equal "http://localhost:4001", channel.preview_url
+        assert_equal "http://localhost:4001", channel.latest_link
+        assert_equal "Owner preview", channel.default_label
+        assert_equal @user.id, channel.attached_by_user_id
+      end
+
+      test "a feedback user cannot reactivate a stopped chip someone else attached" do
+        attach_as(@user)
+        PreviewDetachService.new.call(topic_id: @topic.id, worktree_id: "wt-1")
+        member = users(:two)
+        share_with!(member, :feedback)
+
+        assert_no_difference -> { @creative.comments.count } do
+          assert_raises(Collavre::Tools::PermissionDeniedError) do
+            attach_as(member, url: "http://evil.example")
+          end
+        end
+
+        channel = Collavre::PreviewChannel.find_by!(topic_id: @topic.id)
+        assert_predicate channel, :detached?
+        assert_equal "stopped", channel.preview_state
+        assert_equal "http://localhost:4001", channel.preview_url
+      end
+
+      test "a write user can re-attach someone else's chip without taking it over" do
+        attach_as(@user)
+        member = users(:two)
+        share_with!(member, :write)
+
+        assert_equal :noop, attach_as(member, url: "http://localhost:4002")[:status]
+        channel = Collavre::PreviewChannel.find_by!(topic_id: @topic.id)
+        assert_equal "http://localhost:4002", channel.preview_url
+        assert_equal @user.id, channel.attached_by_user_id
+      end
+
+      test "a chip with no recorded attacher needs write and is adopted on re-attach" do
+        legacy = Collavre::PreviewChannel.create!(
+          topic_id: @topic.id,
+          config: { "worktree_id" => "wt-1", "preview_url" => "http://localhost:4001", "preview_state" => "running" }
+        )
+        feedback_member = users(:two)
+        share_with!(feedback_member, :feedback)
+        assert_raises(Collavre::Tools::PermissionDeniedError) { attach_as(feedback_member) }
+        assert_nil legacy.reload.attached_by_user_id
+
+        attach_as(@user, url: "http://localhost:4002")
+        assert_equal @user.id, legacy.reload.attached_by_user_id
+      end
+
+      test "denies attach when current user has no permission on the topic creative" do
         outsider = users(:two)
         Collavre::Current.user = outsider
 

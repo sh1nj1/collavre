@@ -20,6 +20,12 @@ module Collavre
       config["label"]
     end
 
+    # The user who attached the chip, recorded by preview_attach. Nil on chips
+    # attached before the attacher was recorded.
+    def attached_by_user_id
+      config["attached_by_user_id"]
+    end
+
     # Chip fallbacks rendered immediately on attach, before the user has
     # interacted with the chip. The label prefers the caller-supplied
     # "Preview #42" style override and falls back to a localized default;

@@ -101,9 +101,10 @@ en:
         details: |-
           Adds a chip with the preview URL and a running/stopped badge to the topic.
           Call it after starting a preview server. Calling it again for the same worktree does not add a duplicate.
+          Requires feedback permission on the topic's Creative. Updating a chip someone else attached requires write permission.
       preview_detach:
         summary: Mark a development preview as stopped.
-        details: The chip stays visible with a stopped badge until someone dismisses it. Calling it on a stopped or missing preview does nothing.
+        details: The chip stays visible with a stopped badge until someone dismisses it. Calling it on a stopped or missing preview does nothing. Requires feedback permission for a chip you attached, and write permission for anyone else's.
       collavre_source_list:
         summary: Browse Collavre's source directories and files.
         details: Without a path, lists the readable roots (app code, engines, locales, routes). Pass a directory path to list its entries.
