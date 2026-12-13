@@ -94,6 +94,7 @@ module Collavre
           save_auth_providers!
           save_screening_settings! if params.key?(:screening_enabled)
           save_jev_routing_settings! if params.key?(:jev_routing_high_confidence)
+          save_llm_tier_settings!
         end
 
         redirect_to collavre.admin_settings_path, notice: t("admin.settings.updated")
@@ -138,6 +139,16 @@ module Collavre
 
         { jev_routing_high_confidence: high, jev_routing_low_confidence: low, jev_routing_timeout_ms: timeout }.each do |key, value|
           SystemSetting.find_or_initialize_by(key: key).update!(value: value.to_s)
+        end
+      end
+
+      # A blank list is stored blank, which reads back as the built-in default.
+      def save_llm_tier_settings!
+        Orchestration::LlmTier.tiers.each do |tier|
+          key = "llm_tier_#{tier}_markers"
+          next unless params.key?(key)
+
+          SystemSetting.find_or_initialize_by(key: key).update!(value: Orchestration::LlmTier.normalize(params[key]))
         end
       end
 

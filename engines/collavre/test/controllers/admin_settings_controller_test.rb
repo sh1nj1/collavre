@@ -147,6 +147,29 @@ class AdminSettingsControllerTest < ActionDispatch::IntegrationTest
     assert_nil SystemSetting.find_by(key: "jev_routing_timeout_ms")
   end
 
+  test "an administrator can configure the routing tier markers" do
+    sign_in_as(@admin, password: "password")
+    get collavre.admin_settings_path
+    assert_select "input[name='llm_tier_light_markers'][value='haiku, mini, flash, nano, lite']"
+    assert_select "input[name='llm_tier_deep_markers']" do |inputs|
+      assert_includes inputs.first["value"], "fable"
+    end
+    assert_includes response.body, I18n.t("admin.settings.llm_tier_deep_markers")
+
+    patch collavre.admin_settings_path, params: { auth_providers: [ "email" ], llm_tier_deep_markers: " Sonnet,  GPT-7 sonnet" }
+
+    assert_redirected_to collavre.admin_settings_path
+    assert_equal "sonnet, gpt-7", SystemSetting.llm_tier_markers(:deep)
+    assert_nil SystemSetting.find_by(key: "llm_tier_light_markers")
+    assert_equal :deep, Collavre::Orchestration::LlmTier.for("claude-sonnet-5-5")
+    assert_equal :standard, Collavre::Orchestration::LlmTier.for("claude-opus-5-5")
+
+    patch collavre.admin_settings_path, params: { auth_providers: [ "email" ], llm_tier_deep_markers: " " }
+
+    assert_nil SystemSetting.llm_tier_markers(:deep)
+    assert_equal :deep, Collavre::Orchestration::LlmTier.for("claude-opus-5-5")
+  end
+
   test "password_min_length is clamped to floor of 8" do
     sign_in_as(@admin, password: "password")
 

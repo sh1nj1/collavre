@@ -154,6 +154,14 @@ module Collavre
         assert_equal "Changed", AgentProfile.for(@agent).role_summary
       end
 
+      test "changed tier markers refresh the cached snapshot" do
+        assert_equal :light, AgentProfile.for(@agent).tier
+
+        SystemSetting.create!(key: "llm_tier_light_markers", value: "no-such-model")
+
+        assert_equal :standard, AgentProfile.for(@agent).tier
+      end
+
       test "finishing a task refreshes the agent's recent tasks" do
         task = Task.create!(agent: @agent, creative: creatives(:tshirt), name: "Answer", status: "running")
         assert_empty AgentProfile.for(@agent).recent_tasks
