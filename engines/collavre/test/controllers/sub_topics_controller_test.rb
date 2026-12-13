@@ -61,7 +61,8 @@ class SubTopicsControllerTest < ActionDispatch::IntegrationTest
     assert_equal [ @comment.id, reply.id ], rendered_comment_ids
     assert_select "#comment_#{@comment.id}.sub-topic-reference[data-topic-id='#{@main.id}']" do
       assert_select ".comment-content", text: /1\. First/
-      assert_select ".sub-topic-reference-source .comment-topic-switch[data-topic-id='#{@main.id}']",
+      assert_select ".sub-topic-reference-source .comment-topic-switch" \
+                    "[data-topic-id='#{@main.id}'][data-comment-id='#{@comment.id}']",
                     text: I18n.t("collavre.topics.sub_topic.reference_source", topic: @main.name)
     end
     assert_select "#comment_#{reply.id}.sub-topic-reference", count: 0

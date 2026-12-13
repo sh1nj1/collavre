@@ -126,6 +126,33 @@ class SubTopicSplitViewTest < ApplicationSystemTestCase
     assert_selector ".sub-topic-crumb", visible: :hidden
   end
 
+  test "the original message's link opens that message in its own topic" do
+    # Enough later messages that the topic's latest page no longer holds it.
+    80.times do |index|
+      @creative.comments.create!(content: "Later message #{index + 1}", user: @user, topic: @main, skip_dispatch: true)
+    end
+    open_chat
+    open_sub_topic_from_badge
+    assert_selector ".sub-topic-source #comment_#{@original.id}", visible: :visible
+
+    find(".sub-topic-source .sub-topic-reference-source .comment-topic-switch").click
+
+    assert_selector "#comments-list #comment_#{@original.id}[data-highlighted='true']"
+    assert_selector ".sub-topic-source", visible: :hidden
+    assert_selector ".sub-topic-crumb", visible: :hidden
+    # The list followed the sub-topic's latest message; it must not go back to
+    # the bottom of this one once the load settles.
+    sleep 0.5
+    in_view = page.evaluate_script(<<~JS)
+      (() => {
+        const list = document.querySelector('#comments-list').getBoundingClientRect()
+        const message = document.querySelector('#comment_#{@original.id}').getBoundingClientRect()
+        return message.bottom > list.top && message.top < list.bottom
+      })()
+    JS
+    assert in_view
+  end
+
   test "starting a sub-topic from a passage opens it beside the original, with the passage quoted" do
     open_chat
     assert_selector "#comments-list #comment_#{@original.id}"

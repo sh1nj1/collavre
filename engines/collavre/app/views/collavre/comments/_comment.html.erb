@@ -203,7 +203,7 @@
   <%= render "collavre/comments/sub_topic_badges", comment: comment %>
   <% if sub_topic_reference %>
     <div class="comment-topic-link sub-topic-reference-source">
-      <a href="#" class="comment-topic-switch" data-topic-id="<%= comment_topic.id %>"><%= t('collavre.topics.sub_topic.reference_source', topic: comment_topic.name) %></a>
+      <a href="#" class="comment-topic-switch" data-topic-id="<%= comment_topic.id %>" data-comment-id="<%= comment.id %>"><%= t('collavre.topics.sub_topic.reference_source', topic: comment_topic.name) %></a>
     </div>
   <% end %>
   <% if comment_topic.present? && current_topic_id.blank? %>
