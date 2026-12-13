@@ -650,16 +650,16 @@ export default class extends Controller {
   }
 
   participantListItems(presentIds = this.currentPresentIds) {
+    const present = presentIds || []
     return (this.participantsData || []).map((user) => {
       // Offline reads the same here as it does on the avatar strip.
-      const state = this.participantHealthState(user, presentIds || [])
+      const state = this.participantHealthState(user, present)
       return {
         id: user.id,
         label: user.name,
         avatarUrl: user.avatar_url,
         iconKey: user.avatar_url ? null : 'user',
         muted: !state.online,
-        quotaTaskId: user.agent_quota?.task_id,
         statusLabel: state.label
       }
     })

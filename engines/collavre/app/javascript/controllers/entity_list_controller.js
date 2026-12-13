@@ -14,7 +14,7 @@ const ICONS = {
 // link); with any of them the option is the row's first child, not the row.
 // The open link comes last: every linked row has one, so it keeps its own
 // column while the remove button, present on only some rows, sits before it.
-const ROW_CONTROL_SELECTOR = '.entity-list-item-link, [data-popup-row-control]'
+const ROW_CONTROL_SELECTOR = '.entity-list-item-link, .entity-list-item-remove'
 
 // Searchable vertical popup over a list of already-built items. The topic bar has
 // its own controller because topic items carry topic-specific ordering and unread
@@ -162,19 +162,10 @@ export default class extends SearchableListController {
         const link = /^\d+$/.test(item.creativeId) && item.openCreativeLabel
             ? `<a class="entity-list-item-link" href="/creatives/${item.creativeId}" target="_blank" rel="noopener" aria-label="${this._escape(item.openCreativeLabel)}" title="${this._escape(item.openCreativeLabel)}"><span aria-hidden="true">↗</span></a>`
             : ''
-        const recheck = this.quotaButton(item.quotaTaskId)
         const remove = item.removeLabel
             ? `<button type="button" class="entity-list-item-remove" data-popup-row-control aria-label="${this._escape(item.removeLabel)}" title="${this._escape(item.removeLabel)}"><span aria-hidden="true">&times;</span></button>`
             : ''
-        return `<span class="entity-list-item${mutedClass}">${avatar}${icon}<span class="entity-list-item-label">${label}</span>${status}${badge}</span>${recheck}${remove}${link}`
-    }
-
-    quotaButton(taskId) {
-        if (!Number.isSafeInteger(taskId)) return ''
-        const labels = this.element.closest('[data-quota-recheck]').dataset
-        return `<button type="button" class="quota-recheck" data-popup-row-control data-controller="quota-recheck"
-            data-action="click->quota-recheck#check" data-task-id="${taskId}" data-checking="${this._escape(labels.quotaChecking)}"
-            data-failed="${this._escape(labels.quotaFailed)}" data-cooldown="${this._escape(labels.quotaCooldown)}">${this._escape(labels.quotaRecheck)}</button>`
+        return `<span class="entity-list-item${mutedClass}">${avatar}${icon}<span class="entity-list-item-label">${label}</span>${status}${badge}</span>${remove}${link}`
     }
 
     _escape(value) {

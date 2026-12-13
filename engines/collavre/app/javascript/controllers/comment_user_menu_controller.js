@@ -1,7 +1,7 @@
 import { Controller } from '@hotwired/stimulus'
 
 export default class extends Controller {
-  static targets = ['status', 'statusLabel', 'primaryAgent']
+  static targets = ['status', 'statusLabel', 'primaryAgent', 'contact']
   static values = {
     userId: Number,
     userName: String,
@@ -115,6 +115,49 @@ export default class extends Controller {
     this.statusTarget.classList.remove('is-online', 'is-offline', 'is-unknown', 'is-check_error')
     this.statusTarget.classList.add(`is-${state.kind}`)
     this.statusLabelTarget.textContent = state.label
+    this.syncContact(state.online)
+  }
+
+  syncContact(online) {
+    if (!this.hasContactTarget || !this.popupElement) return
+    const participant = this.presenceController?.participantsData?.find(user => String(user.id) === String(this.userIdValue))
+    const taskId = participant?.agent_quota?.task_id
+    const mode = online ? 'mention' : Number.isSafeInteger(taskId) ? String(taskId) : 'refresh'
+    if (this.contactTarget.dataset.mode === mode) return
+
+    // Replacing the action also disconnects the previous task's cooldown timer.
+    const labels = this.popupElement.dataset
+    const button = document.createElement('button')
+    button.type = 'button'
+    button.className = 'popup-menu-item'
+    button.setAttribute('role', 'menuitem')
+    button.dataset.commentUserMenuTarget = 'contact'
+    button.dataset.mode = mode
+    button.textContent = online ? labels.userMenuMentionText : labels.checkStatus
+    if (mode === 'mention') {
+      button.dataset.action = 'click->comment-user-menu#mention'
+    } else if (mode === 'refresh') {
+      button.dataset.action = 'click->comment-user-menu#checkStatus'
+    } else {
+      Object.assign(button.dataset, {
+        controller: 'quota-recheck', action: 'click->quota-recheck#check', taskId,
+        checking: labels.quotaChecking, failed: labels.quotaFailed, cooldown: labels.quotaCooldown
+      })
+    }
+    this.contactTarget.replaceWith(button)
+  }
+
+  async checkStatus(event) {
+    event.stopPropagation()
+    const button = event.currentTarget
+    button.disabled = true
+    button.textContent = this.popupElement.dataset.quotaChecking
+    try {
+      await this.presenceController.loadParticipants(undefined, { preserveMenus: true })
+    } finally {
+      button.disabled = false
+      button.textContent = this.popupElement.dataset.checkStatus
+    }
   }
 
   fallbackHealthState(presentIds) {
