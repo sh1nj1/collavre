@@ -47,6 +47,21 @@ module Collavre
         assert_equal "Hi", SubTopicContext.prepend_to("Hi", reply.reload)
       end
 
+      test "skips the anchor and quoted passage after the message becomes private" do
+        reply = reply_in(sub_topic(quote: "Second"))
+        @anchor.update_columns(private: true)
+
+        assert_equal "Thoughts?", SubTopicContext.prepend_to("Thoughts?", reply)
+      end
+
+      test "skips an anchor outside the parent topic and creative" do
+        reply = reply_in(sub_topic(quote: "Second"))
+        other = Creative.create!(description: "Other", user: @user)
+        @anchor.update_columns(creative_id: other.id, topic_id: other.main_topic.id)
+
+        assert_equal "Thoughts?", SubTopicContext.prepend_to("Thoughts?", reply)
+      end
+
       private
 
       def sub_topic(quote: nil)

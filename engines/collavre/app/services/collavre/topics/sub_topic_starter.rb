@@ -42,18 +42,21 @@ module Collavre
 
       def lock_parent!
         parent = comment.topic
-        raise Error, I18n.t("collavre.topics.sub_topic.not_startable") unless startable_from?(parent)
+        parent&.lock!
+        raise Error, I18n.t("collavre.topics.sub_topic.not_startable") unless startable_parent?(parent)
 
-        parent.lock!
-        # The message can have been moved to another creative since the caller
-        # authorized this one; never anchor across creatives.
-        raise Error, I18n.t("collavre.topics.sub_topic.not_startable") unless parent.creative_id == creative.id
+        # The parent lock serializes message moves. Re-read membership and use
+        # only a public message to name and anchor a shared topic.
+        @comment = Comment.public_only.lock.find_by(id: comment.id, creative_id: creative.id, topic_id: parent.id)
+        raise Error, I18n.t("collavre.topics.sub_topic.not_startable") unless comment
 
         parent
+      rescue ActiveRecord::RecordNotFound
+        raise Error, I18n.t("collavre.topics.sub_topic.not_startable")
       end
 
-      def startable_from?(parent)
-        parent.present? && !parent.history? && !parent.sub_topic? && comment.creative_id == creative.id
+      def startable_parent?(parent)
+        parent&.creative_id == creative.id && !parent.history? && !parent.sub_topic?
       end
 
       def create_topic(parent)

@@ -118,6 +118,26 @@ module Collavre
         assert_raises(SubTopicStarter::Error) { start(comment: @comment.reload) }
       end
 
+      test "rejects an anchor loaded before its message moved" do
+        other = Creative.create!(description: "Other", user: @user)
+        stale_comment = Comment.find(@comment.id)
+        CommentMoveService.new(creative: @creative, user: @user).call(
+          comment_ids: [ @comment.id ], target_creative_id: other.id
+        )
+
+        assert_no_difference "Topic.count" do
+          assert_raises(SubTopicStarter::Error) { start(comment: stale_comment) }
+        end
+      end
+
+      test "cannot publish a private anchor as a shared sub-topic" do
+        @comment.update_columns(private: true)
+
+        assert_no_difference "Topic.count" do
+          assert_raises(SubTopicStarter::Error) { start(quote: "Second item") }
+        end
+      end
+
       private
 
       def start(comment: @comment, quote: nil)

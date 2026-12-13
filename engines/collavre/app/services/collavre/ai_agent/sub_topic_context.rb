@@ -11,7 +11,11 @@ module Collavre
 
       def self.prepend_to(text, comment)
         topic = comment&.topic
-        anchor = topic&.anchor_comment if topic&.sub_topic?
+        return text unless topic&.sub_topic?
+
+        anchor = Comment.public_only.find_by(
+          id: topic.anchor_comment_id, creative_id: topic.creative_id, topic_id: topic.parent_topic_id
+        )
         return text unless anchor
 
         "#{new(topic, anchor).text}\n\n#{text}"
