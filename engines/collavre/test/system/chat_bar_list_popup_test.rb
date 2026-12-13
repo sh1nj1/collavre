@@ -20,10 +20,10 @@ class ChatBarListPopupTest < ApplicationSystemTestCase
   end
 
   def open_comments_popup
+    # Keep the comments button visible without relying on desktop hover timing.
+    Comment.create!(creative: @creative, user: @user, content: "Open chat") unless @creative.comments.exists?
     visit root_path
     assert_selector "#creative-#{@creative.id}", wait: 5
-    creative_row = find("#creative-#{@creative.id}")
-    creative_row.hover
     within("#creative-#{@creative.id}") do
       find(".comments-btn").click
     end
@@ -275,6 +275,8 @@ class ChatBarListPopupTest < ApplicationSystemTestCase
       notifications_enabled: false,
       llm_vendor: "google",
       llm_model: "gemini-1.5-flash",
+      endpoint_health_status: :online,
+      endpoint_health_checked_at: Time.current,
       system_prompt: "Test agent"
     )
     CreativeShare.create!(creative: @creative, user: agent, permission: :feedback)
