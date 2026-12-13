@@ -390,7 +390,9 @@ export default class extends Controller {
 
   handleOutsidePanelClick(event) {
     if (!this.element.classList.contains('is-open') || !this.isDrawerViewport()) return
-    if (!this.element.contains(event.target)) this.closePanel()
+    // Collapsing a branch detaches the clicked chevron before this listener runs,
+    // so judge by the dispatch-time path instead of the live DOM position.
+    if (!event.composedPath().includes(this.element)) this.closePanel()
   }
 
   handlePanelTouchStart(event) {
