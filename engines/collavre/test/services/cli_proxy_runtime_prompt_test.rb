@@ -91,7 +91,8 @@ class CliProxyRuntimePromptTest < ActiveSupport::TestCase
 
     prompt = service.send(:render_system_prompt, {})
 
-    assert_includes prompt, "local file paths and source line references as inline code"
+    assert_includes prompt, "Never link or cite a bare local file path"
+    assert_includes prompt, "attach it to the Creative or serve it from a preview server registered with preview_attach"
     assert_includes prompt, "Link Creatives as [title](/creatives/<id>)"
     assert_includes prompt, "attachments by their returned download URL"
     assert_equal 2, Collavre::AiAgentService::RESPONSE_LINK_INSTRUCTIONS.lines.size
