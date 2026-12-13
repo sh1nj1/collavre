@@ -59,6 +59,72 @@ describe('applyLastTopicPreference', () => {
     })
 })
 
+// The save of a pick leaves half a second after the click, so a sibling
+// session's broadcast can arrive after a newer click in this popup.
+describe('applyLastTopicPreference vs. a pick still being saved', () => {
+    const pick = { creativeId: '42', topicId: '3' }
+
+    function expectPickKept(topics) {
+        expect(topics.selectTopic).not.toHaveBeenCalled()
+        expect(topics.cancelPendingSaveLastTopic).not.toHaveBeenCalled()
+        expect(topics._pendingPick).toBe(pick)
+        expect(topics.serverLastTopicId).toBe('3')
+        // The broadcast is still what the server holds until the pick lands,
+        // and the reload after the save shows whichever of the two it kept.
+        expect(topics.lastKnownRemoteTopicIdFor('42')).toBe('5')
+        expect(topics.deferredLastTopicReconciliations.has('42')).toBe(true)
+    }
+
+    test('keeps a pick whose save is still queued', () => {
+        const topics = setup({ _pendingPick: pick, _saveLastTopicTimer: 7, serverLastTopicId: '3' })
+        applyLastTopicPreference(topics, { newTopicId: '5', allMessages: false })
+        expectPickKept(topics)
+    })
+
+    test('keeps a pick whose save is in flight', () => {
+        const topics = setup({ _pendingPick: pick, serverLastTopicId: '3' })
+        claim(topics, 's.1.a', { topicId: '3' })
+        applyLastTopicPreference(topics, { newTopicId: '5', allMessages: false })
+        expectPickKept(topics)
+    })
+
+    test('keeps a pick made on a linked shell of the stream', () => {
+        const shellPick = { creativeId: '9', topicId: '3' }
+        const topics = setup({
+            _pendingPick: shellPick, _saveLastTopicTimer: 7, serverLastTopicId: '3',
+            effectiveCreativeIdFor: () => '42',
+        })
+        applyLastTopicPreference(topics, { newTopicId: '5', allMessages: false })
+        expect(topics.selectTopic).not.toHaveBeenCalled()
+        expect(topics._pendingPick).toBe(shellPick)
+    })
+
+    test('follows when the save of the pick was refused', () => {
+        const topics = setup({ _pendingPick: pick, _saveLastTopicTimer: undefined, serverLastTopicId: '3' })
+        applyLastTopicPreference(topics, { newTopicId: '5', allMessages: false })
+        expect(topics.selectTopic).toHaveBeenCalledWith('5', { pick: false, persist: false })
+        expect(topics._pendingPick).toBeNull()
+        expect(topics.deferredLastTopicReconciliations.size).toBe(0)
+    })
+
+    test('follows when only an acknowledged save or another stream is outstanding', () => {
+        const topics = setup({ _pendingPick: pick, serverLastTopicId: '3' })
+        claim(topics, 's.1.a', { topicId: '3' })
+        topics.acknowledgedPendingSelfEchoes.add('s.1.a')
+        claim(topics, 's.2.a', { creativeId: '77', topicId: '8' })
+        applyLastTopicPreference(topics, { newTopicId: '5', allMessages: false })
+        expect(topics.selectTopic).toHaveBeenCalledWith('5', { pick: false, persist: false })
+    })
+
+    test('follows when the pending pick belongs to another creative', () => {
+        const topics = setup({
+            _pendingPick: { creativeId: '77', topicId: '8' }, _saveLastTopicTimer: 7, serverLastTopicId: '3',
+        })
+        applyLastTopicPreference(topics, { newTopicId: '5', allMessages: false })
+        expect(topics.selectTopic).toHaveBeenCalledWith('5', { pick: false, persist: false })
+    })
+})
+
 describe('handleLastTopicChanged', () => {
     test('a retired save only advances the revision high-water mark', () => {
         const topics = setup()
