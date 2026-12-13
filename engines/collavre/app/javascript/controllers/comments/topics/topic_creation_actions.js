@@ -54,6 +54,26 @@ export async function createTopic(controller, name, { quiet = false } = {}) {
     return false
 }
 
+const QUOTE_TOPIC_NAME_LENGTH = 32
+
+function quoteTopicName(text) {
+    const name = (text || '').replace(/[#*`>_~|[\]]+/g, ' ').replace(/\s+/g, ' ').trim()
+    return name.length > QUOTE_TOPIC_NAME_LENGTH ? `${name.slice(0, QUOTE_TOPIC_NAME_LENGTH - 1)}…` : name
+}
+
+// Document mode's "New topic": a topic named after the selected passage. The
+// name falls back to the next default one when it is taken or not allowed.
+// Resolves to whether the topic was created (and is now selected).
+export async function createTopicFromQuote(controller, text) {
+    if (!controller.creativeId) return false
+
+    const preferred = quoteTopicName(text)
+    if (preferred && await controller.createTopic(preferred, { quiet: true })) return true
+
+    const fallback = await fetchNextTopicName(controller.creativeId)
+    return Boolean(fallback) && controller.createTopic(fallback)
+}
+
 export async function createTopicAndMoveComments(controller, commentIds, topicName = null) {
     if (!controller.creativeId) return
 

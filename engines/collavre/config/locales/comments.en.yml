@@ -18,7 +18,6 @@ en:
       branch_prefix: "Branch"
       sub_topic:
         start_button: Sub-topic
-        start_hint: Discuss this message in a sub-topic. Select text first to discuss just that part.
         default_name: Sub-topic
         not_startable: A sub-topic cannot be started from this message.
         start_error: Unable to start the sub-topic.

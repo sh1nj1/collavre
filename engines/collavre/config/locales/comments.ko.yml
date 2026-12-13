@@ -18,7 +18,6 @@ ko:
       branch_prefix: "분기"
       sub_topic:
         start_button: 하위 토픽
-        start_hint: 이 메시지를 하위 토픽에서 논의합니다. 텍스트를 먼저 선택하면 그 부분만 다룹니다.
         default_name: 하위 토픽
         not_startable: 이 메시지에서는 하위 토픽을 시작할 수 없습니다.
         start_error: 하위 토픽을 시작하지 못했습니다.

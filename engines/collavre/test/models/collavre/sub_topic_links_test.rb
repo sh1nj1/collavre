@@ -77,9 +77,9 @@ module Collavre
       assert_equal destination.id, @sub_topic.creative_id
     end
 
-    test "the serializer exposes the parent and anchor to the client and to tools" do
+    test "the serializer exposes the parent to the client, and the parent and anchor to tools" do
       assert_equal @main.id, Topics::Serializer.call(@sub_topic)[:parent_topic_id]
-      assert_equal @comment.id, Topics::Serializer.with_agent(@sub_topic, nil)[:anchor_comment_id]
+      assert_equal @main.id, Topics::Serializer.with_agent(@sub_topic, nil)[:parent_topic_id]
       tool = Topics::Serializer.for_tool(@sub_topic)
       assert_equal @main.id, tool[:parent_topic_id]
       assert_equal @comment.id, tool[:anchor_comment_id]

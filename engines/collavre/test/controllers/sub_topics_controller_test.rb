@@ -22,7 +22,6 @@ class SubTopicsControllerTest < ActionDispatch::IntegrationTest
     json = JSON.parse(response.body)
     assert_equal "Second", json["name"]
     assert_equal @main.id, json["parent_topic_id"]
-    assert_equal @comment.id, json["anchor_comment_id"]
 
     assert_no_difference "Collavre::Topic.count" do
       post creative_sub_topics_path(@creative), params: { comment_id: @comment.id, quote: "Second" }, as: :json
@@ -126,28 +125,13 @@ class SubTopicsControllerTest < ActionDispatch::IntegrationTest
         assert_select ".comment-sub-topic-name", text: "Second"
         assert_select ".comment-sub-topic-count", text: "1"
       end
-      assert_select ".sub-topic-comment-btn"
     end
 
     get creative_comments_path(@creative, topic_id: sub_topic.id)
     assert_response :success
-    assert_select "#comment_#{reply.id}[data-sub-topic-startable='false']" do
-      assert_select ".sub-topic-comment-btn", count: 0
-      assert_select ".comment-sub-topics", count: 0
-    end
+    assert_select "#comment_#{reply.id}[data-sub-topic-startable='false'] .comment-sub-topics", count: 0
     # The reference is the original itself, so another passage of it can start a sibling sub-topic.
-    assert_select "#comment_#{@comment.id}[data-sub-topic-startable='true'] .sub-topic-comment-btn"
-  end
-
-  test "a sub-topic that lost its original shows the minimal prompt instead of onboarding cards" do
-    sub_topic = start
-    @comment.destroy!
-
-    get creative_comments_path(@creative, topic_id: sub_topic.id)
-
-    assert_response :success
-    assert_empty rendered_comment_ids
-    assert_select ".feature-card-grid", count: 0
+    assert_select "#comment_#{@comment.id}[data-sub-topic-startable='true']"
   end
 
   test "the chat popup hands the selection menu its sub-topic and new-topic labels" do

@@ -3,29 +3,22 @@ import { jest } from '@jest/globals'
 
 const alertDialog = jest.fn()
 const csrfFetch = jest.fn()
-const fetchNextTopicName = jest.fn()
+const selectCreatedTopic = jest.fn()
 jest.unstable_mockModule('../../../../lib/utils/dialog', () => ({ alertDialog }))
 jest.unstable_mockModule('../../../../lib/api/csrf_fetch', () => ({ default: csrfFetch }))
-jest.unstable_mockModule('../../../../lib/api/topics', () => ({ fetchNextTopicName }))
+jest.unstable_mockModule('../topic_creation_actions', () => ({ selectCreatedTopic }))
 
 const {
     groupSubTopics,
     familyRootId,
     applySubTopicVisibility,
     startSubTopic,
-    startFromMessage,
-    startTopicFromQuote,
 } = await import('../sub_topics')
 
 const MAIN = { id: 1, name: 'Main' }
-const SUB = { id: 5, name: 'Item two', parent_topic_id: 1, anchor_comment_id: 9 }
+const SUB = { id: 5, name: 'Item two', parent_topic_id: 1 }
 
 function controller(overrides = {}) {
-    const listController = {
-        clearSelection: jest.fn(),
-        resetToLatest: jest.fn(),
-        creativeId: '42',
-    }
     const element = document.createElement('div')
     const formController = { appendReviewQuote: jest.fn() }
     return {
@@ -34,17 +27,10 @@ function controller(overrides = {}) {
         listTarget: document.createElement('div'),
         topics: [MAIN, SUB],
         archivedTopics: [],
-        canManageTopics: true,
-        canCreateTopic: true,
-        canSetPrimaryAgent: true,
-        renderTopics: jest.fn(),
-        selectTopic: jest.fn(),
-        application: {
-            getControllerForElementAndIdentifier: jest.fn((_el, name) => (name === 'comments--form' ? formController : listController)),
-        },
-        listController,
+        dispatch: jest.fn(),
+        changeDetail: jest.fn(topicId => ({ topicId, mainTopicId: '1' })),
+        application: { getControllerForElementAndIdentifier: jest.fn(() => formController) },
         formController,
-        createTopic: jest.fn(),
         ...overrides,
     }
 }
@@ -110,9 +96,8 @@ describe('applySubTopicVisibility', () => {
 })
 
 describe('startSubTopic', () => {
-    test('posts the message and selection, lists the new topic and opens it', async () => {
-        const created = { id: 11, name: 'New', parent_topic_id: 1 }
-        csrfFetch.mockResolvedValue(response({ status: 201, json: created }))
+    test('posts the message and passage, then opens the topic the way a created topic is opened', async () => {
+        csrfFetch.mockResolvedValue(response({ status: 201, json: { id: 11, name: 'New', parent_topic_id: 1 } }))
         const c = controller()
 
         await startSubTopic(c, '9', 'picked text')
@@ -121,70 +106,12 @@ describe('startSubTopic', () => {
         expect(url).toBe('/creatives/42/sub_topics')
         expect(options.method).toBe('POST')
         expect(JSON.parse(options.body)).toEqual({ comment_id: '9', quote: 'picked text' })
-        expect(c.topics).toEqual([MAIN, SUB, created])
-        expect(c.renderTopics).toHaveBeenCalledWith(c.topics, true, true, true)
-        expect(c.listController.clearSelection).toHaveBeenCalled()
-        expect(c.selectTopic).toHaveBeenCalledWith('11', { userInitiated: true })
+        expect(selectCreatedTopic).toHaveBeenCalledWith(c, '11')
+        expect(c.dispatch).toHaveBeenCalledWith('change', { detail: { topicId: '11', mainTopicId: '1' } })
         expect(c._startingSubTopic).toBe(false)
     })
 
-    test('reopening a listed sub-topic does not list it twice, and no selection sends a null quote', async () => {
-        csrfFetch.mockResolvedValue(response({ json: SUB }))
-        const c = controller({ topics: undefined, archivedTopics: [SUB] })
-
-        await startSubTopic(c, '9')
-
-        expect(JSON.parse(csrfFetch.mock.calls[0][1].body).quote).toBeNull()
-        expect(c.renderTopics).not.toHaveBeenCalled()
-        expect(c.selectTopic).toHaveBeenCalledWith('5', { userInitiated: true })
-    })
-
-    test('lists the topic even when no topic list has loaded yet', async () => {
-        csrfFetch.mockResolvedValue(response({ json: SUB }))
-        const c = controller({ topics: undefined, archivedTopics: undefined })
-        c.application.getControllerForElementAndIdentifier.mockReturnValue(null)
-
-        await startSubTopic(c, '9')
-
-        expect(c.topics).toEqual([SUB])
-        expect(c.selectTopic).toHaveBeenCalled()
-    })
-
-    test('shows the server error, or the fallback when the body is not JSON', async () => {
-        const c = controller()
-        csrfFetch.mockResolvedValue(response({ ok: false, status: 422, json: { error: 'Nope' } }))
-        await startSubTopic(c, '9')
-        expect(alertDialog).toHaveBeenLastCalledWith('Nope')
-
-        csrfFetch.mockResolvedValue(response({ ok: false, status: 422, json: {} }))
-        await startSubTopic(c, '9')
-        expect(alertDialog).toHaveBeenLastCalledWith('Unable to start the sub-topic.')
-
-        c.element.dataset.subTopicStartError = 'Localized failure'
-        const broken = response({ ok: false, status: 500 })
-        broken.json.mockRejectedValue(new Error('not json'))
-        csrfFetch.mockResolvedValue(broken)
-        await startSubTopic(c, '9')
-        expect(alertDialog).toHaveBeenLastCalledWith('Localized failure')
-        expect(c.selectTopic).not.toHaveBeenCalled()
-    })
-
-    test('ignores calls without a creative or message, while one is in flight, and survives a network error', async () => {
-        await startSubTopic(controller({ creativeId: null }), '9')
-        await startSubTopic(controller(), '')
-        await startSubTopic(controller({ _startingSubTopic: true }), '9')
-        expect(csrfFetch).not.toHaveBeenCalled()
-
-        csrfFetch.mockRejectedValue(new Error('offline'))
-        const c = controller()
-        await startSubTopic(c, '9')
-        expect(console.error).toHaveBeenCalled()
-        expect(c._startingSubTopic).toBe(false)
-    })
-})
-
-describe('the selected passage', () => {
-    test('becomes a question quote of the original message in the composer', async () => {
+    test('quotes the passage in the composer once the sub-topic is open', async () => {
         csrfFetch.mockResolvedValue(response({ json: SUB }))
         const c = controller()
         const ranges = [{ id: 9, start: 0, end: 4 }]
@@ -192,162 +119,50 @@ describe('the selected passage', () => {
         await startSubTopic(c, '9', 'picked text', { ranges })
 
         expect(c.formController.appendReviewQuote).toHaveBeenCalledWith('9', 'picked text', { type: 'question', ranges })
-        expect(c.selectTopic.mock.invocationCallOrder[0])
+        expect(c.dispatch.mock.invocationCallOrder[0])
             .toBeLessThan(c.formController.appendReviewQuote.mock.invocationCallOrder[0])
     })
 
-    test('is not quoted without a selection or without a composer', async () => {
+    test('opens the sub-topic even without a composer', async () => {
         csrfFetch.mockResolvedValue(response({ json: SUB }))
         const c = controller()
-        await startSubTopic(c, '9')
-        expect(c.formController.appendReviewQuote).not.toHaveBeenCalled()
+        c.application.getControllerForElementAndIdentifier.mockReturnValue(null)
 
-        const bare = controller()
-        bare.application.getControllerForElementAndIdentifier.mockReturnValue(null)
-        await startSubTopic(bare, '9', 'picked text')
-        expect(bare.selectTopic).toHaveBeenCalled()
+        await startSubTopic(c, '9', 'picked text')
+
+        expect(selectCreatedTopic).toHaveBeenCalledWith(c, '5')
     })
-})
 
-describe('startTopicFromQuote', () => {
-    test('names the topic after the passage, without markdown noise and cut to length', async () => {
+    test('shows the server error, or the fallback when the body is not JSON', async () => {
         const c = controller()
-        c.createTopic.mockResolvedValue(true)
+        csrfFetch.mockResolvedValue(response({ ok: false, status: 422, json: { error: 'Nope' } }))
+        await startSubTopic(c, '9', 'picked')
+        expect(alertDialog).toHaveBeenLastCalledWith('Nope')
 
-        expect(await startTopicFromQuote(c, '## **Plan**   item\n`one`')).toBe(true)
-        expect(c.createTopic).toHaveBeenCalledWith('Plan item one', { quiet: true })
+        csrfFetch.mockResolvedValue(response({ ok: false, status: 422, json: {} }))
+        await startSubTopic(c, '9', 'picked')
+        expect(alertDialog).toHaveBeenLastCalledWith('Unable to start the sub-topic.')
 
-        await startTopicFromQuote(c, 'x'.repeat(40))
-        expect(c.createTopic).toHaveBeenLastCalledWith(`${'x'.repeat(31)}…`, { quiet: true })
-        expect(fetchNextTopicName).not.toHaveBeenCalled()
-    })
-
-    test('falls back to the next default name when the preferred one is refused or empty', async () => {
-        const c = controller()
-        c.createTopic.mockResolvedValueOnce(false).mockResolvedValueOnce(true)
-        fetchNextTopicName.mockResolvedValue('Topic 3')
-
-        expect(await startTopicFromQuote(c, 'Taken')).toBe(true)
-        expect(c.createTopic).toHaveBeenLastCalledWith('Topic 3')
-
-        c.createTopic.mockClear()
-        c.createTopic.mockResolvedValue(false)
-        expect(await startTopicFromQuote(c, '***')).toBe(false)
-        expect(c.createTopic).toHaveBeenCalledTimes(1)
-        expect(await startTopicFromQuote(c, undefined)).toBe(false)
-    })
-
-    test('gives up without a creative or without a fallback name', async () => {
-        expect(await startTopicFromQuote(controller({ creativeId: null }), 'Text')).toBe(false)
-
-        const c = controller()
-        c.createTopic.mockResolvedValue(false)
-        fetchNextTopicName.mockResolvedValue(null)
-        expect(await startTopicFromQuote(c, 'Text')).toBe(false)
-        expect(c.createTopic).toHaveBeenCalledTimes(1)
-    })
-})
-
-describe('startFromMessage', () => {
-    function build({ inMessage = true } = {}) {
-        document.body.innerHTML = inMessage
-            ? `<div class="comment-item" data-comment-id="9">
-                 <div class="comment-content"><p>First item</p><p id="second">Second item</p></div>
-                 <p id="outside">Author</p>
-                 <button id="start"></button>
-               </div>`
-            : '<button id="start"></button>'
-        csrfFetch.mockResolvedValue(response({ json: SUB }))
-        return { currentTarget: document.getElementById('start'), preventDefault: jest.fn() }
-    }
-
-    function select(id) {
-        const range = document.createRange()
-        range.selectNodeContents(document.getElementById(id))
-        window.getSelection().removeAllRanges()
-        window.getSelection().addRange(range)
-    }
-
-    afterEach(() => {
-        window.getSelection().removeAllRanges()
-        document.body.innerHTML = ''
-    })
-
-    test('starts a sub-topic for the whole message when nothing is selected', async () => {
-        const event = build()
-
-        await startFromMessage(controller(), event)
-
-        expect(event.preventDefault).toHaveBeenCalled()
-        expect(JSON.parse(csrfFetch.mock.calls[0][1].body)).toEqual({ comment_id: '9', quote: null })
-    })
-
-    test('narrows the sub-topic to the passage selected in the message body and clears the selection', async () => {
-        const event = build()
-        select('second')
-
-        await startFromMessage(controller(), event)
-
-        expect(JSON.parse(csrfFetch.mock.calls[0][1].body).quote).toBe('Second item')
-        expect(window.getSelection().rangeCount).toBe(0)
-    })
-
-    test('a blank selection means the whole message, also before archived topics have loaded', async () => {
-        const event = build()
-        document.getElementById('second').textContent = '   '
-        select('second')
-        const c = controller({ archivedTopics: undefined })
-
-        await startFromMessage(c, event)
-
-        expect(JSON.parse(csrfFetch.mock.calls[0][1].body).quote).toBeNull()
+        c.element.dataset.subTopicStartError = 'Localized failure'
+        const broken = response({ ok: false, status: 500 })
+        broken.json.mockRejectedValue(new Error('not json'))
+        csrfFetch.mockResolvedValue(broken)
+        await startSubTopic(c, '9', 'picked')
+        expect(alertDialog).toHaveBeenLastCalledWith('Localized failure')
+        expect(selectCreatedTopic).not.toHaveBeenCalled()
         expect(c.formController.appendReviewQuote).not.toHaveBeenCalled()
     })
 
-    test('the selected passage is quoted with its place in the message', async () => {
-        const event = build()
-        select('second')
+    test('ignores calls without a creative or message, while one is in flight, and survives a network error', async () => {
+        await startSubTopic(controller({ creativeId: null }), '9', 'picked')
+        await startSubTopic(controller(), '', 'picked')
+        await startSubTopic(controller({ _startingSubTopic: true }), '9', 'picked')
+        expect(csrfFetch).not.toHaveBeenCalled()
+
+        csrfFetch.mockRejectedValue(new Error('offline'))
         const c = controller()
-
-        await startFromMessage(c, event)
-
-        const [commentId, text, options] = c.formController.appendReviewQuote.mock.calls[0]
-        expect([commentId, text, options.type]).toEqual(['9', 'Second item', 'question'])
-        expect(options.ranges[0]).toMatchObject({ id: 9 })
-    })
-
-    test('does nothing when the original of the pinned panel is gone', async () => {
-        document.body.innerHTML = '<div class="sub-topic-anchor" data-anchor-comment-id=""><button id="start"></button></div>'
-
-        await startFromMessage(controller(), { currentTarget: document.getElementById('start'), preventDefault: jest.fn() })
-
-        expect(csrfFetch).not.toHaveBeenCalled()
-    })
-
-    test('a selection outside the message body is not a passage', async () => {
-        const event = build()
-        select('outside')
-
-        await startFromMessage(controller(), event)
-
-        expect(JSON.parse(csrfFetch.mock.calls[0][1].body).quote).toBeNull()
-    })
-
-    test('a message without a body, or a missing selection API, means the whole message', async () => {
-        const event = build()
-        document.querySelector('.comment-content').remove()
-        select('outside')
-        await startFromMessage(controller(), event)
-        expect(JSON.parse(csrfFetch.mock.calls[0][1].body).quote).toBeNull()
-
-        const getSelection = jest.spyOn(window, 'getSelection').mockReturnValue(null)
-        await startFromMessage(controller(), build())
-        expect(JSON.parse(csrfFetch.mock.calls[1][1].body).quote).toBeNull()
-        getSelection.mockRestore()
-    })
-
-    test('does nothing outside a message', () => {
-        expect(startFromMessage(controller(), build({ inMessage: false }))).toBeUndefined()
-        expect(csrfFetch).not.toHaveBeenCalled()
+        await startSubTopic(c, '9', 'picked')
+        expect(console.error).toHaveBeenCalled()
+        expect(c._startingSubTopic).toBe(false)
     })
 })

@@ -28,7 +28,7 @@ describe('TopicsController sub-topics', () => {
             controller.topics = [
                 { id: 1, name: 'Main' },
                 { id: 2, name: 'Other' },
-                { id: 5, name: 'Item two', parent_topic_id: 1, anchor_comment_id: 9 },
+                { id: 5, name: 'Item two', parent_topic_id: 1 },
             ]
             controller.mainTopicId = '1'
             jest.spyOn(controller, 'debounceSaveLastTopic').mockImplementation(() => {})
@@ -53,18 +53,30 @@ describe('TopicsController sub-topics', () => {
         expect(chip(5).classList.contains('topic-sub-collapsed')).toBe(true)
     })
 
-    test('the selection menu starts a sub-topic through the controller', async () => {
+    test('the selection menu starts a sub-topic and opens it once the topics are reloaded', async () => {
         document.head.innerHTML = '<meta name="csrf-token" content="token">'
+        const created = { id: 7, name: 'Picked', parent_topic_id: 1 }
         global.fetch = jest.fn().mockResolvedValue({
             ok: true, status: 201, headers: { get: () => null },
-            json: () => Promise.resolve({ id: 7, name: 'Picked', parent_topic_id: 1 }),
-            text: () => Promise.resolve(''),
+            json: () => Promise.resolve(created), text: () => Promise.resolve(''),
         })
+        jest.spyOn(controller, 'flushSaveLastTopic').mockResolvedValue()
+        jest.spyOn(controller, 'loadTopics').mockImplementation(async () => {
+            controller.topics = [...controller.topics, created]
+            controller.renderTopics(controller.topics, true, true, true)
+            controller.restoreSelection()
+        })
+        const changes = []
+        popup.addEventListener('comments--topics:change', event => changes.push(event.detail.topicId))
 
         await controller.startSubTopic('9', 'Picked', { ranges: [] })
 
         expect(JSON.parse(global.fetch.mock.calls[0][1].body)).toEqual({ comment_id: '9', quote: 'Picked' })
+        expect(controller.flushSaveLastTopic).toHaveBeenCalledWith('7')
         expect(String(controller.currentTopicId)).toBe('7')
+        expect(chip(7).classList.contains('active')).toBe(true)
+        expect(chip(7).classList.contains('topic-sub-collapsed')).toBe(false)
+        expect(changes[changes.length - 1]).toBe('7')
     })
 
     test('a quote topic is created under the passage name, quietly', async () => {
@@ -73,22 +85,5 @@ describe('TopicsController sub-topics', () => {
         expect(await controller.startTopicFromQuote('Some passage')).toBe(true)
 
         expect(create).toHaveBeenCalledWith('Some passage', { quiet: true })
-    })
-
-    test('the message button starts a sub-topic and opens it', async () => {
-        document.head.innerHTML = '<meta name="csrf-token" content="token">'
-        popup.insertAdjacentHTML('beforeend',
-            '<div class="comment-item" data-comment-id="9"><div class="comment-content">Body</div><button id="start"></button></div>')
-        global.fetch = jest.fn().mockResolvedValue({
-            ok: true, status: 201, headers: { get: () => null },
-            json: () => Promise.resolve({ id: 6, name: 'New', parent_topic_id: 1 }),
-            text: () => Promise.resolve(''),
-        })
-
-        await controller.startSubTopicFromMessage({ currentTarget: document.getElementById('start'), preventDefault() {} })
-
-        expect(global.fetch.mock.calls[0][0]).toBe('/creatives/42/sub_topics')
-        expect(String(controller.currentTopicId)).toBe('6')
-        expect(chip(6).classList.contains('topic-sub')).toBe(true)
     })
 })

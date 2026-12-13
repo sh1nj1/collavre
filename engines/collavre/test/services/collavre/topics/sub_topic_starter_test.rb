@@ -75,10 +75,10 @@ module Collavre
         payload = broadcasts(TopicsChannel.broadcasting_for(@creative)).last
         data = JSON.parse(payload)
         assert_equal "created", data["action"]
-        assert_equal @user.id, data["user_id"]
+        # No user_id: it would make every chat the creator has open select (and save) the topic.
+        assert_not data.key?("user_id")
         assert_equal topic.id, data.dig("topic", "id")
         assert_equal @main.id, data.dig("topic", "parent_topic_id")
-        assert_equal @comment.id, data.dig("topic", "anchor_comment_id")
       end
 
       test "reopening announces nothing" do

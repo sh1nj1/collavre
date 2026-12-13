@@ -78,10 +78,14 @@ module Collavre
         text.truncate(NAME_LENGTH, omission: "…").presence || I18n.t("collavre.topics.sub_topic.default_name")
       end
 
-      # The creator's open chats select the new topic; everyone gets the chip
-      # and the badge on the anchored message.
+      # Everyone gets the chip and the badge on the anchored message. The
+      # payload carries no user_id on purpose: that would make every chat the
+      # creator has open select the topic and save it as their last topic,
+      # and such a save landing late (a background tab) pulls the creator
+      # back here after they have moved on. The chat that started the
+      # sub-topic opens it from the response instead.
       def announce(topic)
-        payload = { action: "created", topic: Serializer.call(topic), user_id: user.id }
+        payload = { action: "created", topic: Serializer.call(topic) }
         ActiveRecord.after_all_transactions_commit do
           TopicsChannel.broadcast_to(creative, payload)
           comment.broadcast_sub_topics_changed

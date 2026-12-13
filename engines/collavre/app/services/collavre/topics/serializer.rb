@@ -13,9 +13,8 @@ module Collavre
       # Loop states that no longer run in the topic: its sidebar marker goes back to "#".
       FINISHED_LOOP_STATES = %w[completed max_reached].freeze
 
-      # parent_topic_id/anchor_comment_id mark a sub-topic: the client folds it
-      # under its parent chip and pins the anchor message above its chat.
-      IDENTITY_KEYS = %i[id name source_topic_id parent_topic_id anchor_comment_id].freeze
+      # parent_topic_id marks a sub-topic: the client folds it under that chip.
+      IDENTITY_KEYS = %i[id name source_topic_id parent_topic_id].freeze
 
       module_function
 

@@ -1380,16 +1380,43 @@ describe('TopicsController deep-link sources vs. a preference broadcast', () => 
       expect(saveLastTopic).toHaveBeenCalledWith('42', '1', expect.any(String), expect.anything())
     })
 
-    // With no link to hold the view, the broadcast is followed, and following
-    // it re-arms the debounce with the broadcast's own value — so the timer
-    // must not be left cancelled on that path.
-    test('a followed broadcast still persists its own value', async () => {
+    // With no link to hold the view, the broadcast is followed — but never
+    // written back. The broadcast reports a preference that is already saved;
+    // saving it again from here would create a newer revision that can land
+    // after the session that made the pick has moved on, and pull it back.
+    test('a followed broadcast is shown without being saved again', async () => {
       controller.restoreSelection()
+      saveLastTopic.mockClear()
 
       controller.handleTopicMessage({ action: 'last_topic_changed', last_topic_id: 2 })
       await jest.advanceTimersByTimeAsync(500)
 
-      expect(saveLastTopic).toHaveBeenCalledWith('42', '2', expect.any(String), expect.anything())
+      expect(controller.currentTopicId).toBe('2')
+      expect(saveLastTopic).not.toHaveBeenCalled()
+    })
+
+    test('restoring a preference already saved by another tab does not save it again', async () => {
+      controller.handleTopicMessage({ action: 'last_topic_changed', last_topic_id: 2 })
+      controller.restoreSelection()
+      await jest.advanceTimersByTimeAsync(500)
+
+      expect(controller.currentTopicId).toBe('2')
+      expect(saveLastTopic).not.toHaveBeenCalled()
+    })
+
+    // The pick this popup had not saved yet is older than the broadcast: it
+    // must neither be sent afterwards nor win the next topics reload.
+    test('a followed broadcast drops the unsaved pick it supersedes', async () => {
+      controller.restoreSelection()
+      controller.selectTopic('3', { userInitiated: true })
+      saveLastTopic.mockClear()
+
+      controller.handleTopicMessage({ action: 'last_topic_changed', last_topic_id: 2 })
+      await jest.advanceTimersByTimeAsync(500)
+
+      expect(controller.currentTopicId).toBe('2')
+      expect(controller._pendingPick).toBeNull()
+      expect(saveLastTopic).not.toHaveBeenCalled()
     })
 
     test('a later restore leaves the broadcast preference behind the deep link', async () => {

@@ -470,13 +470,11 @@ export default class extends Controller {
 
     setTopicPrimaryAgent(topicId, agent) { return creation.setTopicPrimaryAgent(this, topicId, agent) }
 
+    startTopicFromQuote(text) { return creation.createTopicFromQuote(this, text) }
+
     // --- Sub-topics (./topics/sub_topics)
 
-    startSubTopicFromMessage(event) { return subTopics.startFromMessage(this, event) }
-
     startSubTopic(commentId, quote, options) { return subTopics.startSubTopic(this, commentId, quote, options) }
-
-    startTopicFromQuote(text) { return subTopics.startTopicFromQuote(this, text) }
 
     // --- Drag & drop (./topics/topic_drag_drop)
 
@@ -675,12 +673,8 @@ export default class extends Controller {
         this.applySelection(id)
     }
 
-    // pick: this selection is new intent — the user picked it, or the server
-    // told us their preference moved. A restore is not: it re-derives the
-    // selection from state already held, so it is never newer than anything and
-    // must leave the sources that outrank the preference alone. Recording the
-    // preference and saving it happen either way; only the two consequences of
-    // *intent* are gated.
+    // A pick records new intent and releases conflicting selection sources.
+    // Restores keep those sources and only save a changed preference.
     applySelection(id, { pick = true, persist = true, pending = false } = {}) {
         if (persist) this.serverLastTopicId = id ? String(id) : ""
         if (pick) {
@@ -703,7 +697,15 @@ export default class extends Controller {
                 { pending }
             )
         }
-        if (persist) this.debounceSaveLastTopic(id)
+        if (persist && (pick || !this.restoresSavedPreference(id))) this.debounceSaveLastTopic(id)
+    }
+
+    // A restore of the topic the server is already known to hold has nothing
+    // to save. Saving it anyway is not harmless: it is a new revision from
+    // this session, and when it lands late it takes the user's other session
+    // back off whatever was picked there in the meantime.
+    restoresSavedPreference(id) {
+        return Boolean(id) && String(id) === this.lastKnownRemoteTopicIdFor(this.effectiveCreativeId)
     }
 
     // Bumped on every selection so an in-flight loadTopics() can tell whether

@@ -17,41 +17,42 @@ function setup(overrides) {
 
 afterEach(() => { window.name = '' })
 
-test('followBroadcastTopic clears the reload pick and selects as intent, or quietly for an orphan', () => {
-    const topics = setup()
-    followBroadcastTopic(topics, '5', false)
+test('followBroadcastTopic shows the broadcast topic without writing it back', () => {
+    const topics = setup({ _pendingPick: { creativeId: '42', topicId: '3' } })
+
+    followBroadcastTopic(topics, '5')
+
     expect(topics.reloadTopicSelection.clear).toHaveBeenCalledWith('42')
-    expect(topics.selectTopic).toHaveBeenLastCalledWith('5', undefined)
-    followBroadcastTopic(topics, '5', true)
+    expect(topics.cancelPendingSaveLastTopic).toHaveBeenCalled()
+    expect(topics._pendingPick).toBeNull()
     expect(topics.selectTopic).toHaveBeenLastCalledWith('5', { pick: false, persist: false })
 })
 
 describe('applyLastTopicPreference', () => {
     test('follows a changed preference', () => {
         const topics = setup()
-        applyLastTopicPreference(topics, { newTopicId: '5', allMessages: false, orphanedSelfEcho: false })
+        applyLastTopicPreference(topics, { newTopicId: '5', allMessages: false })
         expect(topics.lastKnownRemoteTopicIdFor('42')).toBe('5')
         expect(topics.serverLastTopicId).toBe('5')
-        expect(topics.selectTopic).toHaveBeenCalledWith('5', undefined)
-        expect(topics.cancelPendingSaveLastTopic).not.toHaveBeenCalled()
+        expect(topics.selectTopic).toHaveBeenCalledWith('5', { pick: false, persist: false })
     })
 
     test('follows a switch to All Messages even when the id is unchanged', () => {
         const topics = setup()
-        applyLastTopicPreference(topics, { newTopicId: '', allMessages: true, orphanedSelfEcho: false })
+        applyLastTopicPreference(topics, { newTopicId: '', allMessages: true })
         expect(topics._explicitAllMessagesSelection).toBe(true)
-        expect(topics.selectTopic).toHaveBeenCalledWith('', undefined)
+        expect(topics.selectTopic).toHaveBeenCalledWith('', { pick: false, persist: false })
     })
 
     test('does nothing more when the preference is unchanged', () => {
         const topics = setup({ serverLastTopicId: '5' })
-        applyLastTopicPreference(topics, { newTopicId: '5', allMessages: false, orphanedSelfEcho: false })
+        applyLastTopicPreference(topics, { newTopicId: '5', allMessages: false })
         expect(topics.selectTopic).not.toHaveBeenCalled()
     })
 
     test('records but does not follow under a deep link, and cancels its queued save', () => {
         const topics = setup({ hasDeepLinkSelection: true })
-        applyLastTopicPreference(topics, { newTopicId: '5', allMessages: false, orphanedSelfEcho: false })
+        applyLastTopicPreference(topics, { newTopicId: '5', allMessages: false })
         expect(topics.cancelPendingSaveLastTopic).toHaveBeenCalled()
         expect(topics.serverLastTopicId).toBe('5')
         expect(topics.selectTopic).not.toHaveBeenCalled()
@@ -113,6 +114,6 @@ describe('handleLastTopicChanged', () => {
         const topics = setup()
         handleLastTopicChanged(topics, { client_id: 'other.1.a', last_topic_all_messages: true })
         expect(topics._explicitAllMessagesSelection).toBe(true)
-        expect(topics.selectTopic).toHaveBeenCalledWith('', undefined)
+        expect(topics.selectTopic).toHaveBeenCalledWith('', { pick: false, persist: false })
     })
 })

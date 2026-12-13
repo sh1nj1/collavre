@@ -2,15 +2,15 @@ import csrfFetch from '../../../lib/api/csrf_fetch'
 import { alertDialog } from '../../../lib/utils/dialog'
 import { escapeHtmlAttribute } from '../../../lib/html_escape'
 import { topicMarkerHtml } from '../../../lib/topic_markers'
-import { commentQuoteRanges } from '../../../lib/creative_quote'
-import { fetchNextTopicName } from '../../../lib/api/topics'
+import { selectCreatedTopic } from './topic_creation_actions'
 
 // Sub-topics: topics that discuss one message of another topic (the server
 // side is Topics::SubTopicStarter). In the strip they are folded under their
 // parent chip and only shown while the parent or one of its sub-topics is
-// open. The message a sub-topic was started from leads its chat (the server
-// lists it by reference), and the selected passage becomes a quote in the
-// composer, so asking about it or reviewing it works as in any topic.
+// open. A sub-topic starts from a passage selected in a message: that message
+// leads the sub-topic's chat (the server lists it by reference) and the
+// passage becomes a quote in the composer, so asking about it or reviewing it
+// works as in any topic.
 
 function findTopic(controller, topicId) {
     return [...(controller.topics || []), ...(controller.archivedTopics || [])]
@@ -85,18 +85,6 @@ export function applySubTopicVisibility(controller, topicId) {
     })
 }
 
-function listController(controller) {
-    return controller.application.getControllerForElementAndIdentifier(controller.element, 'comments--list')
-}
-
-function addListedTopic(controller, topic) {
-    if (findTopic(controller, topic.id)) return
-
-    controller.topics = [...(controller.topics || []), topic]
-    controller.renderTopics(controller.topics, controller.canManageTopics, controller.canCreateTopic,
-        controller.canSetPrimaryAgent)
-}
-
 async function errorMessage(controller, response) {
     const fallback = controller.element.dataset.subTopicStartError || 'Unable to start the sub-topic.'
     try {
@@ -106,58 +94,33 @@ async function errorMessage(controller, response) {
     }
 }
 
-function formController(controller) {
-    return controller.application.getControllerForElementAndIdentifier(controller.element, 'comments--form')
-}
-
-// The passage selected inside the message body, if any: its text and where
-// it sits in the message.
-function selectedPassage(commentEl) {
-    const selection = window.getSelection()
-    if (!selection || selection.isCollapsed || !selection.rangeCount) return null
-
-    const range = selection.getRangeAt(0)
-    const content = commentEl.querySelector('.comment-content')
-    if (!content?.contains(range.commonAncestorContainer)) return null
-
-    const text = selection.toString().trim()
-    return text ? { text, ranges: commentQuoteRanges(commentEl, range) } : null
-}
-
-// The "Sub-topic" button on a message.
-export function startFromMessage(controller, event) {
-    event.preventDefault()
-    const sourceEl = event.currentTarget.closest('.comment-item')
-    const commentId = sourceEl?.dataset.commentId
-    if (!commentId) return
-
-    const passage = selectedPassage(sourceEl)
-    window.getSelection()?.removeAllRanges()
-    return startSubTopic(controller, commentId, passage?.text, { ranges: passage?.ranges })
-}
-
 function requestSubTopic(controller, commentId, quote) {
     return csrfFetch(`/creatives/${controller.creativeId}/sub_topics`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-        body: JSON.stringify({ comment_id: commentId, quote: quote || null }),
+        body: JSON.stringify({ comment_id: commentId, quote }),
     })
 }
 
-function openSubTopic(controller, topic) {
-    // The "created" broadcast may not have arrived yet (and never does when
-    // an existing sub-topic is reopened), so list the topic ourselves.
-    addListedTopic(controller, topic)
-    // Selecting text ticks the message's checkbox; that selection belongs
-    // to the chat being left.
-    listController(controller)?.clearSelection?.()
-    controller.selectTopic(String(topic.id), { userInitiated: true })
+// Opened the way a topic created from the strip is: the selection is saved
+// before the topics are reloaded, so neither a topic list fetched before the
+// sub-topic existed nor the preference saved for the topic being left can
+// take the selection back.
+async function openSubTopic(controller, topic) {
+    const topicId = String(topic.id)
+    await selectCreatedTopic(controller, topicId)
+    controller.dispatch('change', { detail: controller.changeDetail(topicId) })
 }
 
-// Starts the sub-topic for a message (or reopens the one that already exists
-// for the same message and selection) and opens it. A selected passage is put
-// in the composer as a question quote of the original message.
-export async function startSubTopic(controller, commentId, quote = null, { ranges = [] } = {}) {
+function quoteInComposer(controller, commentId, quote, ranges) {
+    controller.application.getControllerForElementAndIdentifier(controller.element, 'comments--form')
+        ?.appendReviewQuote(commentId, quote, { type: 'question', ranges })
+}
+
+// Starts the sub-topic for the passage `quote` of a message (or reopens the
+// one that already exists for the same passage), opens it and puts the
+// passage in the composer as a question quote of the original message.
+export async function startSubTopic(controller, commentId, quote, { ranges = [] } = {}) {
     if (!controller.creativeId || !commentId || controller._startingSubTopic) return
 
     controller._startingSubTopic = true
@@ -165,31 +128,11 @@ export async function startSubTopic(controller, commentId, quote = null, { range
         const response = await requestSubTopic(controller, commentId, quote)
         if (!response.ok) return alertDialog(await errorMessage(controller, response))
 
-        openSubTopic(controller, await response.json())
-        if (quote) formController(controller)?.appendReviewQuote(commentId, quote, { type: 'question', ranges })
+        await openSubTopic(controller, await response.json())
+        quoteInComposer(controller, commentId, quote, ranges)
     } catch (error) {
         console.error('Failed to start sub-topic', error)
     } finally {
         controller._startingSubTopic = false
     }
-}
-
-const QUOTE_TOPIC_NAME_LENGTH = 32
-
-function quoteTopicName(text) {
-    const name = (text || '').replace(/[#*`>_~|[\]]+/g, ' ').replace(/\s+/g, ' ').trim()
-    return name.length > QUOTE_TOPIC_NAME_LENGTH ? `${name.slice(0, QUOTE_TOPIC_NAME_LENGTH - 1)}…` : name
-}
-
-// Document mode's "New topic": a topic named after the selected passage. The
-// name falls back to the next default one when it is taken or not allowed.
-// Resolves to whether the topic was created (and is now selected).
-export async function startTopicFromQuote(controller, text) {
-    if (!controller.creativeId) return false
-
-    const preferred = quoteTopicName(text)
-    if (preferred && await controller.createTopic(preferred, { quiet: true })) return true
-
-    const fallback = await fetchNextTopicName(controller.creativeId)
-    return Boolean(fallback) && controller.createTopic(fallback)
 }
