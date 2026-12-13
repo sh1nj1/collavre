@@ -12,6 +12,7 @@ import chatDrafts from '../../lib/chat_drafts'
 import { focusWhenAvailable } from '../../lib/utils/focus'
 import { openingFocusOptions } from './popup_focus'
 import { applyQuoteTarget, creativeQuoteSource, creativeQuoteTarget, scrollToQuoteSource } from '../../lib/creative_quote'
+import { placeComment } from './sub_topic_source'
 
 // In-flight comment sends, keyed by creative id. This lives at module scope —
 // not on the controller instance — so the duplicate-submit guard survives a
@@ -1225,14 +1226,7 @@ export default class extends Controller {
       return
     }
 
-    this.removePlaceholder()
-
-    const existing = listElement.querySelector(`#${commentElement.id}`)
-    if (existing) {
-      existing.replaceWith(commentElement)
-    } else {
-      listElement.appendChild(commentElement)
-    }
+    if (placeComment(listElement, commentElement)) this.removePlaceholder()
 
     // The submit response can win the race against its Turbo Stream echo. Keep
     // the All Messages read snapshot in step with this visible local append;

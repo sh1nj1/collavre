@@ -54,6 +54,11 @@ test('topicListData snapshots the caches with defaults', () => {
         .toEqual({ topics: [], archivedTopics: [], mainTopicId: '1', allMessagesLabel: 'All Messages' })
 })
 
+test('topicListData leaves sub-topics to the list behind their topic\'s badge', () => {
+    const topics = [{ id: 1 }, { id: 5, parent_topic_id: 1 }, { id: 7, parent_topic_id: 99 }]
+    expect(topicListData(controller({ overrides: { topics } })).topics).toEqual([{ id: 1 }, { id: 7, parent_topic_id: 99 }])
+})
+
 test('topicListPopupFor tolerates a missing modal', () => {
     const c = controller()
     expect(topicListPopupFor(c, null)).toBeNull()

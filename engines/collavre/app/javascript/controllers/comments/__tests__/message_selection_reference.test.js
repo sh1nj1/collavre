@@ -1,4 +1,5 @@
-import { checkboxesInTextSelection, setMessageSelection } from '../message_selection'
+import { jest } from '@jest/globals'
+import { checkboxesInTextSelection, finishTextSelection, setMessageSelection, startsTextSelection } from '../message_selection'
 
 // A sub-topic's chat (topic 9) leading with its referenced parent message
 // (topic 3), whose checkbox came back with a live update of that message.
@@ -59,5 +60,54 @@ describe('referenced parent message in a sub-topic', () => {
     const picked = checkboxesInTextSelection(list, textSelection)
 
     expect(picked.map(({ value }) => value)).toEqual(['2', '4'])
+  })
+})
+
+describe('text selection across messages', () => {
+  const press = (target, overrides = {}) => ({ button: 0, detail: 1, target, ...overrides })
+
+  it('starts with a plain left press on message text', () => {
+    const list = renderChat()
+    const text = list.querySelector('.comment-content')
+    const editable = document.createElement('div')
+    editable.setAttribute('contenteditable', 'true')
+    list.appendChild(editable)
+
+    expect(startsTextSelection(list, press(text))).toBe(true)
+    expect(startsTextSelection(list, press(text, { button: 2 }))).toBe(false)
+    expect(startsTextSelection(list, press(text, { detail: 2 }))).toBe(false)
+    expect(startsTextSelection(list, press(document.body))).toBe(false)
+    expect(startsTextSelection(list, press(text.firstChild))).toBe(false)
+    expect(startsTextSelection(list, press(editable))).toBe(false)
+  })
+
+  it('selects the messages a finished text selection ran across', () => {
+    const list = renderChat()
+    const range = document.createRange()
+    range.selectNodeContents(list)
+    jest.spyOn(window, 'getSelection').mockReturnValue(
+      { rangeCount: 1, isCollapsed: false, toString: () => 'message', getRangeAt: () => range }
+    )
+    const controller = { listTarget: list, textSelectionStarted: true, selectCheckboxes: jest.fn() }
+
+    finishTextSelection(controller, { button: 2 })
+    expect(controller.textSelectionStarted).toBe(true)
+
+    finishTextSelection(controller, { button: 0 })
+    expect(controller.textSelectionStarted).toBe(false)
+    expect(controller.selectCheckboxes.mock.calls[0][0].map(({ value }) => value)).toEqual(['2', '4'])
+
+    finishTextSelection(controller, { button: 0 })
+    expect(controller.selectCheckboxes).toHaveBeenCalledTimes(1)
+  })
+
+  it('selects nothing when the selection covers no message', () => {
+    const list = renderChat()
+    jest.spyOn(window, 'getSelection').mockReturnValue({ rangeCount: 0, isCollapsed: true, toString: () => '' })
+    const controller = { listTarget: list, textSelectionStarted: true, selectCheckboxes: jest.fn() }
+
+    finishTextSelection(controller, { button: 0 })
+
+    expect(controller.selectCheckboxes).not.toHaveBeenCalled()
   })
 })

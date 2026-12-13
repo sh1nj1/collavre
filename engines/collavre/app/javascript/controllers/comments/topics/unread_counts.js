@@ -1,23 +1,44 @@
 // Per-topic unread counts. A new message only marks its chip right away; the
 // numbers come from a debounced re-fetch of the topic list, which is merged
 // into the cached topics (and into a load still in flight, via the overlay)
-// without re-rendering the strip.
+// without re-rendering the strip. The same re-fetch carries the sub-topics'
+// message counts, which the list behind a "↳ N" badge shows.
+
+import { refreshOpenSubTopicList } from './sub_topic_list_popup'
 
 export const UNREAD_COUNT_REFRESH_DELAY = 250
 
-export function applyUnreadCounts(topics = [], counts = null) {
-    if (!counts) return topics
+// `overlay` is what a refresh fetched: { counts, messageCounts }.
+export function applyUnreadCounts(topics = [], overlay = null) {
+    if (!overlay) return topics
 
-    return topics.map(topic => counts.has(String(topic.id))
-        ? { ...topic, unread_count: counts.get(String(topic.id)) }
-        : topic)
+    const { counts, messageCounts } = overlay
+
+    return topics.map(topic => {
+        const id = String(topic.id)
+        if (!counts.has(id)) return topic
+
+        const merged = { ...topic, unread_count: counts.get(id) }
+        if (messageCounts?.has(id)) merged.message_count = messageCounts.get(id)
+        return merged
+    })
+}
+
+function listedTopics(data) {
+    const activeTopics = Array.isArray(data) ? data : data.topics
+    return [...(activeTopics || []), ...(data.archived_topics || [])]
 }
 
 export function unreadCountsFrom(data) {
-    const activeTopics = Array.isArray(data) ? data : data.topics
+    return new Map(listedTopics(data).map(topic => [String(topic.id), Number(topic.unread_count) || 0]))
+}
+
+// Only sub-topics carry a message count.
+export function messageCountsFrom(data) {
     return new Map(
-        [...(activeTopics || []), ...(data.archived_topics || [])]
-            .map(topic => [String(topic.id), Number(topic.unread_count) || 0])
+        listedTopics(data)
+            .filter(topic => topic.message_count != null)
+            .map(topic => [String(topic.id), Number(topic.message_count) || 0])
     )
 }
 
@@ -102,10 +123,12 @@ export async function refreshUnreadCounts(controller) {
     if (String(controller.creativeId) !== creativeId || controller._loadTopicsVersion !== loadVersion) return
 
     const counts = unreadCountsFrom(data)
-    controller._unreadCountsOverlay = { loadVersion, counts }
-    controller.topics = applyUnreadCounts(controller.topics, counts)
-    controller.archivedTopics = applyUnreadCounts(controller.archivedTopics, counts)
+    const messageCounts = messageCountsFrom(data)
+    const overlay = controller._unreadCountsOverlay = { loadVersion, counts, messageCounts }
+    controller.topics = applyUnreadCounts(controller.topics, overlay)
+    controller.archivedTopics = applyUnreadCounts(controller.archivedTopics, overlay)
     if (controller.currentTopicId) controller.clearNewMessageBadge(controller.currentTopicId)
     refreshRenderedUnreadCounts(controller.listTarget, controller.topics, controller.archivedTopics)
     controller.refreshOpenTopicListPopup()
+    refreshOpenSubTopicList(controller)
 }

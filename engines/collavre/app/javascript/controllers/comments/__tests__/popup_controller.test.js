@@ -310,6 +310,23 @@ describe('CommentsPopupController', () => {
         expect(popup.dataset.resized).toBeUndefined()
     })
 
+    test('keeps the mobile chat open while scrolling down inside the sub-topic source pane', () => {
+        const popup = document.getElementById('comments-popup')
+        const pane = document.createElement('section')
+        const message = document.createElement('div')
+        pane.className = 'sub-topic-source'
+        pane.appendChild(message)
+        popup.appendChild(pane)
+        jest.spyOn(controller, 'isMobile').mockReturnValue(true)
+        const close = jest.spyOn(controller, 'close')
+
+        controller.handleTouchStart({ target: message, touches: [{ clientY: 100 }] })
+        controller.handleTouchEnd({ changedTouches: [{ clientY: 180 }] })
+
+        expect(close).not.toHaveBeenCalled()
+        expect(controller.touchStartY).toBeNull()
+    })
+
     test('keeps the mobile chat open while scrolling down inside the topic-list popup', () => {
 		const popup = document.getElementById('comments-popup')
 		const topicListModal = document.createElement('div')

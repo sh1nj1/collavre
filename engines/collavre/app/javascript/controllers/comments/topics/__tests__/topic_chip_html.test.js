@@ -255,26 +255,21 @@ describe('sub-topics in the strip', () => {
         { id: 7, name: 'Orphan', parent_topic_id: 99 },
     ]
 
-    test('folds sub-topics after their parent and hides them outside the open family', () => {
+    test('sub-topics have no chip; one whose parent is not listed is shown as a topic', () => {
         const controller = fakeController({ mainTopicId: '1', currentTopicId: '2', topics })
         const root = fragment(topicStripHtml(controller, topics, { canManage: true }))
 
-        expect([...root.querySelectorAll('.topic-tag')].map(el => el.dataset.id)).toEqual(['1', '5', '6', '2', '7', ''])
-        const sub = root.querySelector('.topic-tag[data-id="5"]')
-        expect(sub.classList.contains('topic-sub')).toBe(true)
-        expect(sub.classList.contains('topic-sub-collapsed')).toBe(true)
-        expect(sub.dataset.parentTopicId).toBe('1')
-        expect(sub.dataset.topicReorderable).toBe('false')
-        expect(sub.querySelector('.topic-sub-marker').textContent).toBe('↳')
-        expect(root.querySelector('.topic-tag[data-id="7"]').classList.contains('topic-sub')).toBe(false)
+        expect([...root.querySelectorAll('.topic-tag')].map(el => el.dataset.id)).toEqual(['1', '2', '7', ''])
+        expect(root.querySelector('.topic-tag[data-id="7"] .topic-sub-count')).toBeNull()
+        expect(root.querySelector('.topic-tag[data-id="2"]').classList.contains('active')).toBe(true)
+        expect(root.querySelector('.topic-tag[data-id="1"]').classList.contains('active')).toBe(false)
     })
 
-    test('shows the family of the open topic, whether the parent or a sub-topic is selected', () => {
-        for (const currentTopicId of ['1', '6']) {
-            const controller = fakeController({ mainTopicId: '1', currentTopicId, topics })
-            const root = fragment(topicStripHtml(controller, topics, {}))
-            expect(root.querySelectorAll('.topic-sub-collapsed').length).toBe(0)
-        }
+    test('the chip of a topic is lit while one of its sub-topics is open', () => {
+        const controller = fakeController({ mainTopicId: '1', currentTopicId: '6', topics })
+        const root = fragment(topicStripHtml(controller, topics, {}))
+
+        expect([...root.querySelectorAll('.topic-tag.active')].map(el => el.dataset.id)).toEqual(['1'])
     })
 
     test('the parent chip counts its sub-topics and lights up when one has unread messages', () => {
@@ -284,6 +279,8 @@ describe('sub-topics in the strip', () => {
         const count = root.querySelector('.topic-tag[data-id="1"] .topic-sub-count')
 
         expect(count.textContent).toBe('↳ 2')
+        expect(count.tagName).toBe('BUTTON')
+        expect(count.dataset.parentTopicId).toBe('1')
         expect(count.title).toBe('Sub 2')
         expect(count.classList.contains('topic-sub-count--unread')).toBe(true)
         expect(root.querySelector('.topic-tag[data-id="2"] .topic-sub-count')).toBeNull()

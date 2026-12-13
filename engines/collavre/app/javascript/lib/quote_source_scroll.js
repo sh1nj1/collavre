@@ -7,7 +7,7 @@ function centerSource(block, range, doc) {
     return
   }
 
-  const container = block.closest('#comments-list, .creative-workspace-shell > main')
+  const container = block.closest('#comments-list, .sub-topic-source, .creative-workspace-shell > main')
   const pane = container?.scrollHeight > container?.clientHeight ? container : null
   const scroller = pane || doc.scrollingElement
   const top = pane ? pane.getBoundingClientRect().top + pane.clientTop : 0

@@ -1,16 +1,17 @@
 import csrfFetch from '../../../lib/api/csrf_fetch'
 import { alertDialog } from '../../../lib/utils/dialog'
-import { escapeHtmlAttribute } from '../../../lib/html_escape'
+import { escapeHtmlAttribute, escapeHtmlText } from '../../../lib/html_escape'
 import { topicMarkerHtml } from '../../../lib/topic_markers'
 import { selectCreatedTopic } from './topic_creation_actions'
 
 // Sub-topics: topics that discuss one message of another topic (the server
-// side is Topics::SubTopicStarter). In the strip they are folded under their
-// parent chip and only shown while the parent or one of its sub-topics is
-// open. A sub-topic starts from a passage selected in a message: that message
-// leads the sub-topic's chat (the server lists it by reference) and the
-// passage becomes a quote in the composer, so asking about it or reviewing it
-// works as in any topic.
+// side is Topics::SubTopicStarter). They have no chip of their own in the
+// strip: the parent chip carries a "↳ N" badge that opens the list of them
+// (./sub_topic_list_popup), and while one is open the parent chip stays lit
+// and a breadcrumb above the messages leads back to it. A sub-topic starts
+// from a passage selected in a message: that message is shown beside the
+// sub-topic's chat (comments/sub_topic_source) and the passage becomes a quote
+// in the composer, so asking about it or reviewing it works as in any topic.
 
 function findTopic(controller, topicId) {
     return [...(controller.topics || []), ...(controller.archivedTopics || [])]
@@ -35,54 +36,61 @@ export function groupSubTopics(topics) {
     return { roots, children }
 }
 
-const SUB_MARKER = '<span class="topic-sub-marker" aria-hidden="true">↳</span>'
+const BADGE_ACTIONS = ['pointerdown', 'pointerup', 'pointercancel', 'click']
+    .map(type => `${type}->comments--topics#subTopicListBadge`).join(' ')
 
-// "↳ N" on a parent chip: how many sub-topics are folded under it, lit when
-// one of them has unread messages (their own chips may be hidden).
-function subTopicCountHtml(controller, subTopics) {
+// "↳ N" on a parent chip: how many sub-topics hang off the topic, lit when one
+// of them has unread messages. Pressing it lists them.
+export function subTopicCountHtml(controller, parentId, subTopics) {
     if (!subTopics.length) return ''
 
     const unread = subTopics.some(topic => topic.unread_count > 0) ? ' topic-sub-count--unread' : ''
     const title = (controller.element.dataset.subTopicCountTitle || '%{count} sub-topics')
         .replace('%{count}', subTopics.length)
-    return `<span class="topic-sub-count${unread}" title="${escapeHtmlAttribute(title)}">↳ ${subTopics.length}</span>`
+    return `<button type="button" class="topic-sub-count${unread}" data-action="${BADGE_ACTIONS}" data-parent-topic-id="${escapeHtmlAttribute(String(parentId))}" aria-haspopup="listbox" aria-expanded="false" title="${escapeHtmlAttribute(title)}" aria-label="${escapeHtmlAttribute(title)}">↳ ${subTopics.length}</button>`
 }
 
-// What a chip needs to know about folding. `marker` renders what stands in
-// front of the name: the usual "#"/⚡ for a topic, "↳" for a folded sub-topic.
-export const NO_FOLD = { classes: '', attributes: '', reorderable: true, countHtml: '', marker: topicMarkerHtml }
+// The sub-topic `topicId` names, as long as its parent has a chip to stand
+// behind; null for any other topic.
+export function openSubTopic(controller, topicId) {
+    const topic = topicId ? findTopic(controller, topicId) : null
+    if (!topic?.parent_topic_id) return null
 
-// For a top-level chip with `subTopics` folded under it.
-export function parentFold(controller, subTopics) {
-    return { ...NO_FOLD, countHtml: subTopicCountHtml(controller, subTopics) }
+    const parent = (controller.topics || []).find(candidate => String(candidate.id) === String(topic.parent_topic_id))
+    return parent ? { topic, parent } : null
 }
 
-// For a sub-topic chip folded under `parentId`.
-export function childFold(controller, parentId) {
-    const collapsed = familyRootId(controller, controller.currentTopicId) !== String(parentId)
-    return {
-        ...NO_FOLD,
-        classes: ` topic-sub${collapsed ? ' topic-sub-collapsed' : ''}`,
-        attributes: ` data-parent-topic-id="${escapeHtmlAttribute(String(parentId))}"`,
-        reorderable: false,
-        marker: () => SUB_MARKER,
-    }
-}
-
-// The top-level topic whose family `topicId` belongs to: its parent for a
-// sub-topic, itself otherwise. Empty for All Messages.
+// The chip that stands for `topicId` in the strip: the parent's for a
+// sub-topic, its own otherwise. Empty for All Messages.
 export function familyRootId(controller, topicId) {
     if (!topicId) return ''
-    const topic = findTopic(controller, topicId)
-    return String(topic?.parent_topic_id || topicId)
+    return String(openSubTopic(controller, topicId)?.parent.id || topicId)
 }
 
-// Selection changes without a re-render, so the fold follows it here.
-export function applySubTopicVisibility(controller, topicId) {
-    const rootId = familyRootId(controller, topicId)
-    controller.listTarget.querySelectorAll('.topic-sub').forEach(chip => {
-        chip.classList.toggle('topic-sub-collapsed', chip.dataset.parentTopicId !== rootId)
-    })
+// The sub-topics of `parentId`, the ones with unread messages first and then
+// the most recently started.
+export function subTopicsOf(controller, parentId) {
+    return (controller.topics || [])
+        .filter(topic => String(topic.parent_topic_id) === String(parentId))
+        .sort((a, b) => (b.unread_count > 0) - (a.unread_count > 0) || b.id - a.id)
+}
+
+// "← #Parent › ↳ Sub-topic" above the messages of an open sub-topic: where the
+// chat is, and the way back to the topic the discussion hangs off.
+export function subTopicCrumbHtml(controller, { topic, parent }) {
+    const back = (controller.element.dataset.subTopicBackText || 'Back to #%{topic}').replace('%{topic}', parent.name)
+    const parentName = escapeHtmlText(parent.display_name || parent.name || '')
+    return `<button type="button" class="sub-topic-crumb-back" data-action="click->comments--topics#select" data-id="${escapeHtmlAttribute(String(parent.id))}" title="${escapeHtmlAttribute(back)}" aria-label="${escapeHtmlAttribute(back)}"><span aria-hidden="true">←</span> ${topicMarkerHtml(parent, controller.element)}${parentName}</button>` +
+        '<span class="sub-topic-crumb-separator" aria-hidden="true">›</span>' +
+        `<span class="sub-topic-crumb-name" title="${escapeHtmlAttribute(topic.anchor_quote || topic.name || '')}"><span aria-hidden="true">↳</span> ${escapeHtmlText(topic.name || '')}</span>`
+}
+
+export function renderSubTopicCrumb(controller) {
+    if (!controller.hasSubTopicCrumbTarget) return
+
+    const open = openSubTopic(controller, controller.currentTopicId)
+    controller.subTopicCrumbTarget.hidden = !open
+    controller.subTopicCrumbTarget.innerHTML = open ? subTopicCrumbHtml(controller, open) : ''
 }
 
 async function errorMessage(controller, response) {
@@ -106,7 +114,7 @@ function requestSubTopic(controller, commentId, quote) {
 // before the topics are reloaded, so neither a topic list fetched before the
 // sub-topic existed nor the preference saved for the topic being left can
 // take the selection back.
-async function openSubTopic(controller, topic) {
+async function openStartedSubTopic(controller, topic) {
     const topicId = String(topic.id)
     await selectCreatedTopic(controller, topicId)
     controller.dispatch('change', { detail: controller.changeDetail(topicId) })
@@ -128,7 +136,7 @@ export async function startSubTopic(controller, commentId, quote, { ranges = [] 
         const response = await requestSubTopic(controller, commentId, quote)
         if (!response.ok) return alertDialog(await errorMessage(controller, response))
 
-        await openSubTopic(controller, await response.json())
+        await openStartedSubTopic(controller, await response.json())
         quoteInComposer(controller, commentId, quote, ranges)
     } catch (error) {
         console.error('Failed to start sub-topic', error)
