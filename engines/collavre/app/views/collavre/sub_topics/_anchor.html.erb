@@ -1,5 +1,8 @@
-<%# The message a sub-topic was started from, pinned above the sub-topic's chat. %>
-<div class="sub-topic-anchor" data-sub-topic-id="<%= topic.id %>" data-anchor-comment-id="<%= anchor&.id %>">
+<%# The message a sub-topic was started from, kept in view next to (or above)
+    the sub-topic's chat. The whole message is shown; sub_topics.js marks the
+    passage the sub-topic is about and hides the fallback quote once it has. %>
+<div class="sub-topic-anchor" data-sub-topic-id="<%= topic.id %>" data-anchor-comment-id="<%= anchor&.id %>"
+     data-anchor-quote="<%= topic.anchor_quote %>">
   <div class="sub-topic-anchor-header">
     <button type="button" class="sub-topic-anchor-back"
             data-action="click->comments--topics#openAnchorSource"
@@ -12,17 +15,19 @@
       <span class="sub-topic-anchor-author">
         <%= t('collavre.topics.sub_topic.original_by', name: anchor.user&.display_name || t('collavre.comments.system_user')) %>
       </span>
+      <button type="button" class="sub-topic-anchor-start"
+              data-action="click->comments--topics#startSubTopicFromMessage"
+              title="<%= t('collavre.topics.sub_topic.start_from_original_hint') %>">
+        <%= t('collavre.topics.sub_topic.start_from_original') %>
+      </button>
     <% end %>
   </div>
   <% if anchor.nil? %>
     <div class="sub-topic-anchor-missing"><%= t('collavre.topics.sub_topic.original_missing') %></div>
-  <% elsif topic.anchor_quote.present? %>
-    <blockquote class="sub-topic-anchor-quote"><%= topic.anchor_quote %></blockquote>
-    <details class="sub-topic-anchor-full">
-      <summary><%= t('collavre.topics.sub_topic.show_full') %></summary>
-      <div class="comment-content sub-topic-anchor-content"><%= anchor.content %></div>
-    </details>
   <% else %>
+    <% if topic.anchor_quote.present? %>
+      <blockquote class="sub-topic-anchor-quote"><%= topic.anchor_quote %></blockquote>
+    <% end %>
     <div class="comment-content sub-topic-anchor-content"><%= anchor.content %></div>
   <% end %>
 </div>

@@ -72,13 +72,20 @@
     font-weight: bold;
 }
 
-/* Pinned original above a sub-topic's chat. */
+/* Layout-neutral wrappers around the pinned original and the chat. */
+.sub-topic-split,
+.sub-topic-split-main {
+    display: contents;
+}
+
+/* Pinned original of a sub-topic: above the chat by default. */
 .sub-topic-anchor-panel {
     flex-shrink: 0;
-    max-height: 35%;
+    max-height: 45%;
     margin: 0.3em 0;
-    padding: 0.4em 0.6em;
+    padding: 0 0.6em 0.4em;
     overflow-y: auto;
+    overscroll-behavior: contain;
     border: 1px solid var(--color-border);
     border-left: 3px solid var(--color-active);
     border-radius: var(--radius-2, 6px);
@@ -89,7 +96,40 @@
     display: none;
 }
 
+/* Wide fullscreen chat: the whole original stays beside the sub-topic's chat. */
+@media (min-width: 1000px) {
+    #comments-popup[data-fullscreen="true"] .sub-topic-split:has(> .sub-topic-anchor-panel:not([hidden])) {
+        display: flex;
+        flex: 1 1 0;
+        gap: var(--space-2);
+        min-height: 0;
+    }
+
+    #comments-popup[data-fullscreen="true"] .sub-topic-anchor-panel:not([hidden]) {
+        flex: 0 0 46%;
+        max-height: none;
+        min-width: 0;
+    }
+
+    #comments-popup[data-fullscreen="true"] .sub-topic-anchor-panel:not([hidden]) + .sub-topic-split-main {
+        display: flex;
+        flex: 1 1 0;
+        flex-direction: column;
+        min-width: 0;
+        min-height: 0;
+    }
+}
+
+::highlight(sub-topic-passage) {
+    background-color: var(--color-highlight);
+}
+
 .sub-topic-anchor-header {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    padding: 0.4em 0 0.3em;
+    background: var(--surface-bg);
     display: flex;
     align-items: center;
     gap: var(--space-2);
@@ -111,6 +151,21 @@
     text-decoration: underline;
 }
 
+.sub-topic-anchor-start {
+    margin-left: auto;
+    padding: 0.1em 0.6em;
+    border: 1px solid var(--color-border);
+    border-radius: 999px;
+    background: none;
+    color: var(--color-text);
+    font-size: inherit;
+    cursor: pointer;
+}
+
+.sub-topic-anchor-start:hover {
+    border-color: var(--color-active);
+}
+
 .sub-topic-anchor-quote {
     margin: 0 0 0.3em;
     padding: 0.2em 0.6em;
@@ -122,10 +177,8 @@
     overflow-wrap: anywhere;
 }
 
-.sub-topic-anchor-full > summary {
-    color: var(--color-muted);
-    font-size: 0.8em;
-    cursor: pointer;
+.sub-topic-anchor-quote[hidden] {
+    display: none;
 }
 
 .sub-topic-anchor-content {

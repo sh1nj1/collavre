@@ -62,10 +62,11 @@ class SubTopicsControllerTest < ActionDispatch::IntegrationTest
     get creative_sub_topic_path(@creative, sub_topic)
 
     assert_response :success
-    assert_select ".sub-topic-anchor[data-anchor-comment-id='#{@comment.id}']"
+    assert_select ".sub-topic-anchor[data-anchor-comment-id='#{@comment.id}'][data-anchor-quote='Second']"
+    assert_select ".sub-topic-anchor-start[data-action='click->comments--topics#startSubTopicFromMessage']"
     assert_select ".sub-topic-anchor-back[data-topic-id='#{@main.id}'][data-comment-id='#{@comment.id}']"
     assert_select ".sub-topic-anchor-quote", text: "Second"
-    assert_select "details .sub-topic-anchor-content", text: /1\. First/
+    assert_select ".sub-topic-anchor > .sub-topic-anchor-content", text: /1\. First/
   end
 
   test "show renders the whole message when nothing was selected" do

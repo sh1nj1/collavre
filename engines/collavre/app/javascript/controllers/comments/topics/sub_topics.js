@@ -3,11 +3,13 @@ import { alertDialog } from '../../../lib/utils/dialog'
 import { renderMarkdownInContainer } from '../../../lib/utils/markdown'
 import { escapeHtmlAttribute } from '../../../lib/html_escape'
 import { topicMarkerHtml } from '../../../lib/topic_markers'
+import { markPassage, clearPassage } from './anchor_passage'
 
 // Sub-topics: topics that discuss one message of another topic (the server
 // side is Topics::SubTopicStarter). In the strip they are folded under their
 // parent chip and only shown while the parent or one of its sub-topics is
-// open; above a sub-topic's chat the message it was started from stays pinned.
+// open; the message a sub-topic was started from stays in view beside (wide
+// fullscreen chat) or above its chat, with the discussed passage marked.
 
 function findTopic(controller, topicId) {
     if (!topicId) return null
@@ -116,15 +118,17 @@ function selectedPassage(commentEl) {
     return selection.toString().trim() || null
 }
 
-// The "Sub-topic" button on a message.
+// The "Sub-topic" button on a message, or on the pinned original of an open
+// sub-topic (another passage of the same message).
 export function startFromMessage(controller, event) {
     event.preventDefault()
-    const commentEl = event.currentTarget.closest('.comment-item')
-    if (!commentEl) return
+    const sourceEl = event.currentTarget.closest('.comment-item, .sub-topic-anchor')
+    const commentId = sourceEl?.dataset.commentId || sourceEl?.dataset.anchorCommentId
+    if (!commentId) return
 
-    const quote = selectedPassage(commentEl)
+    const quote = selectedPassage(sourceEl)
     window.getSelection()?.removeAllRanges()
-    return startSubTopic(controller, commentEl.dataset.commentId, quote)
+    return startSubTopic(controller, commentId, quote)
 }
 
 // Starts the sub-topic for a message (or reopens the one that already exists
@@ -157,6 +161,7 @@ export async function startSubTopic(controller, commentId, quote = null) {
 }
 
 function hideAnchorPanel(panel) {
+    clearPassage()
     panel.hidden = true
     panel.replaceChildren()
     delete panel.dataset.topicId
@@ -185,6 +190,7 @@ export async function refreshAnchorPanel(controller, topicId) {
         renderMarkdownInContainer(panel)
         panel.dataset.topicId = String(topicId)
         panel.hidden = false
+        markPassage(panel)
     } catch (error) {
         console.error('Failed to load sub-topic anchor', error)
         if (version === controller._anchorPanelVersion) hideAnchorPanel(panel)

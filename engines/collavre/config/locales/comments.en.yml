@@ -25,7 +25,8 @@ en:
         back_title: Back to the original message
         original_by: "Original message by %{name}"
         original_missing: The original message was deleted or moved.
-        show_full: Show the full message
+        start_from_original: Ask about another part
+        start_from_original_hint: Select text in the original, then start another sub-topic about it.
         count_title: "%{count} sub-topics"
       main_name: "Main"
       history_name: "History"

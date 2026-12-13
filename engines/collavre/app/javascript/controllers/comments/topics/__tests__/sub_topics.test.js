@@ -352,6 +352,27 @@ describe('startFromMessage', () => {
         expect(window.getSelection().rangeCount).toBe(0)
     })
 
+    test('from the pinned original, starts another sub-topic of the same message', async () => {
+        document.body.innerHTML = `<div class="sub-topic-anchor" data-anchor-comment-id="9">
+            <button id="start"></button>
+            <div class="comment-content"><p id="second">Second item</p></div>
+          </div>`
+        csrfFetch.mockResolvedValue(response({ json: SUB }))
+        select('second')
+
+        await startFromMessage(controller(), { currentTarget: document.getElementById('start'), preventDefault: jest.fn() })
+
+        expect(JSON.parse(csrfFetch.mock.calls[0][1].body)).toEqual({ comment_id: '9', quote: 'Second item' })
+    })
+
+    test('does nothing when the original of the pinned panel is gone', async () => {
+        document.body.innerHTML = '<div class="sub-topic-anchor" data-anchor-comment-id=""><button id="start"></button></div>'
+
+        await startFromMessage(controller(), { currentTarget: document.getElementById('start'), preventDefault: jest.fn() })
+
+        expect(csrfFetch).not.toHaveBeenCalled()
+    })
+
     test('a selection outside the message body is not a passage', async () => {
         const event = build()
         select('outside')

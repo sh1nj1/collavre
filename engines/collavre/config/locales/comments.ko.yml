@@ -25,7 +25,8 @@ ko:
         back_title: 원문 메시지로 돌아가기
         original_by: "원문 · %{name}"
         original_missing: 원문 메시지가 삭제되었거나 옮겨졌습니다.
-        show_full: 원문 전체 보기
+        start_from_original: 다른 부분 묻기
+        start_from_original_hint: 원문에서 텍스트를 선택한 뒤 누르면 그 부분에 대한 하위 토픽을 엽니다.
         count_title: "하위 토픽 %{count}개"
       main_name: "메인"
       history_name: "이력"

@@ -237,8 +237,12 @@
       <% end %>
     </span>
   </div>
+  <%# Both wrappers are layout-neutral (display: contents) until a sub-topic is
+      open on a wide fullscreen chat; then the original sits beside its chat. %>
+  <div class="sub-topic-split">
   <%# Pinned original: the message the selected sub-topic was started from. %>
   <div class="sub-topic-anchor-panel" data-comments--topics-target="anchorPanel" hidden></div>
+  <div class="sub-topic-split-main">
   <%= render Collavre::UserMentionMenuComponent.new(menu_id: 'mention-menu') %>
   <%= render Collavre::CommandMenuComponent.new(menu_id: 'command-menu') %>
   <div id="comments-list" data-comments--popup-target="list" data-comments--list-target="list"
@@ -289,4 +293,6 @@
     <div class="comment-attachment-list" data-comments--form-target="attachmentList" aria-live="polite"></div>
     </div>
   </form>
+  </div>
+  </div>
 </div>
