@@ -95,12 +95,15 @@ otherwise a write agent of the event creative itself, then one with feedback
 
 The `jev_bid` arbitration strategy applies when ordinary agent routing reaches
 arbitration for an ambient comment. It filters ineligible candidates and asks
-the Jev routing judge to choose a responder or nobody. A decision above the high
-confidence threshold is applied if the selected agent has the required
-capability and its machine has the required tool or label. Confidence below the
-low threshold leaves the comment unanswered. Intermediate confidence, an
-unavailable judge, or a selected agent lacking either requirement falls back to
-heuristic bidding.
+the Jev routing judge about action and responder in one call. The comment
+stays unanswered if `needs_agent_action` falls below the action threshold
+(default 0.5), or if Jev chooses `none` with confidence strictly above the
+none threshold (default 0.9). Otherwise the highest scoring remaining agent
+wins, with Jev's named pick breaking ties. The independent action setting
+replaces the retired low responder confidence setting. An unavailable judge,
+missing action score, unusable ranking or unmet requirement triggers heuristic
+bidding. Check silent notifications and missed requests in `routing_decision`
+logs before rollout and tune both thresholds in Admin settings.
 
 Agents that run through a CLI Proxy gateway are offered to the judge together
 with the machine their gateway reported: OS and architecture, installed tools,

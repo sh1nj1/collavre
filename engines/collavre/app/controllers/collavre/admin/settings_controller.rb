@@ -129,15 +129,15 @@ module Collavre
 
       def save_jev_routing_settings!
         high = Float(params[:jev_routing_high_confidence], exception: false)
-        low = Float(params[:jev_routing_low_confidence], exception: false)
+        action_threshold = Float(params[:jev_routing_action_threshold], exception: false)
         timeout = Integer(params[:jev_routing_timeout_ms].to_s, 10, exception: false)
-        raise_setting_error!(t("admin.settings.jev_routing_invalid_confidences")) unless low && high && low.positive? && low <= high && high <= 1
+        raise_setting_error!(t("admin.settings.jev_routing_invalid_confidences")) unless [ action_threshold, high ].all? { |value| value && value.positive? && value <= 1 }
         unless JEV_ROUTING_TIMEOUT_RANGE_MS.cover?(timeout)
           raise_setting_error!(t("admin.settings.jev_routing_invalid_timeout",
                                  min: JEV_ROUTING_TIMEOUT_RANGE_MS.min, max: JEV_ROUTING_TIMEOUT_RANGE_MS.max))
         end
 
-        { jev_routing_high_confidence: high, jev_routing_low_confidence: low, jev_routing_timeout_ms: timeout }.each do |key, value|
+        { jev_routing_high_confidence: high, jev_routing_action_threshold: action_threshold, jev_routing_timeout_ms: timeout }.each do |key, value|
           SystemSetting.find_or_initialize_by(key: key).update!(value: value.to_s)
         end
       end

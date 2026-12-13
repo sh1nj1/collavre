@@ -67,11 +67,9 @@ module Collavre
     SCREENING_ERROR_POLICIES = %w[approval pass block].freeze
     DEFAULT_SCREENING_ERROR_POLICY = "approval"
 
-    # AI routing (the jev_bid arbitration strategy). The Jev judge's responder
-    # confidence above the high threshold decides; between the two the
-    # heuristic bid decides; below the low threshold nobody answers.
+    # High confidence applies only to "none". Action probability is independent.
     DEFAULT_JEV_ROUTING_HIGH_CONFIDENCE = 0.9
-    DEFAULT_JEV_ROUTING_LOW_CONFIDENCE = 0.5
+    DEFAULT_JEV_ROUTING_ACTION_THRESHOLD = 0.5
     DEFAULT_JEV_ROUTING_TIMEOUT_MS = 500
     MAX_JEV_ROUTING_TIMEOUT_MS = 10_000
 
@@ -98,7 +96,7 @@ module Collavre
         display_level completion_mark llm_request_timeout_seconds ai_agent_turn_deadline_seconds
         creative_history_retention_count creative_history_retention_days
         screening_enabled screening_model screening_threshold screening_block_threshold screening_owner_turns
-        screening_error_policy jev_routing_high_confidence jev_routing_low_confidence jev_routing_timeout_ms
+        screening_error_policy jev_routing_high_confidence jev_routing_action_threshold jev_routing_timeout_ms
         llm_tier_light_markers llm_tier_deep_markers
       ].each { |k| Rails.cache.delete("system_setting:#{k}") }
     end
@@ -262,8 +260,8 @@ module Collavre
       probability_setting("jev_routing_high_confidence", DEFAULT_JEV_ROUTING_HIGH_CONFIDENCE)
     end
 
-    def self.jev_routing_low_confidence
-      [ probability_setting("jev_routing_low_confidence", DEFAULT_JEV_ROUTING_LOW_CONFIDENCE), jev_routing_high_confidence ].min
+    def self.jev_routing_action_threshold
+      probability_setting("jev_routing_action_threshold", DEFAULT_JEV_ROUTING_ACTION_THRESHOLD)
     end
 
     # Routing runs synchronously in Comment's after_create_commit, so the judge

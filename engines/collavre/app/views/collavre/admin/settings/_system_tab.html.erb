@@ -43,10 +43,10 @@
         </div>
       </div>
       <div>
-        <%= f.label :jev_routing_low_confidence, t('admin.settings.jev_routing_low_confidence') %>
-        <%= f.number_field :jev_routing_low_confidence, value: SystemSetting.jev_routing_low_confidence, min: 0, max: 1, step: 'any', required: true %>
+        <%= f.label :jev_routing_action_threshold, t('admin.settings.jev_routing_action_threshold') %>
+        <%= f.number_field :jev_routing_action_threshold, value: SystemSetting.jev_routing_action_threshold, min: 0, max: 1, step: 'any', required: true %>
         <div class="help-text" style="font-size: 0.85em; color: var(--color-text-muted); margin-top: 0.25em;">
-          <%= t('admin.settings.jev_routing_low_confidence_hint') %>
+          <%= t('admin.settings.jev_routing_action_threshold_hint') %>
         </div>
       </div>
       <div>

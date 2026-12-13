@@ -8,16 +8,10 @@ module Collavre
     #
     #   1. CandidateFilter drops agents that cannot run now; none left => [].
     #   2. One judge call (RelevanceScorers::Jev) over the kept candidates.
-    #   3. Gate on the responder answer's confidence:
-    #      - above SystemSetting.jev_routing_high_confidence: the judge's pick,
-    #        or nobody when it picked "none";
-    #      - from jev_routing_low_confidence up to the high threshold: the
-    #        heuristic bid strategy decides;
-    #      - below the low threshold: nobody.
-    #      A required tool category, and a tool or label the agent's machine
-    #      must have, narrow the field first: a pick lacking either falls back
-    #      to the heuristic bid among the agents that have both, or among
-    #      everyone when nobody does. Routing never blocks the work.
+    #   3. Suppress low action probability and high-confidence "none".
+    #      Rank only kept agents by Jev probability. A pick lacking a required
+    #      capability or machine feature triggers a bid among matching agents
+    #      (all kept agents if none match).
     #   4. The judge failing (timeout, error, no credentials) fails open to the
     #      heuristic bid.
     #
@@ -44,33 +38,36 @@ module Collavre
         return [] if filtered.kept.empty?
 
         scorer = RelevanceScorer.fetch(:jev).new(@context, policy_resolver: @policy_resolver)
-        scorer.score_all(filtered.kept)
+        scores = scorer.score_all(filtered.kept)
         decision = scorer.decision
-        outcome = gate(decision, filtered.kept)
+        outcome = gate(decision, scores)
         log(filtered, decision, outcome) if decision.fresh
         outcome.agents
       end
 
       private
 
-      def gate(decision, kept)
+      def gate(decision, scores)
+        kept = scores.keys
         return heuristic(kept, decision, "fail_open", decision.error) if decision.failed?
 
-        confidence = decision.responder_confidence
-        return heuristic(kept, decision, "fallback_heuristic", "no_confidence") if confidence.nil?
-        return silent("low_confidence") if confidence < SystemSetting.jev_routing_low_confidence
-        return heuristic(kept, decision, "fallback_heuristic", "medium_confidence") if confidence <= SystemSetting.jev_routing_high_confidence
+        action = decision.needs_agent_action
+        return heuristic(kept, decision, "fallback_heuristic", "no_action_score") if action.nil?
+        return silent("low_action_probability") if action < SystemSetting.jev_routing_action_threshold
+        return silent("jev_none") if decision.responder_id.nil? && decision.responder_confidence.to_f > SystemSetting.jev_routing_high_confidence
 
-        confident_pick(decision, kept)
+        pick, score = scores.max_by { |agent, probability| [ probability, agent.id == decision.responder_id ? 1 : 0 ] }
+        return heuristic(kept, decision, "fallback_heuristic", "no_ranking") unless score.positive?
+
+        assign(pick, decision, kept)
       end
 
-      def confident_pick(decision, kept)
-        pick = kept.find { |agent| agent.id == decision.responder_id }
-        return silent("jev_none") unless pick
+      def assign(pick, decision, kept)
         return heuristic(kept, decision, "fallback_heuristic", "pick_lacks_capability") unless capable?(pick, decision)
         return heuristic(kept, decision, "fallback_heuristic", "pick_lacks_runtime") unless equipped?(pick, decision)
 
-        Outcome.new([ pick ], "assigned", "jev_pick")
+        reason = pick.id == decision.responder_id ? "jev_pick" : "jev_probability"
+        Outcome.new([ pick ], "assigned", reason)
       end
 
       def silent(reason)
