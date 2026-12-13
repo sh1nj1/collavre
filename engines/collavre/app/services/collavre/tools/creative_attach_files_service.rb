@@ -26,6 +26,9 @@ module Tools
         return { error: "Cannot attach files to GitHub-synced content", id: creative_id }
       end
       return { error: "No files provided" } if files.blank?
+      # meta_tool symbolizes nested argument keys, while direct MCP calls keep
+      # them as strings; accept both.
+      files = files.map { |f| f.to_h.stringify_keys }
       # Validate the entire payload before creating any blob, so a bad entry
       # later in the array never leaves an orphaned blob from an earlier one.
       return { error: "Each file requires a filename" } if files.any? { |f| f["filename"].to_s.blank? }
