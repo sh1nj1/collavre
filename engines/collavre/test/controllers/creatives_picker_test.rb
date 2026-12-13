@@ -297,14 +297,14 @@ class CreativesPickerTest < ActionDispatch::IntegrationTest
     # The ranked window keeps the search as a subquery and caps with LIMIT, so the
     # match set never crosses into Ruby as a plucked id list.
     windowed = statements.any? do |sql|
-      sql =~ /IN \(SELECT DISTINCT.+LEFT OUTER JOIN.+comments.+\).+ORDER BY LENGTH.+LIMIT/im
+      sql =~ /IN \(SELECT.+comments.+LIKE.+\).+ORDER BY LENGTH.+LIMIT/im
     end
-    assert windowed, "expected a windowed subquery (IN (SELECT DISTINCT ... comments ...) ... LIMIT), got:\n#{statements.join("\n")}"
+    assert windowed, "expected a windowed subquery (IN (SELECT ... comments ... LIKE ...) ... LIMIT), got:\n#{statements.join("\n")}"
 
-    # The eliminated path plucked every match first: a standalone DISTINCT id pluck
-    # over the joined comments scope. It must not run for a search-only query.
+    # The eliminated path plucked every match first: a standalone search query
+    # with no window. Every statement that runs the search must be capped.
     full_pluck = statements.any? do |sql|
-      sql =~ /\ASELECT DISTINCT ["`]?creatives["`]?\.["`]?id["`]? FROM ["`]?creatives["`]? LEFT OUTER JOIN/i
+      sql =~ /comments\.content\) LIKE/i && sql !~ /ORDER BY LENGTH.+LIMIT/im
     end
     assert_not full_pluck, "search-only path must not pluck the whole match set up front"
   end

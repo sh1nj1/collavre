@@ -186,8 +186,7 @@ export default class extends Controller {
   }
 
   resetState() {
-    this.selection.clear()
-    this.notifySelectionChange()
+    this.clearSelection()
     resetPaginationState(this)
     this.movingComments = false
     this.manualSearchQuery = null
@@ -668,7 +667,7 @@ export default class extends Controller {
 
   updateSelectionActionBar() {
     // Remove existing bar
-    const existing = document.querySelector('.selection-action-bar')
+    const existing = this.element.querySelector('.selection-action-bar')
     if (existing) existing.remove()
 
     if (this.selection.size === 0) return
@@ -968,7 +967,7 @@ export default class extends Controller {
     })
     this.notifySelectionChange()
     // Remove action bar
-    const bar = document.querySelector('.selection-action-bar')
+    const bar = this.element.querySelector('.selection-action-bar')
     if (bar) bar.remove()
   }
 

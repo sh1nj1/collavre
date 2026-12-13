@@ -88,8 +88,7 @@ describe('CommentsListController live appends during search', () => {
 
   test('resetState clears the filter so live comments resume', () => {
     const controller = buildController({ manualSearchQuery: 'invoice' })
-    controller.selection = new Set()
-    controller.notifySelectionChange = jest.fn()
+    controller.clearSelection = jest.fn()
 
     controller.resetState()
 
