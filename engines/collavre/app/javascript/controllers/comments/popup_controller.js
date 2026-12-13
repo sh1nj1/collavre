@@ -729,18 +729,17 @@ export default class extends Controller {
   }
 
   handleTouchStart(event) {
-    if (!this.isMobile()) return
-    // Ignore swipe when share modal is open
-    const shareModal = document.getElementById("share-creative-modal")
-    if (shareModal && shareModal.style.display === "flex") {
-      this.touchStartY = null
-      return
-    }
-    if (event.target.closest('#comments-list, .sub-topic-source, .sub-topic-source-resizer, .chat-nav-dropdown, .common-popup')) {
-      this.touchStartY = null
-    } else {
-      this.touchStartY = event.touches[0].clientY
-    }
+    this.touchStartY = null
+    if (!this.isMobile() || event.touches.length !== 1) return
+
+    // Only the header surface and title own swipe-to-dismiss. Nested overlays
+    // must never inherit the gesture, even when mounted inside the header.
+    const onHeader = this.hasHeaderTarget && event.target === this.headerTarget
+    const onTitle = this.hasTitleTarget && event.target === this.titleTarget
+    if (!onHeader && !onTitle) return
+    if (document.getElementById('share-creative-modal')?.style.display === 'flex') return
+
+    this.touchStartY = event.touches[0].clientY
   }
 
   handleTouchEnd(event) {

@@ -22,7 +22,9 @@ describe('CommentsPopupController', () => {
         container = document.createElement('div')
         container.innerHTML = `
       <div id="comments-popup" data-controller="comments--popup" data-fullscreen-url-template="/creatives/__CREATIVE_ID__/comments/fullscreen" style="width: 300px; height: 400px; position: absolute;">
-        <h3 data-comments--popup-target="title">Title</h3>
+        <div data-comments--popup-target="header">
+          <h3 data-comments--popup-target="title">Title</h3>
+        </div>
         <div data-comments--popup-target="list">List</div>
         <a data-comments--popup-target="fullscreenLink" href="#"></a>
         <button data-comments--popup-target="closeButton">
@@ -308,6 +310,58 @@ describe('CommentsPopupController', () => {
 
         expect(popup.style.display).toBe('none')
         expect(popup.dataset.resized).toBeUndefined()
+    })
+
+    test.each(['header', 'title'])('closes mobile chat on a downward swipe on the %s', (area) => {
+        jest.spyOn(controller, 'isMobile').mockReturnValue(true)
+        const close = jest.spyOn(controller, 'close').mockImplementation(() => {})
+        const target = area === 'header' ? controller.headerTarget : controller.titleTarget
+
+        controller.handleTouchStart({ target, touches: [{ clientY: 100 }] })
+        controller.handleTouchEnd({ changedTouches: [{ clientY: 180 }] })
+
+        expect(close).toHaveBeenCalledTimes(1)
+        expect(controller.touchStartY).toBeNull()
+    })
+
+    test('ignores header swipes while the share dialog is open', () => {
+        jest.spyOn(controller, 'isMobile').mockReturnValue(true)
+        const modal = document.createElement('div')
+        modal.id = 'share-creative-modal'
+        modal.style.display = 'flex'
+        controller.element.appendChild(modal)
+
+        controller.handleTouchStart({ target: controller.headerTarget, touches: [{ clientY: 100 }] })
+
+        expect(controller.touchStartY).toBeNull()
+    })
+
+    test('a second touch cancels a pending header dismissal', () => {
+        jest.spyOn(controller, 'isMobile').mockReturnValue(true)
+        const close = jest.spyOn(controller, 'close')
+        const target = controller.headerTarget
+
+        controller.handleTouchStart({ target, touches: [{ clientY: 100 }] })
+        controller.handleTouchStart({ target, touches: [{ clientY: 100 }, { clientY: 120 }] })
+        controller.handleTouchEnd({ changedTouches: [{ clientY: 180 }] })
+
+        expect(close).not.toHaveBeenCalled()
+    })
+
+    test.each(['profile', 'unmarked header overlay'])('ignores downward swipes inside %s', (area) => {
+        jest.spyOn(controller, 'isMobile').mockReturnValue(true)
+        const close = jest.spyOn(controller, 'close')
+        const overlay = document.createElement('div')
+        if (area === 'profile') overlay.className = 'comment-user-popup'
+        const parent = area === 'profile' ? controller.element : controller.headerTarget
+        parent.appendChild(overlay)
+        const target = overlay.appendChild(document.createElement('p'))
+
+        controller.handleTouchStart({ target, touches: [{ clientY: 100 }] })
+        controller.handleTouchEnd({ changedTouches: [{ clientY: 180 }] })
+
+        expect(close).not.toHaveBeenCalled()
+        expect(controller.touchStartY).toBeNull()
     })
 
     test('keeps the mobile chat open while scrolling down inside the sub-topic source pane', () => {
