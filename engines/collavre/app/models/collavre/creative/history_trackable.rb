@@ -76,8 +76,10 @@ module Collavre
       # takes its origin's type, so shells are resolved in Ruby.
       def progress_parent_ids(targets)
         placed = targets.where.not(parent_id: nil)
-        own = placed.where(origin_id: nil).counting_toward_progress.distinct.pluck(:parent_id)
-        shells = placed.where.not(origin_id: nil).includes(:origin).select(&:counts_toward_progress?).map(&:parent_id)
+        direct = placed.where(origin_id: nil)
+        own = direct.counting_toward_progress.or(direct.where("data->>'kind' = ?", Creatives::AttachmentChild::TYPE))
+          .distinct.pluck(:parent_id)
+        shells = placed.where.not(origin_id: nil).includes(:origin).select { |c| c.counts_toward_progress? || c.progress_attachment? }.map(&:parent_id)
         own | shells
       end
 
