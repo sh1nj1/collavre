@@ -190,6 +190,7 @@ export function createUserMenu({ user, online, healthStatus, statusText, labels,
   const mention = document.createElement('button')
   mention.type = 'button'
   mention.className = 'popup-menu-item'
+  mention.dataset.commentUserMenuTarget = 'contact'
   mention.dataset.action = 'click->comment-user-menu#mention'
   mention.setAttribute('role', 'menuitem')
   mention.textContent = labels.mention

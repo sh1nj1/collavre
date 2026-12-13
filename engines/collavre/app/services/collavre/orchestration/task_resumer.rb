@@ -207,8 +207,7 @@ module Collavre
         end
 
         def quota_blocked?(agent)
-          (agent.respond_to?(:quota_blocked_until) && agent.quota_blocked_until&.future?) ||
-            (agent.respond_to?(:quota_retry_exhausted) && agent.quota_retry_exhausted)
+          Collavre::Quota::Recovery.window_blocked?(agent)
         end
 
         # Extension point for the quota engine: while a single probe task is
@@ -276,7 +275,9 @@ module Collavre
             next [] unless ExecutionFence.current?(task, execution_generation)
 
             previous_status = task.status
-            if task.resume_count >= MAX_RESUMES
+            # Quota recovery has its own agent-wide retry budget. Keep the
+            # turn available for a manual attempt after automatic exhaustion.
+            if resume_limit_reached?(task, reason)
               task.update!(status: "escalated")
               next [ :escalated, previous_status, false ]
             end
@@ -294,6 +295,12 @@ module Collavre
             )
             [ :suspended, previous_status, announce ]
           end
+        end
+
+        def resume_limit_reached?(task, reason)
+          return false if task.resume_count < MAX_RESUMES
+
+          reason != "quota" || task.agent&.quota_retry_count.to_i.zero?
         end
 
         def topic_scoped?(task)

@@ -44,9 +44,13 @@ reset plus 5–30 seconds of positive jitter. Past, invalid, absent or more than
 is the probe; the health endpoint does not prove model quota is available.
 Three automatic attempts are allowed per agent until the elected probe succeeds
 and clears the counter. Further quota failures block automatic retries, including new
-scheduler requests. Operators should resolve the subscription/account issue
-before clearing `quota_retry_exhausted`, `quota_retry_count`,
-`quota_blocked_until`, `quota_probe_task_id` and `quota_probe_generation` on the agent.
+scheduler requests. After a reset, users with feedback permission can retry a suspended quota
+turn from its notice or the participant list in the same creative. The server
+locks the agent and elects one turn, with a 30-second per-agent cooldown.
+Manual attempts preserve the automatic retry budget, including exhaustion.
+Repeated quota suspensions use this agent budget so the last probe remains
+available for manual retry. Success makes all quota waiters due immediately.
+If no suspended quota turn remains, there is no request to replay.
 
 The agent block and task suspension commit together. TaskResumer owns the
 durable scheduled job, locks, task retry limit and recurring reconciliation.

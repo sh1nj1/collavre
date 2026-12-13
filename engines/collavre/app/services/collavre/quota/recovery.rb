@@ -11,7 +11,14 @@ module Collavre
       end
 
       def self.window_blocked?(agent)
-        agent.quota_retry_exhausted? || agent.quota_blocked_until&.future?
+        agent.quota_blocked_until&.future? || (agent.quota_retry_exhausted && !manual_probe_active?(agent))
+      end
+
+      # Exhaustion has no automatic successor. Only the selected manual turn
+      # may run, and a terminal turn loses admission even without a callback.
+      def self.manual_probe_active?(agent)
+        agent.quota_rechecked_at.present? && agent.quota_probe_task_id.present? &&
+          Task.exists?(id: agent.quota_probe_task_id, agent_id: agent.id, status: Task::ACTIVE_STATUSES)
       end
 
       # Serialize competing failures for the same agent, then check the task's
@@ -31,7 +38,9 @@ module Collavre
       end
 
       def self.renew_block(task, agent, error, expected_generation)
-        count = agent.quota_retry_count + 1
+        # A manual attempt keeps the current automatic retry budget.
+        manual = agent.quota_rechecked_at.present? && agent.quota_blocked_until.nil?
+        count = agent.quota_retry_count + (manual ? 0 : 1)
         exhausted = count > MAX_PROBES
         deadline = unless exhausted
           reset = error.reset_at || Time.current + BACKOFF * (2**(count - 1))
@@ -42,7 +51,7 @@ module Collavre
         return unless result
 
         agent.update!(quota_retry_count: count, quota_retry_exhausted: exhausted, quota_blocked_until: deadline,
-                      quota_probe_task_id: task.id, quota_probe_generation: nil)
+                      quota_probe_task_id: exhausted ? nil : task.id, quota_probe_generation: nil)
         Task.suspended.where(agent_id: agent.id, suspend_reason: "quota").where.not(id: task.id)
             .update_all(resume_not_before: deadline)
         ActiveRecord.after_all_transactions_commit { Notice.exhausted!(task) } if exhausted
@@ -76,10 +85,11 @@ module Collavre
       # success or an old reply cannot clear a newer failure's reservation.
       def self.succeeded!(agent, task:, execution_generation: Orchestration::ExecutionFence.generation(task))
         agent.with_lock do
-          return if window_blocked?(agent) || !Probe.completed?(agent, task, execution_generation)
+          return if agent.quota_blocked_until&.future? || !Probe.completed?(agent, task, execution_generation)
 
-          agent.update!(quota_retry_count: 0, quota_blocked_until: nil,
+          agent.update!(quota_retry_count: 0, quota_retry_exhausted: false, quota_blocked_until: nil, quota_rechecked_at: nil,
                         quota_probe_task_id: nil, quota_probe_generation: nil)
+          Task.suspended.where(agent_id: agent.id, suspend_reason: "quota").update_all(resume_not_before: Time.current)
           ActiveRecord.after_all_transactions_commit { resume_backlog(agent.id) }
         end
       end

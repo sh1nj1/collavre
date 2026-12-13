@@ -4,6 +4,8 @@
 import { jest } from '@jest/globals'
 import { Application } from '@hotwired/stimulus'
 import PresenceController from '../presence_controller'
+import CommentUserMenuController from '../../comment_user_menu_controller'
+import QuotaRecheckController from '../../quota_recheck_controller'
 import EntityListController from '../../entity_list_controller'
 
 describe('CommentsPresenceController — pinned add/list buttons', () => {
@@ -26,6 +28,8 @@ describe('CommentsPresenceController — pinned add/list buttons', () => {
 
         document.body.innerHTML = `
           <div id="comments-popup" data-controller="comments--presence"
+               data-check-status="Check status" data-quota-checking="Checking…"
+               data-quota-failed="Failed" data-quota-cooldown="Wait"
                data-close-label="Close"
                data-participant-online-text="Online"
                data-participant-offline-text="Offline"
@@ -48,6 +52,7 @@ describe('CommentsPresenceController — pinned add/list buttons', () => {
         `
         application = Application.start()
         application.register('comments--presence', PresenceController)
+        application.register('quota-recheck', QuotaRecheckController)
         application.register('entity-list', EntityListController)
         await new Promise((resolve) => setTimeout(resolve, 0))
         controller = application.getControllerForElementAndIdentifier(
@@ -283,6 +288,82 @@ describe('CommentsPresenceController — pinned add/list buttons', () => {
                 muted: true, statusLabel: 'Health status unavailable'
             }
         ])
+    })
+
+    async function openQuotaButton() {
+        application.register('comment-user-menu', CommentUserMenuController)
+        controller.participantsData = [USERS[0], { ...USERS[1], agent_quota: { exhausted: true, task_id: 57 } }]
+        controller.renderParticipants([])
+        await new Promise(resolve => setTimeout(resolve, 0))
+        const buttons = document.querySelectorAll('#participant-user-menu-2 [data-controller="quota-recheck"]')
+        expect(buttons).toHaveLength(1)
+        return buttons[0]
+    }
+
+    test('refreshes offline status and switches the same profile to mention when online', async () => {
+        const quota = await openQuotaButton()
+        controller.participantsData = USERS
+        controller.dispatchPresenceChanged([])
+        await Promise.resolve()
+        expect(quota.isConnected).toBe(false)
+        const contact = () => document.querySelector('#participant-user-menu-2 [data-comment-user-menu-target="contact"]')
+        expect(contact().textContent).toBe('Check status')
+        const load = jest.spyOn(controller, 'loadParticipants').mockResolvedValue()
+        contact().click()
+        expect(contact().disabled).toBe(true)
+        await new Promise(resolve => setTimeout(resolve, 0))
+        expect(load).toHaveBeenCalledWith(undefined, { preserveMenus: true })
+        expect(contact().disabled).toBe(false)
+        controller.dispatchPresenceChanged([2])
+        expect(contact().textContent).toBe('Mention')
+        expect(contact().dataset.action).toBe('click->comment-user-menu#mention')
+    })
+
+    async function startRecheck() {
+        const button = await openQuotaButton()
+        const recheck = application.getControllerForElementAndIdentifier(button, 'quota-recheck')
+        global.fetch.mockClear().mockResolvedValueOnce({ status: 202, headers: new Headers() })
+        const pending = recheck.check(new Event('click'))
+        return { button, recheck, pending }
+    }
+
+    test('skips cooldown if the button disappears during the request', async () => {
+        const { button, recheck, pending } = await startRecheck()
+        button.remove()
+        await pending
+        expect(recheck.timer).toBeUndefined()
+    })
+
+    test('cancels the cooldown timer when the button disappears', async () => {
+        const { button, recheck, pending } = await startRecheck()
+        await pending
+        await recheck.check(new Event('click'))
+        expect(global.fetch).toHaveBeenCalledTimes(1)
+        const timer = recheck.timer
+        expect(timer).toBeDefined()
+        const cancel = jest.spyOn(global, 'clearTimeout')
+        button.remove()
+        await Promise.resolve()
+        expect(cancel).toHaveBeenCalledWith(timer)
+    })
+
+    test.each([[202, 'Checking…'], [429, 'Wait'], [403, 'Failed']])('rechecks only a parked quota turn (%i)', async (status, label) => {
+        const button = await openQuotaButton()
+        expect(button.textContent).toBe('Check status')
+        global.fetch.mockClear().mockResolvedValueOnce({ status, headers: new Headers() })
+        const timeout = jest.spyOn(global, 'setTimeout')
+        button.click()
+        button.click()
+        await new Promise(resolve => setTimeout(resolve, 0))
+        expect(global.fetch).toHaveBeenCalledTimes(1)
+        expect(global.fetch).toHaveBeenCalledWith('/tasks/57/recheck_quota', expect.objectContaining({ method: 'POST' }))
+        expect(button.disabled).toBe(true)
+        expect(button.textContent).toBe(label)
+        const delay = status === 403 ? 3000 : 30000
+        const [reset] = timeout.mock.calls.find(([, ms]) => ms === delay)
+        reset()
+        expect(button.disabled).toBe(false)
+        expect(button.textContent).toBe('Check status')
     })
 
     test('creates the entity-list modal caged inside the chat box', () => {

@@ -39,6 +39,7 @@ import ToolCategoryController from "./tool_category_controller"
 import LinkCreativeController from "./link_creative_controller"
 import TopicSearchController from "./topic_search_controller"
 import TopicListController from "./topic_list_controller"
+import QuotaRecheckController from "./quota_recheck_controller"
 import EntityListController from "./entity_list_controller"
 import CommonPopupController from "./common_popup_controller"
 import CommentController from "./comment_controller"
@@ -207,6 +208,7 @@ export function registerControllers(application) {
   application.register("inline-creative-picker", InlineCreativePickerController)
   application.register("topic-search", TopicSearchController)
   application.register("topic-list", TopicListController)
+  application.register("quota-recheck", QuotaRecheckController)
   application.register("entity-list", EntityListController)
   application.register("common-popup", CommonPopupController)
   application.register("comment", CommentController)
