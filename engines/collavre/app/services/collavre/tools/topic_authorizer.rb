@@ -47,8 +47,8 @@ module Collavre
           authorize_write!(topic, user: user)
         rescue Collavre::Tools::PermissionDeniedError
           raise Collavre::Tools::PermissionDeniedError,
-            "Preview chip #{channel.worktree_id.inspect} on topic #{topic.id} was attached by " \
-            "another user; changing it needs write permission"
+            I18n.t("collavre.tools.preview_chip.errors.not_attacher",
+                   worktree_id: channel.worktree_id, topic_id: topic.id)
         end
       end
 

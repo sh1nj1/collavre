@@ -88,6 +88,24 @@ module Collavre
         assert_predicate @channel, :active?
       end
 
+      test "the denial message is localized and keeps the worktree and topic ids" do
+        member = users(:two)
+        share_with!(member, :feedback)
+        record_attacher!(@user)
+        Collavre::Current.user = member
+
+        error = I18n.with_locale(:ko) do
+          assert_raises(Collavre::Tools::PermissionDeniedError) do
+            PreviewDetachService.new.call(topic_id: @topic.id, worktree_id: "wt-1")
+          end
+        end
+        assert_equal I18n.t("collavre.tools.preview_chip.errors.not_attacher",
+                            locale: :ko, worktree_id: "wt-1", topic_id: @topic.id), error.message
+        assert_includes error.message, "wt-1"
+        assert_includes error.message, @topic.id.to_s
+        assert_match(/쓰기 권한/, error.message)
+      end
+
       test "a feedback user cannot stop a chip with no recorded attacher" do
         member = users(:two)
         share_with!(member, :feedback)
