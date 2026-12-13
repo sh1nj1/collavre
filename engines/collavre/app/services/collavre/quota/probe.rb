@@ -19,6 +19,9 @@ module Collavre
       # Read only: TaskResumer calls this while holding a task lock. Never take
       # an agent lock here (Recovery takes agent -> task locks in that order).
       def self.candidate_id(agent)
+        # Never elect a successor if the manual turn ends between reads.
+        return agent.quota_probe_task_id if agent.quota_retry_exhausted?
+
         active = Task.where(agent_id: agent.id, status: Task::ACTIVE_STATUSES)
         return agent.quota_probe_task_id if active.exists?(id: agent.quota_probe_task_id)
 

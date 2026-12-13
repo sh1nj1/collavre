@@ -217,6 +217,31 @@ class QuotaProbeTest < ActiveSupport::TestCase
     end
   end
 
+  %w[cancelled failed].each do |status|
+    test "an exhausted manual probe that ends as #{status} cannot pass admission to a sibling" do
+      @agent.update!(quota_retry_count: 3)
+      travel_to @deadline + 1 do
+        start_probe
+        recover(@probe)
+        assert_equal :accepted, Collavre::Quota::Recheck.call(@probe)
+        start_probe
+        travel 31.seconds
+        assert_equal :conflict, Collavre::Quota::Recheck.call(@sibling)
+        refute Collavre::Quota::Probe.available?(@agent, @sibling)
+        @probe.update!(status: status)
+
+        Collavre::ResumeSuspendedTasksJob.perform_now(agent_id: @agent.id)
+        assert @sibling.reload.suspended?
+        assert @agent.reload.quota_retry_exhausted?
+        assert_equal :accepted, Collavre::Quota::Recheck.call(@sibling)
+        start_probe(@sibling)
+        Collavre::Quota::Recovery.succeeded!(@agent, task: @sibling)
+        refute @agent.reload.quota_retry_exhausted?
+        assert_equal 0, @agent.quota_retry_count
+      end
+    end
+  end
+
   test "unavailable agent keeps its original deadline and election" do
     Collavre::Orchestration::TaskResumer.stub(:agent_available?, false) do
       assert_equal :service_unavailable, Collavre::Quota::Recheck.call(@sibling)

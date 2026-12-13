@@ -24,7 +24,7 @@ module Collavre
 
       def self.resume!(agent, task, now)
         agent.update!(quota_probe_task_id: task.id, quota_probe_generation: nil, quota_rechecked_at: now,
-                      quota_blocked_until: nil, quota_retry_exhausted: false)
+                      quota_blocked_until: nil)
         task.update!(resume_not_before: now)
         raise ActiveRecord::Rollback unless Orchestration::TaskResumer.resume!(task) == :resumed
 

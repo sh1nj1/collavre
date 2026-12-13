@@ -207,8 +207,7 @@ module Collavre
         end
 
         def quota_blocked?(agent)
-          (agent.respond_to?(:quota_blocked_until) && agent.quota_blocked_until&.future?) ||
-            (agent.respond_to?(:quota_retry_exhausted) && agent.quota_retry_exhausted)
+          Collavre::Quota::Recovery.window_blocked?(agent)
         end
 
         # Extension point for the quota engine: while a single probe task is
