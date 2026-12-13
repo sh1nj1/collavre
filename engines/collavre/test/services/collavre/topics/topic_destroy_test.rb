@@ -5,6 +5,26 @@ require "test_helper"
 module Collavre
   module Topics
     class TopicDestroyTest < ActiveSupport::TestCase
+      include ActionCable::TestHelper
+
+      test "deleting a sub-topic removes only its badge from open chats" do
+        user = users(:one)
+        source = creatives(:tshirt)
+        parent = source.topics.create!(name: "Plan", user: user)
+        anchor = source.comments.create!(content: "Plan details", user: user, topic: parent, skip_dispatch: true)
+        topic = source.topics.create!(name: "Discussion", user: user, parent_topic: parent, anchor_comment: anchor)
+        stream = Turbo::StreamsChannel.send(:stream_name_from, [ source, :comments ])
+
+        messages = capture_broadcasts(stream) do
+          TopicDestroy.new(topic: topic, source_creative: source).call
+        end
+
+        assert_equal 1, messages.size
+        action = Nokogiri::HTML.fragment(messages.first).at_css("turbo-stream")
+        assert_equal "remove", action["action"]
+        assert_equal ".comment-sub-topic-badge[data-topic-id='#{topic.id}']", action["targets"]
+      end
+
       test "deleting a topic ends its loop and preserves trigger settings" do
         source = creatives(:tshirt)
         source.update!(data: { "trigger" => { "enabled" => true } })

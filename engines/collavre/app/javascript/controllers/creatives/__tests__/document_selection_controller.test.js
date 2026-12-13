@@ -17,6 +17,11 @@ if (!Range.prototype.getBoundingClientRect) {
 
 const appendReviewQuote = jest.fn()
 const openChat = jest.fn()
+const startTopicFromQuote = jest.fn()
+
+class FakeTopicsController extends Controller {
+  startTopicFromQuote(...args) { return startTopicFromQuote(...args) }
+}
 
 class FakeFormController extends Controller {
   appendReviewQuote(...args) { appendReviewQuote(...args) }
@@ -45,7 +50,7 @@ function mount({ documentView = true, commentsPopup = true, chatOpen = false, ti
         ${rowButton ? '<button name="show-comments-btn" class="row-btn"></button>' : ''}
       </creative-tree-row>
     </div>
-    ${commentsPopup ? `<div id="comments-popup" data-controller="comments--popup comments--form"
+    ${commentsPopup ? `<div id="comments-popup" data-controller="comments--popup comments--form comments--topics"
          data-review-button-text="Revise" data-ask-button-text="Ask it"
          style="display: ${chatOpen ? 'flex' : 'none'}"></div>` : ''}
   `
@@ -69,6 +74,7 @@ async function start(options) {
   application = Application.start()
   application.register('creatives--document-selection', DocumentSelectionController)
   application.register('comments--form', FakeFormController)
+  if (options?.topicsController !== false) application.register('comments--topics', FakeTopicsController)
   if (options?.popupController !== false) application.register('comments--popup', FakePopupController)
   await flush()
   return root
@@ -77,6 +83,7 @@ async function start(options) {
 beforeEach(() => {
   appendReviewQuote.mockClear()
   openChat.mockClear()
+  startTopicFromQuote.mockReset()
   originalMatchMedia = window.matchMedia
   window.matchMedia = () => ({ matches: true })
   rafSpy = jest.spyOn(window, 'requestAnimationFrame').mockImplementation((cb) => { cb(0); return 1 })
@@ -100,7 +107,7 @@ describe('showing the popup', () => {
     const popup = quotePopup()
     expect(popup).not.toBeNull()
     expect(popup.style.display).toBe('block')
-    expect([...popup.querySelectorAll('li')].map(li => li.textContent)).toEqual(['Revise', 'Ask it'])
+    expect([...popup.querySelectorAll('li')].map(li => li.textContent)).toEqual(['Revise', 'Ask it', 'New topic'])
     expect(controllerOf(root).pendingQuote).toEqual({
       creativeId: '2', text: 'Second paragraph', label: 'Second paragraph', ranges: [{ id: 2, start: 0, end: 16, text: 'Second paragraph' }],
     })
@@ -151,6 +158,36 @@ describe('showing the popup', () => {
     root.removeAttribute('data-controller')
     await flush()
     expect(quotePopup()).toBeNull()
+  })
+})
+
+describe('picking "New topic"', () => {
+  async function pickNewTopic(options) {
+    const root = await start({ chatOpen: true, ...options })
+    selectRowText(root)
+    root.dispatchEvent(new MouseEvent('mouseup'))
+    quotePopup().querySelectorAll('li')[2].click()
+    await flush()
+  }
+
+  test('starts a topic named after the passage, then asks about it there', async () => {
+    startTopicFromQuote.mockResolvedValue(true)
+
+    await pickNewTopic()
+
+    expect(startTopicFromQuote).toHaveBeenCalledWith('Second paragraph')
+    expect(appendReviewQuote).toHaveBeenCalledWith(null, 'Second paragraph', expect.objectContaining({ type: 'question', creativeId: '2' }))
+  })
+
+  test('adds no quote when the topic could not be created or there is no topic strip', async () => {
+    startTopicFromQuote.mockResolvedValue(false)
+    await pickNewTopic()
+    expect(appendReviewQuote).not.toHaveBeenCalled()
+
+    application.stop()
+    await pickNewTopic({ topicsController: false })
+    expect(startTopicFromQuote).toHaveBeenCalledTimes(1)
+    expect(appendReviewQuote).not.toHaveBeenCalled()
   })
 })
 

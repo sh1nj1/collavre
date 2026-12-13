@@ -16,6 +16,17 @@ en:
       session_agent_not_assignable: "%{name} is a live agent session and only responds in its own session topic, so it cannot be the primary agent here."
       default_name_prefix: "Topic"
       branch_prefix: "Branch"
+      sub_topic:
+        start_button: Sub-topic
+        default_name: Sub-topic
+        not_startable: A sub-topic cannot be started from this message.
+        start_error: Unable to start the sub-topic.
+        pick_hint: "Discuss the selected part in a sub-topic, with this message kept at its top"
+        reference_source: "Original message · open in #%{topic}"
+        count_title: "%{count} sub-topics"
+      quote_topic:
+        button: New topic
+        hint: Start a new topic about the selected part
       main_name: "Main"
       history_name: "History"
       cannot_delete_main: "Cannot delete the Main topic."

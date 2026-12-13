@@ -15,6 +15,7 @@ module Collavre
         # after_destroy_commit causes the later registration to silently
         # overwrite the earlier one.
         after_commit :broadcast_badges, on: [ :create, :destroy ]
+        after_commit :broadcast_sub_topic_counts
       end
 
       module ClassMethods
@@ -152,6 +153,12 @@ module Collavre
         end
       end
 
+      # Re-renders this message for everyone so its sub-topic badges follow a
+      # sub-topic being started from it.
+      def broadcast_sub_topics_changed
+        broadcast_update
+      end
+
       private
 
       def broadcast_create
@@ -169,6 +176,31 @@ module Collavre
         return Comment.current_batch_destruction.defer_removal(self) if Comment.current_batch_destruction
 
         broadcast_remove_to([ creative, :comments ])
+      end
+
+      def broadcast_sub_topic_counts
+        return unless destroyed? || previously_new_record? || saved_change_to_topic_id? || saved_change_to_private?
+
+        topic_ids = public_sub_topic_count_changes
+        return if topic_ids.empty?
+
+        Topic.where(id: topic_ids).where.not(parent_topic_id: nil).each do |topic|
+          count = topic.comments.public_only.count
+          Turbo::StreamsChannel.broadcast_action_to(
+            [ topic.creative, :comments ],
+            action: :update,
+            targets: ".comment-sub-topic-badge[data-topic-id='#{topic.id}'] .comment-sub-topic-count",
+            html: count.to_s
+          )
+        end
+      end
+
+      def public_sub_topic_count_changes
+        return private? ? [] : [ topic_id ].compact if destroyed? || previously_new_record?
+
+        current_topic_id = topic_id unless private?
+        previous_topic_id = topic_id_before_last_save unless private_before_last_save
+        [ previous_topic_id, current_topic_id ].compact.uniq
       end
 
       def broadcast_badges

@@ -205,7 +205,7 @@ describe('TopicsController vs. the echo of its own last_topic save', () => {
 
 		expect(replacement.currentTopicId).toBe('2')
 		expect(replacement.serverLastTopicId).toBe('2')
-		expect(replacement._pendingPick).toBeUndefined()
+		expect(replacement._pendingPick).toBeFalsy()
 		resolveSave(true)
 		await save
 		controller = replacement

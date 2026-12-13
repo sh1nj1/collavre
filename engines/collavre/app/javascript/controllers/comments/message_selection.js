@@ -18,11 +18,15 @@ export function checkboxesInTextSelection(list, selection) {
   const range = selection.getRangeAt(0)
   return Array.from(list.querySelectorAll('.comment-select-checkbox')).filter((checkbox) => {
     const content = checkbox.closest('.comment-item')?.querySelector('.comment-content')
-    return !checkbox.checked && content && range.intersectsNode(content)
+    return !checkbox.checked && content && range.intersectsNode(content) && !isTopicReference(checkbox)
   })
 }
 
 export function setMessageSelection(checkbox, selection) {
+  // The server renders a reference without a checkbox; a live update of the
+  // message brings one back, so it is dropped the moment it is used.
+  if (isTopicReference(checkbox)) return checkbox.remove()
+
   if (checkbox.checked) {
     selection.add(checkbox.value)
   } else {
@@ -38,4 +42,12 @@ export function setMessageSelection(checkbox, selection) {
   } else {
     item.removeAttribute('draggable')
   }
+}
+
+// A message shown by reference in a sub-topic's chat belongs to another topic,
+// so the chat's bulk actions (branch, move, merge, delete) cannot include it.
+function isTopicReference(checkbox) {
+  const openTopicId = checkbox.closest('#comments-list')?.dataset.currentTopicId
+  const topicId = checkbox.closest('.comment-item')?.dataset.topicId
+  return Boolean(openTopicId && topicId && topicId !== openTopicId)
 }

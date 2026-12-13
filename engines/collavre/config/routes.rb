@@ -83,19 +83,7 @@ Collavre::Engine.routes.draw do
     draw :creative_attachments
     resources :creative_shares, only: [ :index, :create, :update, :destroy ]
     resources :invitations, only: [ :update, :destroy ], controller: "creative_invitations"
-    resources :topics, only: [ :index, :create, :update, :destroy ] do
-      collection do
-        post :reorder
-        get :next_name
-      end
-      member do
-        %i[token_usage channel_chips].each { |action| get action }
-        patch :move
-        patch :archive
-        patch :unarchive
-        patch :set_primary_agent
-      end
-    end
+    draw :creative_topics
     resources :comments, only: [ :index, :create, :destroy, :show, :update ] do
       member do
         post :convert

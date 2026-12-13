@@ -1,0 +1,89 @@
+/**
+ * @jest-environment jsdom
+ */
+import { jest } from '@jest/globals'
+import { Application } from '@hotwired/stimulus'
+import TopicsController from '../topics_controller'
+
+describe('TopicsController sub-topics', () => {
+    let application, controller, popup
+
+    beforeEach(() => {
+        global.requestAnimationFrame = (fn) => { fn(); return 0 }
+        global.fetch = jest.fn().mockResolvedValue({
+            ok: true, status: 200, text: () => Promise.resolve('<div class="sub-topic-anchor">Original</div>'),
+        })
+        document.body.innerHTML = `
+          <div id="comments-popup" data-controller="comments--topics" data-topic-main-text="All Messages">
+            <div data-comments--topics-target="list"></div>
+            <button data-comments--topics-target="topicListButton" aria-expanded="false"></button>
+          </div>
+        `
+        application = Application.start()
+        application.register('comments--topics', TopicsController)
+        return new Promise((resolve) => setTimeout(resolve, 0)).then(() => {
+            popup = document.getElementById('comments-popup')
+            controller = application.getControllerForElementAndIdentifier(popup, 'comments--topics')
+            controller.creativeIdValue = '42'
+            controller.topics = [
+                { id: 1, name: 'Main' },
+                { id: 2, name: 'Other' },
+                { id: 5, name: 'Item two', parent_topic_id: 1 },
+            ]
+            controller.mainTopicId = '1'
+            jest.spyOn(controller, 'debounceSaveLastTopic').mockImplementation(() => {})
+            controller.renderTopics(controller.topics, true, true, true)
+        })
+    })
+
+    afterEach(() => {
+        document.body.innerHTML = ''
+        application.stop()
+        jest.restoreAllMocks()
+    })
+
+    const chip = (id) => controller.listTarget.querySelector(`.topic-tag[data-id="${id}"]`)
+    const flush = () => new Promise((resolve) => setTimeout(resolve, 0))
+
+    test('selecting a topic unfolds its sub-topics and selecting another folds them', () => {
+        controller.selectTopic('1')
+        expect(chip(5).classList.contains('topic-sub-collapsed')).toBe(false)
+
+        controller.selectTopic('2')
+        expect(chip(5).classList.contains('topic-sub-collapsed')).toBe(true)
+    })
+
+    test('the selection menu starts a sub-topic and opens it once the topics are reloaded', async () => {
+        document.head.innerHTML = '<meta name="csrf-token" content="token">'
+        const created = { id: 7, name: 'Picked', parent_topic_id: 1 }
+        global.fetch = jest.fn().mockResolvedValue({
+            ok: true, status: 201, headers: { get: () => null },
+            json: () => Promise.resolve(created), text: () => Promise.resolve(''),
+        })
+        jest.spyOn(controller, 'flushSaveLastTopic').mockResolvedValue()
+        jest.spyOn(controller, 'loadTopics').mockImplementation(async () => {
+            controller.topics = [...controller.topics, created]
+            controller.renderTopics(controller.topics, true, true, true)
+            controller.restoreSelection()
+        })
+        const changes = []
+        popup.addEventListener('comments--topics:change', event => changes.push(event.detail.topicId))
+
+        await controller.startSubTopic('9', 'Picked', { ranges: [] })
+
+        expect(JSON.parse(global.fetch.mock.calls[0][1].body)).toEqual({ comment_id: '9', quote: 'Picked' })
+        expect(controller.flushSaveLastTopic).toHaveBeenCalledWith('7')
+        expect(String(controller.currentTopicId)).toBe('7')
+        expect(chip(7).classList.contains('active')).toBe(true)
+        expect(chip(7).classList.contains('topic-sub-collapsed')).toBe(false)
+        expect(changes[changes.length - 1]).toBe('7')
+    })
+
+    test('a quote topic is created under the passage name, quietly', async () => {
+        const create = jest.spyOn(controller, 'createTopic').mockResolvedValue(true)
+
+        expect(await controller.startTopicFromQuote('Some passage')).toBe(true)
+
+        expect(create).toHaveBeenCalledWith('Some passage', { quiet: true })
+    })
+})

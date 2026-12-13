@@ -22,6 +22,8 @@ import * as sources from './topics/selection_sources'
 import { handleTopicNotification } from './topics/topic_broadcast'
 import { handleLastTopicChanged } from './topics/last_topic_broadcast'
 import { reconcileLastTopicSnapshot } from './topics/last_topic_snapshot'
+import * as subTopics from './topics/sub_topics'
+import { topicI18n } from './topics/topic_i18n'
 
 // Orchestrates the topic strip of the comments popup. The controller owns the
 // topic caches, the selection and its persistence, and the TopicsChannel
@@ -456,7 +458,7 @@ export default class extends Controller {
 
     updateTopic(topicId, name) { return mutations.updateTopic(this, topicId, name) }
 
-    createTopic(name) { return creation.createTopic(this, name) }
+    createTopic(name, options) { return creation.createTopic(this, name, options) }
 
     createTopicAndMoveComments(commentIds, topicName = null) {
         return creation.createTopicAndMoveComments(this, commentIds, topicName)
@@ -467,6 +469,12 @@ export default class extends Controller {
     clearTopicPrimaryAgent(event) { return creation.clearTopicPrimaryAgent(this, event) }
 
     setTopicPrimaryAgent(topicId, agent) { return creation.setTopicPrimaryAgent(this, topicId, agent) }
+
+    startTopicFromQuote(text) { return creation.createTopicFromQuote(this, text) }
+
+    // --- Sub-topics (./topics/sub_topics)
+
+    startSubTopic(commentId, quote, options) { return subTopics.startSubTopic(this, commentId, quote, options) }
 
     // --- Drag & drop (./topics/topic_drag_drop)
 
@@ -595,6 +603,7 @@ export default class extends Controller {
                 activeEl = el
             }
         })
+        subTopics.applySubTopicVisibility(this, id)
         if (activeEl) this.scrollTopicIntoView(activeEl)
     }
 
@@ -664,12 +673,8 @@ export default class extends Controller {
         this.applySelection(id)
     }
 
-    // pick: this selection is new intent — the user picked it, or the server
-    // told us their preference moved. A restore is not: it re-derives the
-    // selection from state already held, so it is never newer than anything and
-    // must leave the sources that outrank the preference alone. Recording the
-    // preference and saving it happen either way; only the two consequences of
-    // *intent* are gated.
+    // A pick records new intent and releases conflicting selection sources.
+    // Restores keep those sources and only save a changed preference.
     applySelection(id, { pick = true, persist = true, pending = false } = {}) {
         if (persist) this.serverLastTopicId = id ? String(id) : ""
         if (pick) {
@@ -692,7 +697,15 @@ export default class extends Controller {
                 { pending }
             )
         }
-        if (persist) this.debounceSaveLastTopic(id)
+        if (persist && (pick || !this.restoresSavedPreference(id))) this.debounceSaveLastTopic(id)
+    }
+
+    // A restore of the topic the server is already known to hold has nothing
+    // to save. Saving it anyway is not harmless: it is a new revision from
+    // this session, and when it lands late it takes the user's other session
+    // back off whatever was picked there in the meantime.
+    restoresSavedPreference(id) {
+        return Boolean(id) && String(id) === this.lastKnownRemoteTopicIdFor(this.effectiveCreativeId)
     }
 
     // Bumped on every selection so an in-flight loadTopics() can tell whether
@@ -1043,20 +1056,6 @@ export default class extends Controller {
 
     removeTopic(topicId) { listUpdates.removeTopic(this, topicId) }
 
-    // Localized strings are handed down from the ERB partial as data
-    // attributes; the English literals are last-resort fallbacks for when the
-    // controller is mounted without them.
-    _i18n(key) {
-        const translations = {
-            set_agent_error: this.element.dataset.topicSetAgentError || 'Unable to assign the agent to this topic.',
-            agent_assigned_title: this.element.dataset.topicAgentAssignedTitle || '%{name} is assigned to this topic — click to release',
-            clear_agent_confirm: this.element.dataset.topicClearAgentConfirm || 'Release %{name} from this topic? Every agent will be able to respond here again.',
-            create_error: this.element.dataset.topicCreateError || 'Unable to create the topic.',
-            update_error: this.element.dataset.topicUpdateError || 'Unable to update the topic.',
-            delete_error: this.element.dataset.topicDeleteError || 'Unable to delete the topic.',
-            archive_error: this.element.dataset.topicArchiveError || 'Unable to archive the topic.',
-            restore_error: this.element.dataset.topicRestoreError || 'Unable to restore the topic.'
-        }
-        return translations[key] || key
-    }
+    // Localized strings handed down from the ERB partial (./topics/topic_i18n).
+    _i18n(key) { return topicI18n(this, key) }
 }

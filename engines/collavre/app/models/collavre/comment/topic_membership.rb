@@ -6,12 +6,48 @@ module Collavre
       extend ActiveSupport::Concern
 
       included do
+        # Sub-topics started from this message. They outlive it as detached topics.
+        has_many :anchored_topics, -> { reorder(:id) }, class_name: "Collavre::Topic",
+                 foreign_key: :anchor_comment_id, dependent: :nullify, inverse_of: :anchor_comment
+
+        # Ahead of quoting_comments' dependent destroy.
+        before_destroy :release_quotes_from_other_topics, prepend: true
         before_validation :assign_main_topic, on: :create
         before_validation :stamp_topic_assignment
         before_create :lock_matching_topic
+        after_update :rehome_anchored_topics, if: -> { saved_change_to_topic_id? || saved_change_to_creative_id? }
       end
 
       private
+
+      # Messages quoting this one are deleted with it, but only within its own
+      # topic. A sub-topic's question quotes the message it was started from
+      # across topics; like the sub-topic, it outlives that message and keeps
+      # the quoted text.
+      def release_quotes_from_other_topics
+        Comment.where(quoted_comment_id: id).where.not(topic_id: topic_id)
+               .update_all(quoted_comment_id: nil) # rubocop:disable Rails/SkipsModelValidations
+      end
+
+      # Sub-topics started from this message follow it to its new topic. They
+      # cannot follow it into another creative or into a sub-topic (one level
+      # only), so there they are detached and become ordinary topics.
+      def rehome_anchored_topics
+        scope = Topic.unscoped.where(anchor_comment_id: id)
+        detach = saved_change_to_creative_id? || topic.nil? || topic.sub_topic?
+        scope = scope.where.not(id: topic_id) unless detach
+        affected_ids = scope.pluck(:id)
+        return if affected_ids.empty?
+
+        changes = detach ? { parent_topic_id: nil, anchor_comment_id: nil } : { parent_topic_id: topic_id }
+        scope.update_all(changes)
+        ActiveRecord.after_all_transactions_commit do
+          Topic.where(id: affected_ids).find_each do |affected|
+            TopicsChannel.broadcast_to(affected.creative, action: "updated",
+              topic: affected.slice(:id, :parent_topic_id))
+          end
+        end
+      end
 
       def assign_main_topic
         return if topic_id.present?

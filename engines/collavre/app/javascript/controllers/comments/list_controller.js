@@ -21,7 +21,7 @@ import { alertDialog, confirmDialog } from '../../lib/utils/dialog'
 import { hideCommentsOptimistically } from './optimistic_removal'
 import CommentReadTracker from './comment_read_tracker'
 import PrevMessageNavigator from './prev_message_navigator'
-import { beginCommentsReload, resetPaginationState } from './pagination_state'
+import { beginCommentsReload, paginationItems, resetPaginationState } from './pagination_state'
 // CommonPopup is now used via TopicSearchController (Stimulus)
 
 // Gestures that mean the user moved the list themselves, invalidating the
@@ -406,19 +406,14 @@ export default class extends Controller {
   }
 
   getMinId() {
-    const first = this.paginationItems()[0]
+    const first = paginationItems(this.listTarget, this.currentTopicId)[0]
     return first ? parseInt(first.dataset.commentId || first.dataset.changeSetId) : null
   }
 
   getMaxId() {
-    const items = this.paginationItems()
+    const items = paginationItems(this.listTarget, this.currentTopicId)
     const last = items[items.length - 1]
     return last ? parseInt(last.dataset.commentId || last.dataset.changeSetId) : null
-  }
-
-  paginationItems() {
-    const comments = this.listTarget.querySelectorAll('.comment-item')
-    return comments.length > 0 ? comments : this.listTarget.querySelectorAll('.creative-history-item')
   }
 
   // Public seam for sibling controllers that scroll the list on their own

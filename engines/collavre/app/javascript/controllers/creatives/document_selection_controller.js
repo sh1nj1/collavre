@@ -7,7 +7,7 @@ const TITLE_ROW_SELECTOR = 'creative-tree-row .creative-tree-title'
 const COMMENTS_BUTTON_SELECTOR = '[name="show-comments-btn"]'
 
 // Document mode: selecting text in the document offers the same "Review / Ask"
-// popup as a chat message. The pick lands as a quote chip in the chat input —
+// popup as a chat message, plus "New topic". The pick lands as a quote chip in the chat input —
 // opening the page's chat first when it is closed — where the user writes
 // what to change or ask. Desktop only; touch devices keep native selection.
 export default class extends Controller {
@@ -35,7 +35,7 @@ export default class extends Controller {
 
       this.pendingQuote = quote
       this.popup ||= new QuoteSelectionPopup({ onPick: (type) => this.pick(type) })
-      this.popup.show(selection.getRangeAt(0).getBoundingClientRect(), quoteActionItems(this.commentsPopup.dataset))
+      this.popup.show(selection.getRangeAt(0).getBoundingClientRect(), quoteActionItems(this.commentsPopup.dataset, { extra: 'new_topic' }))
     })
   }
 
@@ -47,9 +47,17 @@ export default class extends Controller {
     if (!quote) return
 
     const form = await this.openChat(quote.creativeId)
+    // "New topic" asks about the passage in a topic of its own.
+    if (type === 'new_topic' && !await this.startTopic(quote.text)) return
     form?.appendReviewQuote(null, quote.text, {
-      type, creativeId: quote.creativeId, label: quote.label, ranges: quote.ranges,
+      type: type === 'new_topic' ? 'question' : type,
+      creativeId: quote.creativeId, label: quote.label, ranges: quote.ranges,
     })
+  }
+
+  async startTopic(text) {
+    const topics = this.commentsPopup && this.controllerFor(this.commentsPopup, 'comments--topics')
+    return Boolean(await topics?.startTopicFromQuote(text))
   }
 
   // The quote goes to the chat that is open; a closed chat opens on the page's
