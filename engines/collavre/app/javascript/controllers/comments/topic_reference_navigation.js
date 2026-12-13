@@ -6,8 +6,19 @@ export function followTopicReference(controller, event, target) {
   if (!topicId) return false
 
   event.preventDefault()
-  controller.switchToTopic(topicId)
+  const commentId = topicLink?.dataset.commentId
+  if (commentId) showMessage(controller, commentId)
+  else controller.switchToTopic(topicId)
   return true
+}
+
+// Opens the message where it was written, as a link to it does: the list
+// loads the messages around it and the server answers with its topic.
+function showMessage(controller, commentId) {
+  controller.flushPendingRead()
+  controller.highlightAfterLoad = commentId
+  controller.highlightCreativeId = String(controller.creativeId || '')
+  controller.resetToLatest()
 }
 
 function linkedTopicId(controller, event, link) {

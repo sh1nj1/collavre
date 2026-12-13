@@ -1,31 +1,21 @@
 /* Sub-topics: topics that discuss one message of another topic. */
 
-/* Folded under the parent chip; shown only while its family is open. */
-.topic-tag.topic-sub {
-    border-style: dashed;
-    font-size: 0.8em;
-}
-
-.topic-tag.topic-sub .topic-drag-label {
-    max-width: 14em;
-    overflow: hidden;
-    text-overflow: ellipsis;
-}
-
-.topic-tag.topic-sub.topic-sub-collapsed {
-    display: none;
-}
-
-.topic-sub-marker {
-    color: var(--color-muted);
-}
-
+/* "↳ N" on the chip of a topic with sub-topics; pressing it lists them. */
 .topic-sub-count {
     padding: 0 0.4em;
     border-radius: 999px;
     background: color-mix(in srgb, var(--color-border) 60%, transparent);
+    border: none;
+    color: inherit;
+    font: inherit;
     font-size: 0.85em;
     line-height: 1.5;
+    cursor: pointer;
+}
+
+.topic-sub-count:hover,
+.topic-sub-count[aria-expanded="true"] {
+    background: var(--color-border);
 }
 
 .topic-sub-count--unread {
@@ -72,6 +62,143 @@
     font-weight: bold;
 }
 
+/* The list behind the badge: one row per sub-topic. */
+.sub-topic-list-popup {
+    min-width: min(22em, 90vw);
+}
+
+.sub-topic-list-item-text {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    min-width: 0;
+}
+
+.sub-topic-list-item-text > * {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.sub-topic-list-item--current .topic-list-item-label {
+    font-weight: bold;
+}
+
+.sub-topic-list-item-quote {
+    color: var(--color-muted);
+    font-size: 0.85em;
+}
+
+.sub-topic-list-item-count {
+    flex-shrink: 0;
+    color: var(--color-muted);
+    font-size: 0.85em;
+}
+
+.sub-topic-list-item .topic-unread-badge {
+    margin-left: 0;
+}
+
+.sub-topic-list-item-archive,
+.sub-topic-list-item-delete {
+    flex-shrink: 0;
+}
+
+/* Above the messages of an open sub-topic: its topic and its own name. */
+.sub-topic-crumb {
+    display: flex;
+    align-items: center;
+    gap: 0.4em;
+    min-width: 0;
+    padding: 0.2em 0;
+    font-size: 0.85em;
+}
+
+.sub-topic-crumb[hidden] {
+    display: none;
+}
+
+.sub-topic-crumb-back {
+    flex-shrink: 0;
+    max-width: 50%;
+    padding: 0.1em 0.6em;
+    overflow: hidden;
+    border: 1px solid var(--color-border);
+    border-radius: 999px;
+    background: transparent;
+    color: var(--color-text);
+    font: inherit;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    cursor: pointer;
+}
+
+.sub-topic-crumb-back:hover {
+    border-color: var(--color-active);
+}
+
+.sub-topic-crumb-separator {
+    color: var(--color-muted);
+}
+
+.sub-topic-crumb-name {
+    min-width: 0;
+    overflow: hidden;
+    font-weight: bold;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+/* The original message beside the sub-topic's messages: above them in a
+   narrow chat, to their left in a wide one (comments/sub_topic_source). */
+.comments-split {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    gap: var(--space-1);
+    min-height: 0;
+}
+
+.comments-split > #comments-list {
+    flex: 1;
+    min-width: 0;
+    min-height: 0;
+}
+
+.sub-topic-source {
+    flex: none;
+    max-height: 40%;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    border: 1px solid var(--color-border);
+    border-left: 3px solid var(--color-active);
+    border-radius: var(--radius-3);
+    background: color-mix(in srgb, var(--color-section-bg) 50%, transparent);
+}
+
+.sub-topic-source[hidden] {
+    display: none;
+}
+
+.comments-split--wide {
+    flex-direction: row;
+}
+
+.comments-split--wide > .sub-topic-source {
+    flex: 0 0 45%;
+    max-height: none;
+}
+
+.sub-topic-source .comment-item.sub-topic-reference {
+    border: none;
+    background: none;
+}
+
+/* The passage the sub-topic is about. */
+::highlight(sub-topic-anchor) {
+    background: color-mix(in srgb, var(--color-active) 30%, transparent);
+}
+
 /* The message a sub-topic was started from, leading the sub-topic's chat. */
 .comment-item.sub-topic-reference {
     border-left: 3px solid var(--color-active);
@@ -79,6 +206,7 @@
 }
 
 /* Its link back to the topic it lives in shows even inside a topic. */
+.comment-topic-link.sub-topic-reference-source,
 #comments-list:not([data-current-topic-id=""]) .comment-topic-link.sub-topic-reference-source {
     display: block;
 }

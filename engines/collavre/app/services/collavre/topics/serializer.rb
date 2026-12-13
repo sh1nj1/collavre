@@ -20,8 +20,11 @@ module Collavre
 
       # +loop_run+ is the topic's live LoopRun (nil without one). Only callers that
       # looked it up pass it, so the payload carries :loop only when it is known.
-      def call(topic, unread_count: nil, loop_run: :unknown)
+      # +message_count+ is passed only by callers that counted a sub-topic's
+      # messages (the sub-topic list shows it beside the quoted passage).
+      def call(topic, unread_count: nil, loop_run: :unknown, message_count: nil)
         data = topic.slice(*IDENTITY_KEYS)
+        data.merge!(sub_topic_json(topic, message_count)) if topic.sub_topic?
         agent = topic.effective_primary_agent
         data[:primary_agent] = agent ? agent_json(agent) : nil if topic.primary_agent
         data[:agent_locked] = topic.session_id.present?
@@ -31,6 +34,24 @@ module Collavre
         data[:unread_count] = unread_count unless unread_count.nil?
         data[:loop] = loop_json(loop_run) unless loop_run == :unknown
         data
+      end
+
+      # What the sub-topic list shows about a sub-topic: the message it hangs
+      # off and the passage of it the discussion is about.
+      def sub_topic_json(topic, message_count)
+        data = { anchor_comment_id: topic.anchor_comment_id, anchor_quote: topic.anchor_quote }
+        data[:message_count] = message_count unless message_count.nil?
+        data
+      end
+
+      # How many messages each sub-topic among +topics+ holds, by topic id,
+      # counted the way the badges on the anchored message count them. Topics
+      # that are not sub-topics have no entry.
+      def sub_topic_message_counts(topics)
+        sub_topic_ids = topics.select(&:sub_topic?).map(&:id)
+        return {} if sub_topic_ids.empty?
+
+        sub_topic_ids.index_with(0).merge(Comment.public_only.main_stream.where(topic_id: sub_topic_ids).group(:topic_id).count)
       end
 
       # The topic's loop as the sidebar shows it (the ⚡ marker), nil when no

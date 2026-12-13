@@ -1,7 +1,7 @@
 import { highlightComment } from './comment_highlight'
 import { loadQuoteHistory } from '../../lib/quote_history'
 import { safeHtml } from '../../lib/html_escape.js'
-import { checkboxesInTextSelection, setMessageSelection, toggleSelectionFromMessage } from './message_selection'
+import { finishTextSelection, setMessageSelection, startsTextSelection, toggleSelectionFromMessage } from './message_selection'
 import { followTopicReference } from './topic_reference_navigation'
 import * as previousMessageNavigation from './previous_message_navigation'
 import { installSelectionActions } from './resend_action'
@@ -22,6 +22,7 @@ import { hideCommentsOptimistically } from './optimistic_removal'
 import CommentReadTracker from './comment_read_tracker'
 import PrevMessageNavigator from './prev_message_navigator'
 import { beginCommentsReload, paginationItems, resetPaginationState } from './pagination_state'
+import SubTopicSource from './sub_topic_source'
 // CommonPopup is now used via TopicSearchController (Stimulus)
 
 // Gestures that mean the user moved the list themselves, invalidating the
@@ -30,7 +31,7 @@ import { beginCommentsReload, paginationItems, resetPaginationState } from './pa
 const PREV_MSG_USER_INPUT_EVENTS = ['wheel', 'touchstart', 'keydown', 'pointerdown']
 
 export default class extends Controller {
-  static targets = ['list']
+  static targets = ['list', 'split', 'sourcePane']
 
   connect() {
     this.selection = new Set()
@@ -66,6 +67,7 @@ export default class extends Controller {
     document.addEventListener('turbo:before-stream-render', this.handleStreamRender)
 
     this.observeListMutations()
+    this.subTopicSource = SubTopicSource.connect(this)
 
     // If we have a creativeId from data attribute or parent (unlikely directly on list, 
     // usually set via onPopupOpened), try loading.
@@ -123,6 +125,7 @@ export default class extends Controller {
     this.listTarget.removeEventListener('click', this.handleClick)
     this.listTarget.removeEventListener('submit', this.handleSubmit)
     this.dnd?.destroy()
+    this.subTopicSource?.disconnect()
     document.removeEventListener('turbo:before-stream-render', this.handleStreamRender)
     if (this.listObserver) {
       this.listObserver.disconnect()
@@ -179,6 +182,7 @@ export default class extends Controller {
     this.suppressTopicChangeLoad = false
     this.resetState()
     this.listTarget.replaceChildren()
+    this.subTopicSource?.clear()
     this.initialLoadComplete = false
   }
 
@@ -225,6 +229,7 @@ export default class extends Controller {
           String(this.currentTopicId || "") !== String(requestTopicId)) return
 
       replaceCommentsPreservingLogins(this.listTarget, html, this.currentTopicId)
+      this.subTopicSource?.adopt(this.listTarget)
       resetPaginationState(this)
       renderMarkdownInContainer(this.listTarget)
       this.popupController?.updatePosition()
@@ -326,6 +331,8 @@ export default class extends Controller {
     if (this.currentTopicId) {
       urlParams.set('topic_id', this.currentTopicId)
     }
+    // The message a sub-topic hangs off goes to its own pane (./sub_topic_source).
+    if (this.subTopicSource) urlParams.set('source_pane', '1')
     const creativeId = this.creativeId
     return fetch(`/creatives/${creativeId}/comments?${urlParams.toString()}`).then(async (response) => {
       // Keep the token in sync when the browser resumes from a background or frozen state.
@@ -478,20 +485,9 @@ export default class extends Controller {
     this.handleSelectionChange(checkbox)
   }
 
-  handleTextSelectionStart(event) {
-    this.textSelectionStarted = event.button === 0 && event.detail <= 1 &&
-      event.target instanceof Element &&
-      this.listTarget.contains(event.target) &&
-      !event.target.closest('[contenteditable]')
-  }
+  handleTextSelectionStart(event) { this.textSelectionStarted = startsTextSelection(this.listTarget, event) }
 
-  handleTextSelectionEnd(event) {
-    if (event.button !== 0 || !this.textSelectionStarted) return
-    this.textSelectionStarted = false
-
-    const checkboxes = checkboxesInTextSelection(this.listTarget, window.getSelection())
-    if (checkboxes.length) this.selectCheckboxes(checkboxes)
-  }
+  handleTextSelectionEnd(event) { finishTextSelection(this, event) }
 
   handleClick(event) {
     const target = event.target instanceof Element ? event.target : null

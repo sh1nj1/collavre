@@ -104,3 +104,39 @@ describe('CommentsFormController local submit during search', () => {
     expect(listItems()).toHaveLength(1)
   })
 })
+
+describe('CommentsFormController edit of a sub-topic\'s original message', () => {
+  // The original sits in the pane beside the list, not in the list.
+  const buildSplit = () => {
+    const built = buildController()
+    document.body.innerHTML = `
+      <div class="comments-split">
+        <section class="sub-topic-source">
+          <div id="comment_9" class="comment-item sub-topic-reference" data-comment-id="9">old text</div>
+        </section>
+        <div id="comments-list">
+          <div id="no-comments" class="comments-placeholder">nothing yet</div>
+        </div>
+      </div>
+    `
+    return built
+  }
+
+  test('replaces it in the pane instead of appending it to the discussion', () => {
+    const { controller } = buildSplit()
+
+    controller.renderCommentHtml(COMMENT_HTML, { replaceExisting: true })
+
+    expect(listItems()).toHaveLength(0)
+    expect(document.querySelectorAll('#comment_9')).toHaveLength(1)
+    expect(document.querySelector('.sub-topic-source #comment_9').textContent).toBe('hello team')
+  })
+
+  test('leaves the empty state of the discussion in place', () => {
+    const { controller } = buildSplit()
+
+    controller.renderCommentHtml(COMMENT_HTML, { replaceExisting: true })
+
+    expect(document.getElementById('no-comments')).not.toBeNull()
+  })
+})

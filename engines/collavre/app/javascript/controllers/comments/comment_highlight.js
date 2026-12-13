@@ -5,6 +5,9 @@ export function highlightComment(commentId) {
   const comment = document.getElementById(`comment_${commentId}`)
   if (!comment) return
   this.prevMsgNavigator?.notifyProgrammaticScroll()
+  // A list that was following its latest message would be taken back to the
+  // bottom by the content this load just added.
+  this.stickToBottom = false
   if (comment.classList.contains('inline-thread-comment')) return markLinked(comment)
 
   comment.scrollIntoView({ behavior: 'auto', block: 'center' })
