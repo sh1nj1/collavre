@@ -1,7 +1,7 @@
 <%# Sub-topics started from this message. Clicking one opens it (list_controller follows .comment-topic-switch). %>
 <% sub_topics = comment.anchored_topics.select { |sub| sub.parent_topic_id.present? } %>
 <% if sub_topics.any? %>
-  <% counts = Collavre::Comment.where(topic_id: sub_topics.map(&:id)).group(:topic_id).count %>
+  <% counts = Collavre::Comment.public_only.where(topic_id: sub_topics.map(&:id)).group(:topic_id).count %>
   <div class="comment-sub-topics">
     <% sub_topics.each do |sub_topic| %>
       <a href="#" class="comment-topic-switch comment-sub-topic-badge" data-topic-id="<%= sub_topic.id %>"
