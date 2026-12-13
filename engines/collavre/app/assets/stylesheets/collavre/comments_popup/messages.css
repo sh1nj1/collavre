@@ -401,3 +401,19 @@
 .comment-creative-quote-source.quote-trigger-active {
     color: var(--color-active);
 }
+
+.quota-recheck {
+    flex: none;
+    padding: var(--space-1) var(--space-2);
+    border: 1px solid var(--color-border);
+    border-radius: 6px;
+    background: var(--color-section-bg);
+    color: inherit;
+    font-size: 0.875em;
+    cursor: pointer;
+}
+
+.quota-recheck:disabled {
+    opacity: 0.65;
+    cursor: wait;
+}

@@ -4,6 +4,7 @@
 import { jest } from '@jest/globals'
 import { Application } from '@hotwired/stimulus'
 import PresenceController from '../presence_controller'
+import QuotaRecheckController from '../../quota_recheck_controller'
 import EntityListController from '../../entity_list_controller'
 
 describe('CommentsPresenceController — pinned add/list buttons', () => {
@@ -26,6 +27,8 @@ describe('CommentsPresenceController — pinned add/list buttons', () => {
 
         document.body.innerHTML = `
           <div id="comments-popup" data-controller="comments--presence"
+               data-quota-recheck="Check again now" data-quota-checking="Checking…"
+               data-quota-failed="Failed" data-quota-cooldown="Wait"
                data-close-label="Close"
                data-participant-online-text="Online"
                data-participant-offline-text="Offline"
@@ -48,6 +51,7 @@ describe('CommentsPresenceController — pinned add/list buttons', () => {
         `
         application = Application.start()
         application.register('comments--presence', PresenceController)
+        application.register('quota-recheck', QuotaRecheckController)
         application.register('entity-list', EntityListController)
         await new Promise((resolve) => setTimeout(resolve, 0))
         controller = application.getControllerForElementAndIdentifier(
@@ -283,6 +287,31 @@ describe('CommentsPresenceController — pinned add/list buttons', () => {
                 muted: true, statusLabel: 'Health status unavailable'
             }
         ])
+    })
+
+    test.each([[202, 'Checking…'], [429, 'Wait'], [403, 'Failed']])('rechecks only a parked quota turn (%i)', async (status, label) => {
+        global.requestAnimationFrame = fn => setTimeout(fn, 0)
+        controller.participantsData = [USERS[0], { ...USERS[1], agent_quota: { exhausted: true, task_id: 57 } }]
+        controller.openParticipantListPopup(anchorEvent())
+        await new Promise(resolve => setTimeout(resolve, 0))
+        const buttons = document.querySelectorAll('.quota-recheck')
+        expect(buttons).toHaveLength(1)
+        const button = buttons[0]
+        expect(button.textContent).toBe('Check again now')
+        global.fetch.mockClear().mockResolvedValueOnce({ status, headers: new Headers() })
+        const timeout = jest.spyOn(global, 'setTimeout')
+        button.click()
+        button.click()
+        await new Promise(resolve => setTimeout(resolve, 0))
+        expect(global.fetch).toHaveBeenCalledTimes(1)
+        expect(global.fetch).toHaveBeenCalledWith('/tasks/57/recheck_quota', expect.objectContaining({ method: 'POST' }))
+        expect(button.disabled).toBe(true)
+        expect(button.textContent).toBe(label)
+        const delay = status === 403 ? 3000 : 30000
+        const [reset] = timeout.mock.calls.find(([, ms]) => ms === delay)
+        reset()
+        expect(button.disabled).toBe(false)
+        expect(button.textContent).toBe('Check again now')
     })
 
     test('creates the entity-list modal caged inside the chat box', () => {

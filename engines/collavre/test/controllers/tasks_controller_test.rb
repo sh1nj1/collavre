@@ -27,6 +27,25 @@ class TasksControllerTest < ActionDispatch::IntegrationTest
     )
   end
 
+  test "quota recheck requires feedback permission and a suspended quota task" do
+    previous_adapter = ActiveJob::Base.queue_adapter
+    ActiveJob::Base.queue_adapter = :test
+    @task.update!(creative: @creative)
+    Collavre::Quota::Recovery.suspend!(@task, Collavre::Quota::ExceededError.new)
+    sign_in_as(users(:two), password: "password")
+    post recheck_quota_task_path(@task)
+    assert_response :forbidden
+    assert @task.reload.suspended?
+
+    sign_in_as(@user, password: "password")
+    post recheck_quota_task_path(@task)
+    assert_response :accepted
+    post recheck_quota_task_path(@task)
+    assert_response :conflict
+  ensure
+    ActiveJob::Base.queue_adapter = previous_adapter
+  end
+
   test "cancel sets task status to cancelled" do
     sign_in_as(@user, password: "password")
     post cancel_task_path(@task)

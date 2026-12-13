@@ -1564,6 +1564,18 @@ class CommentsControllerTest < ActionDispatch::IntegrationTest
                  "a human's presence is chat presence, and does not travel here"
   end
 
+  test "participants offers a quota recheck only for work in this creative" do
+    agent = users(:ai_bot)
+    Collavre::CreativeShare.create!(creative: @creative, user: agent, permission: :feedback)
+    task = Collavre::Task.create!(name: "Quota probe", agent: agent, status: "suspended", suspend_reason: "quota")
+    agent.update!(quota_retry_count: 4, quota_retry_exhausted: true)
+    get participants_creative_comments_path(@creative), as: :json
+    assert_nil participant_json(agent)["agent_quota"]["task_id"]
+    task.update!(creative: @creative)
+    get participants_creative_comments_path(@creative), as: :json
+    assert_equal task.id, participant_json(agent)["agent_quota"]["task_id"]
+  end
+
   test "participants reports quota recovery until the agent clears its block" do
     agent = users(:ai_bot)
     Collavre::CreativeShare.create!(creative: @creative, user: agent, permission: :feedback)

@@ -17,6 +17,14 @@ module Collavre
       render json: { tasks: results }
     end
 
+    def recheck_quota
+      task = Task.find(params[:id])
+      creative = task.creative || Creative.find_by(id: task.trigger_event_payload&.dig("creative", "id"))
+      return head :forbidden unless creative&.has_permission?(Current.user, :feedback)
+
+      head Quota::Recheck.call(task)
+    end
+
     def cancel
       task = Task.find(params[:id])
       creative = task.creative || Creative.find_by(id: task.trigger_event_payload&.dig("creative", "id"))

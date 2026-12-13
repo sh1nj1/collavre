@@ -177,6 +177,66 @@ class QuotaProbeTest < ActiveSupport::TestCase
     end
   end
 
+  test "manual recheck elects one early turn and success releases future reservations" do
+    assert_enqueued_jobs 1, only: Collavre::AiAgentJob do
+      assert_equal :accepted, Collavre::Quota::Recheck.call(@sibling)
+      assert_equal :conflict, Collavre::Quota::Recheck.call(@probe)
+    end
+    assert_equal :not_due, Collavre::Orchestration::TaskResumer.resume!(@probe)
+    start_probe(@sibling)
+    Collavre::Quota::Recovery.succeeded!(@agent, task: @sibling)
+    assert_equal :resumed, Collavre::Orchestration::TaskResumer.resume!(@probe.reload)
+  end
+
+  test "failed recheck renews the deadline without spending an automatic attempt" do
+    assert_equal :accepted, Collavre::Quota::Recheck.call(@probe)
+    start_probe
+    recover(@probe)
+    assert_equal 1, @agent.reload.quota_retry_count
+    assert @agent.quota_blocked_until.future?
+    assert_equal @agent.quota_blocked_until, @sibling.reload.resume_not_before
+    assert_equal :too_many_requests, Collavre::Quota::Recheck.call(@sibling)
+    travel 31.seconds do
+      assert_equal :accepted, Collavre::Quota::Recheck.call(@sibling)
+    end
+  end
+
+  test "exhausted probes remain manually retryable without restarting automatic attempts" do
+    @agent.update!(quota_retry_count: 3)
+    @probe.update!(resume_count: 3)
+    travel_to @deadline + 1 do
+      start_probe
+      recover(@probe)
+      assert @agent.reload.quota_retry_exhausted?
+      assert_equal :accepted, Collavre::Quota::Recheck.call(@probe)
+      start_probe
+      recover(@probe)
+      assert @agent.reload.quota_retry_exhausted?
+      assert @probe.reload.suspended?
+      assert_equal :unavailable, Collavre::Orchestration::TaskResumer.resume!(@probe)
+    end
+  end
+
+  test "unavailable agent keeps its original deadline and election" do
+    Collavre::Orchestration::TaskResumer.stub(:agent_available?, false) do
+      assert_equal :service_unavailable, Collavre::Quota::Recheck.call(@sibling)
+    end
+    assert_equal @deadline, @agent.reload.quota_blocked_until
+    assert_nil @agent.quota_rechecked_at
+    assert_equal @probe.id, @agent.quota_probe_task_id
+    assert_equal @deadline, @sibling.reload.resume_not_before
+  end
+
+  test "an unrelated suspension or cancelled turn cannot claim the manual probe" do
+    @sibling.update!(suspend_reason: "server_restart")
+    assert_equal :conflict, Collavre::Quota::Recheck.call(@sibling)
+    @probe.cancel_if_active!
+    assert_equal :conflict, Collavre::Quota::Recheck.call(@probe)
+    assert_equal :conflict, Collavre::Quota::Recheck.call(Collavre::Task.new)
+    assert_equal @deadline, @agent.reload.quota_blocked_until
+    assert_nil @agent.quota_rechecked_at
+  end
+
   private
 
   def task(name)

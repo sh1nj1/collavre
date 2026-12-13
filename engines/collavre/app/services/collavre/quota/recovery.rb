@@ -31,7 +31,9 @@ module Collavre
       end
 
       def self.renew_block(task, agent, error, expected_generation)
-        count = agent.quota_retry_count + 1
+        # A manual attempt keeps the current automatic retry budget.
+        manual = agent.quota_rechecked_at.present? && agent.quota_blocked_until.nil?
+        count = agent.quota_retry_count + (manual ? 0 : 1)
         exhausted = count > MAX_PROBES
         deadline = unless exhausted
           reset = error.reset_at || Time.current + BACKOFF * (2**(count - 1))
@@ -78,8 +80,9 @@ module Collavre
         agent.with_lock do
           return if window_blocked?(agent) || !Probe.completed?(agent, task, execution_generation)
 
-          agent.update!(quota_retry_count: 0, quota_blocked_until: nil,
+          agent.update!(quota_retry_count: 0, quota_blocked_until: nil, quota_rechecked_at: nil,
                         quota_probe_task_id: nil, quota_probe_generation: nil)
+          Task.suspended.where(agent_id: agent.id, suspend_reason: "quota").update_all(resume_not_before: Time.current)
           ActiveRecord.after_all_transactions_commit { resume_backlog(agent.id) }
         end
       end

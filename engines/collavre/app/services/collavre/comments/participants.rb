@@ -32,7 +32,13 @@ module Collavre
       def participant_quota(user)
         return unless user.ai_user? && Quota::Recovery.blocked?(user)
 
-        { retry_at: user.quota_blocked_until, exhausted: user.quota_retry_exhausted? }
+        quota = { retry_at: user.quota_blocked_until, exhausted: user.quota_retry_exhausted? }
+        if Quota::Recovery.window_blocked?(user) && @creative.has_permission?(Current.user, :feedback)
+          task_id = Task.suspended.where(agent_id: user.id, creative_id: @creative.effective_origin.id,
+                                         suspend_reason: "quota").order(:id).pick(:id)
+          quota[:task_id] = task_id if task_id
+        end
+        quota
       end
 
       def live_claude_agent_ids_for(users)

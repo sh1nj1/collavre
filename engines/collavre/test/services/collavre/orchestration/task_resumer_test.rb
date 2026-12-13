@@ -233,6 +233,17 @@ module Collavre
                      notices.last.content
       end
 
+      test "only a suspended quota notice offers a recheck" do
+        task = task_for(status: "running")
+        TaskResumer.suspend!(task, reason: :quota, resume_not_before: 1.hour.from_now)
+        notice = notices.last
+        html = ApplicationController.render(partial: "collavre/comments/comment", locals: { comment: notice })
+        assert Nokogiri::HTML.fragment(html).at_css(".quota-recheck[data-task-id='#{task.id}']")
+        task.update!(status: "cancelled")
+        html = ApplicationController.render(partial: "collavre/comments/comment", locals: { comment: notice })
+        assert_nil Nokogiri::HTML.fragment(html).at_css(".quota-recheck")
+      end
+
       test "the suspension notice carries the turn's Stop control while it is suspended" do
         task = task_for(status: "running")
         TaskResumer.suspend!(task, reason: :server_restart)
