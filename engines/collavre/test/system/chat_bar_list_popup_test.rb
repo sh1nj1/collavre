@@ -23,6 +23,7 @@ class ChatBarListPopupTest < ApplicationSystemTestCase
     # Keep the comments button visible without relying on desktop hover timing.
     Comment.create!(creative: @creative, user: @user, content: "Open chat") unless @creative.comments.exists?
     visit root_path
+    wait_for_notice_bar
     assert_selector "#creative-#{@creative.id}", wait: 5
     within("#creative-#{@creative.id}") do
       find(".comments-btn").click
@@ -247,7 +248,7 @@ class ChatBarListPopupTest < ApplicationSystemTestCase
 
     touch = page.driver.browser.action
     touch.add_pointer_input(:touch, "finger")
-    touch.click(find(trigger_selector).native, device: "finger").perform
+    touch.click(find(trigger_selector, obscured: false).native, device: "finger").perform
     within menu_selector do
       touch = page.driver.browser.action
       touch.add_pointer_input(:touch, "finger")
@@ -257,7 +258,7 @@ class ChatBarListPopupTest < ApplicationSystemTestCase
 
     touch = page.driver.browser.action
     touch.add_pointer_input(:touch, "finger")
-    touch.click(find(trigger_selector).native, device: "finger").perform
+    touch.click(find(trigger_selector, obscured: false).native, device: "finger").perform
     within menu_selector do
       touch = page.driver.browser.action
       touch.add_pointer_input(:touch, "finger")
@@ -289,7 +290,7 @@ class ChatBarListPopupTest < ApplicationSystemTestCase
 
     touch = page.driver.browser.action
     touch.add_pointer_input(:touch, "finger")
-    touch.click(find(trigger_selector).native, device: "finger").perform
+    touch.click(find(trigger_selector, obscured: false).native, device: "finger").perform
     within menu_selector do
       touch = page.driver.browser.action
       touch.add_pointer_input(:touch, "finger")
@@ -299,12 +300,26 @@ class ChatBarListPopupTest < ApplicationSystemTestCase
 
     touch = page.driver.browser.action
     touch.add_pointer_input(:touch, "finger")
-    touch.click(find(trigger_selector).native, device: "finger").perform
+    touch.click(find(trigger_selector, obscured: false).native, device: "finger").perform
     within menu_selector do
       touch = page.driver.browser.action
       touch.add_pointer_input(:touch, "finger")
       touch.click(find_link(I18n.t("collavre.comments.user_menu.view_profile")).native, device: "finger").perform
     end
     assert_current_path Collavre::Engine.routes.url_helpers.edit_ai_user_path(agent)
+  end
+
+  private
+
+  # The notice bar can shift the avatar after Selenium computes touch coordinates.
+  def wait_for_notice_bar
+    page.evaluate_async_script(<<~JS)
+      const done = arguments[0];
+      const bar = document.querySelector('[data-controller~="notice-bar"]');
+      const controller = bar && window.Stimulus.getControllerForElementAndIdentifier(bar, 'notice-bar');
+      Promise.resolve(controller?.work)
+        .then(() => Promise.allSettled(controller?.stackTarget.getAnimations().map(a => a.finished) || []))
+        .then(() => done());
+    JS
   end
 end
