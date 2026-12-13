@@ -168,8 +168,10 @@ module Creatives
 
     # Rules match filters like any creative but never count toward progress.
     def progress_counted_ids(ids)
-      excluded = Creative.where(id: ids.to_a).includes(:origin).reject(&:counts_toward_progress?).map(&:id)
-      ids.to_a - excluded
+      matches = Creative.where(id: ids.to_a).includes(:origin)
+      matches.group_by(&:parent_id).flat_map do |_, siblings|
+        ProgressService.progress_children(siblings).map(&:id)
+      end
     end
 
     def empty_result

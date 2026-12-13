@@ -25,9 +25,8 @@ module Collavre
           Creative.create!(
             user: @parent.user, parent: @parent, description: description,
             sequence: next_sequence,
-            # Not a unit of work: the attachment type stays out of the parent's
-            # progress, so the parent neither reopens nor waits on the file,
-            # and it does not fire child_added rules.
+            # Inherit progress so adding a file preserves an attachment-only
+            # average. Bulk import suppresses child_added rules.
             data: { "kind" => TYPE }, progress: @parent.progress, bulk_imported: true
           )
         end

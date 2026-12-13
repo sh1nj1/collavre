@@ -20,14 +20,22 @@ module Collavre
         CreativeTypes.counts_toward_progress?(effective_origin(Set.new).creative_type)
       end
 
-      # A save or destroy can only move the parent's rollup if this creative
-      # counts toward it, or did until this save (it has just become a rule).
+      def progress_attachment?
+        effective_origin.creative_type == Creatives::AttachmentChild::TYPE
+      end
+
+      # Attachment metadata edits should preserve a manual completion.
       def affects_parent_progress?
         return true if counts_toward_progress?
+        if progress_attachment?
+          return destroyed? || previously_new_record? || saved_change_to_progress? ||
+            saved_change_to_parent_id? || saved_change_to_archived_at? || saved_change_to_data?
+        end
         return false if destroyed? || previously_new_record? || !saved_change_to_data?
 
         previous = saved_change_to_data.first
-        CreativeTypes.counts_toward_progress?(previous.is_a?(Hash) ? previous["kind"] : nil)
+        kind = previous.is_a?(Hash) ? previous["kind"] : nil
+        kind == Creatives::AttachmentChild::TYPE || CreativeTypes.counts_toward_progress?(kind)
       end
 
       private
