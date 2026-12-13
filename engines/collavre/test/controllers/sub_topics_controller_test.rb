@@ -226,7 +226,9 @@ class SubTopicsControllerTest < ActionDispatch::IntegrationTest
                   "[data-sub-topic-message-count-text='#{I18n.t('collavre.topics.sub_topic.message_count', count: '%{count}')}']" \
                   "[data-sub-topic-delete-text='#{I18n.t('collavre.topics.sub_topic.delete')}']" do
       assert_select ".sub-topic-crumb[hidden][data-comments--topics-target='subTopicCrumb']"
-      assert_select ".comments-split[data-comments--list-target='split']" do
+      # The lightbox listens on the pair, so images open from the pane as well.
+      assert_select ".comments-split[data-comments--list-target='split']" \
+                    "[data-controller='comment-image-lightbox'][data-action='click->comment-image-lightbox#open']" do
         assert_select ".sub-topic-source[hidden][data-comments--list-target='sourcePane']"
         assert_select "#comments-list"
       end

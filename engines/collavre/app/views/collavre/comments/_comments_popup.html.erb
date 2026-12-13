@@ -250,11 +250,9 @@
   </div>
   <%= render Collavre::UserMentionMenuComponent.new(menu_id: 'mention-menu') %>
   <%= render Collavre::CommandMenuComponent.new(menu_id: 'command-menu') %>
-  <%# The message a sub-topic was started from sits beside its messages (above them in a narrow chat). %>
-  <div class="comments-split" data-comments--list-target="split">
-  <section class="sub-topic-source" data-comments--list-target="sourcePane" hidden
-           aria-label="<%= t('collavre.topics.sub_topic.source_label') %>"></section>
-  <div id="comments-list" data-comments--popup-target="list" data-comments--list-target="list"
+  <%# The message a sub-topic was started from sits beside its messages (above them in a narrow chat).
+      Images open in the lightbox from either side. %>
+  <div class="comments-split" data-comments--list-target="split"
        data-controller="comment-image-lightbox" data-action="click->comment-image-lightbox#open"
        data-comment-image-lightbox-i18n-close-value="<%= t('collavre.comments.lightbox.close') %>"
        data-comment-image-lightbox-i18n-previous-value="<%= t('collavre.comments.lightbox.previous') %>"
@@ -262,6 +260,9 @@
        data-comment-image-lightbox-i18n-zoom-in-value="<%= t('collavre.comments.lightbox.zoom_in') %>"
        data-comment-image-lightbox-i18n-zoom-out-value="<%= t('collavre.comments.lightbox.zoom_out') %>"
        data-comment-image-lightbox-i18n-zoom-reset-value="<%= t('collavre.comments.lightbox.zoom_reset') %>">
+  <section class="sub-topic-source" data-comments--list-target="sourcePane" hidden
+           aria-label="<%= t('collavre.topics.sub_topic.source_label') %>"></section>
+  <div id="comments-list" data-comments--popup-target="list" data-comments--list-target="list">
     <%= render 'collavre/comments/loading' %>
   </div>
   </div>

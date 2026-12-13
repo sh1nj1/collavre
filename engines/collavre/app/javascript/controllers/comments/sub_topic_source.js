@@ -16,6 +16,7 @@ const REFERENCE_CLASS = 'sub-topic-reference'
 const REFERENCE_SELECTOR = `.comment-item.${REFERENCE_CLASS}`
 const SOURCE_LINK_SELECTOR = '.sub-topic-reference-source'
 const BODY_SELECTOR = '.comment-content'
+const SPLIT_SELECTOR = '.comments-split'
 
 function highlights() {
   return typeof CSS !== 'undefined' && CSS.highlights && typeof Highlight !== 'undefined' ? CSS.highlights : null
@@ -92,6 +93,18 @@ function restoreIdentity(pane, { id, quote, sourceLink }) {
 // Emptied (the chat closed) or showing its loading indicator.
 function isUnloaded(list) {
   return !list.firstElementChild || Boolean(list.querySelector('.comments-loading'))
+}
+
+// Puts a rendered comment where its earlier copy is, or at the end of the
+// list. The message a sub-topic was started from sits in the pane beside the
+// list, so an edit of it is looked up across both. Says whether the list is
+// what changed: its empty state is not about a message in the pane.
+export function placeComment(listElement, commentElement) {
+  const scope = listElement.closest(SPLIT_SELECTOR) || listElement
+  const existing = scope.querySelector(`#${commentElement.id}`)
+  if (existing) existing.replaceWith(commentElement)
+  else listElement.appendChild(commentElement)
+  return listElement.contains(commentElement)
 }
 
 export default class SubTopicSource {
