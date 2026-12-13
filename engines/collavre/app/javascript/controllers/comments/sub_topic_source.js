@@ -90,6 +90,13 @@ function restoreIdentity(pane, { id, quote, sourceLink }) {
   return true
 }
 
+// Ranges are live: once the nodes they were made in are replaced (a broadcast
+// re-rendering the message with the same text) they collapse or leave the
+// pane, and the highlight they back no longer shows anything.
+function lostRanges(pane, ranges) {
+  return ranges.some(range => range.collapsed || !pane.contains(range.startContainer))
+}
+
 // Emptied (the chat closed) or showing its loading indicator.
 function isUnloaded(list) {
   return !list.firstElementChild || Boolean(list.querySelector('.comments-loading'))
@@ -127,6 +134,7 @@ export default class SubTopicSource {
     this.pane = pane
     this.handlers = Object.entries(handlers)
     this.painted = ''
+    this.ranges = []
     this.identity = null
     this.handlers.forEach(([type, handler]) => pane.addEventListener(type, handler))
     this.observer = new MutationObserver(() => this.refresh())
@@ -180,10 +188,10 @@ export default class SubTopicSource {
     }
     const state = paintedState(this.pane)
     this.pane.hidden = !state
-    if (state === this.painted && !scroll) return
+    if (state === this.painted && !scroll && !lostRanges(this.pane, this.ranges)) return
 
     this.painted = state
-    const ranges = paintAnchor(this.pane)
-    if (scroll) scrollToAnchor(this.pane, ranges)
+    this.ranges = paintAnchor(this.pane)
+    if (scroll) scrollToAnchor(this.pane, this.ranges)
   }
 }

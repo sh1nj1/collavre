@@ -230,6 +230,33 @@ describe('SubTopicSource', () => {
     expect(pane.hidden).toBe(true)
   })
 
+  test('repaints the passage when a live update replaces the message with the same text', async () => {
+    const { split, pane, list } = chat()
+    source = new SubTopicSource({ split, pane, list })
+    list.innerHTML = reference()
+    source.adopt(list)
+    await flush()
+    const first = CSS.highlights.get(HIGHLIGHT_NAME)
+
+    // Another sub-topic was started: the message is re-rendered, body unchanged.
+    const template = document.createElement('template')
+    template.innerHTML = '<div class="comment-item" data-comment-id="7"><div class="comment-content">First item. The second item. Third.</div></div>'
+    pane.firstElementChild.replaceWith(template.content.firstElementChild)
+    await flush()
+
+    const repainted = CSS.highlights.get(HIGHLIGHT_NAME)
+    expect(repainted).not.toBe(first)
+    expect(repainted.ranges.map(range => range.toString()).join('')).toBe('second item')
+    expect(pane.contains(repainted.ranges[0].startContainer)).toBe(true)
+
+    // Only the body's nodes replaced, the message element kept.
+    const body = pane.querySelector('.comment-content')
+    body.innerHTML = body.innerHTML
+    await flush()
+    expect(CSS.highlights.get(HIGHLIGHT_NAME)).not.toBe(repainted)
+    expect(CSS.highlights.get(HIGHLIGHT_NAME).ranges.map(range => range.toString()).join('')).toBe('second item')
+  })
+
   test('marks a whole-message reference again without a quote or a link', async () => {
     const { split, pane, list } = chat()
     source = new SubTopicSource({ split, pane, list })
