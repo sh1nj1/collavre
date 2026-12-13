@@ -4,7 +4,8 @@ import { Controller } from '@hotwired/stimulus'
 // collavre/comments/_creative_quote_review). The diff loads right away, since
 // the details start open. A rejection hands the user straight to the chat
 // input (of the thread the reply is in, else of the chat) to tell the agent
-// what to change next.
+// what to change next. In a thread that also means review mode: a follow-up
+// sent as a question may not write a new draft.
 export default class extends Controller {
   static values = { rejectPlaceholder: String }
 
@@ -26,6 +27,7 @@ export default class extends Controller {
       this.element.closest('#comments-popup')?.querySelector('[data-comments--form-target="textarea"]')
     if (!textarea) return
 
+    textarea.closest('.inline-thread-panel')?.querySelector('.inline-thread-mode-btn[data-mode="review"]')?.click()
     if (this.rejectPlaceholderValue) textarea.placeholder = this.rejectPlaceholderValue
     textarea.focus()
   }

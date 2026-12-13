@@ -120,6 +120,32 @@ describe('applied', () => {
     expect(document.activeElement).toBe(input)
   })
 
+  test('a rejection inside an inline thread switches the thread to review mode', async () => {
+    const controller = await start()
+    const review = controller.element
+    const panel = document.createElement('div')
+    panel.className = 'inline-thread-panel'
+    panel.dataset.mode = 'ask'
+    panel.innerHTML = `
+      <button type="button" class="inline-thread-mode-btn" data-mode="ask"></button>
+      <button type="button" class="inline-thread-mode-btn" data-mode="review"></button>
+      <textarea class="inline-thread-input" placeholder="Ask"></textarea>`
+    const input = panel.querySelector('.inline-thread-input')
+    // Stands in for the thread's own mode switch, which also resets the placeholder.
+    panel.querySelector('[data-mode="review"]').addEventListener('click', () => {
+      panel.dataset.mode = 'review'
+      input.placeholder = 'Review'
+    })
+    review.before(panel)
+    panel.prepend(review)
+
+    controller.applied({ detail: { status: 'rejected' } })
+
+    expect(panel.dataset.mode).toBe('review')
+    expect(input.placeholder).toBe('Tell the agent what to change')
+    expect(document.activeElement).toBe(input)
+  })
+
   test('outside the comments popup, a rejection does nothing', async () => {
     const controller = await start({ inPopup: false })
     expect(() => controller.applied({ detail: { status: 'rejected' } })).not.toThrow()

@@ -63,6 +63,10 @@ function messageHtml({ body = BODY, comments = '', ai = true, rendered = true, c
 }
 
 const settle = () => new Promise(resolve => setTimeout(resolve, 40))
+// A replaced element reconnects over several async steps, which a busy runner stretches past one settle.
+const settleUntil = async (done, tries = 50) => {
+  for (let i = 0; i < tries && !done(); i += 1) await settle()
+}
 const response = (ok, { status = ok ? 200 : 422, text = '', json } = {}) => ({
   ok, status, text: async () => text, json: json ? async () => json : async () => { throw new Error('not json') },
 })
@@ -480,7 +484,7 @@ describe('InlineThreadsController', () => {
       input().dispatchEvent(new Event('input', { bubbles: true }))
 
       message().outerHTML = messageHtml({ comments: threadComment(10, TWO) + threadComment(11, TWO) })
-      await settle()
+      await settleUntil(() => panel()?.querySelectorAll('.inline-thread-comment').length === 2)
 
       expect(panel().parentElement).toBe(blockOf(TWO))
       expect(input().value).toBe('keep me')
