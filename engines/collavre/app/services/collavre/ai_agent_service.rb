@@ -166,6 +166,11 @@ module Collavre
       rendering_context
     end
 
+    RESPONSE_LINK_INSTRUCTIONS = <<~PROMPT.strip
+      Never link or cite a bare local file path; to share a local file, attach it to the Creative or serve it from a preview server registered with preview_attach, then link that URL.
+      Link Creatives as [title](/creatives/<id>) and attachments by their returned download URL.
+    PROMPT
+
     def render_system_prompt(rendering_context)
       rendered = AiSystemPromptRenderer.new(
         template: @agent.system_prompt,
@@ -173,7 +178,8 @@ module Collavre
       ).render
 
       # The runtime line is validated structured data only; see CliProxy::RuntimePrompt.
-      [ rendered, build_collaboration_prompt(@creative), CliProxy::RuntimePrompt.line(@agent) ].compact_blank.join("\n\n")
+      [ rendered, build_collaboration_prompt(@creative), (@creative && RESPONSE_LINK_INSTRUCTIONS),
+        CliProxy::RuntimePrompt.line(@agent) ].compact_blank.join("\n\n")
     end
 
     def create_reply_comment_if_needed

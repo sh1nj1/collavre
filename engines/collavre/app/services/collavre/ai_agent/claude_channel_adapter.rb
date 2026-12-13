@@ -26,6 +26,7 @@ module Collavre
         text = ReviewHandler.prepend_context(text, comment, agent) if comment&.inline_thread?
         text = CreativeQuoteContext.prepend_to(text, comment)
         text = InlineThreadContext.prepend_to(text, comment, reviewed_by: agent)
+        text = SubTopicContext.prepend_to(text, comment)
         Orchestration::ResumeContext.prepend_to(
           MergedTriggerComments.prepend_to(text, context, agent: agent), context)
       end

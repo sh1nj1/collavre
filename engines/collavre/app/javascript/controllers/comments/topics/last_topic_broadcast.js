@@ -2,15 +2,22 @@
 // user's saved topic preference for the creative. Our own save's echo settles
 // its claim and is otherwise ignored; anything else that is not older than
 // what we have seen becomes the new preference, and is followed unless a deep
-// link currently owns the view. Moved verbatim from
-// topics_controller#handleTopicMessage (`this` -> `controller`).
+// link currently owns the view.
 
-export function followBroadcastTopic(controller, id, orphanedSelfEcho) {
+// Shows the preference a broadcast named. It is already saved — that is what
+// the broadcast reports — so following never writes it back: the write-back
+// would land as a newer revision from this session and, arriving late (a
+// background tab's timers are throttled), pull the session that made the
+// original pick off whatever it has picked since. Whatever this popup still
+// had queued or pending is older than the broadcast and goes with it.
+export function followBroadcastTopic(controller, id) {
     controller.reloadTopicSelection.clear(controller.creativeId)
-    controller.selectTopic(id, orphanedSelfEcho ? { pick: false, persist: false } : undefined)
+    controller.cancelPendingSaveLastTopic()
+    controller._pendingPick = null
+    controller.selectTopic(id, { pick: false, persist: false })
 }
 
-export function applyLastTopicPreference(controller, { newTopicId, allMessages, orphanedSelfEcho }) {
+export function applyLastTopicPreference(controller, { newTopicId, allMessages }) {
     controller.setLastKnownRemoteTopicId(controller.effectiveCreativeId, newTopicId)
     // A deep-link restore may have queued a write even when this broadcast
     // repeats the preference already in serverLastTopicId. The sibling
@@ -21,27 +28,9 @@ export function applyLastTopicPreference(controller, { newTopicId, allMessages, 
     controller._explicitAllMessagesSelection = allMessages
     if (newTopicId !== controller.serverLastTopicId || explicitSelectionChanged) {
         controller.serverLastTopicId = newTopicId
-        // Another session moved the preference; nobody clicked in this
-        // popup. A deep link outranks the preference in the getter, so
-        // following the broadcast would light a chip the getter does not
-        // name — and selectTopic() writes through the setter, which
-        // releases that link on the way. It is a one-shot pointer with
-        // nowhere to be recovered from: ?topic_id= is dropped from the
-        // URL, so not even a reload gets the linked conversation back.
-        // Record the preference, leave the view where the link put it.
-        //
-        // Every selection queues a save, restores included, so landing
-        // on the link 500ms ago left one holding the linked topic. It
-        // describes a selection this popup has just conceded is not the
-        // preference; letting it land would write the link back over
-        // what the other session set. Following the broadcast re-arms
-        // the debounce with the broadcast's own value, so only the path
-        // that does not follow has anything to cancel.
+        // A deep link keeps this view on its original conversation.
         if (!controller.hasDeepLinkSelection) {
-            // The save belonged to the controller Turbo replaced, not to a
-            // new pick in this one. Reflect its committed preference without
-            // creating another pending pick or writing it back to the server.
-            followBroadcastTopic(controller, newTopicId, orphanedSelfEcho)
+            followBroadcastTopic(controller, newTopicId)
         }
     }
 }
@@ -78,5 +67,5 @@ export function handleLastTopicChanged(controller, data) {
         return
     }
     if (!isCurrentRevision) return
-    applyLastTopicPreference(controller, { newTopicId, allMessages, orphanedSelfEcho })
+    applyLastTopicPreference(controller, { newTopicId, allMessages })
 }

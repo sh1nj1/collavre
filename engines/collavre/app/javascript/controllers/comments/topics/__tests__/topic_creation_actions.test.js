@@ -11,6 +11,7 @@ jest.unstable_mockModule('../../../../lib/api/topics', () => ({ fetchNextTopicNa
 const {
     selectCreatedTopic,
     createTopic,
+    createTopicFromQuote,
     createTopicAndMoveComments,
     createTopicWithAgent,
     clearTopicPrimaryAgent,
@@ -94,6 +95,16 @@ describe('createTopic', () => {
         expect(c.creating).toBe(false)
     })
 
+    test('resolves to whether the topic was created, and a quiet refusal does not alert', async () => {
+        respond(true, { id: 7 })
+        expect(await createTopic(controller(), 'Plan')).toBe(true)
+
+        respond(false, {})
+        expect(await createTopic(controller(), 'Plan', { quiet: true })).toBe(false)
+        expect(alertDialog).not.toHaveBeenCalled()
+        expect(await createTopic(controller({ creativeId: null }), 'Plan')).toBe(false)
+    })
+
     test('ignores a second submission while the first is pending', async () => {
         global.fetch = jest.fn()
             .mockResolvedValueOnce({ ok: true, json: async () => ({ id: 7 }) })
@@ -118,6 +129,42 @@ describe('createTopic', () => {
         await createTopic(c, 'Plan')
         expect(consoleError).toHaveBeenCalledWith('Error creating topic', expect.any(Error))
         expect(c.creating).toBe(false)
+    })
+})
+
+describe('createTopicFromQuote', () => {
+    test('names the topic after the passage, without markdown noise and cut to length', async () => {
+        const c = controller({ createTopic: jest.fn().mockResolvedValue(true) })
+
+        expect(await createTopicFromQuote(c, '## **Plan**   item\n`one`')).toBe(true)
+        expect(c.createTopic).toHaveBeenCalledWith('Plan item one', { quiet: true })
+
+        await createTopicFromQuote(c, 'x'.repeat(40))
+        expect(c.createTopic).toHaveBeenLastCalledWith(`${'x'.repeat(31)}…`, { quiet: true })
+        expect(fetchNextTopicName).not.toHaveBeenCalled()
+    })
+
+    test('falls back to the next default name when the preferred one is refused or empty', async () => {
+        const c = controller({ createTopic: jest.fn().mockResolvedValueOnce(false).mockResolvedValueOnce(true) })
+        fetchNextTopicName.mockResolvedValue('Topic 3')
+
+        expect(await createTopicFromQuote(c, 'Taken')).toBe(true)
+        expect(c.createTopic).toHaveBeenLastCalledWith('Topic 3')
+
+        c.createTopic.mockClear()
+        c.createTopic.mockResolvedValue(false)
+        expect(await createTopicFromQuote(c, '***')).toBe(false)
+        expect(c.createTopic).toHaveBeenCalledTimes(1)
+        expect(await createTopicFromQuote(c, undefined)).toBe(false)
+    })
+
+    test('gives up without a creative or without a fallback name', async () => {
+        expect(await createTopicFromQuote(controller({ creativeId: null }), 'Text')).toBe(false)
+
+        const c = controller({ createTopic: jest.fn().mockResolvedValue(false) })
+        fetchNextTopicName.mockResolvedValue(null)
+        expect(await createTopicFromQuote(c, 'Text')).toBe(false)
+        expect(c.createTopic).toHaveBeenCalledTimes(1)
     })
 })
 

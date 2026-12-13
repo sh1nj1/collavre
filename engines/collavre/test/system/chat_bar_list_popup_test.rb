@@ -33,7 +33,7 @@ class ChatBarListPopupTest < ApplicationSystemTestCase
 
   test "thinking effort shows context usage and keeps help collapsed until opened" do
     topic = @creative.main_topic
-    Collavre::LlmUsage.create!(
+    usage = Collavre::LlmUsage.create!(
       creative_id: @creative.id, topic_id: topic.id, owner_id: @user.id,
       execution_id: "system-usage", event_key: "system-usage:1", occurred_at: Time.current,
       vendor: "openai", model: "gpt-4o", requester_kind: "unknown", input_tokens: 15_000, output_tokens: 1_000
@@ -47,15 +47,28 @@ class ChatBarListPopupTest < ApplicationSystemTestCase
     button.click
 
     within "#agent-run-options-panel" do
-      assert_text "Approx. 16,000 / 128,000 tokens (12.5%)"
+      assert_text I18n.t("collavre.comments.agent_run_options.usage.model_limit",
+                         tokens: "16,000", limit: "128,000", percent: "12.5%")
       bar = find(".agent-run-options-context-bar[style*='--context-progress: 12.5%']")
       assert_includes evaluate_script("getComputedStyle(arguments[0]).backgroundImage", bar), "linear-gradient"
-      assert_text "Input 15,000 · Output 1,000"
+      assert_text I18n.t("collavre.comments.agent_run_options.usage.cumulative_total",
+                         tokens: "16,000", limit: "10,000,000")
+      assert_selector '[data-comments--run-options-target="cumulativeBar"]', visible: true
+
       summary = I18n.t("collavre.comments.agent_run_options.help_summary")
       help = I18n.t("collavre.comments.agent_run_options.priority_help")
       assert_no_text help
       find("summary", text: summary).click
       assert_text help
+    end
+
+    next_usage = usage.dup
+    next_usage.update!(event_key: "system-usage:2", occurred_at: Time.current, input_tokens: 31_000)
+
+    assert_selector ".agent-run-options-toggle[style*='--context-progress: 25%']"
+    within "#agent-run-options-panel" do
+      assert_text I18n.t("collavre.comments.agent_run_options.usage.cumulative_total",
+                         tokens: "48,000", limit: "10,000,000")
     end
   end
 

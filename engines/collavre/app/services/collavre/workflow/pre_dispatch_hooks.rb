@@ -142,6 +142,7 @@ module Collavre
         text = AiAgent::ReviewHandler.prepend_context(text, anchor, @agent)
         text = AiAgent::CreativeQuoteContext.prepend_to(text, anchor)
         text = AiAgent::InlineThreadContext.prepend_to(text, anchor, reviewed_by: @agent)
+        text = AiAgent::SubTopicContext.prepend_to(text, anchor)
         blocks = merged_trigger.blocks
         blocks.any? ? (blocks.map(&:text) + [ text.to_s ]).join("\n\n") : text
       end

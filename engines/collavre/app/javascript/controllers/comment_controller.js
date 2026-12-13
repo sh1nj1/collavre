@@ -1,7 +1,7 @@
 import { Controller } from "@hotwired/stimulus"
 import { renderCommentMarkdown, renderMermaidDiagrams } from '../lib/utils/markdown'
 import { addTableDownloadButtons } from '../lib/utils/table_download'
-import QuoteSelectionPopup, { quoteActionItems } from '../lib/quote_selection_popup'
+import QuoteSelectionPopup, { messageQuoteActionItems, startPickedSubTopic } from '../lib/quote_selection_popup'
 import { quoteInThread, selectionQuote } from '../lib/quote_thread'
 import csrfFetch from '../lib/api/csrf_fetch'
 import { alertDialog, confirmDialog } from '../lib/utils/dialog'
@@ -282,16 +282,19 @@ export default class extends Controller {
       })
     }
     this._pendingQuoteText = selectedText
-    this._quotePopup.show(anchorRect, quoteActionItems(commentsPopup?.dataset))
+    this._quotePopup.show(anchorRect, messageQuoteActionItems(this.element, commentsPopup))
   }
 
   pickQuoteAction(type) {
     const commentId = this.element.dataset.commentId
-    const formController = this.findFormController()
     // Clear the message selection before focus so WebKit keeps the typing caret.
     window.getSelection().removeAllRanges()
     const quote = { type, text: this._pendingQuoteText, ...this._pendingQuote }
-    if (!quoteInThread(this, quote)) formController?.appendReviewQuote(commentId, quote.text, { type, ranges: quote.ranges })
+    // A sub-topic takes the passage to its own chat; review / ask open the
+    // block's thread, or fall back to the composer where there is none.
+    if (!startPickedSubTopic(this, type, quote.text, quote.ranges) && !quoteInThread(this, quote)) {
+      this.findFormController()?.appendReviewQuote(commentId, quote.text, { type, ranges: quote.ranges })
+    }
     this.hideReviewPopup()
   }
 

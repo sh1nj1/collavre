@@ -69,6 +69,20 @@ describe('refreshRenderedUnreadCounts', () => {
         expect(badge(5)).toBeNull()
     })
 
+    test('refreshes the parent marker from authoritative child counts', () => {
+        const el = strip()
+        const parent = el.querySelector('[data-id="1"]')
+        parent.innerHTML = '<span class="topic-sub-count">↳ 1</span>'
+        const marker = parent.querySelector('.topic-sub-count')
+        const topics = [{ id: 1 }, { id: 2, parent_topic_id: 1, unread_count: 2 }]
+
+        refreshRenderedUnreadCounts(el, topics)
+        expect(marker.classList.contains('topic-sub-count--unread')).toBe(true)
+        topics[1].unread_count = 0
+        refreshRenderedUnreadCounts(el, topics)
+        expect(marker.classList.contains('topic-sub-count--unread')).toBe(false)
+    })
+
     test('tolerates missing caches', () => {
         const el = strip()
         refreshRenderedUnreadCounts(el, undefined, undefined)

@@ -49,6 +49,10 @@ en:
         block: "The block the thread is attached to: «%{block}»"
         selection: "Within it, the user selected: «%{selection}»"
         history: "Earlier messages in this inline thread, oldest first:\n---"
+      sub_topic:
+        intro: "This conversation is a sub-topic about one message written by %{author} in the topic \"%{parent}\". Keep your answer focused on that message; the rest of that topic is not part of this conversation."
+        quote: "The user selected this part of the message: «%{quote}»"
+        message: "The full message under discussion:\n---\n%{content}\n---"
       creative_quote:
         review: "Document review request: the user selected a passage of creative #%{id} (\"%{title}\") and wants it revised. Edit only creative #%{id} or its descendants, using the creative tools — do not just describe the change. Your edit is held as a draft that the user approves or rejects before it is applied, so make one complete revision and briefly summarize what you changed."
         question: "Document question: the user selected a passage of creative #%{id} (\"%{title}\") and is asking about it. Answer only. Do not modify any creative — write tools are disabled for this turn."

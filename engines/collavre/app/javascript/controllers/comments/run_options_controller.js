@@ -18,40 +18,47 @@ export function appendRunOptions(form, formData) {
 }
 
 export default class extends Controller {
-  static targets = ['panel', 'toggle', 'effort', 'context', 'contextBar', 'total']
+  static targets = ['panel', 'toggle', 'effort', 'context', 'contextBar', 'cumulative', 'cumulativeBar']
 
   connect() {
     this.topicId = null
     this.mainTopicId = null
     this.handleTopicChange = this.handleTopicChange.bind(this)
+    this.handleUsageChange = this.handleUsageChange.bind(this)
     this.popup = this.element.closest('#comments-popup') || document
     this.popup.addEventListener('comments--topics:change', this.handleTopicChange)
+    this.popup.addEventListener('comments--topics:token-usage-changed', this.handleUsageChange)
     this.menu = new CommonPopup(this.panelTarget, {
       renderItem: (item) => item.html,
       onSelect: (item) => this.selectEffort(item.value),
       onClose: () => this.anchor?.setAttribute('aria-expanded', 'false')
     })
     this.restore()
-    const list = this.popup.querySelector('[data-comments--list-target="list"]')
-    if (list) {
-      this.usageObserver = new MutationObserver(() => this.refreshUsage())
-      this.usageObserver.observe(list, { childList: true })
-    }
   }
 
   disconnect() {
     this.menu.hide()
     this.usageRequest?.abort()
-    this.usageObserver?.disconnect()
     this.popup.removeEventListener('comments--topics:change', this.handleTopicChange)
+    this.popup.removeEventListener('comments--topics:token-usage-changed', this.handleUsageChange)
   }
 
+  // The topics controller announces a selection whenever one resolves, not
+  // only when the user picks a topic: opening a chat fires it once the topics
+  // and messages have loaded. A panel opened during that load must stay up, so
+  // it is refreshed in place for the new topic instead of being closed. (A
+  // topic the user clicks closes it anyway, as any outside click does.)
   handleTopicChange(event) {
-    this.menu.hide()
     this.topicId = event.detail?.topicId || null
     this.mainTopicId = event.detail?.mainTopicId || null
     this.restore()
+    if (this.menu.isOpen()) this.renderMenu()
     this.refreshUsage()
+  }
+
+  handleUsageChange(event) {
+    const activeTopicId = this.topicId || this.mainTopicId
+    if (activeTopicId && String(event.detail?.topicId) === String(activeTopicId)) this.refreshUsage()
   }
 
   get usageUrl() {
@@ -82,7 +89,6 @@ export default class extends Controller {
 
   renderUsage(data) {
     const context = this.contextTarget
-    const total = this.totalTarget
     const locale = document.documentElement.lang || undefined
     const numbers = new Intl.NumberFormat(locale)
     const format = (template, values) => template.replace(/%\{(\w+)\}/g, (_, key) => values[key])
@@ -100,16 +106,22 @@ export default class extends Controller {
       this.toggleTarget.style.setProperty('--context-progress', progress)
       this.contextBarTarget.style.setProperty('--context-progress', progress)
     }
-
-    total.textContent = total.dataset.unavailable
-    if (data && (data.input_tokens != null || data.output_tokens != null)) {
-      total.textContent = format(total.dataset.counts, {
-        input: data.input_tokens == null ? '—' : numbers.format(data.input_tokens),
-        output: data.output_tokens == null ? '—' : numbers.format(data.output_tokens)
-      })
-    }
-    if (data?.partial) total.textContent += ` · ${total.dataset.partial}`
+    this.renderCumulativeUsage(data, numbers, format)
     this.reposition()
+  }
+
+  renderCumulativeUsage(data, numbers, format) {
+    const cumulative = this.cumulativeTarget
+    const available = data?.cumulative_tokens != null
+    this.cumulativeBarTarget.hidden = !available
+    cumulative.textContent = cumulative.dataset.unavailable
+    if (!available) return
+
+    cumulative.textContent = format(cumulative.dataset.total, {
+      tokens: numbers.format(data.cumulative_tokens), limit: numbers.format(data.cumulative_limit)
+    })
+    const progress = Math.min(data.cumulative_tokens / data.cumulative_limit, 1) * 100
+    this.cumulativeBarTarget.style.setProperty('--context-progress', `${progress}%`)
   }
 
   // The comment form resets itself after every send. The reset event fires
@@ -131,6 +143,14 @@ export default class extends Controller {
       if (sameAnchor) return
     }
     this.anchor = anchor
+    this.renderMenu()
+    this.menu.showAt(elementAnchor(this.anchor))
+    this.anchor.setAttribute('aria-expanded', 'true')
+    this.anchor.focus()
+    this.refreshUsage()
+  }
+
+  renderMenu() {
     const items = Array.from(this.effortTarget.options, (option) => {
       const label = document.createElement('span')
       label.textContent = `${option.selected ? '✓ ' : ''}${option.textContent}`
@@ -138,10 +158,6 @@ export default class extends Controller {
     })
     this.menu.setItems(items)
     this.menu.setActiveIndex(this.effortTarget.selectedIndex)
-    this.menu.showAt(elementAnchor(this.anchor))
-    this.anchor.setAttribute('aria-expanded', 'true')
-    this.anchor.focus()
-    this.refreshUsage()
   }
 
   keepOpen(event) {
