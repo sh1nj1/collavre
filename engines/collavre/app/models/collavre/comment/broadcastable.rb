@@ -193,7 +193,7 @@ module Collavre
         return if topic_ids.empty?
 
         Topic.where(id: topic_ids).where.not(parent_topic_id: nil).each do |topic|
-          count = topic.comments.public_only.count
+          count = topic.comments.public_only.main_stream.count
           Turbo::StreamsChannel.broadcast_action_to(
             [ topic.creative, :comments ],
             action: :update,

@@ -124,6 +124,9 @@ class SubTopicsControllerTest < ActionDispatch::IntegrationTest
     @creative.comments.create!(content: "Private reply", user: @user, topic: sub_topic, private: true,
                                skip_dispatch: true)
 
+    @creative.comments.create!(content: "Thread reply", user: @user, quoted_comment: reply, inline_anchor: "p1:0a1b2c3d",
+                               review_type: :question, skip_dispatch: true)
+
     get creative_comments_path(@creative, topic_id: @main.id)
     assert_response :success
     assert_select "#comment_#{@comment.id}[data-sub-topic-startable='true']" do

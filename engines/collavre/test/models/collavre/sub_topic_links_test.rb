@@ -115,6 +115,16 @@ module Collavre
       assert_equal [ "0" ], badge_counts { reply.destroy! }
     end
 
+    test "inline thread comments stay out of the anchor count" do
+      reply = create_reply
+      thread = lambda do
+        @creative.comments.create!(content: "why?", user: @user, quoted_comment: reply, inline_anchor: "p1:0a1b2c3d",
+                                   review_type: :question, skip_dispatch: true)
+      end
+
+      assert_equal [ "1" ], badge_counts { thread.call }
+    end
+
     test "moving a reply refreshes both sub-topic counts" do
       second = Topics::SubTopicStarter.new(creative: @creative, user: @user, comment: @comment, quote: "body").call.first
       reply = create_reply
