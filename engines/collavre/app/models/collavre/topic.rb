@@ -43,6 +43,7 @@ module Collavre
     before_create :set_default_position
     before_update :leave_sub_topic_family, if: :will_save_change_to_creative_id?
     after_create :keep_history_topic_last
+    after_destroy_commit :broadcast_sub_topic_badge_removal, if: :sub_topic?
 
     default_scope { order(:position) }
 
@@ -123,6 +124,14 @@ module Collavre
     end
 
     private
+
+    def broadcast_sub_topic_badge_removal
+      Turbo::StreamsChannel.broadcast_action_to(
+        [ creative, :comments ],
+        action: :remove,
+        targets: ".comment-sub-topic-badge[data-topic-id='#{id}']"
+      )
+    end
 
     # The topic's loop ends with it (its runs are then deleted). Locks follow
     # the loop writers' topic -> creative order.
