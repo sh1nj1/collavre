@@ -77,17 +77,19 @@ function toggleGuard(controller) {
     return (controller._subTopicListToggleGuard ||= new PopupToggleGuard())
 }
 
+// Returns true once the list is (being) opened, so the caller can refresh the
+// counts its rows show.
 export function toggleSubTopicList(controller, event) {
     // The badge sits on the parent chip, whose own click selects the topic.
     event.stopPropagation()
-    if (toggleGuard(controller).consume()) return
+    if (toggleGuard(controller).consume()) return false
 
     const parentId = event.currentTarget.dataset.parentTopicId
     const existing = modalOf(controller)
     if (existing) {
         const popup = topicListPopupFor(controller, existing)
         if (popup) show(controller, popup, parentId)
-        return
+        return true
     }
 
     const modal = createModal(controller)
@@ -95,6 +97,7 @@ export function toggleSubTopicList(controller, event) {
         const popup = topicListPopupFor(controller, modal)
         if (popup) show(controller, popup, parentId)
     })
+    return true
 }
 
 function prepareSubTopicListToggle(controller, event) {
@@ -103,13 +106,14 @@ function prepareSubTopicListToggle(controller, event) {
     toggleGuard(controller).prepare(event, Boolean(open))
 }
 
-// Every event of a "↳ N" badge (see BADGE_ACTIONS in ./sub_topics).
+// Every event of a "↳ N" badge (see BADGE_ACTIONS in ./sub_topics). True when
+// the event opened the list.
 export function handleBadgeEvent(controller, event) {
     if (event.type === 'click') return toggleSubTopicList(controller, event)
-    if (event.type === 'pointerdown') return prepareSubTopicListToggle(controller, event)
-    if (event.type === 'pointerup') return toggleGuard(controller).finish(event)
-
-    toggleGuard(controller).cancel(event)
+    if (event.type === 'pointerdown') prepareSubTopicListToggle(controller, event)
+    else if (event.type === 'pointerup') toggleGuard(controller).finish(event)
+    else toggleGuard(controller).cancel(event)
+    return false
 }
 
 // The strip was re-rendered: the breadcrumb and the open list follow the
@@ -117,6 +121,11 @@ export function handleBadgeEvent(controller, event) {
 // once no sub-topic is left.
 export function afterStripRender(controller) {
     renderSubTopicCrumb(controller)
+    refreshOpenSubTopicList(controller)
+}
+
+// Also called when only the counts changed, which does not re-render the strip.
+export function refreshOpenSubTopicList(controller) {
     const popup = openPopup(controller)
     if (!popup) return
 

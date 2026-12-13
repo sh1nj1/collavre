@@ -285,10 +285,10 @@ export default class extends Controller {
                 // A removal or newer load can arrive while a large response is
                 // being decoded, after the pre-parse version check above.
                 if (version !== this._loadTopicsVersion) return
-                const unreadCounts = this._unreadCountsOverlay?.loadVersion === version
-                    ? this._unreadCountsOverlay.counts
+                const overlay = this._unreadCountsOverlay?.loadVersion === version
+                    ? this._unreadCountsOverlay
                     : null
-                const topics = unread.applyUnreadCounts(Array.isArray(data) ? data : data.topics, unreadCounts)
+                const topics = unread.applyUnreadCounts(Array.isArray(data) ? data : data.topics, overlay)
                 const canManage = Array.isArray(data) ? false : data.can_manage
                 const canCreateTopic = Array.isArray(data) ? false : (data.can_create_topic ?? canManage)
                 // Assigning an agent is authorized at :write, not :admin, so the
@@ -301,7 +301,7 @@ export default class extends Controller {
                 this.canManageTopics = canManage
                 this.canCreateTopic = canCreateTopic
                 this.canSetPrimaryAgent = canSetPrimaryAgent
-                this.archivedTopics = unread.applyUnreadCounts(data.archived_topics || [], unreadCounts)
+                this.archivedTopics = unread.applyUnreadCounts(data.archived_topics || [], overlay)
                 this.pruneArchivedBadges()
                 const effectiveCreativeId = data.effective_creative_id
                     ? String(data.effective_creative_id)
@@ -504,7 +504,7 @@ export default class extends Controller {
 
     // The "↳ N" badge of a chip: every pointer and click event on it
     // (./topics/sub_topic_list_popup).
-    subTopicListBadge(event) { subTopicList.handleBadgeEvent(this, event) }
+    subTopicListBadge(event) { if (subTopicList.handleBadgeEvent(this, event)) unread.scheduleUnreadCountRefresh(this) }
 
     // --- Unread counts (./topics/unread_counts)
 

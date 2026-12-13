@@ -145,17 +145,19 @@ describe('badge events', () => {
     test('the press that closes the open list swallows the click that follows it', () => {
         const popup = popupController()
         const c = controller({ popup })
-        handleBadgeEvent(c, pointer(c, 'click'))
+        // Only an event that opens the list reports it, so the counts are
+        // re-fetched once per opening.
+        expect(handleBadgeEvent(c, pointer(c, 'click'))).toBe(true)
         frame()
         expect(popup.openForSubTopics).toHaveBeenCalledTimes(1)
 
-        handleBadgeEvent(c, pointer(c, 'pointerdown'))
-        handleBadgeEvent(c, pointer(c, 'pointerup'))
-        handleBadgeEvent(c, pointer(c, 'click'))
+        expect(handleBadgeEvent(c, pointer(c, 'pointerdown'))).toBe(false)
+        expect(handleBadgeEvent(c, pointer(c, 'pointerup'))).toBe(false)
+        expect(handleBadgeEvent(c, pointer(c, 'click'))).toBe(false)
         expect(popup.openForSubTopics).toHaveBeenCalledTimes(1)
 
         // The guard is spent: the next click opens the list again.
-        handleBadgeEvent(c, pointer(c, 'click'))
+        expect(handleBadgeEvent(c, pointer(c, 'click'))).toBe(true)
         expect(popup.openForSubTopics).toHaveBeenCalledTimes(2)
     })
 
@@ -180,7 +182,7 @@ describe('badge events', () => {
         frame()
 
         handleBadgeEvent(c, pointer(c, 'pointerdown'))
-        handleBadgeEvent(c, pointer(c, 'pointercancel'))
+        expect(handleBadgeEvent(c, pointer(c, 'pointercancel'))).toBe(false)
         handleBadgeEvent(c, pointer(c, 'click'))
         expect(popup.openForSubTopics).toHaveBeenCalledTimes(2)
     })

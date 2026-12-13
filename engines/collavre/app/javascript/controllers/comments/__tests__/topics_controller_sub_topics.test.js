@@ -100,6 +100,32 @@ describe('TopicsController sub-topics', () => {
         expect(popup.querySelector('[data-comments--topics-target="topicListButton"]').getAttribute('aria-expanded')).toBe('false')
     })
 
+    test('opening the list re-fetches the counts its rows show', async () => {
+        const { default: TopicListController } = await import('../../topic_list_controller')
+        application.register('topic-list', TopicListController)
+        global.requestAnimationFrame = (fn) => setTimeout(fn, 0)
+        global.fetch = jest.fn().mockResolvedValue({
+            ok: true,
+            status: 200,
+            json: () => Promise.resolve({
+                topics: [{ id: 1, unread_count: 0 }, { id: 2, unread_count: 0 }, { id: 5, unread_count: 0, message_count: 3 }],
+            }),
+        })
+        const refresh = jest.spyOn(controller, 'refreshUnreadCounts')
+
+        chip(1).querySelector('.topic-sub-count').click()
+        await flush()
+        await flush()
+        const row = () => popup.querySelector('#sub-topic-list-modal .sub-topic-list-item').textContent
+        expect(row()).toContain('💬 0')
+
+        await new Promise((resolve) => setTimeout(resolve, 300))
+        await flush()
+
+        expect(refresh).toHaveBeenCalledTimes(1)
+        expect(row()).toContain('💬 3')
+    })
+
     test('the other pointer events of the badge only arm the toggle guard', async () => {
         await flush()
         const badge = chip(1).querySelector('.topic-sub-count')
