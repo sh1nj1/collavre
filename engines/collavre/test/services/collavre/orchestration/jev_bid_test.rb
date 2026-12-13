@@ -74,30 +74,54 @@ module Collavre
         assert_equal [ "silent", "jev_none", "none" ], routing_logs.sole.log.values_at("outcome", "reason").push(routing_logs.sole.log.dig("jev", "choice"))
       end
 
-      test "low confidence keeps every agent silent" do
-        judge = fake_judge { |options| answer(options, choice: key(@writer), confidence: 0.3) }
+      test "low action probability suppresses even a confident responder" do
+        judge = fake_judge { |options| answer(options, choice: key(@writer), confidence: 0.98, action: 0.49) }
 
-        assert_equal [], run_arbiter(judge, [ @helper, @writer ])
-        assert_equal %w[silent low_confidence], routing_logs.sole.log.values_at("outcome", "reason")
+        assert_empty run_arbiter(judge, [ @helper, @writer ])
+        assert_equal %w[silent low_action_probability], routing_logs.sole.log.values_at("outcome", "reason")
       end
 
-      test "medium confidence falls back to the heuristic bid, cheapest capable tier first" do
-        judge = fake_judge { |options| answer(options, choice: key(@writer), confidence: 0.7, difficulty: 1) }
+      test "an actionable request with split probabilities goes to the highest scoring agent" do
+        judge = fake_judge do |options|
+          answer(options, choice: key(@writer), confidence: 0.4, action: 0.5,
+                 probabilities: { key(@writer) => 0.4, key(@helper) => 0.35, "none" => 0.25 })
+        end
 
-        selected = RelevanceScorer.stub(:default, FlatScorer) { run_arbiter(judge, [ @writer, @helper ]) }
+        assert_equal [ @writer ], run_arbiter(judge, [ @helper, @writer ])
+        assert_equal %w[assigned jev_pick], routing_logs.sole.log.values_at("outcome", "reason")
+      end
 
-        # The flash (light) model cannot cover "standard", so the pro (deep) one leads.
+      test "none exactly at the threshold uses the best kept agent" do
+        judge = fake_judge do |options|
+          answer(options, choice: "none", confidence: 0.9,
+                 probabilities: { "none" => 0.9, key(@helper) => 0.01, key(@writer) => 0.03, key(@offline) => 0.06 })
+        end
+
+        assert_equal [ @writer ], run_arbiter(judge, [ @offline, @helper, @writer ])
+        assert_equal "jev_probability", routing_logs.sole.log["reason"]
+      end
+
+      test "the named responder wins a probability tie" do
+        judge = fake_judge do |options|
+          answer(options, choice: key(@writer), confidence: 0.5, probabilities: options.keys.index_with(0.5))
+        end
+
+        assert_equal [ @writer ], run_arbiter(judge, [ @helper, @writer ])
+      end
+
+      test "missing action score falls back with difficulty ordering" do
+        judge = fake_judge { |options| answer(options, choice: key(@helper), confidence: 0.7, difficulty: 1, action: nil) }
+
+        selected = RelevanceScorer.stub(:default, FlatScorer) { run_arbiter(judge, [ @helper, @writer ]) }
+
         assert_equal [ @writer ], selected
-        assert_equal [ "fallback_heuristic", "medium_confidence", [ @writer.id ] ],
-                     routing_logs.sole.log.values_at("outcome", "reason", "selected")
+        assert_equal "no_action_score", routing_logs.sole.log["reason"]
       end
 
-      test "an easy request falls back to the lowest tier that covers it" do
-        judge = fake_judge { |options| answer(options, choice: key(@writer), confidence: 0.7, difficulty: 0) }
+      test "a medium confidence pick beats a cheaper first candidate" do
+        judge = fake_judge { |options| answer(options, choice: key(@writer), confidence: 0.7) }
 
-        selected = RelevanceScorer.stub(:default, FlatScorer) { run_arbiter(judge, [ @writer, @helper ]) }
-
-        assert_equal [ @helper ], selected
+        assert_equal [ @writer ], run_arbiter(judge, [ @helper, @writer ])
       end
 
       test "a confident pick lacking the required capability falls back among capable agents" do
@@ -205,7 +229,7 @@ module Collavre
         selected = RelevanceScorer.stub(:default, FlatScorer) { run_arbiter(judge, [ @helper, @writer ]) }
 
         assert_equal [ @writer ], selected
-        assert_equal %w[fallback_heuristic medium_confidence], routing_logs.sole.log.values_at("outcome", "reason")
+        assert_equal %w[fallback_heuristic pick_lacks_runtime], routing_logs.sole.log.values_at("outcome", "reason")
       end
 
       test "the fallback wants both the tool category and the machine condition" do
@@ -270,13 +294,13 @@ module Collavre
         assert_equal [ @writer ], selected
       end
 
-      test "an answer without confidence falls back to the heuristic bid" do
+      test "an answer without a ranking falls back to the heuristic bid" do
         judge = fake_judge { |options| answer(options, choice: key(@writer), confidence: nil) }
 
         selected = RelevanceScorer.stub(:default, FlatScorer) { run_arbiter(judge, [ @helper, @writer ]) }
 
         assert_equal [ @helper ], selected
-        assert_equal %w[fallback_heuristic no_confidence], routing_logs.sole.log.values_at("outcome", "reason")
+        assert_equal %w[fallback_heuristic no_ranking], routing_logs.sole.log.values_at("outcome", "reason")
       end
 
       test "a judge failure fails open to the heuristic bid" do
@@ -368,14 +392,14 @@ module Collavre
         FakeJudge.new(&block)
       end
 
-      def answer(options, choice:, confidence:, difficulty: 0, capability: "none", runtime: nil)
+      def answer(options, choice:, confidence:, action: 0.9, probabilities: nil, difficulty: 0, capability: "none", runtime: nil)
         responder = { "choice" => choice }
         unless confidence.nil?
           responder["confidence"] = confidence
-          responder["probabilities"] = options.keys.index_with { |k| k == choice ? confidence : 0.0 }.merge("none" => 0.01)
+          responder["probabilities"] = probabilities || options.keys.index_with { |k| k == choice ? confidence : 0.0 }.merge("none" => 0.01)
         end
         answers = {
-          "needs_agent_action" => { "probability" => 0.9 }, "responder" => responder,
+          "needs_agent_action" => { "probability" => action }, "responder" => responder,
           "required_capability" => { "choice" => capability }, "difficulty" => { "score" => difficulty },
           "urgency" => { "score" => 1 }
         }

@@ -99,17 +99,17 @@ class AdminSettingsControllerTest < ActionDispatch::IntegrationTest
     sign_in_as(@admin, password: "password")
     get collavre.admin_settings_path
     assert_select "input[name='jev_routing_high_confidence'][value='0.9']"
-    assert_select "input[name='jev_routing_low_confidence'][value='0.5']"
+    assert_select "input[name='jev_routing_action_threshold'][value='0.5']"
     assert_select "input[name='jev_routing_timeout_ms'][value='500']"
-    assert_includes response.body, I18n.t("admin.settings.jev_routing_low_confidence_hint")
+    assert_includes response.body, I18n.t("admin.settings.jev_routing_action_threshold_hint")
 
     patch collavre.admin_settings_path, params: { auth_providers: [ "email" ], jev_routing_high_confidence: "0.8",
-      jev_routing_low_confidence: "0.8", jev_routing_timeout_ms: "1500" }
+      jev_routing_action_threshold: "0.85", jev_routing_timeout_ms: "1500" }
 
     assert_redirected_to collavre.admin_settings_path
     assert_equal I18n.t("admin.settings.updated"), flash[:notice]
     assert_equal 0.8, SystemSetting.jev_routing_high_confidence
-    assert_equal 0.8, SystemSetting.jev_routing_low_confidence
+    assert_equal 0.85, SystemSetting.jev_routing_action_threshold
     assert_equal 1500, SystemSetting.jev_routing_timeout_ms
   end
 
@@ -124,9 +124,9 @@ class AdminSettingsControllerTest < ActionDispatch::IntegrationTest
   test "invalid Jev routing confidences do not change settings" do
     sign_in_as(@admin, password: "password")
     help_link = SystemSetting.help_menu_link
-    [ [ "0.4", "0.6" ], [ "1.2", "0.5" ], [ "0.9", "0" ], [ "high", "0.5" ] ].each do |high, low|
+    [ [ "0.4", "1.1" ], [ "0", "0.6" ], [ "1.2", "0.5" ], [ "0.9", "0" ], [ "high", "0.5" ] ].each do |high, low|
       patch collavre.admin_settings_path, params: { auth_providers: [ "email" ], help_link: "https://changed.example.com",
-        jev_routing_high_confidence: high, jev_routing_low_confidence: low, jev_routing_timeout_ms: "500" }
+        jev_routing_high_confidence: high, jev_routing_action_threshold: low, jev_routing_timeout_ms: "500" }
 
       assert_response :unprocessable_entity
       assert_includes response.body, I18n.t("admin.settings.jev_routing_invalid_confidences")
@@ -139,7 +139,7 @@ class AdminSettingsControllerTest < ActionDispatch::IntegrationTest
     sign_in_as(@admin, password: "password")
     [ "99", "10001", "1.5", "" ].each do |timeout|
       patch collavre.admin_settings_path, params: { auth_providers: [ "email" ], jev_routing_high_confidence: "0.9",
-        jev_routing_low_confidence: "0.5", jev_routing_timeout_ms: timeout }
+        jev_routing_action_threshold: "0.5", jev_routing_timeout_ms: timeout }
 
       assert_response :unprocessable_entity
       assert_includes response.body, I18n.t("admin.settings.jev_routing_invalid_timeout", min: 100, max: 10_000)
