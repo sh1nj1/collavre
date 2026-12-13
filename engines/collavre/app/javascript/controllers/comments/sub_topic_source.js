@@ -12,7 +12,9 @@ export const HIGHLIGHT_NAME = 'sub-topic-anchor'
 // The chat width from which the pane sits beside the messages.
 export const WIDE_SPLIT_WIDTH = 720
 const WIDE_CLASS = 'comments-split--wide'
-const REFERENCE_SELECTOR = '.comment-item.sub-topic-reference'
+const REFERENCE_CLASS = 'sub-topic-reference'
+const REFERENCE_SELECTOR = `.comment-item.${REFERENCE_CLASS}`
+const SOURCE_LINK_SELECTOR = '.sub-topic-reference-source'
 const BODY_SELECTOR = '.comment-content'
 
 function highlights() {
@@ -57,6 +59,36 @@ function paintedState(pane) {
   return reference ? `${reference.dataset.commentId}:${bodyText(reference.querySelector(BODY_SELECTOR))}` : ''
 }
 
+// What the server marks the referenced message with. A live update re-renders
+// the message as an ordinary one, so this is kept to mark the copy again.
+function identityOf(reference) {
+  if (!reference) return null
+
+  return {
+    id: reference.dataset.commentId,
+    quote: reference.dataset.subTopicQuote,
+    sourceLink: reference.querySelector(SOURCE_LINK_SELECTOR),
+  }
+}
+
+// Marks the re-rendered copy of the referenced message as the reference: it
+// loses its bulk-selection box and gets the quote and the link to its topic.
+function restoreIdentity(pane, { id, quote, sourceLink }) {
+  const copy = [...pane.querySelectorAll('.comment-item')].find(item => item.dataset.commentId === id)
+  if (!copy) return false
+
+  copy.classList.add(REFERENCE_CLASS)
+  if (quote) copy.dataset.subTopicQuote = quote
+  copy.querySelector('.comment-select')?.remove()
+  if (sourceLink) {
+    const link = sourceLink.cloneNode(true)
+    const topicLink = copy.querySelector(':scope > .comment-topic-link')
+    if (topicLink) topicLink.replaceWith(link)
+    else copy.appendChild(link)
+  }
+  return true
+}
+
 // Emptied (the chat closed) or showing its loading indicator.
 function isUnloaded(list) {
   return !list.firstElementChild || Boolean(list.querySelector('.comments-loading'))
@@ -82,6 +114,7 @@ export default class SubTopicSource {
     this.pane = pane
     this.handlers = Object.entries(handlers)
     this.painted = ''
+    this.identity = null
     this.handlers.forEach(([type, handler]) => pane.addEventListener(type, handler))
     this.observer = new MutationObserver(() => this.refresh())
     this.observer.observe(pane, { childList: true, subtree: true, characterData: true })
@@ -111,19 +144,27 @@ export default class SubTopicSource {
   adopt(list) {
     const reference = list.querySelector(REFERENCE_SELECTOR)
     this.pane.replaceChildren(...(reference ? [reference] : []))
+    // Taking the only message out leaves the list empty; that is this load,
+    // not the chat being left.
+    this.listObserver.takeRecords()
     if (reference) renderMarkdownInContainer(this.pane)
+    this.identity = identityOf(reference)
     this.painted = ''
     this.refresh({ scroll: true })
   }
 
   clear() {
+    this.identity = null
     this.pane.replaceChildren()
     this.refresh()
   }
 
   // Also runs when the pane changes under it: the message was re-rendered by
-  // a broadcast (repaint) or deleted (hide).
+  // a broadcast (marked as the reference again, repainted) or deleted (hide).
   refresh({ scroll = false } = {}) {
+    if (this.identity && !this.pane.querySelector(REFERENCE_SELECTOR) && restoreIdentity(this.pane, this.identity)) {
+      renderMarkdownInContainer(this.pane)
+    }
     const state = paintedState(this.pane)
     this.pane.hidden = !state
     if (state === this.painted && !scroll) return

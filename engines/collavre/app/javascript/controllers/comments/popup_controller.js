@@ -736,7 +736,7 @@ export default class extends Controller {
       this.touchStartY = null
       return
     }
-    if (event.target.closest('#comments-list, .chat-nav-dropdown, .common-popup')) {
+    if (event.target.closest('#comments-list, .sub-topic-source, .chat-nav-dropdown, .common-popup')) {
       this.touchStartY = null
     } else {
       this.touchStartY = event.touches[0].clientY
