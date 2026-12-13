@@ -37,6 +37,36 @@ module Creatives
       # In the optimized version, we want this to be true.
       assert_includes result.creatives, @apple
     end
+
+    test "progress filter on a linked creative returns the origin's matching children" do
+      done = Creative.create!(user: @user, parent: @fruits, description: "Done", sequence: 2, progress: 1.0)
+
+      result = IndexQuery.new(user: @user, params: { id: @link.id, min_progress: "0", max_progress: "0.99" }).call
+
+      assert_equal [ @apple ], result.creatives
+      assert_equal @link, result.parent_creative
+      assert_not_includes result.allowed_creative_ids, done.id.to_s
+    end
+
+    test "progress filter on a linked creative returns the origin's completed children" do
+      done = Creative.create!(user: @user, parent: @fruits, description: "Done", sequence: 2, progress: 1.0)
+
+      result = IndexQuery.new(user: @user, params: { id: @link.id, min_progress: "1", max_progress: "1" }).call
+
+      assert_equal [ done ], result.creatives
+    end
+
+    test "progress filter on an unreadable linked creative returns nothing" do
+      other_user = users(:two)
+      private_fruits = Creative.create!(user: other_user, description: "Private Fruits", sequence: 3)
+      Creative.create!(user: other_user, parent: private_fruits, description: "Private Apple", sequence: 1)
+      private_link = Creative.create!(user: @user, parent: @folder, origin: private_fruits, sequence: 2)
+
+      result = IndexQuery.new(user: @user, params: { id: private_link.id, min_progress: "0", max_progress: "0.99" }).call
+
+      assert_empty result.creatives
+    end
+
     test "search finds linked descendants via comment content" do
       # Create a comment on the Apple creative
       @apple.comments.create!(user: @user, content: "This is a tasty fruit description")
