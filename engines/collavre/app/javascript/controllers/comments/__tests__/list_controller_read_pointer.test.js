@@ -95,6 +95,25 @@ describe('CommentsListController read pointer updates', () => {
     })
   })
 
+  test('ignores the parent reference when paginating sub-topic messages', () => {
+    controller.currentTopicId = '2'
+    controller.listTarget = document.createElement('div')
+    controller.listTarget.innerHTML = `
+      <article class="comment-item" data-comment-id="30" data-topic-id="1"></article>
+    `
+
+    expect(controller.getMinId()).toBeNull()
+    expect(controller.getMaxId()).toBeNull()
+
+    controller.listTarget.insertAdjacentHTML('beforeend', `
+      <article class="comment-item" data-comment-id="10" data-topic-id="2"></article>
+      <article class="comment-item" data-comment-id="20" data-topic-id="2"></article>
+    `)
+
+    expect(controller.getMinId()).toBe(10)
+    expect(controller.getMaxId()).toBe(20)
+  })
+
   test('uses History change set IDs when the read-only topic has no comment rows', () => {
     controller.listTarget = document.createElement('div')
     controller.listTarget.innerHTML = `

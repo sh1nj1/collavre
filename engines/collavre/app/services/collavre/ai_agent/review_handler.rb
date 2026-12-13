@@ -36,9 +36,7 @@ module Collavre
         return false unless quoted_comment.user_id == @agent.id
         return false unless quoted_comment.creative_id == @original_comment.creative_id
         return false if quoted_comment.private?
-        return false unless quoted_comment.topic_id == @original_comment.topic_id
-
-        true
+        same_topic_or_anchor?(quoted_comment)
       end
 
       # Update the quoted comment with the AI response content.
@@ -63,6 +61,14 @@ module Collavre
         )
 
         true
+      end
+
+      private def same_topic_or_anchor?(quoted_comment)
+        return true if quoted_comment.topic_id == @original_comment.topic_id
+
+        topic = @original_comment.topic
+        topic&.sub_topic? && topic.anchor_comment_id == quoted_comment.id &&
+          topic.parent_topic_id == quoted_comment.topic_id
       end
 
       private def save_versions(comment, content, run_options)

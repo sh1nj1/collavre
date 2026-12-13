@@ -418,7 +418,10 @@ export default class extends Controller {
   }
 
   paginationItems() {
-    const comments = this.listTarget.querySelectorAll('.comment-item')
+    // The parent message is rendered in a sub-topic but belongs to a different history.
+    const comments = Array.from(this.listTarget.querySelectorAll('.comment-item')).filter(({ dataset }) =>
+      !this.currentTopicId || dataset.topicId === undefined || dataset.topicId === String(this.currentTopicId)
+    )
     return comments.length > 0 ? comments : this.listTarget.querySelectorAll('.creative-history-item')
   }
 
