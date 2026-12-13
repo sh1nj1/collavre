@@ -20,7 +20,16 @@ describe('CommentsListController sub-topic source pane', () => {
   const WITH_PANE = `
     <div id="comments-popup" data-controller="comments--list">
       <div class="comments-split" data-comments--list-target="split">
-        <section class="sub-topic-source" data-comments--list-target="sourcePane" hidden></section>
+        <section class="sub-topic-source" data-comments--list-target="sourcePane" hidden>
+        <header class="sub-topic-source-header">
+          <button type="button" class="sub-topic-source-toggle" data-collapse-label="Collapse" data-expand-label="Expand"></button>
+          <span class="sub-topic-source-meta"></span>
+          <span class="sub-topic-source-preview"></span>
+          <span class="sub-topic-source-link"></span>
+        </header>
+        <div class="sub-topic-source-body"></div>
+        </section>
+        <div class="sub-topic-source-resizer"></div>
         <div id="comments-list" data-comments--list-target="list"></div>
       </div>
     </div>`
@@ -81,7 +90,7 @@ describe('CommentsListController sub-topic source pane', () => {
 
     controller.onPopupClosed()
     expect(pane.hidden).toBe(true)
-    expect(pane.children.length).toBe(0)
+    expect(pane.querySelector('.comment-item')).toBeNull()
   })
 
   test('the pane lets go of its message when the controller disconnects', async () => {

@@ -150,12 +150,13 @@
 }
 
 /* The original message beside the sub-topic's messages: above them in a
-   narrow chat, to their left in a wide one (comments/sub_topic_source). */
+   narrow chat, to their left in a wide one (comments/sub_topic_source). A
+   header names it, a divider between the two sets how much room it takes, and
+   it folds down to its header (comments/sub_topic_source_frame). */
 .comments-split {
     display: flex;
     flex: 1;
     flex-direction: column;
-    gap: var(--space-1);
     min-height: 0;
 }
 
@@ -166,13 +167,14 @@
 }
 
 .sub-topic-source {
+    display: flex;
     flex: none;
-    max-height: 40%;
-    overflow-y: auto;
-    overscroll-behavior: contain;
+    flex-direction: column;
+    min-width: 0;
+    max-height: var(--sub-topic-source-height, 40%);
+    overflow: hidden;
     border: 1px solid var(--color-border);
-    border-left: 3px solid var(--color-active);
-    border-radius: var(--radius-3);
+    border-radius: var(--radius-2);
     background: color-mix(in srgb, var(--color-section-bg) 50%, transparent);
 }
 
@@ -180,18 +182,197 @@
     display: none;
 }
 
+.sub-topic-source-header {
+    display: flex;
+    flex: none;
+    align-items: center;
+    gap: 0.5em;
+    min-width: 0;
+    padding: 0.25em 0.6em 0.25em 0.3em;
+    border-bottom: 1px solid var(--color-border);
+    background: var(--color-section-bg);
+    font-size: 0.85em;
+    white-space: nowrap;
+}
+
+.sub-topic-source-toggle {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    width: 1.3em;
+    height: 1.3em;
+    padding: 0;
+    border: none;
+    border-radius: var(--radius-2);
+    background: transparent;
+    color: var(--color-muted);
+    font: inherit;
+    font-size: 1.4em;
+    line-height: 1;
+    cursor: pointer;
+}
+
+.sub-topic-source-toggle:hover,
+.sub-topic-source-toggle:focus-visible {
+    background: var(--color-border);
+    color: var(--color-text);
+}
+
+.sub-topic-source-toggle > span {
+    transition: transform 120ms ease;
+}
+
+.sub-topic-source--collapsed .sub-topic-source-toggle > span {
+    transform: rotate(-90deg);
+}
+
+.sub-topic-source-title {
+    flex: none;
+    color: var(--color-active);
+    font-weight: bold;
+}
+
+.sub-topic-source-meta,
+.sub-topic-source-preview {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    color: var(--color-muted);
+    text-overflow: ellipsis;
+}
+
+.sub-topic-source-meta strong {
+    color: var(--color-text);
+}
+
+.sub-topic-source-preview {
+    display: none;
+    font-style: italic;
+}
+
+.sub-topic-source-link {
+    flex: 0 1 auto;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.sub-topic-source-link:empty {
+    display: none;
+}
+
+.sub-topic-source-body {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+}
+
+/* Folded: the header alone, showing the passage instead of who wrote it. */
+.sub-topic-source--collapsed .sub-topic-source-header {
+    border-bottom: none;
+}
+
+.sub-topic-source--collapsed .sub-topic-source-body,
+.sub-topic-source--collapsed .sub-topic-source-meta {
+    display: none;
+}
+
+.sub-topic-source--collapsed .sub-topic-source-preview {
+    display: block;
+}
+
+/* The divider between the message and the discussion. */
+.sub-topic-source-resizer {
+    position: relative;
+    flex: none;
+    height: 9px;
+    cursor: row-resize;
+    touch-action: none;
+}
+
+.sub-topic-source-resizer::after {
+    content: "";
+    position: absolute;
+    inset: 3px 0;
+    border-radius: 999px;
+    background: transparent;
+    transition: background-color 120ms ease;
+}
+
+.sub-topic-source-resizer:hover::after,
+.sub-topic-source-resizer:focus-visible::after,
+.comments-split--resizing > .sub-topic-source-resizer::after {
+    background: var(--color-active);
+}
+
+.sub-topic-source-resizer:focus-visible {
+    outline: none;
+}
+
+/* A folded message has no size to set, though the gap stays. */
+.sub-topic-source--collapsed + .sub-topic-source-resizer {
+    pointer-events: none;
+}
+
+.sub-topic-source[hidden] + .sub-topic-source-resizer {
+    display: none;
+}
+
+.comments-split--resizing {
+    user-select: none;
+}
+
 .comments-split--wide {
     flex-direction: row;
 }
 
 .comments-split--wide > .sub-topic-source {
-    flex: 0 0 45%;
+    flex: 0 0 var(--sub-topic-source-width, 45%);
     max-height: none;
 }
 
+.comments-split--wide > .sub-topic-source-resizer {
+    width: 9px;
+    height: auto;
+    cursor: col-resize;
+}
+
+.comments-split--wide > .sub-topic-source-resizer::after {
+    inset: 0 3px;
+}
+
+/* Folded beside the messages: a rail holding the button and the label. */
+.comments-split--wide > .sub-topic-source--collapsed {
+    flex: none;
+}
+
+.comments-split--wide > .sub-topic-source--collapsed .sub-topic-source-header {
+    flex: 1;
+    flex-direction: column;
+    padding: 0.3em 0.25em;
+}
+
+.comments-split--wide > .sub-topic-source--collapsed .sub-topic-source-title {
+    writing-mode: vertical-rl;
+}
+
+.comments-split--wide > .sub-topic-source--collapsed .sub-topic-source-preview,
+.comments-split--wide > .sub-topic-source--collapsed .sub-topic-source-link {
+    display: none;
+}
+
+/* The header says who wrote the message and links to its topic, so the
+   message itself is left its text. */
 .sub-topic-source .comment-item.sub-topic-reference {
     border: none;
     background: none;
+}
+
+.sub-topic-source .sub-topic-reference > .comment-byline,
+.sub-topic-source .sub-topic-reference > .comment-topic-link.sub-topic-reference-source {
+    display: none;
 }
 
 /* The passage the sub-topic is about. */

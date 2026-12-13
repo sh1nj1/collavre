@@ -251,8 +251,9 @@
   </div>
   <%= render Collavre::UserMentionMenuComponent.new(menu_id: 'mention-menu') %>
   <%= render Collavre::CommandMenuComponent.new(menu_id: 'command-menu') %>
-  <%# The message a sub-topic was started from sits beside its messages (above them in a narrow chat).
-      Images open in the lightbox from either side. %>
+  <%# The message a sub-topic was started from sits beside its messages (above them in a narrow chat):
+      a header naming it, the message itself, and a divider that sets how much room it takes
+      (comments/sub_topic_source_frame). Images open in the lightbox from either side. %>
   <div class="comments-split" data-comments--list-target="split"
        data-controller="comment-image-lightbox" data-action="click->comment-image-lightbox#open"
        data-comment-image-lightbox-i18n-close-value="<%= t('collavre.comments.lightbox.close') %>"
@@ -262,7 +263,24 @@
        data-comment-image-lightbox-i18n-zoom-out-value="<%= t('collavre.comments.lightbox.zoom_out') %>"
        data-comment-image-lightbox-i18n-zoom-reset-value="<%= t('collavre.comments.lightbox.zoom_reset') %>">
   <section class="sub-topic-source" data-comments--list-target="sourcePane" hidden
-           aria-label="<%= t('collavre.topics.sub_topic.source_label') %>"></section>
+           aria-label="<%= t('collavre.topics.sub_topic.source_label') %>">
+    <header class="sub-topic-source-header">
+      <button type="button" class="sub-topic-source-toggle" aria-expanded="true" aria-controls="sub-topic-source-body"
+              data-collapse-label="<%= t('collavre.topics.sub_topic.source_collapse') %>"
+              data-expand-label="<%= t('collavre.topics.sub_topic.source_expand') %>"
+              aria-label="<%= t('collavre.topics.sub_topic.source_collapse') %>"
+              title="<%= t('collavre.topics.sub_topic.source_collapse') %>"><span aria-hidden="true">&#9662;</span></button>
+      <span class="sub-topic-source-title"><%= t('collavre.topics.sub_topic.source_label') %></span>
+      <span class="sub-topic-source-meta"></span>
+      <span class="sub-topic-source-preview"></span>
+      <span class="sub-topic-source-link"></span>
+    </header>
+    <div class="sub-topic-source-body" id="sub-topic-source-body"></div>
+  </section>
+  <div class="sub-topic-source-resizer" role="separator" tabindex="0"
+       aria-controls="sub-topic-source-body"
+       aria-label="<%= t('collavre.topics.sub_topic.source_resize') %>"
+       title="<%= t('collavre.topics.sub_topic.source_resize') %>"></div>
   <div id="comments-list" data-comments--popup-target="list" data-comments--list-target="list">
     <%= render 'collavre/comments/loading' %>
   </div>

@@ -1,17 +1,18 @@
 import { renderMarkdownInContainer } from '../../lib/utils/markdown'
 import { bodyText, domRangesAt, findTextIn } from '../../lib/quote_text_ranges'
+import SubTopicSourceFrame, { WIDE_CLASS } from './sub_topic_source_frame'
 
 // The message a sub-topic was started from, shown in its own pane beside the
 // sub-topic's messages (to the side in a wide chat, above them in a narrow
 // one) so it stays in view however long the discussion gets. The server sends
 // it leading the list (Comments::SubTopicReference, asked for with
 // source_pane); it is moved into the pane, scrolled to the passage the
-// sub-topic is about, and that passage stays highlighted.
+// sub-topic is about, and that passage stays highlighted. The pane's header,
+// folding and size are the frame's (./sub_topic_source_frame).
 
 export const HIGHLIGHT_NAME = 'sub-topic-anchor'
 // The chat width from which the pane sits beside the messages.
 export const WIDE_SPLIT_WIDTH = 720
-const WIDE_CLASS = 'comments-split--wide'
 const REFERENCE_CLASS = 'sub-topic-reference'
 const REFERENCE_SELECTOR = `.comment-item.${REFERENCE_CLASS}`
 const SOURCE_LINK_SELECTOR = '.sub-topic-reference-source'
@@ -131,14 +132,21 @@ export default class SubTopicSource {
     })
   }
 
-  constructor({ split, pane, list = null, handlers = {} }) {
+  // `pane` is the whole pane; the message sits in its scrolling body, which
+  // is what `this.pane` is from here on.
+  constructor({ split, pane: section, list = null, handlers = {} }) {
     this.split = split
+    this.section = section
+    this.frame = new SubTopicSourceFrame({ split, frame: section, onExpand: () => this.expanded() })
+    const pane = this.frame.body
     this.pane = pane
     this.handlers = Object.entries(handlers)
     this.painted = ''
     this.ranges = []
     this.identity = null
-    this.handlers.forEach(([type, handler]) => pane.addEventListener(type, handler))
+    this.pendingScroll = false
+    // The header's link to the message's topic is handled like the message's.
+    this.handlers.forEach(([type, handler]) => section.addEventListener(type, handler))
     this.observer = new MutationObserver(() => this.refresh())
     this.observer.observe(pane, { childList: true, subtree: true, characterData: true })
     // A list that went back to its loading state is fetching another chat or
@@ -151,7 +159,8 @@ export default class SubTopicSource {
   }
 
   disconnect() {
-    this.handlers.forEach(([type, handler]) => this.pane.removeEventListener(type, handler))
+    this.handlers.forEach(([type, handler]) => this.section.removeEventListener(type, handler))
+    this.frame.destroy()
     this.observer.disconnect()
     this.listObserver.disconnect()
     this.resizeObserver?.disconnect()
@@ -160,6 +169,7 @@ export default class SubTopicSource {
 
   layout() {
     this.split.classList.toggle(WIDE_CLASS, this.split.getBoundingClientRect().width >= WIDE_SPLIT_WIDTH)
+    this.frame.announce()
   }
 
   // Takes the referenced message out of a freshly loaded list. A list without
@@ -190,11 +200,23 @@ export default class SubTopicSource {
       renderMarkdownInContainer(this.pane)
     }
     const state = paintedState(this.pane)
-    this.pane.hidden = !state
+    this.section.hidden = !state
     if (state === this.painted && !scroll && !lostRanges(this.pane, this.ranges)) return
 
     this.painted = state
+    this.frame.render(this.pane.querySelector(REFERENCE_SELECTOR))
     this.ranges = paintAnchor(this.pane)
-    if (scroll) scrollToAnchor(this.pane, this.ranges)
+    // A folded pane has nothing to scroll; the passage is brought into view
+    // once it is unfolded.
+    if (scroll) this.pendingScroll = true
+    if (!this.frame.collapsed) this.expanded()
+  }
+
+  // The pane shows its message: unfolded, or loaded while unfolded.
+  expanded() {
+    if (!this.pendingScroll) return
+
+    this.pendingScroll = false
+    scrollToAnchor(this.pane, this.ranges)
   }
 }
