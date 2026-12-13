@@ -44,6 +44,7 @@ module Collavre
     before_update :leave_sub_topic_family, if: :will_save_change_to_creative_id?
     after_create :keep_history_topic_last
     after_destroy_commit :broadcast_sub_topic_badge_removal, if: :sub_topic?
+    after_update_commit :broadcast_left_family_badge_removal
 
     default_scope { order(:position) }
 
@@ -125,12 +126,21 @@ module Collavre
 
     private
 
-    def broadcast_sub_topic_badge_removal
+    def broadcast_sub_topic_badge_removal(source = creative, topic_ids = [ id ])
       Turbo::StreamsChannel.broadcast_action_to(
-        [ creative, :comments ],
+        [ source, :comments ],
         action: :remove,
-        targets: ".comment-sub-topic-badge[data-topic-id='#{id}']"
+        targets: topic_ids.map { |topic_id| ".comment-sub-topic-badge[data-topic-id='#{topic_id}']" }.join(", ")
       )
+    end
+
+    # A move to another creative cut the anchor links (leave_sub_topic_family),
+    # so the badges still shown in the creative it left point at nothing.
+    def broadcast_left_family_badge_removal
+      source_id, topic_ids = @left_family
+      @left_family = nil
+      source = Creative.find_by(id: source_id) if topic_ids.present?
+      broadcast_sub_topic_badge_removal(source, topic_ids) if source
     end
 
     # The topic's loop ends with it (its runs are then deleted). Locks follow
@@ -150,6 +160,7 @@ module Collavre
     # creative leaves its parent, and the sub-topics it leaves behind become
     # ordinary topics.
     def leave_sub_topic_family
+      @left_family = [ creative_id_was, sub_topic? ? [ id ] : sub_topics.ids ]
       sub_topics.update_all(parent_topic_id: nil, anchor_comment_id: nil)
       assign_attributes(parent_topic_id: nil, anchor_comment_id: nil)
     end
