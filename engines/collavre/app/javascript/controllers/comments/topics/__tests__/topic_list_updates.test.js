@@ -212,6 +212,23 @@ describe('new message badges', () => {
         expect(c._unreadCountRefreshTimer).toBeDefined()
     })
 
+    test('marks a parent for a collapsed child and clears it after the last unread child', () => {
+        const c = strip(controller({ topics: [
+            { id: 2 }, { id: 4, parent_topic_id: 2 }, { id: 5, parent_topic_id: 2, unread_count: 2 },
+        ] }))
+        const parent = c.listTarget.querySelector('[data-id="2"]')
+        parent.innerHTML = '<span class="topic-sub-count">↳ 2</span>'
+        const marker = parent.querySelector('.topic-sub-count')
+        const unread = () => marker.classList.contains('topic-sub-count--unread')
+
+        handleNewMessage(c, { detail: { topicId: '4' } })
+        expect(unread()).toBe(true)
+        clearNewMessageBadge(c, '5')
+        expect(unread()).toBe(true)
+        clearNewMessageBadge(c, '4')
+        expect(unread()).toBe(false)
+    })
+
     test('badges an archived topic on its chip and the toggle, even when collapsed', () => {
         const c = strip(controller())
         handleNewMessage(c, { detail: { topicId: '3' } })

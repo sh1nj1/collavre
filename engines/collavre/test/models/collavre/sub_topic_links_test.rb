@@ -17,7 +17,7 @@ module Collavre
     test "the sub-topic follows its message to another topic" do
       other = @creative.topics.create!(name: "Other", user: @user)
 
-      @comment.update!(topic: other)
+      assert_membership_broadcast(other.id) { @comment.update!(topic: other) }
 
       assert_equal other.id, @sub_topic.reload.parent_topic_id
       assert_equal @comment.id, @sub_topic.anchor_comment_id
@@ -36,7 +36,9 @@ module Collavre
     test "the sub-topic is detached when its message moves to another creative" do
       other = Creative.create!(description: "Other", user: @user)
 
-      @comment.update!(creative: other, topic: other.main_topic(fallback_user: @user))
+      assert_membership_broadcast(nil) do
+        @comment.update!(creative: other, topic: other.main_topic(fallback_user: @user))
+      end
 
       assert_nil @sub_topic.reload.parent_topic_id
       assert_nil @sub_topic.anchor_comment_id
@@ -110,6 +112,19 @@ module Collavre
     end
 
     private
+
+    def assert_membership_broadcast(parent_id)
+      stream = TopicsChannel.broadcasting_for(@creative)
+      callbacks = []
+      defer = ->(&callback) { callbacks << callback }
+
+      assert_no_broadcasts(stream) do
+        ActiveRecord.stub(:after_all_transactions_commit, defer) { yield }
+      end
+      assert_broadcast_on(stream, { action: "updated", topic: { id: @sub_topic.id, parent_topic_id: parent_id } }) do
+        callbacks.each(&:call)
+      end
+    end
 
     def create_reply(private: false)
       @creative.comments.create!(content: "Reply", user: @user, topic: @sub_topic, skip_dispatch: true, private: private)

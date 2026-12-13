@@ -23,10 +23,18 @@ module Collavre
       # only), so there they are detached and become ordinary topics.
       def rehome_anchored_topics
         scope = Topic.unscoped.where(anchor_comment_id: id)
-        if saved_change_to_creative_id? || topic.nil? || topic.sub_topic?
-          scope.update_all(parent_topic_id: nil, anchor_comment_id: nil)
-        else
-          scope.where.not(id: topic_id).update_all(parent_topic_id: topic_id)
+        detach = saved_change_to_creative_id? || topic.nil? || topic.sub_topic?
+        scope = scope.where.not(id: topic_id) unless detach
+        affected_ids = scope.pluck(:id)
+        return if affected_ids.empty?
+
+        changes = detach ? { parent_topic_id: nil, anchor_comment_id: nil } : { parent_topic_id: topic_id }
+        scope.update_all(changes)
+        ActiveRecord.after_all_transactions_commit do
+          Topic.where(id: affected_ids).find_each do |affected|
+            TopicsChannel.broadcast_to(affected.creative, action: "updated",
+              topic: affected.slice(:id, :parent_topic_id))
+          end
         end
       end
 
