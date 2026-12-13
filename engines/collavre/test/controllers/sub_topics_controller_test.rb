@@ -165,8 +165,10 @@ class SubTopicsControllerTest < ActionDispatch::IntegrationTest
   test "the topic list describes each sub-topic by its passage and message count" do
     sub_topic = start(quote: "Second")
     whole = start
-    @creative.comments.create!(content: "Reply", user: @user, topic: sub_topic, skip_dispatch: true)
+    reply = @creative.comments.create!(content: "Reply", user: @user, topic: sub_topic, skip_dispatch: true)
     @creative.comments.create!(content: "Private", user: @user, topic: sub_topic, private: true, skip_dispatch: true)
+    @creative.comments.create!(content: "Thread reply", user: @user, quoted_comment: reply, inline_anchor: "p1:0a1b2c3d",
+                               review_type: :question, skip_dispatch: true)
 
     get creative_topics_path(@creative), as: :json
 

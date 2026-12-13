@@ -51,7 +51,7 @@ module Collavre
         sub_topic_ids = topics.select(&:sub_topic?).map(&:id)
         return {} if sub_topic_ids.empty?
 
-        sub_topic_ids.index_with(0).merge(Comment.public_only.where(topic_id: sub_topic_ids).group(:topic_id).count)
+        sub_topic_ids.index_with(0).merge(Comment.public_only.main_stream.where(topic_id: sub_topic_ids).group(:topic_id).count)
       end
 
       # The topic's loop as the sidebar shows it (the ⚡ marker), nil when no
