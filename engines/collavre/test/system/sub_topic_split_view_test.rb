@@ -43,15 +43,32 @@ class SubTopicSplitViewTest < ApplicationSystemTestCase
     assert_selector ".sub-topic-crumb .sub-topic-crumb-name", text: @sub_topic.name
   end
 
+  # The chat slides into place when it opens. A list opened mid-slide is placed
+  # against where the chip was, so wait until the chip stops moving.
+  def wait_for_chat_to_settle
+    top = -> { page.evaluate_script("document.querySelector('#comment-topics .topic-tag.active').getBoundingClientRect().top") }
+    previous = nil
+    20.times do
+      current = top.call
+      break if current == previous
+
+      previous = current
+      sleep 0.1
+    end
+  end
+
   test "sub-topics are listed behind their topic's badge instead of the strip" do
     open_chat
 
     assert_no_selector "#comment-topics .topic-tag[data-id='#{@sub_topic.id}']"
-    badge = find("#comment-topics .topic-tag[data-id='#{@main.id}'] .topic-sub-count")
-    assert_equal "↳ 1", badge.text
+    # The strip re-renders when counts refresh, so look the badge up each time
+    # instead of holding on to an element that may be replaced.
+    badge = "#comment-topics .topic-tag[data-id='#{@main.id}'] .topic-sub-count"
+    assert_selector badge, text: "↳ 1"
     assert_selector ".sub-topic-crumb", visible: :hidden
 
-    badge.click
+    wait_for_chat_to_settle
+    find(badge).click
     # The list hangs below the chip, so the badge stays reachable.
     assert_selector "#sub-topic-list-modal", visible: :visible do |modal|
       page.evaluate_script(<<~JS, modal)
@@ -66,7 +83,7 @@ class SubTopicSplitViewTest < ApplicationSystemTestCase
     end
     page.save_screenshot(Rails.root.join("tmp/screenshots/sub_topic_list.png")) if ENV["SHOTS"]
     # Pressing the badge again closes the list instead of reopening it.
-    badge.click
+    find(badge).click
     assert_no_selector "#sub-topic-list-modal", visible: :visible
 
     # The topic list keeps to the topics the user named.
