@@ -87,6 +87,36 @@ class CommentsControllerCreativeQuoteTest < ActionDispatch::IntegrationTest
     assert_equal I18n.t("collavre.comments.creative_quote.not_readable"), JSON.parse(response.body)["error"]
   end
 
+  test "a follow-up in the thread of a quote the sender cannot read is refused" do
+    hidden = Collavre::Creative.create!(description: "<p>Secret</p>", user: users(:two))
+    quote = @document.comments.create!(content: "> Secret", user: users(:two), topic: @topic,
+                                       quoted_creative: hidden, quoted_text: "Secret", review_type: :question)
+
+    assert_no_difference -> { Collavre::Comment.count } do
+      post creative_comments_path(@document), params: { comment: {
+        content: "What else does it say?", topic_id: @topic.id, review_type: "question",
+        quoted_comment_id: quote.id, inline_anchor: Collavre::Comment::MESSAGE_ANCHOR
+      } }
+    end
+
+    assert_response :forbidden
+    assert_equal I18n.t("collavre.comments.creative_quote.not_readable"), JSON.parse(response.body)["error"]
+  end
+
+  test "a follow-up in the thread of a readable quote is accepted" do
+    quote = @document.comments.create!(content: "> Section text", user: users(:two), topic: @topic,
+                                       quoted_creative: @section, quoted_text: "Section text", review_type: :question)
+
+    assert_difference -> { Collavre::Comment.count }, 1 do
+      post creative_comments_path(@document), params: { comment: {
+        content: "What else does it say?", topic_id: @topic.id, review_type: "question",
+        quoted_comment_id: quote.id, inline_anchor: Collavre::Comment::MESSAGE_ANCHOR
+      } }
+    end
+
+    assert_response :created
+  end
+
   test "a message cannot quote a comment and a creative at once" do
     quoted = Collavre::Comment.create!(creative: @document, topic: @topic, user: @agent, content: "Agent text",
                                        skip_dispatch: true)

@@ -253,10 +253,14 @@ module Collavre
     end
 
     # A document-mode quote may only point at a creative the sender can read;
-    # otherwise the agent would be handed content the sender never saw.
+    # otherwise the agent would be handed content the sender never saw. A
+    # follow-up in the thread of someone else's quote speaks for the same
+    # creative, so it is held to the same check.
     def validate_comment_targets!
       return false unless validate_topic_id!(@comment.topic_id)
-      return true if @comment.quoted_creative_id.blank? || @comment.quoted_creative&.has_permission?(Current.user, :read)
+
+      target = @comment.creative_quote_target
+      return true if !@comment.creative_quote? || target&.has_permission?(Current.user, :read)
 
       render json: { error: I18n.t("collavre.comments.creative_quote.not_readable") }, status: :forbidden
       false
