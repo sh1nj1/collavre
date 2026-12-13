@@ -51,3 +51,20 @@ function isTopicReference(checkbox) {
   const topicId = checkbox.closest('.comment-item')?.dataset.topicId
   return Boolean(openTopicId && topicId && topicId !== openTopicId)
 }
+
+// A plain left-button press on message text may start a text selection.
+export function startsTextSelection(list, event) {
+  return event.button === 0 && event.detail <= 1 &&
+    event.target instanceof Element &&
+    list.contains(event.target) &&
+    !event.target.closest('[contenteditable]')
+}
+
+// A text selection that ran across messages selects those messages.
+export function finishTextSelection(controller, event) {
+  if (event.button !== 0 || !controller.textSelectionStarted) return
+  controller.textSelectionStarted = false
+
+  const checkboxes = checkboxesInTextSelection(controller.listTarget, window.getSelection())
+  if (checkboxes.length) controller.selectCheckboxes(checkboxes)
+}

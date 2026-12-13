@@ -1,4 +1,4 @@
-import { escapeHtmlText } from '../lib/html_escape'
+import { escapeHtmlAttribute, escapeHtmlText } from '../lib/html_escape'
 import { topicMarkerHtml } from '../lib/topic_markers'
 import SearchableListController from './searchable_list_controller'
 
@@ -11,6 +11,31 @@ export default class extends SearchableListController {
         this.onSelectCallback = onSelectCallback
         this.inputTarget.value = ''
         this.updateTopics({ topics, archivedTopics, mainTopicId, allMessagesLabel })
+        this._openList(anchorRect, boundsElement)
+    }
+
+    // The sub-topics of one topic (comments/topics/sub_topic_list_popup): each
+    // row shows the passage the sub-topic is about and its message count.
+    openForSubTopics(data, anchorRect, onSelectCallback, boundsElement = null) {
+        this.onSelectCallback = onSelectCallback
+        this.inputTarget.value = ''
+        this.updateSubTopics(data)
+        this._openList(anchorRect, boundsElement)
+    }
+
+    updateSubTopics({ subTopics = [], currentTopicId = null, canManage = false, labels = {} }) {
+        this.updateListItems(subTopics.map(topic => ({
+            id: topic.id,
+            // Searched text: the name and the passage it was started from.
+            label: `${topic.name} ${topic.anchor_quote || ''}`,
+            subTopic: topic,
+            current: String(topic.id) === String(currentTopicId),
+            canManage,
+            labels,
+        })))
+    }
+
+    _openList(anchorRect, boundsElement) {
         super.open(anchorRect, boundsElement)
         if (this.isMobile()) {
             // Autofocusing the search box raises the virtual keyboard, which covers
@@ -74,7 +99,31 @@ export default class extends SearchableListController {
         this.close()
     }
 
+    _sameText(a, b) {
+        const compact = text => String(text || '').replace(/\s+/gu, ' ').trim()
+        return compact(a) === compact(b)
+    }
+
+    _subTopicItemHtml({ subTopic, current, canManage, labels }) {
+        const count = Number(subTopic.message_count) || 0
+        const countTitle = escapeHtmlAttribute(String(labels.messageCount || '').replace('%{count}', count))
+        // A short passage is the name itself; only a longer one adds a line.
+        const quote = subTopic.anchor_quote && !this._sameText(subTopic.anchor_quote, subTopic.name)
+            ? `<span class="sub-topic-list-item-quote">${escapeHtmlText(subTopic.anchor_quote)}</span>`
+            : ''
+        const unread = Number(subTopic.unread_count) || 0
+        const unreadBadge = unread > 0 ? `<span class="topic-unread-badge">${unread}</span>` : ''
+        const remove = canManage
+            ? `<button type="button" class="delete-topic-btn sub-topic-list-item-delete" data-popup-row-control data-action="click->comments--topics#deleteTopic" data-id="${escapeHtmlAttribute(String(subTopic.id))}" title="${escapeHtmlAttribute(labels.remove || '')}" aria-label="${escapeHtmlAttribute(labels.remove || '')}">&times;</button>`
+            : ''
+        return `<span class="topic-list-item sub-topic-list-item${current ? ' sub-topic-list-item--current' : ''}">` +
+            `<span class="sub-topic-list-item-text"><span class="topic-list-item-label"><span aria-hidden="true">↳</span> ${escapeHtmlText(String(subTopic.name || ''))}</span>${quote}</span>` +
+            `<span class="sub-topic-list-item-count" title="${countTitle}" aria-label="${countTitle}">💬 ${count}</span>${unreadBadge}${remove}</span>`
+    }
+
     renderItem(item) {
+        if (item.subTopic) return this._subTopicItemHtml(item)
+
         // A topic shows its marker (# or ⚡) before its name; the label keeps
         // "#name" so searching for "#" still matches every topic.
         const escaped = item.marker

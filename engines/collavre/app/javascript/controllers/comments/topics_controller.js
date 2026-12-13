@@ -23,6 +23,7 @@ import { handleTopicNotification } from './topics/topic_broadcast'
 import { handleLastTopicChanged } from './topics/last_topic_broadcast'
 import { reconcileLastTopicSnapshot } from './topics/last_topic_snapshot'
 import * as subTopics from './topics/sub_topics'
+import * as subTopicList from './topics/sub_topic_list_popup'
 import { topicI18n } from './topics/topic_i18n'
 
 // Orchestrates the topic strip of the comments popup. The controller owns the
@@ -32,7 +33,7 @@ import { topicI18n } from './topics/topic_i18n'
 // Methods other controllers, views or tests call stay on the controller,
 // most of them as one-line delegations into those modules.
 export default class extends Controller {
-    static targets = ["list", "creationContainer", "topicListButton"]
+    static targets = ["list", "creationContainer", "topicListButton", "subTopicCrumb"]
 
     get selectionState() {
         return this._selectionState || (this._selectionState = new TopicSelectionRestoreState())
@@ -444,6 +445,7 @@ export default class extends Controller {
         // The create button lives outside the scrolling strip so it stays reachable
         // without horizontal scrolling, no matter how many topics there are.
         inputs.renderCreationContainer(this, canCreateTopic)
+        subTopicList.afterStripRender(this)
     }
 
     // --- Server actions (./topics/topic_mutation_actions, ./topics/topic_creation_actions)
@@ -488,24 +490,21 @@ export default class extends Controller {
 
     refreshOpenTopicListPopup() { topicListPopup.refreshOpenTopicListPopup(this) }
 
-    get topicListToggleGuard() {
-        this._topicListToggleGuard ||= new PopupToggleGuard()
-        return this._topicListToggleGuard
-    }
+    get topicListToggleGuard() { return (this._topicListToggleGuard ||= new PopupToggleGuard()) }
 
     prepareTopicListToggle(event) { topicListPopup.prepareTopicListToggle(this, event) }
 
-    finishTopicListToggle(event) {
-        this.topicListToggleGuard.finish(event)
+    finishTopicListToggle(event) { this.topicListToggleGuard.finish(event) }
+
+    cancelTopicListToggle(event = {}) { this.topicListToggleGuard.cancel(event) }
+
+    handleTopicListClose(event) {
+        if (!subTopicList.handleSubTopicListClose(this, event)) topicListPopup.setTopicListButtonExpanded(this, false)
     }
 
-    cancelTopicListToggle(event = {}) {
-        this.topicListToggleGuard.cancel(event)
-    }
-
-    handleTopicListClose() {
-        topicListPopup.setTopicListButtonExpanded(this, false)
-    }
+    // The "↳ N" badge of a chip: every pointer and click event on it
+    // (./topics/sub_topic_list_popup).
+    subTopicListBadge(event) { subTopicList.handleBadgeEvent(this, event) }
 
     // --- Unread counts (./topics/unread_counts)
 
@@ -593,17 +592,18 @@ export default class extends Controller {
     updateSelectionUI(id, { pick = true, persist = true, pending = false, userInitiated = false } = {}) {
         if (userInitiated) this._topicScrollInterrupted = false
         this.applySelection(id, { pick, persist, pending })
-        // Update UI
+        // Update UI. A sub-topic has no chip, so its topic's chip stands for it.
+        const chipId = subTopics.familyRootId(this, id)
         let activeEl = null
         this.listTarget.querySelectorAll('.topic-tag').forEach(el => {
-            const isActive = String(el.dataset.id) === String(id)
+            const isActive = String(el.dataset.id) === String(id) || (Boolean(chipId) && el.dataset.id === chipId)
             el.classList.toggle('active', isActive)
             if (isActive) {
                 el.classList.remove('has-new-messages')
                 activeEl = el
             }
         })
-        subTopics.applySubTopicVisibility(this, id)
+        subTopics.renderSubTopicCrumb(this)
         if (activeEl) this.scrollTopicIntoView(activeEl)
     }
 

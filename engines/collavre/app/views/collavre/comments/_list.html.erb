@@ -1,8 +1,13 @@
 <%= turbo_stream_from [creative, :comments] %>
+<% current_topic_id = local_assigns[:current_topic_id] %>
+<% comment_locals = { present_user_ids: present_user_ids, current_topic_id: current_topic_id, reference_comment_id: local_assigns[:reference_comment_id], reference_quote: local_assigns[:reference_quote] } %>
+<%# The message a sub-topic was started from; it is not one of the sub-topic's own messages. %>
+<% if local_assigns[:reference] %>
+  <%= render partial: 'collavre/comments/comment', locals: comment_locals.merge(comment: reference, read_by_users: nil) %>
+<% end %>
 <% if comments.any? %>
-  <% current_topic_id = local_assigns[:current_topic_id] %>
   <% comments.each do |comment| %>
-    <%= render partial: 'collavre/comments/comment', locals: { comment: comment, read_by_users: read_receipts&.[](comment.id), present_user_ids: present_user_ids, current_topic_id: current_topic_id, reference_comment_id: local_assigns[:reference_comment_id] } %>
+    <%= render partial: 'collavre/comments/comment', locals: comment_locals.merge(comment: comment, read_by_users: read_receipts&.[](comment.id)) %>
   <% end %>
 <% elsif local_assigns[:search].present? %>
   <%= render partial: 'collavre/comments/no_search_results' %>

@@ -344,14 +344,15 @@ module Collavre
     # The sidebar entries, each with its unread count and its loop (⚡ marker).
     def listed_topics_json(topics, unread_counts)
       loop_runs = LoopRun.live.where(topic_id: topics.map(&:id)).index_by(&:topic_id)
-      topics.map { |t| topic_json(t, unread_count: unread_counts.fetch(t.id, 0), loop_run: loop_runs[t.id]) }
+      message_counts = Topics::Serializer.sub_topic_message_counts(topics)
+      topics.map { |t| topic_json(t, unread_count: unread_counts.fetch(t.id, 0), loop_run: loop_runs[t.id], message_count: message_counts[t.id]) }
     end
 
     # Delegated to Topics::Serializer so the topic MCP tools, which broadcast the
     # same events from outside a request, cannot describe a topic differently
     # from this controller.
-    def topic_json(topic, unread_count: nil, loop_run: :unknown)
-      data = Topics::Serializer.call(topic, unread_count: unread_count, loop_run: loop_run)
+    def topic_json(topic, **listed)
+      data = Topics::Serializer.call(topic, **listed)
       @cron_badge_decorator ? @cron_badge_decorator.call(data, topic) : data
     end
 

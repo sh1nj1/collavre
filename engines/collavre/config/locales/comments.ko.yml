@@ -21,9 +21,15 @@ ko:
         default_name: 하위 토픽
         not_startable: 이 메시지에서는 하위 토픽을 시작할 수 없습니다.
         start_error: 하위 토픽을 시작하지 못했습니다.
-        pick_hint: "선택한 부분을 하위 토픽에서 논의합니다 (이 메시지가 첫 메시지로 들어갑니다)"
+        pick_hint: "선택한 부분을 하위 토픽에서 논의합니다 (이 메시지는 옆에 계속 표시됩니다)"
         reference_source: "원문 메시지 · #%{topic}에서 보기"
         count_title: "하위 토픽 %{count}개"
+        back_to_parent: "#%{topic} 토픽으로 돌아가기"
+        search_placeholder: "하위 토픽 검색..."
+        message_count: "메시지 %{count}개"
+        delete: "하위 토픽 삭제"
+        crumb_label: "하위 토픽 위치"
+        source_label: "원문 메시지"
       quote_topic:
         button: 새 토픽
         hint: 선택한 부분으로 새 토픽을 시작합니다

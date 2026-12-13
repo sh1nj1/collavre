@@ -11,7 +11,11 @@ jest.unstable_mockModule('../topic_creation_actions', () => ({ selectCreatedTopi
 const {
     groupSubTopics,
     familyRootId,
-    applySubTopicVisibility,
+    openSubTopic,
+    subTopicsOf,
+    subTopicCountHtml,
+    subTopicCrumbHtml,
+    renderSubTopicCrumb,
     startSubTopic,
 } = await import('../sub_topics')
 
@@ -62,7 +66,7 @@ describe('groupSubTopics', () => {
 })
 
 describe('familyRootId', () => {
-    test('is the parent for a sub-topic, the topic itself otherwise, empty for All Messages', () => {
+    test('is the parent chip for a sub-topic, the topic itself otherwise, empty for All Messages', () => {
         const c = controller()
         expect(familyRootId(c, 5)).toBe('1')
         expect(familyRootId(c, 1)).toBe('1')
@@ -75,23 +79,129 @@ describe('familyRootId', () => {
         const c = controller({ topics: [MAIN], archivedTopics: [SUB] })
         expect(familyRootId(c, 5)).toBe('1')
     })
+
+    test('a sub-topic whose parent has no chip stands for itself', () => {
+        const c = controller({ topics: [SUB], archivedTopics: [MAIN] })
+        expect(familyRootId(c, 5)).toBe('5')
+        expect(openSubTopic(c, 5)).toBeNull()
+        expect(openSubTopic({ archivedTopics: [SUB] }, 5)).toBeNull()
+    })
 })
 
-describe('applySubTopicVisibility', () => {
-    test('shows only the sub-topics of the open family', () => {
+describe('openSubTopic', () => {
+    test('pairs a sub-topic with its listed parent and ignores every other selection', () => {
         const c = controller()
-        c.listTarget.innerHTML = `
-            <span class="topic-tag topic-sub topic-sub-collapsed" data-id="5" data-parent-topic-id="1"></span>
-            <span class="topic-tag topic-sub" data-id="8" data-parent-topic-id="2"></span>
-            <span class="topic-tag" data-id="1"></span>`
-        const [mine, other] = c.listTarget.querySelectorAll('.topic-sub')
+        expect(openSubTopic(c, '5')).toEqual({ topic: SUB, parent: MAIN })
+        expect(openSubTopic(c, 1)).toBeNull()
+        expect(openSubTopic(c, '')).toBeNull()
+        expect(openSubTopic(c, 404)).toBeNull()
+        expect(openSubTopic({}, 5)).toBeNull()
+    })
+})
 
-        applySubTopicVisibility(c, 5)
-        expect(mine.classList.contains('topic-sub-collapsed')).toBe(false)
-        expect(other.classList.contains('topic-sub-collapsed')).toBe(true)
+describe('subTopicsOf', () => {
+    test('lists a topic\'s sub-topics, unread first and then the most recent', () => {
+        const older = { id: 6, name: 'Older unread', parent_topic_id: 1, unread_count: 3 }
+        const newest = { id: 9, name: 'Newest', parent_topic_id: 1, unread_count: 0 }
+        const elsewhere = { id: 8, name: 'Elsewhere', parent_topic_id: 2 }
+        const c = controller({ topics: [MAIN, SUB, older, newest, elsewhere] })
 
-        applySubTopicVisibility(c, '')
-        expect(mine.classList.contains('topic-sub-collapsed')).toBe(true)
+        expect(subTopicsOf(c, '1').map(topic => topic.id)).toEqual([6, 9, 5])
+        expect(subTopicsOf(c, 3)).toEqual([])
+        expect(subTopicsOf({}, 1)).toEqual([])
+    })
+})
+
+describe('subTopicCountHtml', () => {
+    const badge = html => {
+        const holder = document.createElement('div')
+        holder.innerHTML = html
+        return holder.firstElementChild
+    }
+
+    test('is a button that opens the list of the parent\'s sub-topics', () => {
+        const c = controller()
+        c.element.dataset.subTopicCountTitle = 'Sub %{count}'
+        const el = badge(subTopicCountHtml(c, 1, [SUB, { ...SUB, id: 6, unread_count: 2 }]))
+
+        expect(el.tagName).toBe('BUTTON')
+        expect(el.textContent).toBe('↳ 2')
+        expect(el.dataset.parentTopicId).toBe('1')
+        expect(el.title).toBe('Sub 2')
+        expect(el.getAttribute('aria-label')).toBe('Sub 2')
+        expect(el.getAttribute('aria-expanded')).toBe('false')
+        expect(el.classList.contains('topic-sub-count--unread')).toBe(true)
+        for (const type of ['pointerdown', 'pointerup', 'pointercancel', 'click']) {
+            expect(el.dataset.action).toContain(`${type}->comments--topics#subTopicListBadge`)
+        }
+    })
+
+    test('is quiet without unread messages and absent without sub-topics', () => {
+        const c = controller()
+        const el = badge(subTopicCountHtml(c, 1, [SUB]))
+        expect(el.classList.contains('topic-sub-count--unread')).toBe(false)
+        expect(el.title).toBe('1 sub-topics')
+        expect(subTopicCountHtml(c, 1, [])).toBe('')
+    })
+})
+
+describe('sub-topic breadcrumb', () => {
+    function crumbController(overrides = {}) {
+        const c = controller(overrides)
+        c.subTopicCrumbTarget = document.createElement('div')
+        c.hasSubTopicCrumbTarget = true
+        return c
+    }
+
+    test('names the parent as the way back and the open sub-topic', () => {
+        const c = controller()
+        c.element.dataset.subTopicBackText = 'Go to #%{topic}'
+        const holder = document.createElement('div')
+        holder.innerHTML = subTopicCrumbHtml(c, { topic: { ...SUB, anchor_quote: 'The <b>passage</b>' }, parent: MAIN })
+
+        const back = holder.querySelector('.sub-topic-crumb-back')
+        expect(back.dataset.id).toBe('1')
+        expect(back.dataset.action).toBe('click->comments--topics#select')
+        expect(back.title).toBe('Go to #Main')
+        expect(back.textContent).toContain('#Main')
+        const name = holder.querySelector('.sub-topic-crumb-name')
+        expect(name.textContent).toBe('↳ Item two')
+        expect(name.title).toBe('The <b>passage</b>')
+    })
+
+    test('escapes names and falls back to the default label and the display name', () => {
+        const parent = { id: 1, name: 'history', display_name: '<i>History</i>' }
+        const holder = document.createElement('div')
+        holder.innerHTML = subTopicCrumbHtml(controller(), { topic: { id: 5, name: '<script>x</script>' }, parent })
+
+        expect(holder.querySelector('script')).toBeNull()
+        expect(holder.querySelector('i')).toBeNull()
+        expect(holder.querySelector('.sub-topic-crumb-back').title).toBe('Back to #history')
+        expect(holder.querySelector('.sub-topic-crumb-back').textContent).toContain('<i>History</i>')
+        expect(holder.querySelector('.sub-topic-crumb-name').title).toBe('<script>x</script>')
+    })
+
+    test('tolerates topics without names', () => {
+        const holder = document.createElement('div')
+        holder.innerHTML = subTopicCrumbHtml(controller(), { topic: { id: 5 }, parent: { id: 1 } })
+        expect(holder.querySelector('.sub-topic-crumb-name').textContent).toBe('↳ ')
+        expect(holder.querySelector('.sub-topic-crumb-name').title).toBe('')
+    })
+
+    test('is shown only while a sub-topic is open', () => {
+        const c = crumbController({ currentTopicId: '5' })
+        renderSubTopicCrumb(c)
+        expect(c.subTopicCrumbTarget.hidden).toBe(false)
+        expect(c.subTopicCrumbTarget.querySelector('.sub-topic-crumb-name').textContent).toBe('↳ Item two')
+
+        c.currentTopicId = '1'
+        renderSubTopicCrumb(c)
+        expect(c.subTopicCrumbTarget.hidden).toBe(true)
+        expect(c.subTopicCrumbTarget.innerHTML).toBe('')
+    })
+
+    test('does nothing in a chat without the breadcrumb', () => {
+        expect(() => renderSubTopicCrumb(controller({ currentTopicId: '5' }))).not.toThrow()
     })
 })
 

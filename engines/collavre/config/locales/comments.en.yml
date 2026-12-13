@@ -21,9 +21,15 @@ en:
         default_name: Sub-topic
         not_startable: A sub-topic cannot be started from this message.
         start_error: Unable to start the sub-topic.
-        pick_hint: "Discuss the selected part in a sub-topic, with this message kept at its top"
+        pick_hint: "Discuss the selected part in a sub-topic, with this message kept beside it"
         reference_source: "Original message · open in #%{topic}"
         count_title: "%{count} sub-topics"
+        back_to_parent: "Back to #%{topic}"
+        search_placeholder: "Search sub-topics..."
+        message_count: "%{count} messages"
+        delete: "Delete sub-topic"
+        crumb_label: "Sub-topic location"
+        source_label: "Original message"
       quote_topic:
         button: New topic
         hint: Start a new topic about the selected part

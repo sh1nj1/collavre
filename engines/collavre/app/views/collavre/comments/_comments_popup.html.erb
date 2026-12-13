@@ -113,6 +113,10 @@
      data-topic-restore-error="<%= t('collavre.comments.topic_restore_error') %>"
      data-sub-topic-start-error="<%= t('collavre.topics.sub_topic.start_error') %>"
      data-sub-topic-count-title="<%= t('collavre.topics.sub_topic.count_title', count: '%{count}') %>"
+     data-sub-topic-back-text="<%= t('collavre.topics.sub_topic.back_to_parent', topic: '%{topic}') %>"
+     data-sub-topic-search-placeholder-text="<%= t('collavre.topics.sub_topic.search_placeholder') %>"
+     data-sub-topic-message-count-text="<%= t('collavre.topics.sub_topic.message_count', count: '%{count}') %>"
+     data-sub-topic-delete-text="<%= t('collavre.topics.sub_topic.delete') %>"
      data-inbox-reply-button="<%= t('collavre.comments.inbox_reply_button') %>"
      data-table-download-csv-text="<%= t('collavre.comments.table_download.csv') %>"
      data-table-download-excel-text="<%= t('collavre.comments.table_download.excel') %>"
@@ -223,6 +227,9 @@
       <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><line x1="3" y1="6" x2="3.01" y2="6"/><line x1="3" y1="12" x2="3.01" y2="12"/><line x1="3" y1="18" x2="3.01" y2="18"/></svg>
     </button>
   </div>
+  <%# Where an open sub-topic hangs: its topic (the way back) and its own name. %>
+  <div class="sub-topic-crumb" role="navigation" data-comments--topics-target="subTopicCrumb" hidden
+       aria-label="<%= t('collavre.topics.sub_topic.crumb_label') %>"></div>
   <%# Run chip: the selected topic's live loop and its controls. %>
   <div class="loop-run-chip" role="group" hidden
        aria-label="<%= t('collavre.automation.run_chip.label') %>"
@@ -243,6 +250,10 @@
   </div>
   <%= render Collavre::UserMentionMenuComponent.new(menu_id: 'mention-menu') %>
   <%= render Collavre::CommandMenuComponent.new(menu_id: 'command-menu') %>
+  <%# The message a sub-topic was started from sits beside its messages (above them in a narrow chat). %>
+  <div class="comments-split" data-comments--list-target="split">
+  <section class="sub-topic-source" data-comments--list-target="sourcePane" hidden
+           aria-label="<%= t('collavre.topics.sub_topic.source_label') %>"></section>
   <div id="comments-list" data-comments--popup-target="list" data-comments--list-target="list"
        data-controller="comment-image-lightbox" data-action="click->comment-image-lightbox#open"
        data-comment-image-lightbox-i18n-close-value="<%= t('collavre.comments.lightbox.close') %>"
@@ -252,6 +263,7 @@
        data-comment-image-lightbox-i18n-zoom-out-value="<%= t('collavre.comments.lightbox.zoom_out') %>"
        data-comment-image-lightbox-i18n-zoom-reset-value="<%= t('collavre.comments.lightbox.zoom_reset') %>">
     <%= render 'collavre/comments/loading' %>
+  </div>
   </div>
   <div id="typing-indicator-row">
     <button type="button" id="scroll-prev-msg-btn" class="scroll-prev-msg-btn" data-action="click->comments--list#scrollToPreviousMessage" title="<%= t('collavre.comments.scroll_to_prev', default: 'Previous message') %>" aria-label="<%= t('collavre.comments.scroll_to_prev', default: 'Previous message') %>">&#8963;</button>

@@ -1,0 +1,135 @@
+import { renderMarkdownInContainer } from '../../lib/utils/markdown'
+import { bodyText, domRangesAt, findTextIn } from '../../lib/quote_text_ranges'
+
+// The message a sub-topic was started from, shown in its own pane beside the
+// sub-topic's messages (to the side in a wide chat, above them in a narrow
+// one) so it stays in view however long the discussion gets. The server sends
+// it leading the list (Comments::SubTopicReference, asked for with
+// source_pane); it is moved into the pane, scrolled to the passage the
+// sub-topic is about, and that passage stays highlighted.
+
+export const HIGHLIGHT_NAME = 'sub-topic-anchor'
+// The chat width from which the pane sits beside the messages.
+export const WIDE_SPLIT_WIDTH = 720
+const WIDE_CLASS = 'comments-split--wide'
+const REFERENCE_SELECTOR = '.comment-item.sub-topic-reference'
+const BODY_SELECTOR = '.comment-content'
+
+function highlights() {
+  return typeof CSS !== 'undefined' && CSS.highlights && typeof Highlight !== 'undefined' ? CSS.highlights : null
+}
+
+// DOM ranges of the quoted passage inside the pane; empty when the sub-topic
+// is about the whole message or the passage is no longer in it.
+export function anchorRanges(pane) {
+  const reference = pane.querySelector(REFERENCE_SELECTOR)
+  const body = reference?.querySelector(BODY_SELECTOR)
+  const quote = reference?.dataset.subTopicQuote
+  if (!body || !quote) return []
+
+  return findTextIn([body], quote).flatMap(({ start, end }) => domRangesAt(body, start, end))
+}
+
+export function paintAnchor(pane) {
+  const ranges = anchorRanges(pane)
+  const registry = highlights()
+  if (registry) {
+    if (ranges.length) registry.set(HIGHLIGHT_NAME, new Highlight(...ranges))
+    else registry.delete(HIGHLIGHT_NAME)
+  }
+  return ranges
+}
+
+// Brings the passage to the upper part of the pane, leaving a little of what
+// precedes it in view.
+export function scrollToAnchor(pane, ranges) {
+  const rect = ranges[0]?.getBoundingClientRect?.()
+  if (!rect) return
+
+  const offset = rect.top - pane.getBoundingClientRect().top
+  pane.scrollTop = Math.max(0, pane.scrollTop + offset - pane.clientHeight / 4)
+}
+
+// The text the highlight was last painted for: a re-rendered message (an edit,
+// a new version, markdown finishing) must be painted again.
+function paintedState(pane) {
+  const reference = pane.querySelector(REFERENCE_SELECTOR)
+  return reference ? `${reference.dataset.commentId}:${bodyText(reference.querySelector(BODY_SELECTOR))}` : ''
+}
+
+// Emptied (the chat closed) or showing its loading indicator.
+function isUnloaded(list) {
+  return !list.firstElementChild || Boolean(list.querySelector('.comments-loading'))
+}
+
+export default class SubTopicSource {
+  // For a comments list controller whose chat has the pane; null otherwise.
+  // The message in the pane is an ordinary one, so its buttons and forms are
+  // handled by the list's own handlers.
+  static connect(list) {
+    if (!list.hasSplitTarget || !list.hasSourcePaneTarget) return null
+
+    return new SubTopicSource({
+      split: list.splitTarget,
+      pane: list.sourcePaneTarget,
+      list: list.listTarget,
+      handlers: { click: list.handleClick, submit: list.handleSubmit },
+    })
+  }
+
+  constructor({ split, pane, list = null, handlers = {} }) {
+    this.split = split
+    this.pane = pane
+    this.handlers = Object.entries(handlers)
+    this.painted = ''
+    this.handlers.forEach(([type, handler]) => pane.addEventListener(type, handler))
+    this.observer = new MutationObserver(() => this.refresh())
+    this.observer.observe(pane, { childList: true, subtree: true, characterData: true })
+    // A list that went back to its loading state belongs to another chat or
+    // topic, so the message of the one being left goes with it.
+    this.listObserver = new MutationObserver(() => { if (isUnloaded(list)) this.clear() })
+    if (list) this.listObserver.observe(list, { childList: true })
+    this.resizeObserver = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(() => this.layout())
+    this.resizeObserver?.observe(split)
+    this.layout()
+  }
+
+  disconnect() {
+    this.handlers.forEach(([type, handler]) => this.pane.removeEventListener(type, handler))
+    this.observer.disconnect()
+    this.listObserver.disconnect()
+    this.resizeObserver?.disconnect()
+    highlights()?.delete(HIGHLIGHT_NAME)
+  }
+
+  layout() {
+    this.split.classList.toggle(WIDE_CLASS, this.split.getBoundingClientRect().width >= WIDE_SPLIT_WIDTH)
+  }
+
+  // Takes the referenced message out of a freshly loaded list. A list without
+  // one (any other topic) empties and hides the pane.
+  adopt(list) {
+    const reference = list.querySelector(REFERENCE_SELECTOR)
+    this.pane.replaceChildren(...(reference ? [reference] : []))
+    if (reference) renderMarkdownInContainer(this.pane)
+    this.painted = ''
+    this.refresh({ scroll: true })
+  }
+
+  clear() {
+    this.pane.replaceChildren()
+    this.refresh()
+  }
+
+  // Also runs when the pane changes under it: the message was re-rendered by
+  // a broadcast (repaint) or deleted (hide).
+  refresh({ scroll = false } = {}) {
+    const state = paintedState(this.pane)
+    this.pane.hidden = !state
+    if (state === this.painted && !scroll) return
+
+    this.painted = state
+    const ranges = paintAnchor(this.pane)
+    if (scroll) scrollToAnchor(this.pane, ranges)
+  }
+}
