@@ -744,6 +744,22 @@ describe('WorkspaceTreeController', () => {
     expect(panelToggle.getAttribute('aria-expanded')).toBe('false')
   })
 
+  test('keeps the drawer open when collapsing a branch replaces the clicked chevron', () => {
+    const panelToggle = document.querySelector('[data-workspace-tree-target="panelToggle"]')
+    const treeRegion = panelToggle.closest('section')
+    Object.defineProperty(window, 'innerWidth', { configurable: true, value: 430 })
+    panelToggle.click()
+    const branchToggle = document.querySelector('.creative-workspace-tree-branch-toggle')
+    const chevron = branchToggle.querySelector('svg path')
+
+    chevron.dispatchEvent(new MouseEvent('click', { bubbles: true, composed: true }))
+
+    expect(branchToggle.getAttribute('aria-expanded')).toBe('false')
+    expect(chevron.isConnected).toBe(false)
+    expect(treeRegion.classList.contains('is-open')).toBe(true)
+    expect(panelToggle.getAttribute('aria-expanded')).toBe('true')
+  })
+
   test('keeps the tree open after an outside click at three-panel width', () => {
     const panelToggle = document.querySelector('[data-workspace-tree-target="panelToggle"]')
     const treeRegion = panelToggle.closest('section')
