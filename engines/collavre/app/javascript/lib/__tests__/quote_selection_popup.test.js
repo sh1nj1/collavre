@@ -91,6 +91,14 @@ describe('QuoteSelectionPopup', () => {
     expect(popup.element.parentElement).toBe(container)
   })
 
+  test('show leaves room under the selection when given an offset', () => {
+    popup = new QuoteSelectionPopup({ onPick: jest.fn() })
+    const showAt = jest.spyOn(popup.popup, 'showAt')
+    popup.show(rect, [{ type: 'review', label: 'Review' }], { offset: 24 })
+
+    expect(showAt).toHaveBeenCalledWith({ left: 10, right: 60, top: 54, bottom: 58, width: 50 })
+  })
+
   test('show renders escaped items below the anchor rect', () => {
     popup = new QuoteSelectionPopup({ onPick: jest.fn() })
     const showAt = jest.spyOn(popup.popup, 'showAt')

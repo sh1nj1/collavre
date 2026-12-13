@@ -502,6 +502,88 @@ describe('FormController - Review Quote Chips', () => {
       }
     })
 
+    describe('touch selection', () => {
+      const selectionRect = { left: 5, right: 45, top: 100, bottom: 120, width: 40 }
+      let hadRect
+
+      function select(node) {
+        const range = document.createRange()
+        range.selectNodeContents(node)
+        window.getSelection().removeAllRanges()
+        window.getSelection().addRange(range)
+      }
+
+      beforeEach(() => {
+        hadRect = 'getBoundingClientRect' in Range.prototype
+        if (!hadRect) Range.prototype.getBoundingClientRect = () => selectionRect
+        else jest.spyOn(Range.prototype, 'getBoundingClientRect').mockReturnValue(selectionRect)
+      })
+
+      afterEach(() => {
+        window.getSelection().removeAllRanges()
+        if (!hadRect) delete Range.prototype.getBoundingClientRect
+        jest.restoreAllMocks()
+      })
+
+      test('a settled touch selection shows the popup clear of the selection handles', () => {
+        select(comment.querySelector('.comment-content'))
+        commentController.handleTouchSelection()
+
+        expect(commentController._pendingQuoteText).toBe('Selected message')
+        expect(commentController._pendingQuoteRanges).toEqual([{ id: 42, start: 0, end: 16, text: 'Selected message' }])
+        const el = commentController._quotePopup.element
+        expect(el.style.display).toBe('block')
+        // 24px under the selection for the handles, on top of the popup's own gap.
+        expect(commentController._quotePopup.popup._anchorRect).toMatchObject({ top: 144, bottom: 148 })
+      })
+
+      test('a selection outside the message leaves an open popup alone', () => {
+        commentController.showReviewPopup(selectionRect, 'Selected message')
+        select(container.querySelector('button'))
+        commentController.handleTouchSelection()
+        // The tap on the popup cleared the selection before it landed.
+        window.getSelection().removeAllRanges()
+        commentController.handleTouchSelection()
+
+        expect(commentController._quotePopup.element.style.display).toBe('block')
+        expect(commentController._pendingQuoteText).toBe('Selected message')
+      })
+
+      test('connect watches touch selections until disconnect', async () => {
+        application.register('comment', CommentController)
+        const message = document.createElement('div')
+        message.dataset.controller = 'comment'
+        message.dataset.commentId = '43'
+        message.innerHTML = '<div class="comment-content" data-rendered="true">Touched message</div>'
+        container.querySelector('#comments-popup').appendChild(message)
+        await new Promise((resolve) => setTimeout(resolve, 20))
+        const connected = application.getControllerForElementAndIdentifier(message, 'comment')
+
+        jest.useFakeTimers()
+        try {
+          const touch = new Event('pointerdown', { bubbles: true })
+          touch.pointerType = 'touch'
+          message.dispatchEvent(touch)
+          select(message.querySelector('.comment-content'))
+          document.dispatchEvent(new Event('selectionchange'))
+          jest.advanceTimersByTime(300)
+
+          expect(connected._pendingQuoteText).toBe('Touched message')
+          expect(connected._quotePopup.element.style.display).toBe('block')
+
+          connected.disconnect()
+          expect(connected._unwatchTouchSelection).toBeNull()
+          connected._pendingQuoteText = null
+          document.dispatchEvent(new Event('selectionchange'))
+          jest.advanceTimersByTime(300)
+          expect(connected._pendingQuoteText).toBeNull()
+        } finally {
+          jest.useRealTimers()
+          message.remove()
+        }
+      })
+    })
+
     test('hideReviewPopup is safe before any popup exists', () => {
       expect(() => commentController.hideReviewPopup()).not.toThrow()
     })

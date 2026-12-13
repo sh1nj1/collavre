@@ -73,13 +73,15 @@ export default class QuoteSelectionPopup {
 
   // Positioned below the selection end from a derived rect rather than a live
   // anchor provider: picking an action clears the selection, so there would be
-  // nothing left to re-measure.
-  show(anchorRect, items) {
+  // nothing left to re-measure. `offset` pushes it further down, clear of the
+  // selection handles a touch selection hangs below its last line.
+  show(anchorRect, items, { offset = 0 } = {}) {
+    const top = anchorRect.bottom + offset
     const belowRect = {
       left: anchorRect.left,
       right: anchorRect.right,
-      top: anchorRect.bottom,
-      bottom: anchorRect.bottom + 4,
+      top,
+      bottom: top + 4,
       width: anchorRect.width,
     }
     this.popup.setItems(items)

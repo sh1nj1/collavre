@@ -319,6 +319,13 @@
     white-space: nowrap;
 }
 
+/* Finger-sized targets where the popup is tapped rather than clicked */
+@media (pointer: coarse) {
+    .comment-review-popup .common-popup-item {
+        padding: 0.6em 1em;
+    }
+}
+
 /* Review / Ask side by side, in chat and in document mode */
 .quote-selection-popup ul {
     display: flex;

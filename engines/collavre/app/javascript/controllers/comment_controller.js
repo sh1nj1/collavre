@@ -3,12 +3,17 @@ import { renderCommentMarkdown, renderMermaidDiagrams } from '../lib/utils/markd
 import { addTableDownloadButtons } from '../lib/utils/table_download'
 import QuoteSelectionPopup, { messageQuoteActionItems, startPickedSubTopic } from '../lib/quote_selection_popup'
 import { commentQuoteRanges } from '../lib/creative_quote'
+import { watchTouchSelection } from '../lib/touch_selection_watch'
 import csrfFetch from '../lib/api/csrf_fetch'
 import { alertDialog, confirmDialog } from '../lib/utils/dialog'
 
 // Global tracker: persists streaming state across Turbo replacements
 // (each replacement creates a new controller instance, losing instance state)
 if (!window._streamingCommentIds) window._streamingCommentIds = new Set()
+
+// Room left under a touch selection for the browser's selection handles, which
+// hang below the last selected line and would otherwise sit on the popup.
+const TOUCH_HANDLE_CLEARANCE = 24
 
 // Connects to data-controller="comment"
 export default class extends Controller {
@@ -137,6 +142,8 @@ export default class extends Controller {
     // Text selection quote support
     this.handleMouseUp = this.handleMouseUp.bind(this)
     document.addEventListener('mouseup', this.handleMouseUp)
+    // Touch selections (long press, selection handles) fire no mouseup.
+    this._unwatchTouchSelection = watchTouchSelection(() => this.handleTouchSelection())
 
     this.currentUserId = document.body.dataset.currentUserId
     const commentAuthorId = this.element.dataset.userId
@@ -253,6 +260,8 @@ export default class extends Controller {
       this._streamingTimeout = null
     }
     document.removeEventListener('mouseup', this.handleMouseUp)
+    this._unwatchTouchSelection?.()
+    this._unwatchTouchSelection = null
     this._quotePopup?.destroy()
     this._quotePopup = null
   }
@@ -261,19 +270,28 @@ export default class extends Controller {
     // Small delay to let selection finalize
     requestAnimationFrame(() => {
       this.hideReviewPopup()
-
-      // Only a selection within this comment's content
-      const selectedText = this._getSelectedTextInContent()
-      if (!selectedText) return
-
-      // Show the review / ask popup below the selection
-      const range = window.getSelection().getRangeAt(0)
-      this._pendingQuoteRanges = commentQuoteRanges(this.element, range)
-      this.showReviewPopup(range.getBoundingClientRect(), selectedText)
+      this.offerReviewPopup()
     })
   }
 
-  showReviewPopup(anchorRect, selectedText) {
+  // A settled touch selection. The popup is left alone when the selection is
+  // not in this message: tapping the popup can clear the selection first, and
+  // an outside touch already closes it.
+  handleTouchSelection() {
+    this.offerReviewPopup({ offset: TOUCH_HANDLE_CLEARANCE })
+  }
+
+  // Shows the review / ask popup below a selection within this comment's content.
+  offerReviewPopup(options) {
+    const selectedText = this._getSelectedTextInContent()
+    if (!selectedText) return
+
+    const range = window.getSelection().getRangeAt(0)
+    this._pendingQuoteRanges = commentQuoteRanges(this.element, range)
+    this.showReviewPopup(range.getBoundingClientRect(), selectedText, options)
+  }
+
+  showReviewPopup(anchorRect, selectedText, options) {
     const commentsPopup = this.element.closest('#comments-popup')
     if (!this._quotePopup) {
       this._quotePopup = new QuoteSelectionPopup({
@@ -282,7 +300,7 @@ export default class extends Controller {
       })
     }
     this._pendingQuoteText = selectedText
-    this._quotePopup.show(anchorRect, messageQuoteActionItems(this.element, commentsPopup))
+    this._quotePopup.show(anchorRect, messageQuoteActionItems(this.element, commentsPopup), options)
   }
 
   pickQuoteAction(type) {
