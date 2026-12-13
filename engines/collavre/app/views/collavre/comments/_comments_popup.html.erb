@@ -87,6 +87,10 @@
      data-ask-button-text="<%= t('collavre.comments.ask_button') %>"
      data-review-button-hint="<%= t('collavre.comments.review_button_hint') %>"
      data-ask-button-hint="<%= t('collavre.comments.ask_button_hint') %>"
+     data-sub-topic-button-text="<%= t('collavre.topics.sub_topic.start_button') %>"
+     data-sub-topic-button-hint="<%= t('collavre.topics.sub_topic.pick_hint') %>"
+     data-new-topic-button-text="<%= t('collavre.topics.quote_topic.button') %>"
+     data-new-topic-button-hint="<%= t('collavre.topics.quote_topic.hint') %>"
      data-creative-quote-prefix="<%= t('collavre.comments.creative_quote.chip_prefix') %>"
      data-chat-input-hint="<%= t('collavre.comments.chat_input_hint') %>"
      data-review-feedback-placeholder="<%= t('collavre.comments.review_feedback_placeholder') %>"
@@ -237,12 +241,6 @@
       <% end %>
     </span>
   </div>
-  <%# Both wrappers are layout-neutral (display: contents) until a sub-topic is
-      open on a wide fullscreen chat; then the original sits beside its chat. %>
-  <div class="sub-topic-split">
-  <%# Pinned original: the message the selected sub-topic was started from. %>
-  <div class="sub-topic-anchor-panel" data-comments--topics-target="anchorPanel" hidden></div>
-  <div class="sub-topic-split-main">
   <%= render Collavre::UserMentionMenuComponent.new(menu_id: 'mention-menu') %>
   <%= render Collavre::CommandMenuComponent.new(menu_id: 'command-menu') %>
   <div id="comments-list" data-comments--popup-target="list" data-comments--list-target="list"
@@ -293,6 +291,4 @@
     <div class="comment-attachment-list" data-comments--form-target="attachmentList" aria-live="polite"></div>
     </div>
   </form>
-  </div>
-  </div>
 </div>

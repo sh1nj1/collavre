@@ -17,7 +17,6 @@ describe('TopicsController sub-topics', () => {
           <div id="comments-popup" data-controller="comments--topics" data-topic-main-text="All Messages">
             <div data-comments--topics-target="list"></div>
             <button data-comments--topics-target="topicListButton" aria-expanded="false"></button>
-            <div data-comments--topics-target="anchorPanel" hidden></div>
           </div>
         `
         application = Application.start()
@@ -54,34 +53,26 @@ describe('TopicsController sub-topics', () => {
         expect(chip(5).classList.contains('topic-sub-collapsed')).toBe(true)
     })
 
-    test('opening a sub-topic pins its original and leaving it removes the pin', async () => {
-        controller.selectTopic('5')
-        await flush()
+    test('the selection menu starts a sub-topic through the controller', async () => {
+        document.head.innerHTML = '<meta name="csrf-token" content="token">'
+        global.fetch = jest.fn().mockResolvedValue({
+            ok: true, status: 201, headers: { get: () => null },
+            json: () => Promise.resolve({ id: 7, name: 'Picked', parent_topic_id: 1 }),
+            text: () => Promise.resolve(''),
+        })
 
-        expect(global.fetch.mock.calls[0][0]).toBe('/creatives/42/sub_topics/5')
-        expect(controller.anchorPanelTarget.hidden).toBe(false)
-        expect(controller.anchorPanelTarget.textContent).toBe('Original')
+        await controller.startSubTopic('9', 'Picked', { ranges: [] })
 
-        controller.selectTopic('1')
-        await flush()
-        expect(controller.anchorPanelTarget.hidden).toBe(true)
+        expect(JSON.parse(global.fetch.mock.calls[0][1].body)).toEqual({ comment_id: '9', quote: 'Picked' })
+        expect(String(controller.currentTopicId)).toBe('7')
     })
 
-    test('closing the popup removes the pin', async () => {
-        controller.selectTopic('5')
-        await flush()
+    test('a quote topic is created under the passage name, quietly', async () => {
+        const create = jest.spyOn(controller, 'createTopic').mockResolvedValue(true)
 
-        controller.onPopupClosed()
+        expect(await controller.startTopicFromQuote('Some passage')).toBe(true)
 
-        expect(controller.anchorPanelTarget.hidden).toBe(true)
-    })
-
-    test('the pinned original leads back to its message in the parent topic', () => {
-        const select = jest.spyOn(controller, 'selectTopic')
-
-        controller.openAnchorSource({ currentTarget: { dataset: { topicId: '1', commentId: '' } } })
-
-        expect(select).toHaveBeenCalledWith('1', { userInitiated: true })
+        expect(create).toHaveBeenCalledWith('Some passage', { quiet: true })
     })
 
     test('the message button starts a sub-topic and opens it', async () => {

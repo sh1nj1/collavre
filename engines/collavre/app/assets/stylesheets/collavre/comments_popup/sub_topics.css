@@ -72,121 +72,13 @@
     font-weight: bold;
 }
 
-/* Layout-neutral wrappers around the pinned original and the chat. */
-.sub-topic-split,
-.sub-topic-split-main {
-    display: contents;
-}
-
-/* Pinned original of a sub-topic: above the chat by default. */
-.sub-topic-anchor-panel {
-    flex-shrink: 0;
-    max-height: 45%;
-    margin: 0.3em 0;
-    padding: 0 0.6em 0.4em;
-    overflow-y: auto;
-    overscroll-behavior: contain;
-    border: 1px solid var(--color-border);
+/* The message a sub-topic was started from, leading the sub-topic's chat. */
+.comment-item.sub-topic-reference {
     border-left: 3px solid var(--color-active);
-    border-radius: var(--radius-2, 6px);
     background: color-mix(in srgb, var(--color-section-bg) 50%, transparent);
 }
 
-.sub-topic-anchor-panel[hidden] {
-    display: none;
-}
-
-/* Wide fullscreen chat: the whole original stays beside the sub-topic's chat. */
-@media (min-width: 1000px) {
-    #comments-popup[data-fullscreen="true"] .sub-topic-split:has(> .sub-topic-anchor-panel:not([hidden])) {
-        display: flex;
-        flex: 1 1 0;
-        gap: var(--space-2);
-        min-height: 0;
-    }
-
-    #comments-popup[data-fullscreen="true"] .sub-topic-anchor-panel:not([hidden]) {
-        flex: 0 0 46%;
-        max-height: none;
-        min-width: 0;
-    }
-
-    #comments-popup[data-fullscreen="true"] .sub-topic-anchor-panel:not([hidden]) + .sub-topic-split-main {
-        display: flex;
-        flex: 1 1 0;
-        flex-direction: column;
-        min-width: 0;
-        min-height: 0;
-    }
-}
-
-::highlight(sub-topic-passage) {
-    background-color: var(--color-highlight);
-}
-
-.sub-topic-anchor-header {
-    position: sticky;
-    top: 0;
-    z-index: 1;
-    padding: 0.4em 0 0.3em;
-    background: var(--surface-bg);
-    display: flex;
-    align-items: center;
-    gap: var(--space-2);
-    margin-bottom: 0.3em;
-    font-size: 0.8em;
-    color: var(--color-muted);
-}
-
-.sub-topic-anchor-back {
-    padding: 0;
-    border: none;
-    background: none;
-    color: var(--color-active);
-    font-weight: 600;
-    cursor: pointer;
-}
-
-.sub-topic-anchor-back:hover {
-    text-decoration: underline;
-}
-
-.sub-topic-anchor-start {
-    margin-left: auto;
-    padding: 0.1em 0.6em;
-    border: 1px solid var(--color-border);
-    border-radius: 999px;
-    background: none;
-    color: var(--color-text);
-    font-size: inherit;
-    cursor: pointer;
-}
-
-.sub-topic-anchor-start:hover {
-    border-color: var(--color-active);
-}
-
-.sub-topic-anchor-quote {
-    margin: 0 0 0.3em;
-    padding: 0.2em 0.6em;
-    border-left: 3px solid var(--color-border);
-    background-color: var(--color-highlight);
-    color: var(--color-text);
-    font-size: 0.9em;
-    white-space: pre-wrap;
-    overflow-wrap: anywhere;
-}
-
-.sub-topic-anchor-quote[hidden] {
-    display: none;
-}
-
-.sub-topic-anchor-content {
-    font-size: 0.9em;
-}
-
-.sub-topic-anchor-missing {
-    color: var(--color-muted);
-    font-size: 0.85em;
-    font-style: italic;
+/* Its link back to the topic it lives in shows even inside a topic. */
+#comments-list:not([data-current-topic-id=""]) .comment-topic-link.sub-topic-reference-source {
+    display: block;
 }

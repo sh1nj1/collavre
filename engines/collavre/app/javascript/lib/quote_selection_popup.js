@@ -1,7 +1,8 @@
 import CommonPopup from './common_popup'
 
 // The "Review / Ask" popup shown under a text selection, shared by chat
-// messages and document mode so both offer the same two actions.
+// messages and document mode so both offer the same two actions (plus one
+// that moves the discussion to its own topic, see EXTRA_ACTIONS).
 //   review   — revise the selected part (message version-up / creative draft)
 //   question — ask about it without changing anything
 
@@ -14,11 +15,40 @@ function escapeHtml(text) {
 
 // Labels come from data attributes on the comments popup (i18n), with English
 // fallbacks for pages that render without it.
-export function quoteActionItems(dataset = {}) {
-  return [
+// `extra` adds one more action after the usual two:
+//   sub_topic — discuss the selection in a sub-topic of the message's topic
+//   new_topic — document mode: start a new topic about the selection
+const EXTRA_ACTIONS = {
+  sub_topic: dataset => ({ label: dataset.subTopicButtonText || 'Sub-topic', hint: dataset.subTopicButtonHint || '' }),
+  new_topic: dataset => ({ label: dataset.newTopicButtonText || 'New topic', hint: dataset.newTopicButtonHint || '' }),
+}
+
+export function quoteActionItems(dataset = {}, { extra = null } = {}) {
+  const items = [
     { type: 'review', label: dataset.reviewButtonText || 'Review', hint: dataset.reviewButtonHint || '' },
     { type: 'question', label: dataset.askButtonText || 'Ask', hint: dataset.askButtonHint || '' },
   ]
+  if (EXTRA_ACTIONS[extra]) items.push({ type: extra, ...EXTRA_ACTIONS[extra](dataset) })
+  return items
+}
+
+// A chat message's actions. A sub-topic can start from a message in the chat
+// popup, unless the message is itself inside a sub-topic (one level only).
+export function messageQuoteActionItems(commentEl, commentsPopup) {
+  const extra = commentsPopup && commentEl.dataset.subTopicStartable === 'true' ? 'sub_topic' : null
+  return quoteActionItems(commentsPopup?.dataset, { extra })
+}
+
+// Handles a chat message's "Sub-topic" pick through the topic strip; false
+// for any other action, which the caller turns into a quote in the composer.
+export function startPickedSubTopic(commentController, type, text, ranges) {
+  if (type !== 'sub_topic') return false
+
+  const { element, application } = commentController
+  const popup = element.closest('#comments-popup')
+  const topics = popup && application.getControllerForElementAndIdentifier(popup, 'comments--topics')
+  topics?.startSubTopic(element.dataset.commentId, text, { ranges })
+  return true
 }
 
 export default class QuoteSelectionPopup {

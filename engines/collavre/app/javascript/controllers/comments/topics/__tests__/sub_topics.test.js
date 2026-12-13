@@ -3,10 +3,10 @@ import { jest } from '@jest/globals'
 
 const alertDialog = jest.fn()
 const csrfFetch = jest.fn()
-const renderMarkdownInContainer = jest.fn()
+const fetchNextTopicName = jest.fn()
 jest.unstable_mockModule('../../../../lib/utils/dialog', () => ({ alertDialog }))
 jest.unstable_mockModule('../../../../lib/api/csrf_fetch', () => ({ default: csrfFetch }))
-jest.unstable_mockModule('../../../../lib/utils/markdown', () => ({ renderMarkdownInContainer }))
+jest.unstable_mockModule('../../../../lib/api/topics', () => ({ fetchNextTopicName }))
 
 const {
     groupSubTopics,
@@ -14,8 +14,7 @@ const {
     applySubTopicVisibility,
     startSubTopic,
     startFromMessage,
-    refreshAnchorPanel,
-    openAnchorSource,
+    startTopicFromQuote,
 } = await import('../sub_topics')
 
 const MAIN = { id: 1, name: 'Main' }
@@ -28,8 +27,7 @@ function controller(overrides = {}) {
         creativeId: '42',
     }
     const element = document.createElement('div')
-    const anchorPanel = document.createElement('div')
-    anchorPanel.hidden = true
+    const formController = { appendReviewQuote: jest.fn() }
     return {
         creativeId: '42',
         element,
@@ -39,12 +37,14 @@ function controller(overrides = {}) {
         canManageTopics: true,
         canCreateTopic: true,
         canSetPrimaryAgent: true,
-        hasAnchorPanelTarget: true,
-        anchorPanelTarget: anchorPanel,
         renderTopics: jest.fn(),
         selectTopic: jest.fn(),
-        application: { getControllerForElementAndIdentifier: jest.fn(() => listController) },
+        application: {
+            getControllerForElementAndIdentifier: jest.fn((_el, name) => (name === 'comments--form' ? formController : listController)),
+        },
         listController,
+        formController,
+        createTopic: jest.fn(),
         ...overrides,
     }
 }
@@ -183,128 +183,68 @@ describe('startSubTopic', () => {
     })
 })
 
-describe('refreshAnchorPanel', () => {
-    test('loads and renders the pinned original for a sub-topic, once', async () => {
-        global.fetch.mockResolvedValue(response({ text: '<div class="sub-topic-anchor">Original</div>' }))
+describe('the selected passage', () => {
+    test('becomes a question quote of the original message in the composer', async () => {
+        csrfFetch.mockResolvedValue(response({ json: SUB }))
         const c = controller()
+        const ranges = [{ id: 9, start: 0, end: 4 }]
 
-        await refreshAnchorPanel(c, 5)
+        await startSubTopic(c, '9', 'picked text', { ranges })
 
-        expect(global.fetch.mock.calls[0][0]).toBe('/creatives/42/sub_topics/5')
-        expect(c.anchorPanelTarget.hidden).toBe(false)
-        expect(c.anchorPanelTarget.textContent).toBe('Original')
-        expect(c.anchorPanelTarget.dataset.topicId).toBe('5')
-        expect(renderMarkdownInContainer).toHaveBeenCalledWith(c.anchorPanelTarget)
-
-        await refreshAnchorPanel(c, 5)
-        expect(global.fetch).toHaveBeenCalledTimes(1)
+        expect(c.formController.appendReviewQuote).toHaveBeenCalledWith('9', 'picked text', { type: 'question', ranges })
+        expect(c.selectTopic.mock.invocationCallOrder[0])
+            .toBeLessThan(c.formController.appendReviewQuote.mock.invocationCallOrder[0])
     })
 
-    test('hides the panel for an ordinary topic and for All Messages', async () => {
-        global.fetch.mockResolvedValue(response({ text: '<div>Original</div>' }))
+    test('is not quoted without a selection or without a composer', async () => {
+        csrfFetch.mockResolvedValue(response({ json: SUB }))
         const c = controller()
-        await refreshAnchorPanel(c, 5)
+        await startSubTopic(c, '9')
+        expect(c.formController.appendReviewQuote).not.toHaveBeenCalled()
 
-        await refreshAnchorPanel(c, 1)
-
-        expect(c.anchorPanelTarget.hidden).toBe(true)
-        expect(c.anchorPanelTarget.children.length).toBe(0)
-        expect(c.anchorPanelTarget.dataset.topicId).toBeUndefined()
-        await refreshAnchorPanel(c, '')
-        expect(c.anchorPanelTarget.hidden).toBe(true)
-    })
-
-    test('hides the panel when the server has nothing to pin or fails', async () => {
-        const c = controller()
-        global.fetch.mockResolvedValue(response({ status: 204 }))
-        await refreshAnchorPanel(c, 5)
-        expect(c.anchorPanelTarget.hidden).toBe(true)
-
-        global.fetch.mockResolvedValue(response({ ok: false, status: 403 }))
-        await refreshAnchorPanel(c, 5)
-        expect(c.anchorPanelTarget.hidden).toBe(true)
-
-        global.fetch.mockRejectedValue(new Error('offline'))
-        await refreshAnchorPanel(c, 5)
-        expect(c.anchorPanelTarget.hidden).toBe(true)
-        expect(console.error).toHaveBeenCalled()
-    })
-
-    test('a response that arrives after the selection moved on is dropped', async () => {
-        let resolveText
-        const slow = response()
-        slow.text.mockReturnValue(new Promise(resolve => { resolveText = resolve }))
-        global.fetch.mockResolvedValue(slow)
-        const c = controller()
-
-        const pending = refreshAnchorPanel(c, 5)
-        await refreshAnchorPanel(c, 1)
-        resolveText('<div>Stale</div>')
-        await pending
-
-        expect(c.anchorPanelTarget.hidden).toBe(true)
-        expect(c.anchorPanelTarget.textContent).toBe('')
-    })
-
-    test('a failure that arrives after the selection moved on leaves the newer panel alone', async () => {
-        let rejectFetch
-        global.fetch.mockReturnValueOnce(new Promise((_, reject) => { rejectFetch = reject }))
-        const other = { id: 6, name: 'Other', parent_topic_id: 1 }
-        const c = controller({ topics: [MAIN, SUB, other] })
-
-        const pending = refreshAnchorPanel(c, 5)
-        global.fetch.mockResolvedValue(response({ text: '<div>Newer</div>' }))
-        await refreshAnchorPanel(c, 6)
-        rejectFetch(new Error('offline'))
-        await pending
-
-        expect(c.anchorPanelTarget.hidden).toBe(false)
-        expect(c.anchorPanelTarget.textContent).toBe('Newer')
-    })
-
-    test('does nothing without a panel', async () => {
-        await refreshAnchorPanel(controller({ hasAnchorPanelTarget: false }), 5)
-        expect(global.fetch).not.toHaveBeenCalled()
+        const bare = controller()
+        bare.application.getControllerForElementAndIdentifier.mockReturnValue(null)
+        await startSubTopic(bare, '9', 'picked text')
+        expect(bare.selectTopic).toHaveBeenCalled()
     })
 })
 
-describe('openAnchorSource', () => {
-    function click(dataset) {
-        return { currentTarget: { dataset } }
-    }
-
-    test('goes back to the parent topic scrolled to the original message', () => {
+describe('startTopicFromQuote', () => {
+    test('names the topic after the passage, without markdown noise and cut to length', async () => {
         const c = controller()
+        c.createTopic.mockResolvedValue(true)
 
-        openAnchorSource(c, click({ topicId: '1', commentId: '9' }))
+        expect(await startTopicFromQuote(c, '## **Plan**   item\n`one`')).toBe(true)
+        expect(c.createTopic).toHaveBeenCalledWith('Plan item one', { quiet: true })
 
-        expect(c.selectTopic).toHaveBeenCalledWith('1', { userInitiated: true })
-        expect(c.listController.highlightAfterLoad).toBe('9')
-        expect(c.listController.highlightCreativeId).toBe('42')
-        expect(c.listController.resetToLatest).toHaveBeenCalled()
+        await startTopicFromQuote(c, 'x'.repeat(40))
+        expect(c.createTopic).toHaveBeenLastCalledWith(`${'x'.repeat(31)}…`, { quiet: true })
+        expect(fetchNextTopicName).not.toHaveBeenCalled()
     })
 
-    test('only switches topic when the original message is gone or there is no list', () => {
+    test('falls back to the next default name when the preferred one is refused or empty', async () => {
         const c = controller()
-        openAnchorSource(c, click({ topicId: '1', commentId: '' }))
-        expect(c.selectTopic).toHaveBeenCalled()
-        expect(c.listController.resetToLatest).not.toHaveBeenCalled()
+        c.createTopic.mockResolvedValueOnce(false).mockResolvedValueOnce(true)
+        fetchNextTopicName.mockResolvedValue('Topic 3')
 
-        const noList = controller()
-        noList.application.getControllerForElementAndIdentifier.mockReturnValue(null)
-        openAnchorSource(noList, click({ topicId: '1', commentId: '9' }))
-        expect(noList.selectTopic).toHaveBeenCalled()
+        expect(await startTopicFromQuote(c, 'Taken')).toBe(true)
+        expect(c.createTopic).toHaveBeenLastCalledWith('Topic 3')
+
+        c.createTopic.mockClear()
+        c.createTopic.mockResolvedValue(false)
+        expect(await startTopicFromQuote(c, '***')).toBe(false)
+        expect(c.createTopic).toHaveBeenCalledTimes(1)
+        expect(await startTopicFromQuote(c, undefined)).toBe(false)
     })
 
-    test('a list without a creative still highlights, and no parent means no navigation', () => {
-        const c = controller()
-        c.listController.creativeId = null
-        openAnchorSource(c, click({ topicId: '1', commentId: '9' }))
-        expect(c.listController.highlightCreativeId).toBe('')
+    test('gives up without a creative or without a fallback name', async () => {
+        expect(await startTopicFromQuote(controller({ creativeId: null }), 'Text')).toBe(false)
 
-        const detached = controller()
-        openAnchorSource(detached, click({ topicId: '', commentId: '9' }))
-        expect(detached.selectTopic).not.toHaveBeenCalled()
+        const c = controller()
+        c.createTopic.mockResolvedValue(false)
+        fetchNextTopicName.mockResolvedValue(null)
+        expect(await startTopicFromQuote(c, 'Text')).toBe(false)
+        expect(c.createTopic).toHaveBeenCalledTimes(1)
     })
 })
 
@@ -352,17 +292,28 @@ describe('startFromMessage', () => {
         expect(window.getSelection().rangeCount).toBe(0)
     })
 
-    test('from the pinned original, starts another sub-topic of the same message', async () => {
-        document.body.innerHTML = `<div class="sub-topic-anchor" data-anchor-comment-id="9">
-            <button id="start"></button>
-            <div class="comment-content"><p id="second">Second item</p></div>
-          </div>`
-        csrfFetch.mockResolvedValue(response({ json: SUB }))
+    test('a blank selection means the whole message, also before archived topics have loaded', async () => {
+        const event = build()
+        document.getElementById('second').textContent = '   '
         select('second')
+        const c = controller({ archivedTopics: undefined })
 
-        await startFromMessage(controller(), { currentTarget: document.getElementById('start'), preventDefault: jest.fn() })
+        await startFromMessage(c, event)
 
-        expect(JSON.parse(csrfFetch.mock.calls[0][1].body)).toEqual({ comment_id: '9', quote: 'Second item' })
+        expect(JSON.parse(csrfFetch.mock.calls[0][1].body).quote).toBeNull()
+        expect(c.formController.appendReviewQuote).not.toHaveBeenCalled()
+    })
+
+    test('the selected passage is quoted with its place in the message', async () => {
+        const event = build()
+        select('second')
+        const c = controller()
+
+        await startFromMessage(c, event)
+
+        const [commentId, text, options] = c.formController.appendReviewQuote.mock.calls[0]
+        expect([commentId, text, options.type]).toEqual(['9', 'Second item', 'question'])
+        expect(options.ranges[0]).toMatchObject({ id: 9 })
     })
 
     test('does nothing when the original of the pinned panel is gone', async () => {

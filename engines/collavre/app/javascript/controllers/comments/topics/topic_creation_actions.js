@@ -28,8 +28,10 @@ export async function selectCreatedTopic(controller, id) {
     await controller.loadTopics()
 }
 
-export async function createTopic(controller, name) {
-    if (!controller.creativeId || controller.creating) return
+// Resolves to whether the topic was created. `quiet` leaves a refusal to the
+// caller (which retries under another name) instead of alerting.
+export async function createTopic(controller, name, { quiet = false } = {}) {
+    if (!controller.creativeId || controller.creating) return false
 
     controller.creating = true // Prevent blur from resetting immediately
 
@@ -41,14 +43,15 @@ export async function createTopic(controller, name) {
             await selectCreatedTopic(controller, topic.id)
             // Dispatch change event manually since we skipped the click handler
             controller.dispatch("change", { detail: { topicId: topic.id, mainTopicId: controller.mainTopicId } })
-        } else {
-            alertDialog(controller._i18n("create_error"))
+            return true
         }
+        if (!quiet) alertDialog(controller._i18n("create_error"))
     } catch (e) {
         console.error("Error creating topic", e)
     } finally {
         controller.creating = false
     }
+    return false
 }
 
 export async function createTopicAndMoveComments(controller, commentIds, topicName = null) {

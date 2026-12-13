@@ -32,7 +32,7 @@ import { topicI18n } from './topics/topic_i18n'
 // Methods other controllers, views or tests call stay on the controller,
 // most of them as one-line delegations into those modules.
 export default class extends Controller {
-    static targets = ["list", "creationContainer", "topicListButton", "anchorPanel"]
+    static targets = ["list", "creationContainer", "topicListButton"]
 
     get selectionState() {
         return this._selectionState || (this._selectionState = new TopicSelectionRestoreState())
@@ -117,8 +117,6 @@ export default class extends Controller {
         this.handleTopicMoved = this.handleTopicMoved.bind(this)
         this.handleTopicListClose = this.handleTopicListClose.bind(this)
         this.handleTopicScrollInput = this.handleTopicScrollInput.bind(this)
-        this.handleOwnTopicChange = event => subTopics.refreshAnchorPanel(this, event.detail?.topicId)
-        this.element.addEventListener('comments--topics:change', this.handleOwnTopicChange)
         window.addEventListener('comments--topics:new-message', this.handleNewMessage)
         window.addEventListener('collavre:topic-moved', this.handleTopicMoved)
         this.element.addEventListener('topic-list:close', this.handleTopicListClose)
@@ -129,7 +127,6 @@ export default class extends Controller {
     disconnect() {
         this.dnd?.destroy()
         this.cancelProgrammaticScroll()
-        this.element.removeEventListener('comments--topics:change', this.handleOwnTopicChange)
         window.removeEventListener('comments--topics:new-message', this.handleNewMessage)
         window.removeEventListener('collavre:topic-moved', this.handleTopicMoved)
         this.element.removeEventListener('topic-list:close', this.handleTopicListClose)
@@ -200,7 +197,6 @@ export default class extends Controller {
         this.archivedWithNewMessages.clear()
         this.archivedAwayTopicId = null
         delete this.element.dataset.effectiveCreativeId
-        subTopics.refreshAnchorPanel(this, "")
     }
 
     // Archived topics still accept messages, but their chips only exist in the
@@ -462,7 +458,7 @@ export default class extends Controller {
 
     updateTopic(topicId, name) { return mutations.updateTopic(this, topicId, name) }
 
-    createTopic(name) { return creation.createTopic(this, name) }
+    createTopic(name, options) { return creation.createTopic(this, name, options) }
 
     createTopicAndMoveComments(commentIds, topicName = null) {
         return creation.createTopicAndMoveComments(this, commentIds, topicName)
@@ -478,7 +474,9 @@ export default class extends Controller {
 
     startSubTopicFromMessage(event) { return subTopics.startFromMessage(this, event) }
 
-    openAnchorSource(event) { subTopics.openAnchorSource(this, event) }
+    startSubTopic(commentId, quote, options) { return subTopics.startSubTopic(this, commentId, quote, options) }
+
+    startTopicFromQuote(text) { return subTopics.startTopicFromQuote(this, text) }
 
     // --- Drag & drop (./topics/topic_drag_drop)
 

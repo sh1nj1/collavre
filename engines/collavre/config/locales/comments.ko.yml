@@ -22,12 +22,12 @@ ko:
         default_name: 하위 토픽
         not_startable: 이 메시지에서는 하위 토픽을 시작할 수 없습니다.
         start_error: 하위 토픽을 시작하지 못했습니다.
-        back_title: 원문 메시지로 돌아가기
-        original_by: "원문 · %{name}"
-        original_missing: 원문 메시지가 삭제되었거나 옮겨졌습니다.
-        start_from_original: 다른 부분 묻기
-        start_from_original_hint: 원문에서 텍스트를 선택한 뒤 누르면 그 부분에 대한 하위 토픽을 엽니다.
+        pick_hint: "선택한 부분을 하위 토픽에서 논의합니다 (이 메시지가 첫 메시지로 들어갑니다)"
+        reference_source: "원문 메시지 · #%{topic}에서 보기"
         count_title: "하위 토픽 %{count}개"
+      quote_topic:
+        button: 새 토픽
+        hint: 선택한 부분으로 새 토픽을 시작합니다
       main_name: "메인"
       history_name: "이력"
       cannot_delete_main: "메인 토픽은 삭제할 수 없습니다."

@@ -1,7 +1,7 @@
 <%
   dismissed = (Current.user.dismissed_notices || []).map(&:to_s)
   inbox_system = creative.inbox? && topic&.name == Collavre::Creative::SYSTEM_TOPIC_NAME
-  # A sub-topic opens under its pinned original; onboarding cards would bury it.
+  # A sub-topic opens under the message it was started from; onboarding cards would bury it.
   cards = topic&.sub_topic? ? [] : Collavre::FeatureCardRegistry.for(creative: creative, topic: topic)
   visible_cards = cards.reject { |card| dismissed.include?(card.key.to_s) }
   title_key = inbox_system ? "collavre.comments.empty_state.inbox_system_title" : "collavre.comments.empty_state.title"

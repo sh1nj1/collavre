@@ -13,6 +13,5 @@ resources :topics, only: [ :index, :create, :update, :destroy ] do
   end
 end
 
-# Sub-topics: start one from a message (create), and the pinned original
-# message shown above a sub-topic's chat (show).
-resources :sub_topics, only: [ :create, :show ]
+# Sub-topics: started from a message of another topic.
+resources :sub_topics, only: [ :create ]

@@ -21,17 +21,6 @@ module Collavre
       render json: { error: e.message }, status: :unprocessable_entity
     end
 
-    # The pinned original: the message this sub-topic was started from.
-    def show
-      return render_forbidden unless @creative.has_permission?(Current.user, :read)
-
-      topic = @creative.topics.find(params[:id])
-      return head :no_content unless topic.sub_topic?
-
-      anchor = @creative.comments.visible_to(Current.user).find_by(id: topic.anchor_comment_id)
-      render partial: "collavre/sub_topics/anchor", locals: { topic: topic, anchor: anchor }
-    end
-
     private
 
     def set_creative

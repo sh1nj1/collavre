@@ -1,12 +1,14 @@
 <% comment_topic = comment.topic %>
 <% current_topic_id = local_assigns[:current_topic_id] %>
 <% has_pending_action = comment.approval_action? && comment.action_executed_at.blank? %>
+<% sub_topic_startable = comment_topic.present? && !comment_topic.sub_topic? && !comment_topic.history? && !has_pending_action %>
+<% sub_topic_reference = local_assigns[:reference_comment_id].present? && local_assigns[:reference_comment_id] == comment.id %>
 <% approver_id = comment.approver_id %>
 <% has_engine_login = comment.task&.trigger_event_payload&.key?("engine_login") %>
 <% quote_source = comment.quote_source_payload %>
 <% quote_source_url = collavre.creative_path(comment.quoted_creative_id) if comment.quoted_creative_id %>
 <% quote_destination_url = collavre.quote_destination_creative_comment_path(comment.creative_id, comment.id) if quote_source %>
-<div class="<%= class_names('comment-item', 'comment-has-quote-source': quote_source) %>" id="<%= dom_id(comment) %>"<% if quote_source %> data-quote-source="<%= quote_source.merge(url: quote_source_url, chatDestinationUrl: quote_destination_url, review: comment.creative_review_message? || comment.review_message?).to_json %>"<% end %> data-controller="comment" data-user-id="<%= comment.user&.id %>" data-comment-id="<%= comment.id %>" data-topic-id="<%= comment_topic&.id %>" data-creative-id="<%= comment.creative_id %>" data-creative-owner-id="<%= comment.creative&.user_id %>" data-has-pending-action="<%= has_pending_action %>" data-approval-gate="<%= comment.approval_gate? || comment.claude_channel_approval_request? %>" data-approver-id="<%= approver_id %>" data-private="<%= comment.private? %>" data-command-message="<%= Collavre::CommentResendService.command_message?(comment) %>" data-inbox-system="<%= comment.creative.inbox? && comment_topic&.name == Collavre::Creative::SYSTEM_TOPIC_NAME %>" data-ai-user="<%= comment.user&.ai_user? %>" data-streaming="<%= local_assigns.fetch(:streaming, false) %>">
+<div class="<%= class_names('comment-item', 'comment-has-quote-source': quote_source, 'sub-topic-reference': sub_topic_reference) %>" id="<%= dom_id(comment) %>"<% if quote_source %> data-quote-source="<%= quote_source.merge(url: quote_source_url, chatDestinationUrl: quote_destination_url, review: comment.creative_review_message? || comment.review_message?).to_json %>"<% end %> data-controller="comment" data-sub-topic-startable="<%= sub_topic_startable %>" data-user-id="<%= comment.user&.id %>" data-comment-id="<%= comment.id %>" data-topic-id="<%= comment_topic&.id %>" data-creative-id="<%= comment.creative_id %>" data-creative-owner-id="<%= comment.creative&.user_id %>" data-has-pending-action="<%= has_pending_action %>" data-approval-gate="<%= comment.approval_gate? || comment.claude_channel_approval_request? %>" data-approver-id="<%= approver_id %>" data-private="<%= comment.private? %>" data-command-message="<%= Collavre::CommentResendService.command_message?(comment) %>" data-inbox-system="<%= comment.creative.inbox? && comment_topic&.name == Collavre::Creative::SYSTEM_TOPIC_NAME %>" data-ai-user="<%= comment.user&.ai_user? %>" data-streaming="<%= local_assigns.fetch(:streaming, false) %>">
   <div class="comment-select">
     <input type="checkbox"
            class="comment-select-checkbox"
@@ -93,7 +95,7 @@
           <%= t('collavre.comments.review_button') %>
         </button>
       <% end %>
-      <% if comment_topic.present? && !comment_topic.sub_topic? && !comment_topic.history? && !has_pending_action %>
+      <% if sub_topic_startable %>
         <button class="sub-topic-comment-btn" type="button" data-action="click->comments--topics#startSubTopicFromMessage" data-comment-id="<%= comment.id %>" title="<%= t('collavre.topics.sub_topic.start_hint') %>">
           <%= t('collavre.topics.sub_topic.start_button') %>
         </button>
@@ -201,6 +203,11 @@
   <% end %>
 
   <%= render "collavre/comments/sub_topic_badges", comment: comment %>
+  <% if sub_topic_reference %>
+    <div class="comment-topic-link sub-topic-reference-source">
+      <a href="#" class="comment-topic-switch" data-topic-id="<%= comment_topic.id %>"><%= t('collavre.topics.sub_topic.reference_source', topic: comment_topic.name) %></a>
+    </div>
+  <% end %>
   <% if comment_topic.present? && current_topic_id.blank? %>
     <div class="comment-topic-link">
       <a href="#" class="comment-topic-switch" data-topic-id="<%= comment_topic.id %>">#<%= comment_topic.name %></a>

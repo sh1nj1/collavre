@@ -94,6 +94,16 @@ describe('createTopic', () => {
         expect(c.creating).toBe(false)
     })
 
+    test('resolves to whether the topic was created, and a quiet refusal does not alert', async () => {
+        respond(true, { id: 7 })
+        expect(await createTopic(controller(), 'Plan')).toBe(true)
+
+        respond(false, {})
+        expect(await createTopic(controller(), 'Plan', { quiet: true })).toBe(false)
+        expect(alertDialog).not.toHaveBeenCalled()
+        expect(await createTopic(controller({ creativeId: null }), 'Plan')).toBe(false)
+    })
+
     test('ignores a second submission while the first is pending', async () => {
         global.fetch = jest.fn()
             .mockResolvedValueOnce({ ok: true, json: async () => ({ id: 7 }) })

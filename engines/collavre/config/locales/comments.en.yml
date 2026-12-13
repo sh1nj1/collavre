@@ -22,12 +22,12 @@ en:
         default_name: Sub-topic
         not_startable: A sub-topic cannot be started from this message.
         start_error: Unable to start the sub-topic.
-        back_title: Back to the original message
-        original_by: "Original message by %{name}"
-        original_missing: The original message was deleted or moved.
-        start_from_original: Ask about another part
-        start_from_original_hint: Select text in the original, then start another sub-topic about it.
+        pick_hint: "Discuss the selected part in a sub-topic, with this message kept at its top"
+        reference_source: "Original message · open in #%{topic}"
         count_title: "%{count} sub-topics"
+      quote_topic:
+        button: New topic
+        hint: Start a new topic about the selected part
       main_name: "Main"
       history_name: "History"
       cannot_delete_main: "Cannot delete the Main topic."
