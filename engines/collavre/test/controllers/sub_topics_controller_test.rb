@@ -65,6 +65,9 @@ class SubTopicsControllerTest < ActionDispatch::IntegrationTest
                     text: I18n.t("collavre.topics.sub_topic.reference_source", topic: @main.name)
     end
     assert_select "#comment_#{reply.id}.sub-topic-reference", count: 0
+    # The referenced message is not the sub-topic's, so bulk actions cannot pick it.
+    assert_select "#comment_#{@comment.id} .comment-select-checkbox", count: 0
+    assert_select "#comment_#{reply.id} .comment-select-checkbox", count: 1
   end
 
   test "a sub-topic nobody has written in shows only the original message" do
