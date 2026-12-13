@@ -1,4 +1,5 @@
 import CommonPopup from './common_popup'
+import { TOUCH_HANDLE_CLEARANCE, watchTouchSelection } from './touch_selection_watch'
 
 // The "Review / Ask" popup shown under a text selection, shared by chat
 // messages and document mode so both offer the same two actions (plus one
@@ -49,6 +50,28 @@ export function startPickedSubTopic(commentController, type, text, ranges) {
   const topics = popup && application.getControllerForElementAndIdentifier(popup, 'comments--topics')
   topics?.startSubTopic(element.dataset.commentId, text, { ranges })
   return true
+}
+
+// Offers a chat message's quote popup for the selections made in it, however
+// they were made. Returns the function that stops watching.
+export function watchMessageSelection(commentController) {
+  // A mouse selection is final a frame after mouseup; one made elsewhere
+  // closes this message's popup.
+  const handleMouseUp = () => requestAnimationFrame(() => {
+    commentController.hideReviewPopup()
+    commentController.offerReviewPopup()
+  })
+  document.addEventListener('mouseup', handleMouseUp)
+  // Touch selections (long press, selection handles) fire no mouseup. They
+  // never close the popup: see `offerReviewPopup`.
+  const unwatchTouch = watchTouchSelection(() => {
+    commentController.offerReviewPopup({ offset: TOUCH_HANDLE_CLEARANCE })
+  })
+
+  return () => {
+    document.removeEventListener('mouseup', handleMouseUp)
+    unwatchTouch()
+  }
 }
 
 export default class QuoteSelectionPopup {

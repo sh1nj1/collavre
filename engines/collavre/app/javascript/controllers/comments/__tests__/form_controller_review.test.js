@@ -8,6 +8,8 @@ import FormController from '../form_controller'
 import { quoteSlide, quoteSlideSelection } from '../slide_quote'
 import CommentController from '../../comment_controller'
 import chatDrafts from '../../../lib/chat_drafts'
+import { TOUCH_HANDLE_CLEARANCE } from '../../../lib/touch_selection_watch'
+import { watchMessageSelection } from '../../../lib/quote_selection_popup'
 
 // jsdom has no CSS.escape; creative_quote uses it to build row selectors.
 if (!globalThis.CSS?.escape) {
@@ -490,11 +492,18 @@ describe('FormController - Review Quote Chips', () => {
         window.getSelection().removeAllRanges()
         window.getSelection().addRange(range)
 
-        commentController.handleMouseUp()
+        const unwatch = watchMessageSelection(commentController)
+        document.dispatchEvent(new Event('mouseup'))
 
         expect(commentController._pendingQuoteText).toBe('Selected message')
         expect(commentController._pendingQuoteRanges).toEqual([{ id: 42, start: 0, end: 16, text: 'Selected message' }])
         expect(commentController._quotePopup.element.style.display).toBe('block')
+
+        // Stopped, a mouseup no longer reaches the message.
+        unwatch()
+        commentController._pendingQuoteText = null
+        document.dispatchEvent(new Event('mouseup'))
+        expect(commentController._pendingQuoteText).toBeNull()
       } finally {
         window.getSelection().removeAllRanges()
         if (!hadRect) delete Range.prototype.getBoundingClientRect
@@ -505,6 +514,11 @@ describe('FormController - Review Quote Chips', () => {
     describe('touch selection', () => {
       const selectionRect = { left: 5, right: 45, top: 100, bottom: 120, width: 40 }
       let hadRect
+
+      // What the touch selection watcher runs once a selection has settled.
+      function settleTouchSelection() {
+        commentController.offerReviewPopup({ offset: TOUCH_HANDLE_CLEARANCE })
+      }
 
       function select(node) {
         const range = document.createRange()
@@ -527,7 +541,7 @@ describe('FormController - Review Quote Chips', () => {
 
       test('a settled touch selection shows the popup clear of the selection handles', () => {
         select(comment.querySelector('.comment-content'))
-        commentController.handleTouchSelection()
+        settleTouchSelection()
 
         expect(commentController._pendingQuoteText).toBe('Selected message')
         expect(commentController._pendingQuoteRanges).toEqual([{ id: 42, start: 0, end: 16, text: 'Selected message' }])
@@ -540,10 +554,10 @@ describe('FormController - Review Quote Chips', () => {
       test('a selection outside the message leaves an open popup alone', () => {
         commentController.showReviewPopup(selectionRect, 'Selected message')
         select(container.querySelector('button'))
-        commentController.handleTouchSelection()
+        settleTouchSelection()
         // The tap on the popup cleared the selection before it landed.
         window.getSelection().removeAllRanges()
-        commentController.handleTouchSelection()
+        settleTouchSelection()
 
         expect(commentController._quotePopup.element.style.display).toBe('block')
         expect(commentController._pendingQuoteText).toBe('Selected message')
@@ -572,7 +586,6 @@ describe('FormController - Review Quote Chips', () => {
           expect(connected._quotePopup.element.style.display).toBe('block')
 
           connected.disconnect()
-          expect(connected._unwatchTouchSelection).toBeNull()
           connected._pendingQuoteText = null
           document.dispatchEvent(new Event('selectionchange'))
           jest.advanceTimersByTime(300)

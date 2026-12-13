@@ -6,6 +6,10 @@
 // on each handle movement (and each keystroke), and there is a subscriber per
 // chat message, so a listener each would run them all on every event.
 
+// Room to leave under a touch selection for the browser's selection handles,
+// which hang below the last selected line and would otherwise sit on a popup.
+export const TOUCH_HANDLE_CLEARANCE = 24
+
 // How long the selection must hold still before subscribers hear about it.
 export const SETTLE_MS = 300
 
