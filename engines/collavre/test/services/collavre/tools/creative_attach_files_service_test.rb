@@ -41,6 +41,17 @@ module Collavre
         end
       end
 
+      test "accepts symbol-keyed files, as meta_tool passes them" do
+        result = CreativeAttachFilesService.new.call(
+          creative_id: @creative.id,
+          files: [ { filename: "report.md", content: "# Report" } ]
+        )
+
+        assert result[:success], result.inspect
+        assert_equal "report.md", result[:attachments][0][:filename]
+        assert_equal "text/markdown", result[:attachments][0][:content_type]
+      end
+
       test "an attachment is not work: the task still completes and its file can be removed" do
         result = CreativeAttachFilesService.new.call(
           creative_id: @creative.id, files: [ { "filename" => "report.pdf", "content" => "pdf" } ]
