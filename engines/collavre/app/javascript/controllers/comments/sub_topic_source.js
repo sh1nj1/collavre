@@ -97,9 +97,11 @@ function lostRanges(pane, ranges) {
   return ranges.some(range => range.collapsed || !pane.contains(range.startContainer))
 }
 
-// Emptied (the chat closed) or showing its loading indicator.
+// Showing its loading indicator. An empty list is not a sign of anything: it
+// is also what deleting the last reply of an open sub-topic leaves, so a chat
+// that closes says so itself (clear).
 function isUnloaded(list) {
-  return !list.firstElementChild || Boolean(list.querySelector('.comments-loading'))
+  return Boolean(list.querySelector('.comments-loading'))
 }
 
 // Puts a rendered comment where its earlier copy is, or at the end of the
@@ -139,7 +141,7 @@ export default class SubTopicSource {
     this.handlers.forEach(([type, handler]) => pane.addEventListener(type, handler))
     this.observer = new MutationObserver(() => this.refresh())
     this.observer.observe(pane, { childList: true, subtree: true, characterData: true })
-    // A list that went back to its loading state belongs to another chat or
+    // A list that went back to its loading state is fetching another chat or
     // topic, so the message of the one being left goes with it.
     this.listObserver = new MutationObserver(() => { if (isUnloaded(list)) this.clear() })
     if (list) this.listObserver.observe(list, { childList: true })
@@ -174,6 +176,7 @@ export default class SubTopicSource {
     this.refresh({ scroll: true })
   }
 
+  // The chat was closed.
   clear() {
     this.identity = null
     this.pane.replaceChildren()

@@ -150,21 +150,36 @@ describe('SubTopicSource', () => {
     expect(pane.hidden).toBe(false)
   })
 
-  test('lets go of the message when the list goes back to loading or is emptied', async () => {
+  test('lets go of the message when the list goes back to loading or the chat closes', async () => {
     const { split, pane, list } = chat()
     source = new SubTopicSource({ split, pane, list })
-    for (const unloaded of ['<div class="comments-loading"></div>', '']) {
+    for (const leave of [() => { list.innerHTML = '<div class="comments-loading"></div>' }, () => source.clear()]) {
       list.innerHTML = `${reference()}<div class="comment-item" data-comment-id="8"></div>`
       source.adopt(list)
       await flush()
       expect(pane.hidden).toBe(false)
 
-      list.innerHTML = unloaded
-      if (!unloaded) list.replaceChildren()
+      leave()
       await flush()
       expect(pane.hidden).toBe(true)
       expect(pane.children.length).toBe(0)
     }
+  })
+
+  test('keeps the message when the last reply is deleted', async () => {
+    const { split, pane, list } = chat()
+    source = new SubTopicSource({ split, pane, list })
+    list.innerHTML = `${reference()}<div class="comment-item" data-comment-id="8"></div>`
+    source.adopt(list)
+    await flush()
+
+    list.querySelector('.comment-item').remove()
+    await flush()
+
+    expect(list.children.length).toBe(0)
+    expect(pane.hidden).toBe(false)
+    expect(pane.querySelector('.sub-topic-reference')).not.toBeNull()
+    expect(CSS.highlights.get(HIGHLIGHT_NAME).ranges.join('')).toBe('second item')
   })
 
   test('repaints a message re-rendered in place and hides the pane when it is deleted', async () => {

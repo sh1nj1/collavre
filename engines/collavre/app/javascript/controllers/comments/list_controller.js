@@ -182,6 +182,7 @@ export default class extends Controller {
     this.suppressTopicChangeLoad = false
     this.resetState()
     this.listTarget.replaceChildren()
+    this.subTopicSource?.clear()
     this.initialLoadComplete = false
   }
 

@@ -66,6 +66,24 @@ describe('CommentsListController sub-topic source pane', () => {
     expect([...controller.listTarget.querySelectorAll('.comment-item')].map(el => el.dataset.commentId)).toEqual(['8'])
   })
 
+  test('closing the chat empties the pane, deleting the last reply does not', async () => {
+    const controller = await mount(WITH_PANE)
+    respondWith(LIST_HTML)
+    controller.creativeId = '42'
+    controller.currentTopicId = '5'
+    await controller.loadInitialComments()
+    const pane = document.querySelector('.sub-topic-source')
+
+    controller.listTarget.querySelector('.comment-item').remove()
+    await new Promise(resolve => setTimeout(resolve, 0))
+    expect(pane.hidden).toBe(false)
+    expect(pane.querySelector('.comment-item').dataset.commentId).toBe('7')
+
+    controller.onPopupClosed()
+    expect(pane.hidden).toBe(true)
+    expect(pane.children.length).toBe(0)
+  })
+
   test('the pane lets go of its message when the controller disconnects', async () => {
     const controller = await mount(WITH_PANE)
     const source = controller.subTopicSource
