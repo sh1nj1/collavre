@@ -1,26 +1,5 @@
 {
-  "ignored_warnings": [
-    {
-      "warning_type": "SQL Injection",
-      "warning_code": 0,
-      "fingerprint": "fd5ed6d321be43ec34118218fcf6335c3f5fcc33ef27ccf66caa402dd21a872a",
-      "check_name": "SQL",
-      "message": "Possible SQL injection",
-      "file": "engines/collavre/app/services/collavre/creatives/filters/search_filter.rb",
-      "line": 39,
-      "link": "https://brakemanscanner.org/docs/warning_types/sql_injection/",
-      "code": null,
-      "render_path": null,
-      "location": {
-        "type": "method",
-        "class": "Collavre::Creatives::Filters::SearchFilter",
-        "method": "matched_relation"
-      },
-      "user_input": null,
-      "confidence": "Weak",
-      "note": "False positive: string interpolation is only for named bind parameter keys (:q0, :q1, ...), not user input. User data is safely bound via sanitize_like + named parameters."
-    }
-  ],
+  "ignored_warnings": [],
   "updated": "2026-07-15 22:00:00 +0900",
   "brakeman_version": "7.1.2"
 }
