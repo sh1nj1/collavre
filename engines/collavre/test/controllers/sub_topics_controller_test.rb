@@ -225,6 +225,7 @@ class SubTopicsControllerTest < ActionDispatch::IntegrationTest
     assert_select "#comments-popup[data-sub-topic-back-text='#{I18n.t('collavre.topics.sub_topic.back_to_parent', topic: '%{topic}')}']" \
                   "[data-sub-topic-search-placeholder-text='#{I18n.t('collavre.topics.sub_topic.search_placeholder')}']" \
                   "[data-sub-topic-message-count-text='#{I18n.t('collavre.topics.sub_topic.message_count', count: '%{count}')}']" \
+                  "[data-sub-topic-archive-text='#{I18n.t('collavre.topics.sub_topic.archive')}']" \
                   "[data-sub-topic-delete-text='#{I18n.t('collavre.topics.sub_topic.delete')}']" do
       assert_select ".sub-topic-crumb[hidden][data-comments--topics-target='subTopicCrumb']"
       # The lightbox listens on the pair, so images open from the pane as well.

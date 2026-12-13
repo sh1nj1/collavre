@@ -27,6 +27,7 @@ ko:
         back_to_parent: "#%{topic} 토픽으로 돌아가기"
         search_placeholder: "하위 토픽 검색..."
         message_count: "메시지 %{count}개"
+        archive: "하위 토픽 아카이브"
         delete: "하위 토픽 삭제"
         crumb_label: "하위 토픽 위치"
         source_label: "원문 메시지"

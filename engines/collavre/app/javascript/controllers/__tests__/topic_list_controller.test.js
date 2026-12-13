@@ -52,7 +52,7 @@ describe('TopicListController', () => {
             { id: 6, name: 'Whole message', anchor_quote: null },
             { id: 7, name: 'Same text', anchor_quote: ' Same\n text ', message_count: 1 },
         ]
-        const LABELS = { messageCount: '%{count} messages', remove: 'Delete "it"' }
+        const LABELS = { messageCount: '%{count} messages', archive: 'Archive "it"', remove: 'Delete "it"' }
         const open = (overrides = {}, onSelect = () => {}) =>
             controller.openForSubTopics({ subTopics: SUBS, currentTopicId: '6', canManage: true, labels: LABELS, ...overrides }, RECT, onSelect)
 
@@ -91,6 +91,24 @@ describe('TopicListController', () => {
             expect(document.querySelector('.sub-topic-list-item-delete')).toBeNull()
         })
 
+        test('a manager gets an archive control left of delete that does not select the row', () => {
+            const onSelect = jest.fn()
+            open({}, onSelect)
+            const archive = items()[0].querySelector('.sub-topic-list-item-archive')
+
+            expect(archive.dataset.id).toBe('5')
+            expect(archive.dataset.action).toBe('click->comments--topics#archiveTopic')
+            expect(archive.getAttribute('aria-label')).toBe('Archive "it"')
+            expect(archive.title).toBe('Archive "it"')
+            expect(archive.querySelector('svg')).not.toBeNull()
+            expect(archive.nextElementSibling.classList.contains('sub-topic-list-item-delete')).toBe(true)
+            archive.click()
+            expect(onSelect).not.toHaveBeenCalled()
+
+            open({ canManage: false })
+            expect(document.querySelector('.sub-topic-list-item-archive')).toBeNull()
+        })
+
         test('selecting a row reports it and the search matches names and passages', () => {
             const onSelect = jest.fn()
             open({}, onSelect)
@@ -111,6 +129,7 @@ describe('TopicListController', () => {
             controller.updateSubTopics({ subTopics: [{ id: 9 }], canManage: true })
             expect(items()[0].querySelector('.topic-list-item-label').textContent).toBe('↳ ')
             expect(items()[0].querySelector('.sub-topic-list-item-count').title).toBe('')
+            expect(items()[0].querySelector('.sub-topic-list-item-archive').title).toBe('')
             expect(items()[0].querySelector('.sub-topic-list-item-delete').title).toBe('')
         })
     })

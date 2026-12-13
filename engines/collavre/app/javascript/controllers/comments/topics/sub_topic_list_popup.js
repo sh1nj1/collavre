@@ -36,6 +36,7 @@ function listData(controller, parentId) {
         canManage: Boolean(controller.canManageTopics),
         labels: {
             messageCount: dataset.subTopicMessageCountText || '%{count} messages',
+            archive: dataset.subTopicArchiveText || 'Archive sub-topic',
             remove: dataset.subTopicDeleteText || 'Delete sub-topic',
         },
     }

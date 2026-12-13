@@ -27,6 +27,7 @@ en:
         back_to_parent: "Back to #%{topic}"
         search_placeholder: "Search sub-topics..."
         message_count: "%{count} messages"
+        archive: "Archive sub-topic"
         delete: "Delete sub-topic"
         crumb_label: "Sub-topic location"
         source_label: "Original message"
