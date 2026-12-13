@@ -99,6 +99,7 @@
     margin-left: 0;
 }
 
+.sub-topic-list-item-archive,
 .sub-topic-list-item-delete {
     flex-shrink: 0;
 }

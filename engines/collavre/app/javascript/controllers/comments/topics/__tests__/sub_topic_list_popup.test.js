@@ -57,6 +57,7 @@ describe('opening the list', () => {
         const c = controller({ popup })
         c.element.dataset.subTopicSearchPlaceholderText = 'Find a sub-topic'
         c.element.dataset.subTopicMessageCountText = 'N %{count}'
+        c.element.dataset.subTopicArchiveText = 'Stow'
         c.element.dataset.subTopicDeleteText = 'Remove'
         const event = click(c)
 
@@ -74,7 +75,7 @@ describe('opening the list', () => {
             subTopics: [UNREAD, SUB],
             currentTopicId: '5',
             canManage: true,
-            labels: { messageCount: 'N %{count}', remove: 'Remove' },
+            labels: { messageCount: 'N %{count}', archive: 'Stow', remove: 'Remove' },
         })
         expect(bounds).toBe(c.element)
         expect(badge(c, 1).getAttribute('aria-expanded')).toBe('true')
@@ -102,7 +103,7 @@ describe('opening the list', () => {
         c.application.getControllerForElementAndIdentifier.mockReturnValue(popup)
         toggleSubTopicList(c, click(c))
         expect(popup.openForSubTopics.mock.calls[0][0]).toMatchObject({
-            canManage: false, labels: { messageCount: '%{count} messages', remove: 'Delete sub-topic' },
+            canManage: false, labels: { messageCount: '%{count} messages', archive: 'Archive sub-topic', remove: 'Delete sub-topic' },
         })
     })
 

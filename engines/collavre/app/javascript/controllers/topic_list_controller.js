@@ -113,12 +113,16 @@ export default class extends SearchableListController {
             : ''
         const unread = Number(subTopic.unread_count) || 0
         const unreadBadge = unread > 0 ? `<span class="topic-unread-badge">${unread}</span>` : ''
+        // Archive sits left of delete, as on a topic chip.
+        const archive = canManage
+            ? `<button type="button" class="archive-topic-btn sub-topic-list-item-archive" data-popup-row-control data-action="click->comments--topics#archiveTopic" data-id="${escapeHtmlAttribute(String(subTopic.id))}" title="${escapeHtmlAttribute(labels.archive || '')}" aria-label="${escapeHtmlAttribute(labels.archive || '')}">${ICON_ARCHIVE}</button>`
+            : ''
         const remove = canManage
             ? `<button type="button" class="delete-topic-btn sub-topic-list-item-delete" data-popup-row-control data-action="click->comments--topics#deleteTopic" data-id="${escapeHtmlAttribute(String(subTopic.id))}" title="${escapeHtmlAttribute(labels.remove || '')}" aria-label="${escapeHtmlAttribute(labels.remove || '')}">&times;</button>`
             : ''
         return `<span class="topic-list-item sub-topic-list-item${current ? ' sub-topic-list-item--current' : ''}">` +
             `<span class="sub-topic-list-item-text"><span class="topic-list-item-label"><span aria-hidden="true">↳</span> ${escapeHtmlText(String(subTopic.name || ''))}</span>${quote}</span>` +
-            `<span class="sub-topic-list-item-count" title="${countTitle}" aria-label="${countTitle}">💬 ${count}</span>${unreadBadge}${remove}</span>`
+            `<span class="sub-topic-list-item-count" title="${countTitle}" aria-label="${countTitle}">💬 ${count}</span>${unreadBadge}${archive}${remove}</span>`
     }
 
     renderItem(item) {
