@@ -56,6 +56,15 @@
           <%= t('admin.settings.jev_routing_timeout_ms_hint') %>
         </div>
       </div>
+      <% Collavre::Orchestration::LlmTier.marker_lists.each do |tier, markers| %>
+        <div>
+          <%= f.label "llm_tier_#{tier}_markers", t("admin.settings.llm_tier_#{tier}_markers") %>
+          <%= f.text_field "llm_tier_#{tier}_markers", value: markers %>
+          <div class="help-text" style="font-size: 0.85em; color: var(--color-text-muted); margin-top: 0.25em;">
+            <%= t("admin.settings.llm_tier_#{tier}_markers_hint") %>
+          </div>
+        </div>
+      <% end %>
     </fieldset>
     <div>
       <%= f.label :help_link, t('admin.settings.help_link') %>

@@ -19,6 +19,7 @@ module Collavre
     # A CLI Proxy agent's snapshot also carries the machine its gateway
     # reported (OS, tools, operator labels, GPUs). A fingerprint of those facts
     # is in the cache key, so a new report shows up at the next decision too.
+    # So is a fingerprint of the tier marker lists an administrator can edit.
     class AgentProfile
       CACHE_VERSION = 3
       CACHE_TTL = 1.hour
@@ -108,7 +109,7 @@ module Collavre
         def cache_key(agent)
           generation = Rails.cache.fetch(generation_key(agent.id)) { "0" }
           [ "collavre/agent_profile", CACHE_VERSION, agent.id, agent.updated_at&.to_fs(:usec), generation,
-            runtime_fingerprint(agent) ].join("/")
+            runtime_fingerprint(agent), LlmTier.fingerprint ].join("/")
         end
 
         def runtime_fingerprint(agent)
