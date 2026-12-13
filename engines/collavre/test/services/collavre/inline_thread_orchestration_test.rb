@@ -62,6 +62,43 @@ module Collavre
       assert_empty Orchestration::Matcher.new(context_for(comment)).match
     end
 
+    test "a follow-up in a document quote's thread goes to the agent that answered there, as a document turn" do
+      section = Creative.create!(user: @user, description: "<p>the target phrase</p>", parent: @creative)
+      quote = post_main("> target phrase\n\nshorten this").tap { |c| c.update!(quoted_creative: section, quoted_text: "target phrase") }
+      in_thread = { quoted_comment: quote, inline_anchor: Comment::InlineThread::MESSAGE_ANCHOR }
+      unanswered = thread_comment(content: "anyone?", review_type: nil, **in_thread)
+
+      # Not a request to rewrite the person's quote message: nothing blocks
+      # routing, and with no agent in the thread yet it is routed as usual.
+      assert_not unanswered.review_message?
+      assert unanswered.creative_review_message?
+      assert_nil Orchestration::Matcher.new(context_for(unanswered)).send(:match_by_review_author)
+      assert_empty Orchestration::Matcher.new(context_for(unanswered)).match
+
+      @creative.comments.create!(content: "shortened", user: @agent, skip_dispatch: true, **quote.inline_reply_attributes)
+      review = thread_comment(content: "back to the old one?", review_type: nil, **in_thread)
+      question = thread_comment(content: "why?", **in_thread)
+
+      [ review, question ].each do |follow_up|
+        matcher = Orchestration::Matcher.new(context_for(follow_up))
+        assert_equal [ @agent ], matcher.match
+        assert matcher.assignment_permits?(@agent)
+      end
+      assert_not review.review_message?
+      assert Creatives::CreativeQuoteTurn.from_task(
+        Task.create!(agent: @agent, creative: @creative, topic_id: @topic.id, name: "Turn", status: "running",
+                     trigger_comment_id: review.id)
+      ).review?
+
+      # A mention in the thread is honoured too, instead of being cut off.
+      mentioned = thread_comment(content: "@#{@agent.name}: and now?", review_type: nil, **in_thread)
+      context = context_for(mentioned).merge("mentions" => { "user_ids" => [ @agent.id ] })
+      assert_not_empty Orchestration::Matcher.new(context).match
+
+      # A review of an agent's own message is still one.
+      assert thread_comment(review_type: nil).review_message?
+    end
+
     test "a thread turn sees its thread and the message, a main turn sees neither thread" do
       post_main("earlier main talk")
       first = thread_comment(content: "why b?")

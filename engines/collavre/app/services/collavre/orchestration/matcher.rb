@@ -147,7 +147,7 @@ module Collavre
         return true if matched_comment&.review_message? &&
           matched_comment.quoted_comment&.user_id == agent.id
 
-        # An inline thread on an agent's message is answered by that agent.
+        # An inline thread is answered by the agent it belongs to.
         return true if inline_thread_author&.id == agent.id
 
         SystemEvents::ContextBuilder.mentioned_ids_in(@context).include?(agent.id)
@@ -202,7 +202,8 @@ module Collavre
 
       # An unaddressed message in an inline thread goes to the agent whose
       # message the thread hangs on — asking about a block of its answer is
-      # asking it. nil (fall through to normal routing) for a human's message.
+      # asking it. nil (fall through to normal routing) when the thread has no
+      # agent yet: a person's message nobody has answered.
       def match_by_inline_thread_author
         author = inline_thread_author
         return nil unless author && routable?(author)
@@ -210,11 +211,22 @@ module Collavre
         [ author ]
       end
 
+      # In a thread on a person's message — a document quote — there is no
+      # such author: the agent that last answered in the thread carries on.
       def inline_thread_author
+        return @inline_thread_author if defined?(@inline_thread_author)
+
+        @inline_thread_author = find_inline_thread_author
+      end
+
+      def find_inline_thread_author
         return unless matched_comment&.inline_thread?
 
         author = matched_comment.quoted_comment&.user
-        author if author&.ai_user?
+        return author if author&.ai_user?
+
+        last_reply = matched_comment.inline_thread_siblings.where(user_id: User.ai_agents.select(:id)).order(:id).last
+        last_reply&.user
       end
 
       # Returns Array of agents if mention found, nil if no mention

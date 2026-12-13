@@ -193,8 +193,12 @@ module Collavre
       (comment_versions.maximum(:version_number) || 0) + 1
     end
 
+    # A request to revise the quoted message in place. What is posted in the
+    # thread of a document quote is not one: it names the quote only to join
+    # its thread, and is a review of (or question about) the quoted document
+    # (#creative_review_message?), answered by whoever routing selects.
     def review_message?
-      quoted_comment_id.present? && !review_type_question?
+      quoted_comment_id.present? && !review_type_question? && !creative_quote?
     end
 
     # Which of `ids` are review requests, in one query. The orchestration paths
