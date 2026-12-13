@@ -15,6 +15,8 @@ export function fakeTopics(overrides = {}) {
         serverLastTopicId: '',
         _explicitAllMessagesSelection: false,
         _pendingPick: null,
+        _saveLastTopicTimer: null,
+        effectiveCreativeIdFor: creativeId => creativeId,
         _pickTopicId: undefined,
         hasDeepLinkSelection: false,
         reloadTopicSelection: {

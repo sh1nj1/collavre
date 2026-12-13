@@ -193,16 +193,30 @@ describe('TopicsController selection vs. in-flight loadTopics', () => {
     expect(controller.reloadTopicSelection.read()).toBeNull()
   })
 
-  test('a newer selection from another tab supersedes the pending reload selection', () => {
+  // The other tab's save is debounced like ours, so its broadcast arriving
+  // after the click made here does not make its pick the newer one.
+  test('a broadcast from another tab does not supersede a pick still being saved', async () => {
     document.body.dataset.currentUserId = '7'
     controller.selectTopic('3', { userInitiated: true })
     expect(controller.reloadTopicSelection.read()).toEqual({ creativeId: '42', topicId: '3' })
 
     controller.handleTopicMessage({ action: 'last_topic_changed', last_topic_id: 2 })
 
+    expect(controller.currentTopicId).toBe('3')
+    expect(controller.reloadTopicSelection.read()).toEqual({ creativeId: '42', topicId: '3' })
+    expect(controller.lastKnownRemoteTopicId).toBe('2')
+  })
+
+  test('a selection from another tab supersedes a pick that is already saved', async () => {
+    document.body.dataset.currentUserId = '7'
+    controller.selectTopic('3', { userInitiated: true })
+    await controller.flushSaveLastTopic('3')
+
+    controller.handleTopicMessage({ action: 'last_topic_changed', last_topic_id: 2 })
+
     expect(controller.currentTopicId).toBe('2')
     expect(controller.reloadTopicSelection.read()).toBeNull()
-    expect(saveLastTopic).not.toHaveBeenCalled()
+    expect(saveLastTopic).toHaveBeenCalledTimes(1)
   })
 
   // The user picked a topic while the strip was still fetching. The server's
@@ -1404,19 +1418,23 @@ describe('TopicsController deep-link sources vs. a preference broadcast', () => 
       expect(saveLastTopic).not.toHaveBeenCalled()
     })
 
-    // The pick this popup had not saved yet is older than the broadcast: it
-    // must neither be sent afterwards nor win the next topics reload.
-    test('a followed broadcast drops the unsaved pick it supersedes', async () => {
+    // A pick this popup has not saved yet is not older than the broadcast
+    // just because the broadcast arrived second: the other session's save
+    // was debounced too. The pick stays on screen and is still sent.
+    test('a broadcast does not drop a pick whose save is still queued', async () => {
       controller.restoreSelection()
       controller.selectTopic('3', { userInitiated: true })
       saveLastTopic.mockClear()
+      controller.loadTopics = jest.fn()
 
       controller.handleTopicMessage({ action: 'last_topic_changed', last_topic_id: 2 })
+      expect(controller.currentTopicId).toBe('3')
       await jest.advanceTimersByTimeAsync(500)
 
-      expect(controller.currentTopicId).toBe('2')
-      expect(controller._pendingPick).toBeNull()
-      expect(saveLastTopic).not.toHaveBeenCalled()
+      expect(controller.currentTopicId).toBe('3')
+      expect(saveLastTopic).toHaveBeenCalledWith('42', '3', expect.any(String), expect.anything())
+      // The save has settled: ask the server which of the two it kept.
+      expect(controller.loadTopics).toHaveBeenCalledTimes(1)
     })
 
     test('a later restore leaves the broadcast preference behind the deep link', async () => {

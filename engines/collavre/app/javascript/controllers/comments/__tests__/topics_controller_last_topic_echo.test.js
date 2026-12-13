@@ -807,10 +807,52 @@ describe('TopicsController vs. the echo of its own last_topic save', () => {
     await controller.flushSaveLastTopic('2')
 
     controller.selectTopic('3')
+    await controller.flushSaveLastTopic('3')
     // Another session moves the preference to Alpha for real.
     echo('2')
 
     expect(controller.currentTopicId).toBe('2')
+  })
+
+  // The other session clicked first, but its debounced save (late in a
+  // throttled background tab) lands after the click made here. Following it
+  // would put the user back on the topic they just left and drop their save.
+  test('a sibling save landing after a newer pick here does not revert the pick', async () => {
+    controller.selectTopic('2')
+    await controller.flushSaveLastTopic('2')
+    controller.loadTopics = jest.fn()
+
+    controller.selectTopic('3')
+    echo('2', 'other.1.a', [5, 2])
+
+    expect(controller.currentTopicId).toBe('3')
+    expect(changeEvents.at(-1).topicId).toBe('3')
+    expect(controller.listTarget.querySelector('.topic-tag[data-id="3"]').classList).toContain('active')
+
+    await controller.flushSaveLastTopic('3')
+
+    expect(saveLastTopic).toHaveBeenLastCalledWith('42', '3', expect.any(String), expect.anything())
+    // Once the pick is saved, the server is asked which of the two it kept.
+    expect(controller.loadTopics).toHaveBeenCalledTimes(1)
+  })
+
+  test('a sibling save landing while the pick is in flight does not revert it', async () => {
+    let resolveSave
+    saveLastTopic.mockImplementationOnce(() => new Promise((resolve) => { resolveSave = resolve }))
+    controller.loadTopics = jest.fn()
+
+    controller.selectTopic('3')
+    const save = controller.flushSaveLastTopic('3')
+    await Promise.resolve()
+    echo('2', 'other.1.a', [5, 2])
+
+    expect(controller.currentTopicId).toBe('3')
+
+    resolveSave({ success: true, lastTopicRevision: [5, 3] })
+    await save
+
+    expect(controller.currentTopicId).toBe('3')
+    expect(controller.loadTopics).toHaveBeenCalledTimes(1)
   })
 
   test('a stale rejection clears its pending pick before reconciliation', async () => {
@@ -858,6 +900,7 @@ describe('TopicsController vs. the echo of its own last_topic save', () => {
 
     expect(controller.pendingSelfEchoes).toHaveLength(0)
     controller.selectTopic('3')
+    await controller.flushSaveLastTopic('3')
     echo('2')
     expect(controller.currentTopicId).toBe('2')
   })
@@ -1725,6 +1768,7 @@ describe('TopicsController vs. the echo of its own last_topic save', () => {
 
       // Reconnected, and another session moves the preference to Alpha.
       controller.selectTopic('3')
+      await controller.flushSaveLastTopic('3')
       deliver('2')
       expect(controller.currentTopicId).toBe('2')
     })
@@ -1758,6 +1802,7 @@ describe('TopicsController vs. the echo of its own last_topic save', () => {
 
       expect(controller.pendingSelfEchoes).toHaveLength(0)
       controller.selectTopic('3')
+      await controller.flushSaveLastTopic('3')
       deliver('2')
       expect(controller.currentTopicId).toBe('2')
     })
@@ -1841,6 +1886,7 @@ describe('TopicsController vs. the echo of its own last_topic save', () => {
 
       // The user moves on, and another session picks Beta for real.
       controller.selectTopic('')
+      await controller.flushSaveLastTopic('')
       echo('3')
 
       expect(controller.currentTopicId).toBe('3')
