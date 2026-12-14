@@ -23,7 +23,7 @@
       <span><%= t("#{panel}.who") %></span>
       <div class="workflow-rule-agents" data-role="agents"></div>
     </div>
-    <p class="workflow-rule-hint" data-role="pre-dispatch-row"><%= t("#{panel}.pre_dispatch_hint") %></p>
+    <p class="workflow-rule-hint" data-role="pre-dispatch-row"><%= t("#{panel}.pre_routing_hint") %></p>
     <label class="workflow-rule-row" data-role="pre-dispatch-row"><span><%= t("#{panel}.action") %></span>
       <select data-field="handler.action">
         <% Collavre::Workflow::Rule::DIRECTIVE_TYPES.each do |type| %>

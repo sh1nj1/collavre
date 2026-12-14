@@ -2,6 +2,7 @@ ko:
   collavre:
     workflow:
       hooks:
+        pre_routing_blocked: "워크플로 규칙에 따라 에이전트 라우팅을 차단했습니다. 사유: %{reason}"
         approval_required: "%{tool} 실행을 건너뜀: 사람 승인이 필요한 도구라서 규칙이 자동으로 실행할 수 없습니다."
         pre_dispatch_approval_request: |-
           워크플로 규칙이 이 메시지를 %{agent}에게 전달하기 전에 승인을 요청합니다.

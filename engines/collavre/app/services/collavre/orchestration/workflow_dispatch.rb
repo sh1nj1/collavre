@@ -25,6 +25,9 @@ module Collavre
         recovered = Workflow::Receipt.recover(identity) || Workflow::Recovery.dispatch(@context)
         return recovered if recovered
         selection ||= prepare_selection unless selected_agents
+        selection&.pre_routing&.commit!
+        receipt = selection&.pre_routing&.receipt
+        @context[Workflow::PreRoutingHooks::KEY] = receipt if receipt
         if selection&.workflow_rule
           return Workflow::Admission.new(@context, selection, invocation: invocation,
             context_for: context_for, scheduling_hooks: scheduling_hooks).call

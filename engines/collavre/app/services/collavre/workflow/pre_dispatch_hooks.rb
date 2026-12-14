@@ -2,7 +2,7 @@
 
 module Collavre
   module Workflow
-    # Runs the pre_dispatch hook rules for a turn about to be handed to an
+    # Applies the pre_routing decisions for a turn about to be handed to an
     # agent, and returns what they decided (PreDispatchOutcome).
     #
     # Rules resolve from the turn's creative contexts like any workflow rule
@@ -16,8 +16,8 @@ module Collavre
     # reason or content cannot be rendered is recorded as an error and
     # skipped (fail-open); system screening still runs after the rules.
     class PreDispatchHooks
-      EVENT = "pre_dispatch"
-      SOURCE = "agent_turn"
+      EVENT = PreRoutingHooks::EVENT
+      SOURCE = PreRoutingHooks::SOURCE
       ACTION_TYPE = PostResponseHooks::ACTION_TYPE
 
       def initialize(task:, agent:, context:, creative:)
@@ -68,11 +68,14 @@ module Collavre
       private
 
       def evaluate(resolver)
-        conditions = Conditions.new({}, context)
+        matches = PreRoutingHooks.matches(@trigger)
         resolver.rules.each_with_object([]) do |rule, evaluated|
           next unless rule.event_name == EVENT && authorized?(rule)
-          next unless conditions.match?(rule.conditions, rule_id: rule.creative_id,
-            anchor_id: resolver.anchor_for(rule.creative_id))
+          matched = matches.fetch(PreRoutingHooks.fingerprint(rule, resolver, context)) do
+            Conditions.new({}, context).match?(rule.conditions, rule_id: rule.creative_id,
+              anchor_id: resolver.anchor_for(rule.creative_id))
+          end
+          next unless matched
 
           result = directive_result(rule)
           record(rule, result)

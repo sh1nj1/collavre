@@ -4,12 +4,12 @@ module Collavre
   module Workflow
     class Rule < Data.define(:creative_id, :event_name, :conditions, :handler_type, :agent_ids, :emits, :tool, :directive)
       TOPIC_NAME_MAX_LENGTH = 255
-      # pre_dispatch directives: stop the turn, ask before it, or add context.
+      # pre_routing directives: stop the turn, ask before it, or add context.
       DIRECTIVE_TYPES = %w[block ask context].freeze
       HANDLER_TYPES = (%w[agent human none tool] + DIRECTIVE_TYPES).freeze
       # Hook events run every matching rule instead of routing the event to
       # one responder, so each takes only its own hook handlers.
-      HOOK_HANDLER_TYPES = { "post_response" => %w[tool].freeze, "pre_dispatch" => DIRECTIVE_TYPES }.freeze
+      HOOK_HANDLER_TYPES = { "post_response" => %w[tool].freeze, "pre_routing" => DIRECTIVE_TYPES }.freeze
       HOOK_EVENTS = SystemEvents::Vocabulary::EVENTS.values.select(&:hook).map(&:name).freeze
       # Liquid templates over the event context, bounded before and after rendering.
       DIRECTIVE_LIMITS = { "reason" => 500, "content" => 4000 }.freeze
@@ -135,7 +135,7 @@ module Collavre
           end
         end
 
-        # pre_dispatch takes only directives and directives only pre_dispatch;
+        # pre_routing takes only directives and directives only pre_routing;
         # every other hook event takes its own handlers, routed events none.
         def hook_handler_mismatch
           allowed = HOOK_HANDLER_TYPES.fetch(@event_name, [])
@@ -175,7 +175,7 @@ module Collavre
         end
 
         def parse_event
-          @event_name = payload["on"]
+          @event_name = SystemEvents::Vocabulary.canonical(payload["on"])
           if @event_name.blank?
             add_fatal(:missing_on)
           elsif !SystemEvents::Vocabulary.known?(@event_name)

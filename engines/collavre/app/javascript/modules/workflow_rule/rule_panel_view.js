@@ -106,7 +106,7 @@ function toggleRows(root, rule, handlerType) {
   toggle('hook-only', !hook)
   toggle('routing-option', hook)
   toggle('handler-row', hook)
-  toggle('pre-dispatch-row', rule.on !== 'pre_dispatch')
+  toggle('pre-dispatch-row', rule.on !== 'pre_routing')
   toggle('reason-row', !['block', 'ask'].includes(handlerType))
   toggle('content-row', handlerType !== 'context')
 }
@@ -133,9 +133,9 @@ function fillFields(root, rule) {
 
 // "direct" means a different thing per event: under the linked item for
 // child_added (the new child's parent), the linked item itself for
-// pre_dispatch (the turn's creative) and creative_completed (the completed
+// pre_routing (the turn's creative) and creative_completed (the completed
 // creative), so the option labels follow the event.
-const SCOPE_LABEL_KEYS = { pre_dispatch: 'pre_dispatch_scopes', creative_completed: 'completed_scopes' }
+const SCOPE_LABEL_KEYS = { pre_routing: 'pre_routing_scopes', creative_completed: 'completed_scopes' }
 
 export function labelScopes(select, event, labels) {
   const scopes = labels?.[SCOPE_LABEL_KEYS[event] || 'scopes']

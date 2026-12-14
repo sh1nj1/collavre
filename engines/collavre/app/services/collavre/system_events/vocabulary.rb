@@ -47,12 +47,12 @@ module Collavre
         "post_response" => Definition.new(
           name: "post_response", required_keys: %w[comment creative], sources: %w[agent_reply], rule_only: true, hook: true
         ),
-        # A turn is about to be handed to an agent (+comment+ is its trigger).
+        # A message is about to be routed to agents.
         # A hook event: every matching rule may block it, ask before it, or
         # add context to it (Workflow::PreDispatchHooks). System screening
         # runs after it and is never a rule.
-        "pre_dispatch" => Definition.new(
-          name: "pre_dispatch", required_keys: %w[comment creative], sources: %w[agent_turn], rule_only: true, hook: true
+        "pre_routing" => Definition.new(
+          name: "pre_routing", required_keys: %w[comment creative], sources: %w[agent_turn], rule_only: true, hook: true
         )
       }.freeze
 
@@ -60,8 +60,14 @@ module Collavre
         EVENTS.keys
       end
 
+      # Keep the signed payload of existing rules intact. Only the canonical
+      # event appears in the editor.
+      def self.canonical(name)
+        name.to_s == "pre_dispatch" ? "pre_routing" : name.to_s
+      end
+
       def self.known?(name)
-        EVENTS.key?(name.to_s)
+        EVENTS.key?(canonical(name))
       end
 
       def self.rule_only?(name)
@@ -73,7 +79,7 @@ module Collavre
       end
 
       def self.fetch(name)
-        EVENTS.fetch(name.to_s) do
+        EVENTS.fetch(canonical(name)) do
           raise UnknownEvent,
             "Unknown system event #{name.inspect}. Known events: #{names.join(', ')}"
         end
