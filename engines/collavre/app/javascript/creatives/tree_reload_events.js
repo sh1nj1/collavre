@@ -6,10 +6,12 @@
 //   creative-sync:release            a save settled; the row already shows it,
 //                                    so only a reload held back by it is due
 //   collavre:creative-drop-complete  a drop landed; the list refetches unless it
-//                                    rendered the drop in place (`rendered`). A
-//                                    drop from the workspace tree or another
-//                                    window, a multi-row or link drop and a drop
-//                                    into an unloaded branch all leave it behind
+//                                    rendered the drop in place (`rendered`),
+//                                    which every move does that the rows and
+//                                    branches on screen can show. A link drop,
+//                                    a branch drawn twice and rows that were
+//                                    never drawn joining the top of the list
+//                                    leave it behind
 //
 // A filtered list is the exception to both shortcuts: which rows it holds and
 // the progress each shows come from the filter, so only a refetch can say what

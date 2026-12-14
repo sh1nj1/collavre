@@ -7,6 +7,8 @@ module Collavre
         dragged_ids = Array(params[:dragged_ids]).map(&:presence).compact
         target_id = params[:target_id]
         direction = params[:direction]
+        moved_ids = dragged_ids.presence || [ params[:dragged_id] ]
+        parents_before = moved_parent_ids(moved_ids)
 
         if dragged_ids.any?
           reorderer.reorder_multiple(
@@ -21,7 +23,7 @@ module Collavre
             direction: direction
           )
         end
-        head :ok
+        render json: { ancestor_ids: rolled_up_ancestor_ids(parents_before, moved_parent_ids(moved_ids)) }
       rescue ::Creatives::Reorderer::PermissionError
         head :forbidden
       rescue ::Creatives::Reorderer::Error
@@ -109,6 +111,24 @@ module Collavre
       end
 
       private
+
+      def moved_parent_ids(ids)
+        Creative.where(id: ids).pluck(:id, :parent_id).to_h
+      end
+
+      # The rows whose progress a move changed: everything above the parent a
+      # creative left and the one it joined. The reorder answers with them
+      # because the client that asked is left out of the broadcast, and it can
+      # only walk up the branches it has on screen. A move within one parent
+      # changes no roll-up, and ids the user cannot read are not named.
+      def rolled_up_ancestor_ids(parents_before, parents_after)
+        changed = parents_after.reject { |id, parent_id| parents_before[id] == parent_id }
+        parent_ids = (changed.values + parents_before.values_at(*changed.keys)).compact.uniq
+        return [] if parent_ids.empty?
+
+        ancestor_ids = Creative.where(id: parent_ids).flat_map { |parent| [ parent.id, *parent.ancestor_ids ] }.uniq
+        ::Creatives::PermissionFilter.new(user: Current.user).readable_ids(ancestor_ids)
+      end
 
       def render_children_json(parent, user_id, allowed_ids, progress_map)
         expanded_state_map = UserCreativePreference

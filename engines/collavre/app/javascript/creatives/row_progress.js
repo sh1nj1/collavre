@@ -85,6 +85,20 @@ export function refreshMovedBranchProgress(fromParentId, toParentId, fetchCreati
   return refetch(rows, fetchCreative)
 }
 
+// The same refresh for a move this list did not start: the rows above the
+// parents it can see, and the ones the server named for the parents it cannot.
+export function refreshMovedRowsProgress({ fromParentIds = [], toParentId = null, ancestorIds = [] }, fetchCreative = creativesApi.get) {
+  if (listIsFiltered()) return Promise.resolve()
+  const rows = new Set()
+  const moved = fromParentIds.filter((id) => String(id || '') !== String(toParentId || ''))
+  if (moved.length) [...moved, toParentId].forEach((id) => rowsAbove(id, rows))
+  ancestorIds.forEach((id) => {
+    const row = rowFor(id)
+    if (row) rows.add(row)
+  })
+  return refetch(rows, fetchCreative)
+}
+
 // A row that was just created changes the roll-up of everything above it, and
 // the create response names none of it. The editor refetches the parent row
 // whole; this covers the rows above that one.

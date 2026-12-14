@@ -121,6 +121,25 @@ describe('executeMoveCommand — move mode', () => {
     })
   })
 
+  // The reorder names the rows whose progress it changed; a body that is
+  // missing or unreadable must not turn a move that landed into a failure.
+  test.each([
+    ['names', { json: async () => ({ ancestor_ids: [1, '2'] }) }, ['1', '2']],
+    ['does not name', { json: async () => ({}) }, []],
+    ['cannot be read for', { json: async () => { throw new Error('not JSON') } }, []],
+    ['has no body for', {}, []],
+  ])('reports the rows a reorder %s as changed', async (_name, body, ancestorIds) => {
+    const sendNewOrder = jest.fn().mockResolvedValue({ ...okResponse(), ...body })
+
+    const result = await executeMoveCommand(
+      createMoveCommand({ ids: ['3'], targetId: '9', direction: 'child' }),
+      { api: { sendNewOrder } }
+    )
+
+    expect(result.status).toBe('success')
+    expect(result.ancestorIds).toEqual(ancestorIds)
+  })
+
   test('reports every id as succeeded when the reorder is accepted', async () => {
     const sendNewOrder = jest.fn().mockResolvedValue(okResponse())
 

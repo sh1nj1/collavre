@@ -149,7 +149,7 @@ export default class extends Controller {
       const direction = this.directionTarget.value
       const mode = this.modeTarget.value
       const result = await executeMoveCommand({ ids, targetId, direction, mode })
-      if (result.succeededIds.length) this.refreshAfterMove({ ids, targetId, direction, mode })
+      if (result.succeededIds.length) this.refreshAfterMove({ ids, targetId, direction, mode, ancestorIds: result.ancestorIds })
       if (this.disconnected) return
       if (result.ok) {
         this.dialogTarget.close()
@@ -168,10 +168,10 @@ export default class extends Controller {
     }
   }
 
-  refreshAfterMove({ ids, targetId, direction, mode }) {
+  refreshAfterMove({ ids, targetId, direction, mode, ancestorIds }) {
     const detail = { direction, targetCreativeId: targetId }
-    const canRender = !this.disconnected && mode === 'move' && ids.length === 1
-    if (canRender && renderCommittedMove(ids[0], targetId, direction)) {
+    const canRender = !this.disconnected && mode === 'move'
+    if (canRender && renderCommittedMove(ids, targetId, direction, { ancestorIds })) {
       document.dispatchEvent(new CustomEvent('workspace-tree:invalidate', { detail }))
     } else {
       invalidateCreativeTree(detail)
