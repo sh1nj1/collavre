@@ -30,6 +30,31 @@ module Collavre
         assert_equal 1, @task.task_actions.where(action_type: "review_updated").count
       end
 
+      test "questions keep source context but reject even a previously valid revision" do
+        text = revision
+        @request.update!(review_type: :question, quoted_comment: @anchor)
+
+        assert_includes prompt, "Draft"
+        assert_not_includes prompt, "revise-source"
+        assert_equal "Answer", apply("Answer")
+        assert_equal I18n.t("collavre.ai_agent.sub_topic.revision_skipped"), apply(text)
+        assert_equal "Draft", @anchor.reload.content
+        assert_empty @anchor.comment_versions
+      end
+
+      test "deleting a revised source locks child topics before clearing the selected version" do
+        assert_equal "Done", apply(revision)
+        assert_predicate @anchor.reload, :selected_version_id?
+        statements = []
+        capture = ->(*args) { statements << args.last[:sql] }
+        ActiveSupport::Notifications.subscribed(capture, "sql.active_record") { @anchor.destroy! }
+
+        lock = statements.index { |sql| sql.match?(/SELECT .*topics.*anchor_comment_id.*ORDER BY/i) }
+        update = statements.index { |sql| sql.match?(/UPDATE .*comments.*selected_version_id/i) }
+        assert_operator lock, :<, update
+        assert_nil @topic.reload.anchor_comment_id
+      end
+
       test "delegated replies use the same opt-in format" do
         @task.update!(status: "delegated")
         service = Object.new

@@ -10,6 +10,7 @@ module Collavre
 
       def self.marker(request, anchor, agent)
         return unless agent && anchor.user_id == agent.id && anchor.content.present?
+        return if request.review_type_question?
         return if request.private? || request.review_message? || request.creative_quote?
         return if anchor.content.length > SubTopicContext::MESSAGE_LIMIT
 

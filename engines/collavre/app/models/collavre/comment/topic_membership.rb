@@ -12,6 +12,7 @@ module Collavre
 
         # Ahead of quoting_comments' dependent destroy.
         before_destroy :release_quotes_from_other_topics, prepend: true
+        before_destroy :lock_anchored_topics, prepend: true
         before_validation :assign_main_topic, on: :create
         before_validation :stamp_topic_assignment
         before_create :lock_matching_topic
@@ -19,6 +20,12 @@ module Collavre
       end
 
       private
+
+      # Revisions lock the child topic before the request and source. Take
+      # that lock before releasing quotes or clearing the selected version.
+      def lock_anchored_topics
+        Topic.unscoped.where(anchor_comment_id: id).order(:id).lock.pluck(:id)
+      end
 
       # Messages quoting this one are deleted with it, but only within its own
       # topic. A sub-topic's question quotes the message it was started from
