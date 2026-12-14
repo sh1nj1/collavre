@@ -65,7 +65,7 @@ module Collavre
 
       def persist_reply(creative, agent, task)
         comment = creative.comments.build(
-          content: text.to_s, topic: topic, user: agent,
+          content: SubTopicRevision.apply(text.to_s, task: task, agent: agent), topic: topic, user: agent,
           skip_default_user: true, skip_dispatch: true
         )
         return failed_result(comment, task) unless comment.save

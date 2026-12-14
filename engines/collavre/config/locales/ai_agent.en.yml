@@ -43,6 +43,8 @@ en:
       review:
         context: "The user is reviewing your previous message and requesting changes. Your response will REPLACE the original message entirely. You MUST provide the complete response — never abbreviate, skip, or summarize any part (e.g., do NOT write 'items 2-5 remain the same'). Write the full content from start to finish as if the original never existed."
       sub_topic:
+        revise: "On each request, decide whether your original message needs revision. For discussion alone, reply normally. To revise, start your answer with the exact line %{marker}, then the complete revised message, then a line containing only <!-- end-source -->, then your separate reply to the user. Preserve unrelated content."
+        revision_skipped: "The original message could not be updated. Check the latest version and try again."
         intro: "This conversation is a sub-topic about one message written by %{author} in the topic \"%{parent}\". Keep your answer focused on that message; the rest of that topic is not part of this conversation."
         quote: "The user selected this part of the message: «%{quote}»"
         message: "The full message under discussion:\n---\n%{content}\n---"

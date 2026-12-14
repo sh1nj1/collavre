@@ -28,6 +28,10 @@ module Collavre
           return nil
         end
 
+        unless @original_comment&.review_message?
+          @response_content = SubTopicRevision.apply(@response_content, task: @task, agent: @agent,
+                                                    run_options: @reply_comment&.agent_run_options)
+        end
         review_handler = ReviewHandler.new(@original_comment, @agent)
 
         finalized = if @reply_comment
