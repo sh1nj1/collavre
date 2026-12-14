@@ -45,7 +45,7 @@ begin
         anchor: locked_link,
         repository_id: identity.id,
         full_name: identity.full_name,
-        trusted_secret: locked_link.webhook_secret,
+        use_anchor_secret: true,
         allow_anchor_backfill: true
       )
       verified_link = synchronized.find { |candidate| candidate.creative_id == locked_link.creative_id }

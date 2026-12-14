@@ -642,7 +642,7 @@ module CollavreGithub
         anchor: @repository_link,
         repository_id: id,
         full_name: full_name,
-        trusted_secret: webhook_secret
+        use_anchor_secret: true
       )
       canonical_link_ids = CollavreGithub::RepositoryLink
         .where(repository_id: id, repository_full_name: full_name)

@@ -194,7 +194,7 @@ module CollavreGithub
                     anchor: anchor,
                     repository_id: live_identity.id,
                     full_name: live_identity.full_name,
-                    trusted_secret: anchor.webhook_secret
+                    use_anchor_secret: true
                   )
                   synchronized.find do |candidate|
                     candidate.creative_id == @origin.id &&
