@@ -4,9 +4,7 @@
 const isObject = value => value !== null && typeof value === 'object' && !Array.isArray(value)
 
 export function copyRule(rule) {
-  const copy = isObject(rule) ? JSON.parse(JSON.stringify(rule)) : {}
-  if (copy.on === 'pre_dispatch') copy.on = 'pre_routing'
-  return copy
+  return isObject(rule) ? JSON.parse(JSON.stringify(rule)) : {}
 }
 export const ruleArray = value => (Array.isArray(value) ? value : [])
 

@@ -2,7 +2,7 @@
 
 module Collavre
   module AiAgent
-    # Context that pre_dispatch workflow rules add to an agent turn
+    # Context that pre_routing workflow rules add to an agent turn
     # (Workflow::PreDispatchHooks), as the agent receives it: one delimited
     # block labelled with the rule ids, a :workflow_context message on the LLM
     # path and appended to the delivered text on the Claude Channel path. Both

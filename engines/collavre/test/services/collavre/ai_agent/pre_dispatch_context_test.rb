@@ -5,7 +5,7 @@ require_relative "../screening/screening_test_support"
 require_relative "../../../support/workflow_creative_helper"
 
 module Collavre
-  # Context that pre_dispatch rules add reaches the agent as part of its turn,
+  # Context that pre_routing rules add reaches the agent as part of its turn,
   # is screened with it, and survives an approval resume.
   class AiAgentPreDispatchContextTest < ActiveSupport::TestCase
     include ScreeningTestSupport
@@ -154,7 +154,7 @@ module Collavre
     private
 
     def context_rule(content, author: @owner)
-      created = create_workflow_rule(parent: @container, event: "pre_dispatch",
+      created = create_workflow_rule(parent: @container, event: "pre_routing",
                                      handler: { "type" => "context", "content" => content })
       created.update!(data: Workflow::HookAuthorization.stamp(created.data, author))
       created

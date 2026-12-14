@@ -2,7 +2,7 @@
 
 module Collavre
   module Workflow
-    # What the pre_dispatch rules decided for one agent turn
+    # What the pre_routing rules decided for one agent turn
     # (Workflow::PreDispatchHooks):
     #
     #   decision  "allow", "ask" or "block": the strictest rule wins

@@ -194,9 +194,9 @@ module Collavre
         assert outcome.block?
       end
 
-      test "a signed legacy block stops dispatch before matching or arbitration and leaves the comment intact" do
+      test "a signed block stops dispatch before matching or arbitration and leaves the comment intact" do
         block = rule("block")
-        save(block, block.data["workflow_rule"].merge("on" => "pre_dispatch", "when" => { "body_contains" => [ "deploy" ] }))
+        save(block, block.data["workflow_rule"].merge("when" => { "body_contains" => [ "deploy" ] }))
         Orchestration::Matcher.stub(:new, ->(*) { flunk "must not select agents" }) do
           assert_no_difference "Task.count" do
             assert_empty Orchestration::AgentOrchestrator.dispatch("comment_created", @comment.dispatch_payload)
@@ -206,12 +206,12 @@ module Collavre
         log = ActivityLog.find_by!(activity: "routing_decision", comment_id: @comment.id).log
         assert_equal "filtered", log["outcome"]
         assert_equal block.id, log["rule_id"]
-        assert_equal "pre_dispatch", block.reload.data.dig("workflow_rule", "on")
+        assert_equal "pre_routing", block.reload.data.dig("workflow_rule", "on")
       end
 
-      test "a legacy Liquid block never treats a pending task as nil during routing" do
+      test "a Liquid block never treats a pending task as nil during routing" do
         block = rule("block")
-        save(block, block.data["workflow_rule"].merge("on" => "pre_dispatch", "when" => { "liquid" => "task.id == nil" }))
+        save(block, block.data["workflow_rule"].merge("when" => { "liquid" => "task.id == nil" }))
 
         assert_not PreRoutingHooks.new(trigger).blocked?
         assert_not hooks.call.block?

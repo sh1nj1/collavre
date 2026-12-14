@@ -1,7 +1,7 @@
 # frozen_string_literal: true
 
 module Collavre
-  # A turn a pre_dispatch rule asked about. It waits on the agent owner's
+  # A turn a pre_routing rule asked about. It waits on the agent owner's
   # decision through the approval-gate surface
   # (AiAgent::PreDispatchApprovalHandler), bound to the content it was asked
   # about. Kept apart from ScreeningPendingError: neither answer stands in for

@@ -5,7 +5,7 @@ module Collavre
     # Ends a turn that must not reach its agent: fails the still running task,
     # tells the sender why in the topic (as the agent, in the sender's
     # locale) and raises CancelledError. Shared by prompt-injection screening
-    # (Screening::TurnGuard) and pre_dispatch rules (AiAgent::PreDispatch).
+    # (Screening::TurnGuard) and pre_routing rules (AiAgent::PreDispatch).
     class TurnBlock
       def initialize(task:, agent:, creative:, principal:, execution_generation:)
         @task, @agent, @creative, @principal = task, agent, creative, principal

@@ -147,9 +147,12 @@ events only.
 
 ### pre_routing
 
-Existing `pre_dispatch` rules keep their authorization stamp and run at this
-stage without a migration. A block ends selection before Matcher and Jev and
-records a routing decision. For a public topic message, a configured block
+The migration renames `pre_dispatch` to `pre_routing` and refreshes only valid
+authorization digests, preserving the original author. Unsigned rules and rules
+with invalid digests stay unauthorized.
+
+A block ends selection before Matcher and Jev and records a routing decision.
+For a public topic message, a configured block
 reason is posted as a system notice. The reason can use the comment, topic
 and creative. A rule's own optional judge still runs. Owner approval and
 agent-specific context rendering need a selected agent and task, so they happen at

@@ -218,7 +218,7 @@ module Collavre
     private
 
     def rule(type, handler = {})
-      created = create_workflow_rule(parent: @container, event: "pre_dispatch", handler: { "type" => type }.merge(handler))
+      created = create_workflow_rule(parent: @container, event: "pre_routing", handler: { "type" => type }.merge(handler))
       created.update!(data: Workflow::HookAuthorization.stamp(created.data, @admin))
       created
     end

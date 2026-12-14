@@ -49,7 +49,7 @@ module Collavre
         ),
         # A message is about to be routed to agents.
         # A hook event: every matching rule may block it, ask before it, or
-        # add context to it (Workflow::PreDispatchHooks). System screening
+        # add context to it (Workflow::PreRoutingHooks). System screening
         # runs after it and is never a rule.
         "pre_routing" => Definition.new(
           name: "pre_routing", required_keys: %w[comment creative], sources: %w[agent_turn], rule_only: true, hook: true
@@ -60,14 +60,8 @@ module Collavre
         EVENTS.keys
       end
 
-      # Keep the signed payload of existing rules intact. Only the canonical
-      # event appears in the editor.
-      def self.canonical(name)
-        name.to_s == "pre_dispatch" ? "pre_routing" : name.to_s
-      end
-
       def self.known?(name)
-        EVENTS.key?(canonical(name))
+        EVENTS.key?(name.to_s)
       end
 
       def self.rule_only?(name)
@@ -79,7 +73,7 @@ module Collavre
       end
 
       def self.fetch(name)
-        EVENTS.fetch(canonical(name)) do
+        EVENTS.fetch(name.to_s) do
           raise UnknownEvent,
             "Unknown system event #{name.inspect}. Known events: #{names.join(', ')}"
         end

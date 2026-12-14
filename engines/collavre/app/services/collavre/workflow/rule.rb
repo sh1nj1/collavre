@@ -143,7 +143,7 @@ module Collavre
           return if allowed.include?(@handler_type) || (allowed.empty? && !hook_handler)
 
           directive = allowed == DIRECTIVE_TYPES || DIRECTIVE_TYPES.include?(@handler_type)
-          directive ? :pre_dispatch_handler_mismatch : :hook_handler_mismatch
+          directive ? :pre_routing_handler_mismatch : :hook_handler_mismatch
         end
 
         def parse_topic_seed
@@ -175,7 +175,7 @@ module Collavre
         end
 
         def parse_event
-          @event_name = SystemEvents::Vocabulary.canonical(payload["on"])
+          @event_name = payload["on"].to_s
           if @event_name.blank?
             add_fatal(:missing_on)
           elsif !SystemEvents::Vocabulary.known?(@event_name)

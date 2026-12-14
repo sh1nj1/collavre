@@ -2,7 +2,7 @@
 
 module Collavre
   module AiAgent
-    # Pauses a turn a pre_dispatch rule asked about (AiAgent::PreDispatchApproval).
+    # Pauses a turn a pre_routing rule asked about (AiAgent::PreDispatchApproval).
     # Same fenced approve/deny surface as a screening pause, under its own
     # pending kind. The record carries the content the owner is asked about
     # and the rules' context, so an approval resumes exactly that turn.

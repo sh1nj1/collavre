@@ -65,8 +65,8 @@ module Collavre
         assert_equal users(:one), authorization.author
       end
 
-      test "rule settings accept and stamp a pre_dispatch rule" do
-        payload = { on: "pre_dispatch", handler: { type: "context", content: "Mind {{ creative.description }}" } }
+      test "rule settings accept and stamp a pre_routing rule" do
+        payload = { on: "pre_routing", handler: { type: "context", content: "Mind {{ creative.description }}" } }
         errors = RuleSettings.new(@rule, users(:one)).assign(payload)
         @rule.save!
 
@@ -74,7 +74,7 @@ module Collavre
         assert_equal users(:one), authorization.author
         assert HookAuthorization.current?(Rule.from(@rule), @target)
         assert_not HookAuthorization.current?(Rule.from(@rule).with(directive: { "content" => "other" }), @target)
-        assert_equal [ Rule.error(:pre_dispatch_handler_mismatch) ],
+        assert_equal [ Rule.error(:pre_routing_handler_mismatch) ],
                      RuleSettings.new(@rule, users(:one)).assign(payload.merge(handler: { type: "tool", name: "pr_monitor" }))
       end
 

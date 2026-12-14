@@ -2,7 +2,7 @@
 
 module Collavre
   module AiAgent
-    # The `ask` decision of pre_dispatch rules (AiAgent::PreDispatch). Pauses
+    # The `ask` decision of pre_routing rules (AiAgent::PreDispatch). Pauses
     # the turn for the agent owner's approval before it is handed over, and
     # takes the owner's answer when the turn resumes.
     #

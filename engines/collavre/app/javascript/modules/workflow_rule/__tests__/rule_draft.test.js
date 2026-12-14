@@ -8,7 +8,7 @@ test('copyRule deep-copies objects and treats anything else as empty', () => {
   const copy = copyRule(rule)
   copy.handler.agent_ids.push(2)
   expect(rule.handler.agent_ids).toEqual([1])
-  expect(copyRule({ on: 'pre_dispatch' })).toEqual({ on: 'pre_routing' })
+  expect(HOOK_EVENTS).not.toContain('pre_dispatch')
   expect(copyRule(null)).toEqual({})
   expect(copyRule([1])).toEqual({})
   expect(ruleArray('x')).toEqual([])
