@@ -25,35 +25,25 @@ module CollavreGithub
       )
     end
 
-    test "webhook → channel → comment → orchestration dispatch" do
-      payload = {
-        action: "created",
-        comment: {
-          id: 9,
-          body: "please rename",
-          user: { login: "alice", type: "User", id: 1 }
-        },
-        issue: { number: 321, pull_request: {} },
-        repository: { full_name: @link.repository_full_name }
-      }.to_json
-      sig = "sha256=" + OpenSSL::HMAC.hexdigest("SHA256", @link.webhook_secret, payload)
+    test "registered member's webhook comment → channel → orchestration dispatch" do
+      CollavreGithub::RepositoryMembership.create!(github_account: @account, github_repository_link: @link)
+      stub_github_repository(@link.repository_full_name, id: 123)
 
-      dispatched_events = []
-      Collavre::SystemEvents::Dispatcher.stub(:dispatch, ->(event, _ctx, **) { dispatched_events << event; [] }) do
-        assert_difference -> { Collavre::Comment.where(topic_id: @topic.id).count }, 1 do
-          post "/github/webhooks",
-            params: payload,
-            headers: {
-              "Content-Type" => "application/json",
-              "X-GitHub-Event" => "issue_comment",
-              "X-Hub-Signature-256" => sig
-            }
-        end
-      end
+      dispatched_events = post_comment_webhook(github_uid: 12345)
 
       assert_response :ok
       assert_includes dispatched_events, "comment_created",
-        "Channel-injected comment must trigger orchestration"
+        "A registered member's comment must trigger orchestration"
+      assert_equal @user, Collavre::Comment.where(topic_id: @topic.id).last.user
+      assert_equal "PR #321", @channel.reload.latest_label
+    end
+
+    test "unregistered commenter's webhook comment is shown without orchestration dispatch" do
+      dispatched_events = post_comment_webhook(github_uid: 1)
+
+      assert_response :ok
+      assert_not_includes dispatched_events, "comment_created",
+        "An unregistered GitHub author must not reach the AI"
       assert_equal "PR #321", @channel.reload.latest_label
     end
 
@@ -81,6 +71,38 @@ module CollavreGithub
 
       assert_predicate @channel.reload, :detached?
       assert_equal "merged", @channel.pr_state
+    end
+
+    private
+
+    # Delivers an issue_comment webhook authored by +github_uid+ and returns the
+    # system events it dispatched. The comment is always injected into the topic.
+    def post_comment_webhook(github_uid:)
+      payload = {
+        action: "created",
+        comment: {
+          id: 9,
+          body: "please rename",
+          user: { login: "alice", type: "User", id: github_uid }
+        },
+        issue: { number: 321, pull_request: {} },
+        repository: { full_name: @link.repository_full_name }
+      }.to_json
+      sig = "sha256=" + OpenSSL::HMAC.hexdigest("SHA256", @link.webhook_secret, payload)
+
+      dispatched_events = []
+      Collavre::SystemEvents::Dispatcher.stub(:dispatch, ->(event, _ctx, **) { dispatched_events << event; [] }) do
+        assert_difference -> { Collavre::Comment.where(topic_id: @topic.id).count }, 1 do
+          post "/github/webhooks",
+            params: payload,
+            headers: {
+              "Content-Type" => "application/json",
+              "X-GitHub-Event" => "issue_comment",
+              "X-Hub-Signature-256" => sig
+            }
+        end
+      end
+      dispatched_events
     end
   end
 end
