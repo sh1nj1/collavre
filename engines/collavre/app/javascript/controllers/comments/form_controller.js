@@ -13,6 +13,7 @@ import { focusWhenAvailable } from '../../lib/utils/focus'
 import { openingFocusOptions } from './popup_focus'
 import { applyQuoteTarget, creativeQuoteSource, creativeQuoteTarget, scrollToQuoteSource } from '../../lib/creative_quote'
 import { placeComment } from './sub_topic_source'
+import { setSubmitMode } from './submit_button_mode'
 
 // In-flight comment sends, keyed by creative id. This lives at module scope —
 // not on the controller instance — so the duplicate-submit guard survives a
@@ -264,7 +265,7 @@ export default class extends Controller {
       this.privateCheckboxTarget.dispatchEvent(new Event('change'))
     }
     this.clearImageAttachments()
-    this._setSubmitMode('edit', this.element.dataset.updateCommentText)
+    setSubmitMode(this.submitTarget, 'edit', this.element.dataset.updateCommentText)
     if (this.cancelTarget) this.cancelTarget.style.display = ''
     requestAnimationFrame(() => this._autoResize())
     this.focusTextarea({ explicit: true })
@@ -285,7 +286,7 @@ export default class extends Controller {
   resetForm() {
     this.formTarget.reset()
     this.editingId = null
-    this._setSubmitMode(null)
+    setSubmitMode(this.submitTarget, null)
     this.submitTarget.disabled = false
     if (this.cancelTarget) this.cancelTarget.style.display = 'none'
     this.clearImageAttachments()
@@ -1088,7 +1089,7 @@ export default class extends Controller {
   _updateSubmitButton() {
     const state = this._reviewStore.buttonState
     if (state === 'normal') {
-      this._setSubmitMode(null)
+      setSubmitMode(this.submitTarget, null)
       return
     }
 
@@ -1097,22 +1098,7 @@ export default class extends Controller {
       'send-review': this._getI18nText('reviewSend', 'Send review'),
       'send-question': this._getI18nText('reviewSendQuestion', 'Send question'),
     }
-    this._setSubmitMode(state, labels[state])
-  }
-
-  // The button keeps its icon and size in every mode; the mode is announced
-  // through the label and tooltip, and CSS swaps the icon for "add".
-  _setSubmitMode(mode, label) {
-    const button = this.submitTarget
-    if (!mode) {
-      delete button.dataset.submitMode
-      button.removeAttribute('aria-label')
-      button.removeAttribute('title')
-      return
-    }
-    button.dataset.submitMode = mode
-    button.setAttribute('aria-label', label)
-    button.setAttribute('title', label)
+    setSubmitMode(this.submitTarget, state, labels[state])
   }
 
   _restoreOrdinaryDraft() {
@@ -1143,7 +1129,7 @@ export default class extends Controller {
       this._inboxReplyMode = false
       // Reset submit button if not in review mode
       if (!this._reviewStore || this._reviewStore.isEmpty) {
-        this._setSubmitMode(null)
+        setSubmitMode(this.submitTarget, null)
       }
       if (this._inboxReplyIndicator) {
         this.quoteIndicatorTarget.style.display = 'none'
@@ -1166,7 +1152,7 @@ export default class extends Controller {
     // Find the latest alarm (system message) in the comment list
     this._showInboxReplyTarget(this._findLatestAlarm())
 
-    this._setSubmitMode('inbox-reply', this._getI18nText('inboxReplyButton', 'Reply'))
+    setSubmitMode(this.submitTarget, 'inbox-reply', this._getI18nText('inboxReplyButton', 'Reply'))
   }
 
   _showInboxReplyTarget(latestAlarm) {
