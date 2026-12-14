@@ -63,6 +63,23 @@ module CollavreGithub
       assert_equal Collavre::Channel.bot_user, Collavre::Comment.where(topic_id: @topic.id).sole.user
     end
 
+    test "only inline review comments force routing for the same bot and body" do
+      comment = { "id" => 78, "user" => { "id" => 42, "login" => "codex[bot]" },
+                  "body" => "The fallback drops the last item." }
+      payload = { "action" => "created", "comment" => comment, "issue" => { "pull_request" => {} } }
+      payloads = []
+      capture = ->(event, payload, **) { payloads << payload[:comment] if event == "comment_created"; [] }
+      Collavre::SystemEvents::Dispatcher.stub(:dispatch, capture) do
+        @channel.deliver_event!(event: "issue_comment", payload: payload)
+        comment.merge!("path" => "app.rb", "line" => 12)
+        @channel.deliver_event!(event: "pull_request_review_comment", payload: payload)
+      end
+
+      assert_equal 2, payloads.size
+      assert_not payloads.first[:always_route]
+      assert_equal true, payloads.last[:always_route]
+    end
+
     test "redelivered pull_request.closed webhook only injects one closing comment" do
       payload = {
         action: "closed",

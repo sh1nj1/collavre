@@ -181,7 +181,8 @@ module CollavreGithub
 
       start_discussion_tracking! if definition
       comment = if definition
-        inject_discussion!(injected, payload.fetch(definition.resource), payload["sender"])
+        inject_discussion!(injected, payload.fetch(definition.resource), payload["sender"],
+          always_route: event == "pull_request_review_comment")
       else
         inject_into_topic!(injected)
       end
@@ -218,16 +219,16 @@ module CollavreGithub
 
     private
 
-    # Membership establishes who may speak under a local identity. The topic
-    # decides whether a new discussion message needs a response.
-    def inject_discussion!(injected, resource, sender)
+    # Membership establishes who may speak under a local identity. Inline review
+    # comments require attention even when the finding reads like a notification.
+    def inject_discussion!(injected, resource, sender, always_route:)
       uid = resource.dig("user", "id")
       if (sender && sender["id"] != uid) || (resource["updated_at"] && resource["updated_at"] != resource["created_at"])
         return inject_into_topic!(injected, skip_dispatch: true)
       end
 
       author = RepositoryMembership.discussion_author(topic.creative, repo_full_name, uid)
-      inject_into_topic!(author ? injected.with(speaker: author) : injected, always_route: false)
+      inject_into_topic!(author ? injected.with(speaker: author) : injected, always_route: always_route)
     end
 
     def initialize_discussion_tracking
