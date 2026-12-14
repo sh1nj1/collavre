@@ -95,7 +95,7 @@ module Collavre
       update!(latest_label: label, latest_link: link, last_event_at: Time.current)
     end
 
-    # always_route: a channel event (CI failure, merge, review comment, ...)
+    # always_route: a channel event (CI failure, merge, ...)
     # needs someone to look at it, so the Jev routing judge may not leave it
     # unanswered. Pass false for a notice that only confirms what an agent just
     # did (monitoring or preview attached); it is then judged like any message.

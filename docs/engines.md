@@ -97,12 +97,14 @@ Connect GitHub repositories and receive webhook events.
 Admins manage links and hooks. Readers can join or leave a verified link from
 the Creative overflow menu. Membership applies to the entire link subtree,
 even when joined from a child. Link owners also opt in explicitly.
-Joining and dispatch both check the repository ID using the member's token.
+Joining and author verification both check the repository ID using the member's token.
 
-For PR discussion events, webhooks and polling resolve the GitHub user ID
-and require feedback permission on the target Creative. Unverified comments
-remain visible as channel messages with direct AI dispatch disabled. This
-does not filter conversation history or grant agent access to credentials.
+Webhooks and polling route new PR comments and reviews through the monitored
+topic's normal routing policy. Jev may select no responder. Verified members
+with feedback permission on the target Creative speak under their own names.
+Other authors, including external bots, appear as Channel. Edited comments
+and sender mismatches remain visible without triggering dispatch. GitHub
+credential access and routing for CI failures and merges are unchanged.
 
 ### Routes
 ```

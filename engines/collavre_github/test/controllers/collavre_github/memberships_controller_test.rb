@@ -153,12 +153,15 @@ module CollavreGithub
         bot = Collavre::Channel.bot_user
         resource["user"] = { "id" => 999, "login" => @account.login }
         assert_equal bot, deliver.call
+        assert_equal [ "comment_created" ], dispatches
+        dispatches.clear
         resource["user"] = author
         payload["sender"] = { "id" => 123 }
         assert_equal bot, deliver.call
         payload.delete("sender")
         resource["updated_at"] = "later"
         assert_equal bot, deliver.call
+        assert_empty dispatches
         resource.delete("updated_at")
         stub_request(:get, "https://api.github.com/repos/acme/repo").to_return(status: 403)
         assert_equal bot, deliver.call
@@ -169,7 +172,7 @@ module CollavreGithub
         @link.destroy!
         assert_empty RepositoryMembership.all
         assert_equal bot, deliver.call
-        assert_not_includes dispatches, "comment_created"
+        assert_equal [ "comment_created" ] * 3, dispatches
       end
     end
 
