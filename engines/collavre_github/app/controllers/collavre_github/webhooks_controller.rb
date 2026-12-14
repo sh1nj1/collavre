@@ -236,7 +236,7 @@ module CollavreGithub
       pr_number = payload.dig("pull_request", "number")
       return unless repo && pr_number
 
-      # `reopened` must resurrect ANY existing channel for this (repo, pr) — not
+      # `reopened` must consider every existing channel for this (repo, pr) — not
       # just channels whose PR body still contains a topic link. Manually attached
       # channels (via `pr_monitor`) and PRs whose body link was later removed both
       # have a valid channel but no link; without this branch, the body-link path
@@ -270,24 +270,14 @@ module CollavreGithub
         repository_id: repository_id
       )
 
-      existing = GithubPrChannel.where(topic_id: topic.id).find do |c|
-        c.repo_full_name.to_s.downcase == repo && c.pr_number == pr_number
-      end
-      # Existing channel: strict no-op. `reopened` was already handled by the
-      # repo+pr scan above; `opened` redelivery must leave dismissed_at intact.
-      return existing if existing
-
-      GithubPrChannel.create!(
-        topic_id: topic.id,
-        config: { "repo_full_name" => repo, "pr_number" => pr_number, "pr_state" => "open" }
-      )
+      PrMonitorScope.new(topic, repo, pr_number).auto_attach
     rescue ActiveRecord::RecordNotUnique
       # concurrent webhook safe
     rescue => e
       Rails.logger.error("[CollavreGithub] auto-attach failed: #{e.class}: #{e.message}")
     end
 
-    # Resurrect every existing channel for (repo, pr_number) on `pull_request.
+    # Resurrect one channel per repository link for (repo, pr_number) on `pull_request.
     # reopened`, regardless of whether the PR description currently contains a
     # topic link. Mirrors dispatch's scope re-validation so a channel whose
     # creative is no longer linked to this repo is NOT resurrected.
@@ -301,26 +291,15 @@ module CollavreGithub
         next unless channel_in_repo_scope?(channel, linked_creative_ids, repository_id: repository_id)
 
         begin
-          # Row-level lock + re-read guards against duplicate reopened announcements
-          # when two `pull_request.reopened` deliveries for the same dismissed/
-          # detached channel arrive concurrently (GitHub retries on 5xx, or
-          # duplicate fan-out). Without it, both requests can read was_inactive=true
-          # before either clears dismissed_at, then both inject the reopened
-          # message. Mirrors the close-path with_lock in dispatch_to_channels.
-          channel.with_lock do
-            was_inactive = !channel.active? || !channel.dismissed_at.nil?
-            if was_inactive || channel.pr_state != "open"
-              channel.state = :active unless channel.active?
-              channel.dismissed_at = nil unless channel.dismissed_at.nil?
-              channel.pr_state = "open" if channel.pr_state != "open"
-              channel.save!
-            end
-            # When the chip silently reappears after dismiss/detach, inject a
-            # one-line announcement so the user can trace the lifecycle —
-            # mirrors the attach announcement on first create.
-            if was_inactive
+          PrMonitorScope.for_channel(channel).attach do
+            channel.with_lock do
+              was_inactive = !channel.active? || channel.dismissed?
+              next unless was_inactive || channel.pr_state != "open"
+
+              channel.pr_state = "open"
+              channel.update!(state: :active, dismissed_at: nil)
               begin
-                channel.inject_into_topic!(channel.reopened_message)
+                channel.inject_into_topic!(channel.reopened_message) if was_inactive
               rescue => e
                 Rails.logger.error("[CollavreGithub] reopened announce failed: #{e.class}: #{e.message}")
               end
@@ -354,26 +333,18 @@ module CollavreGithub
       # so legacy mixed-case rows continue to match the canonical lowercase
       # payload value.
       repository_id, = repository_identity(payload)
-      GithubPrChannel.active.find_each do |channel|
+      channels = []
+      GithubPrChannel.active.not_dismissed.find_each do |channel|
         next unless channel.repo_full_name.to_s.downcase == repo && channel.pr_number == pr_number
         next unless channel_in_repo_scope?(channel, linked_creative_ids, repository_id: repository_id)
-
-        begin
-          # Row-level lock + re-check guards against duplicate dispatch when the
-          # same webhook is redelivered (GitHub retries on 5xx) or two webhooks
-          # arrive concurrently. Without it, both processes read state=active
-          # and each inject the closing comment. The query-level .active scope
-          # alone does not race-protect the inject+detach window.
-          channel.with_lock { channel.deliver_event!(event: event, payload: payload, delivery: delivery_guid) if channel.active? }
-        rescue => e
-          # Isolate per-channel failures so one broken channel does not block
-          # sibling channels monitoring the same PR.
-          Rails.logger.error(
-            "[CollavreGithub] channel #{channel.id} dispatch failed: #{e.class}: #{e.message}"
-          )
-        end
+        channels << channel
       end
-      PrWorkflowEvent.dispatch_pending(event, payload, links: links, delivery_guid: delivery_guid)
+      begin
+        PrMonitorScope.dispatch(channels, event: event, payload: payload, delivery: delivery_guid)
+      ensure
+        # Other links may have committed their closing comments even when one failed.
+        PrWorkflowEvent.dispatch_pending(event, payload, links: links, delivery_guid: delivery_guid)
+      end
     end
 
     # A channel is in-scope iff its topic's creative — or any ancestor — is

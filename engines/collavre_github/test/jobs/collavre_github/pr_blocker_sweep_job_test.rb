@@ -18,6 +18,14 @@ module CollavreGithub
       stub_discussion
     end
 
+    test "polls only the first topic sharing a repository link" do
+      other = @parent.topics.create!(user: users(:one), name: "Duplicate")
+      GithubPrChannel.create!(topic: other, config: @channel.config)
+      PrBlockerSweepJob.perform_now
+      assert_equal 1, topic_comments.count
+      assert_empty other.comments
+    end
+
     test "all scheduled sweeps share a concurrency key" do
       key = PrBlockerSweepJob.new.concurrency_key
       assert_includes key, "github-pr-blocker-sweep"

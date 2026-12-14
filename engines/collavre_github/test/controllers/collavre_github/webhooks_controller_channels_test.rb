@@ -58,6 +58,7 @@ module CollavreGithub
       # Two extra channels on the same PR. One raises in #handle, the other is healthy.
       # The healthy one must still receive the injection — the failing channel must
       # not poison the dispatch loop.
+      @channel.detach!
       broken_class = Class.new(GithubPrChannel) do
         def handle(event:, payload:)
           raise "boom"
@@ -101,8 +102,8 @@ module CollavreGithub
       assert_response :ok
       assert_equal before_sibling + 1, Collavre::Comment.where(topic_id: sibling_topic.id).count,
         "healthy sibling channel should still inject"
-      assert_equal before_original + 1, Collavre::Comment.where(topic_id: @topic.id).count,
-        "original healthy channel should still inject"
+      assert_equal before_original, Collavre::Comment.where(topic_id: @topic.id).count,
+        "detached channel stays silent"
       assert_equal 0, Collavre::Comment.where(topic_id: broken_topic.id).count,
         "broken channel should not inject"
     ensure
@@ -116,6 +117,7 @@ module CollavreGithub
       # before normalization landed). Webhook payloads always carry the
       # canonical lowercase value; comparison must be case-insensitive so
       # those rows still receive events.
+      @channel.detach!
       legacy_topic = Collavre::Topic.create!(creative: @creative, user: @user, name: "Legacy")
       GithubPrChannel.create!(
         topic: legacy_topic,
@@ -331,7 +333,89 @@ module CollavreGithub
       assert_response :ok
     end
 
+    test "a failed duplicate detach rolls back only its link and allows healthy workflows before retry" do
+      broken_class = Class.new(GithubPrChannel) do
+        def detach!
+          raise "detach failed"
+        end
+      end
+      CollavreGithub.const_set(:BrokenCloseChannel, broken_class)
+      duplicate = broken_class.create!(topic: @creative.topics.create!(user: @user, name: "Broken"), config: @channel.config)
+      creative = Collavre::Creative.create!(user: @user, description: "Independent")
+      @link.dup.update!(creative: creative)
+      topic = creative.topics.create!(user: @user, name: "Healthy")
+      healthy = GithubPrChannel.create!(topic: topic, config: @channel.config)
+      payload = {
+        action: "closed",
+        pull_request: { number: 99, merged: false, html_url: "https://github.com/owner/repo/pull/99" },
+        repository: { id: 123, full_name: @link.repository_full_name }
+      }.to_json
+      headers = {
+        "Content-Type" => "application/json",
+        "X-GitHub-Event" => "pull_request",
+        "X-GitHub-Delivery" => "partial-close",
+        "X-Hub-Signature-256" => "sha256=" + OpenSSL::HMAC.hexdigest("SHA256", @link.webhook_secret, payload)
+      }
+
+      error = assert_raises(RuntimeError) { post "/github/webhooks", params: payload, headers: headers }
+      assert_equal "detach failed", error.message
+      assert_predicate @channel.reload, :active?
+      assert_empty @topic.comments
+      assert_predicate healthy.reload, :detached?
+      assert_equal 1, topic.comments.count
+      assert_nil healthy.pending_workflow_comment("partial-close")
+
+      duplicate.destroy!
+      post "/github/webhooks", params: payload, headers: headers
+      assert_response :ok
+      assert_predicate @channel.reload, :detached?
+      assert_equal 1, @topic.comments.count
+      assert_equal 1, topic.comments.count
+    ensure
+      CollavreGithub.send(:remove_const, :BrokenCloseChannel) if CollavreGithub.const_defined?(:BrokenCloseChannel)
+    end
+
+    test "a competing close commits before the waiting delivery acquires the link lock" do
+      other = @creative.topics.create!(user: @user, name: "Duplicate")
+      duplicate = GithubPrChannel.create!(topic: other, config: @channel.config)
+      channels = [ @channel, duplicate ]
+      payload = {
+        "action" => "closed",
+        "pull_request" => { "number" => 99, "merged" => false, "html_url" => "https://github.com/owner/repo/pull/99" },
+        "repository" => { "full_name" => @link.repository_full_name }
+      }
+      # Both requests saw active channels. Run the winner while the loser
+      # waits, keeping the loser's in-memory candidates stale.
+      winner = lambda do |&block|
+        PrMonitorScope.dispatch(channels, event: "pull_request", payload: payload, delivery: "winner")
+        assert_predicate duplicate, :active?
+        block.call
+      end
+      waiting = Collavre::Creative.find(@creative.id)
+      find = Collavre::Creative.method(:find)
+      first = true
+      intercept = lambda do |id|
+        next find.call(id) unless first && id == @creative.id
+
+        first = false
+        waiting
+      end
+      waiting.stub(:with_lock, winner) do
+        Collavre::Creative.stub(:find, intercept) do
+          PrMonitorScope.dispatch(channels, event: "pull_request", payload: payload, delivery: "waiting")
+        end
+      end
+
+      assert @channel.reload.pending_workflow_comment("winner")
+      assert_equal 1, @topic.comments.count
+      assert_equal "closed_without_merge", duplicate.reload.pr_state
+      assert_predicate duplicate, :detached?
+      assert_empty other.comments
+    end
+
     test "pull_request.closed injects closing comment AND detaches channel" do
+      other = @creative.topics.create!(user: @user, name: "Duplicate")
+      duplicate = GithubPrChannel.create!(topic: other, config: @channel.config)
       payload = {
         action: "closed",
         pull_request: {
@@ -354,6 +438,9 @@ module CollavreGithub
       end
       assert_response :ok
       assert_predicate @channel.reload, :detached?
+      assert_predicate duplicate.reload, :detached?
+      assert_equal "merged", duplicate.pr_state
+      assert_empty other.comments
     end
   end
 end

@@ -20,6 +20,15 @@ module CollavreGithub
         )
       end
 
+      test "manual reopen cannot duplicate an active monitor" do
+        @channel.detach!
+        other = @creative.topics.create!(user: @user, name: "Other")
+        GithubPrChannel.create!(topic: other, config: @channel.config)
+        result = PrStateSetService.new.call(topic_id: @topic.id, pr_url: PR_URL, state: "open")
+        assert_equal "already_monitored", result[:error]
+        assert @channel.reload.detached?
+      end
+
       teardown do
         Collavre::Current.user = nil
       end

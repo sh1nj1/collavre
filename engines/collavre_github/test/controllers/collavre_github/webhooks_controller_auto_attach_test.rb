@@ -16,6 +16,24 @@ module CollavreGithub
       @topic = Collavre::Topic.create!(creative: @creative, user: @user, name: "T")
     end
 
+    test "body link and reopening cannot displace an active monitor" do
+      other = @creative.topics.create!(user: @user, name: "First")
+      first = GithubPrChannel.create!(topic: other, config: { "repo_full_name" => "owner/repo", "pr_number" => 555 })
+      %w[opened reopened].each do |action|
+        payload = {
+          action: action,
+          pull_request: { number: 555, body: "/creatives/#{@creative.id}/topics/#{@topic.id}" },
+          repository: { full_name: @link.repository_full_name }
+        }.to_json
+        sig = "sha256=" + OpenSSL::HMAC.hexdigest("SHA256", @link.webhook_secret, payload)
+        post "/github/webhooks", params: payload, headers: {
+          "Content-Type" => "application/json", "X-GitHub-Event" => "pull_request", "X-Hub-Signature-256" => sig
+        }
+        assert_response :ok
+        assert_equal [ first.id ], GithubPrChannel.where(pr_number: 555).pluck(:id)
+      end
+    end
+
     test "pull_request.opened with topic link in body creates a channel" do
       payload = {
         action: "opened",
