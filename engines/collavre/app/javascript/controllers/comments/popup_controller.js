@@ -5,6 +5,7 @@ import { clearChatActiveRow, disconnectCreativeProgress, markChatActiveRow, obse
 import chatHistory from '../../lib/chat_history'
 import chatDrafts from '../../lib/chat_drafts'
 import PopupFullscreen from './popup_fullscreen'
+import { canStartDismissSwipe } from './popup_swipe'
 import PopupMobileHistory from './popup_mobile_history'
 import { openingFocusOptions } from './popup_focus'
 import { openFromUrl, scheduleOpenFromUrl, clearPendingOpenFromUrl } from './popup_url_open'
@@ -732,17 +733,7 @@ export default class extends Controller {
     this.touchStartY = null
     if (!this.isMobile() || event.touches.length !== 1) return
 
-    // Match the touched surface itself so nested popups never inherit dismissal.
-    const { target } = event
-    const onHeader = this.hasHeaderTarget && target === this.headerTarget
-    const onTitle = this.hasTitleTarget && target === this.titleTarget
-    const onComposer = target.matches(`
-      #typing-indicator-row, #typing-scroll-viewport, #typing-indicator,
-      #new-comment-form, #new-comment-form > textarea.shared-input-surface,
-      #new-comment-form > .comment-bottom, #new-comment-form > .comment-bottom > .comment-actions
-    `)
-    if (target !== this.element && !onHeader && !onTitle && !onComposer) return
-    if (target.tagName === 'TEXTAREA' && target.scrollHeight > target.clientHeight) return
+    if (!canStartDismissSwipe(this, event.target)) return
     if (document.getElementById('share-creative-modal')?.style.display === 'flex') return
 
     this.touchStartY = event.touches[0].clientY
