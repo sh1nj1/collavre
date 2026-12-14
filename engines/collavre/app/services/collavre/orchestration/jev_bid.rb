@@ -8,7 +8,9 @@ module Collavre
     #
     #   1. CandidateFilter drops agents that cannot run now; none left => [].
     #   2. One judge call (RelevanceScorers::Jev) over the kept candidates.
-    #   3. Suppress low action probability and high-confidence "none".
+    #   3. Suppress low action probability and high-confidence "none". A
+    #      person's message is not suppressed on the action score alone: it
+    #      stays unanswered only when the judge also picked "none".
     #      Rank only kept agents by Jev probability. A pick lacking a required
     #      capability or machine feature triggers a bid among matching agents
     #      (all kept agents if none match).
@@ -53,7 +55,7 @@ module Collavre
 
         action = decision.needs_agent_action
         return heuristic(kept, decision, "fallback_heuristic", "no_action_score") if action.nil?
-        return silent("low_action_probability") if action < SystemSetting.jev_routing_action_threshold
+        return silent("low_action_probability") if low_action?(action, decision)
         return silent("jev_none") if decision.responder_id.nil? && decision.responder_confidence.to_f > SystemSetting.jev_routing_high_confidence
 
         pick, score = scores.max_by { |agent, probability| [ probability, agent.id == decision.responder_id ? 1 : 0 ] }
@@ -68,6 +70,17 @@ module Collavre
 
         reason = pick.id == decision.responder_id ? "jev_pick" : "jev_probability"
         Outcome.new([ pick ], "assigned", reason)
+      end
+
+      # Below the threshold, bot notices and agent messages stay unanswered. A
+      # person's message does so only when the judge picked "none" as well.
+      def low_action?(action, decision)
+        action < SystemSetting.jev_routing_action_threshold && (decision.responder_id.nil? || !human_author?)
+      end
+
+      def human_author?
+        author = User.find_by(id: @context.dig("comment", "user_id"))
+        author.present? && !author.ai_user? && author.email != Channel::BOT_EMAIL
       end
 
       def silent(reason)

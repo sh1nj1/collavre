@@ -98,7 +98,10 @@ arbitration for an ambient comment. It filters ineligible candidates and asks
 the Jev routing judge about action and responder in one call. The comment
 stays unanswered if `needs_agent_action` falls below the action threshold
 (default 0.5), or if Jev chooses `none` with confidence strictly above the
-none threshold (default 0.9). Otherwise the highest scoring remaining agent
+none threshold (default 0.9). A message written by a person is not left
+unanswered on the action score alone: below the action threshold it stays
+unanswered only when Jev also chooses `none`. Channel notices and agent
+messages keep the plain action threshold. Otherwise the highest scoring remaining agent
 wins, with Jev's named pick breaking ties. The independent action setting
 replaces the retired low responder confidence setting. An unavailable judge,
 missing action score, unusable ranking or unmet requirement triggers heuristic

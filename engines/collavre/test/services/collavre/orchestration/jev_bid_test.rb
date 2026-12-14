@@ -74,8 +74,48 @@ module Collavre
         assert_equal [ "silent", "jev_none", "none" ], routing_logs.sole.log.values_at("outcome", "reason").push(routing_logs.sole.log.dig("jev", "choice"))
       end
 
-      test "low action probability suppresses even a confident responder" do
+      test "low action probability suppresses a bot notice even with a confident responder" do
+        @comment.update!(user: Channel.bot_user)
         judge = fake_judge { |options| answer(options, choice: key(@writer), confidence: 0.98, action: 0.49) }
+
+        assert_empty run_arbiter(judge, [ @helper, @writer ])
+        assert_equal %w[silent low_action_probability], routing_logs.sole.log.values_at("outcome", "reason")
+      end
+
+      test "low action probability suppresses an agent's message" do
+        @comment.update!(user: @helper)
+        judge = fake_judge { |options| answer(options, choice: key(@writer), confidence: 0.98, action: 0.49) }
+
+        assert_empty run_arbiter(judge, [ @writer ])
+        assert_equal %w[silent low_action_probability], routing_logs.sole.log.values_at("outcome", "reason")
+      end
+
+      test "low action probability suppresses a message whose author is gone" do
+        judge = fake_judge { |options| answer(options, choice: key(@writer), confidence: 0.98, action: 0.49) }
+
+        selected = RoutingJudge.stub(:new, judge) do
+          Arbiter.new(context.deep_merge("comment" => { "user_id" => nil })).select([ @helper, @writer ])
+        end
+
+        assert_empty selected
+        assert_equal %w[silent low_action_probability], routing_logs.sole.log.values_at("outcome", "reason")
+      end
+
+      test "a person's message below the action threshold still goes to the agent the judge picked" do
+        judge = fake_judge do |options|
+          answer(options, choice: key(@writer), confidence: 0.36, action: 0.37,
+                 probabilities: { key(@writer) => 0.36, "none" => 0.35, key(@helper) => 0.29 })
+        end
+
+        assert_equal [ @writer ], run_arbiter(judge, [ @helper, @writer ])
+        assert_equal %w[assigned jev_pick], routing_logs.sole.log.values_at("outcome", "reason")
+      end
+
+      test "a person's message below the action threshold stays unanswered when the judge picks none" do
+        judge = fake_judge do |options|
+          answer(options, choice: "none", confidence: 0.4, action: 0.37,
+                 probabilities: { "none" => 0.4, key(@writer) => 0.35, key(@helper) => 0.25 })
+        end
 
         assert_empty run_arbiter(judge, [ @helper, @writer ])
         assert_equal %w[silent low_action_probability], routing_logs.sole.log.values_at("outcome", "reason")
@@ -380,7 +420,7 @@ module Collavre
       private
 
       def context
-        { "comment" => { "id" => @comment.id, "content" => @comment.content, "user_id" => @owner.id },
+        { "comment" => { "id" => @comment.id, "content" => @comment.content, "user_id" => @comment.user_id },
           "creative" => { "id" => @creative.id }, "topic" => { "id" => @topic.id } }
       end
 
