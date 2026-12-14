@@ -23,6 +23,7 @@ en:
       runtime:
         title: "Action needed"
         action_needed: "A workflow needs your attention. Open the conversation."
+        pull_request: "PR %{url} · HEAD %{head} · CI %{ci} · Mergeable %{mergeable}"
         source_message: "Workflow source message (%{link}):\n%{content}"
         non_emitting: "This handler never emits an event; the configured emits value has no effect."
         child_added: "Added item: %{link}"
