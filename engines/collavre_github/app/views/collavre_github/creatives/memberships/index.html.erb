@@ -1,0 +1,43 @@
+<%= turbo_frame_tag "github-memberships", target: "_top" do %>
+  <% if turbo_frame_request? %>
+    <% if alert.present? %>
+      <p role="alert"><%= alert %></p>
+    <% end %>
+  <% else %>
+    <%= link_to t("collavre_github.memberships.back"), collavre.creative_path(@creative) %>
+    <h1><%= t("collavre_github.memberships.title") %></h1>
+  <% end %>
+  <p><%= t("collavre_github.memberships.description") %></p>
+  <% if !@account || @account.reconnect_required? %>
+    <%= button_to t("collavre_github.integration.login_button"), "/auth/github",
+                  params: { membership_creative_id: @creative.id }, form: { data: { turbo: false } } %>
+  <% else %>
+    <p>@<%= @account.login %></p>
+  <% end %>
+  <% @links.each do |link| %>
+    <section style="padding-block: var(--space-3); border-top: 1px solid var(--color-border)">
+      <div style="display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); flex-wrap: wrap; overflow-wrap: anywhere">
+        <strong><%= link.repository_full_name %></strong>
+        <% if @registered.include?(link.id) %>
+          <%= button_to t("collavre_github.memberships.leave"), creative_membership_path(@creative, link), method: :delete %>
+        <% elsif @account && !@account.reconnect_required? %>
+          <%= button_to t("collavre_github.memberships.join"), creative_memberships_path(@creative), params: { link_id: link.id } %>
+        <% end %>
+      </div>
+      <% if (members = @members_by_link[link.id]) %>
+        <details>
+          <summary><%= t("collavre_github.memberships.registered", count: members.size) %></summary>
+          <% if members.empty? %>
+            <p><%= t("collavre_github.memberships.empty") %></p>
+          <% else %>
+            <ul>
+              <% members.each do |name, login| %>
+                <li><%= name %> (@<%= login %>)</li>
+              <% end %>
+            </ul>
+          <% end %>
+        </details>
+      <% end %>
+    </section>
+  <% end %>
+<% end %>

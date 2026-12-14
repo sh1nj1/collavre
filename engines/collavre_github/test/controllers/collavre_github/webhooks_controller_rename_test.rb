@@ -960,6 +960,62 @@ module CollavreGithub
       assert_equal NEW_NAME, @channel.reload.repo_full_name
     end
 
+    test "repository.renamed moves registrations from the obsolete link to the survivor" do
+      survivor, kept, moved = links_with_registrations
+
+      post_event("repository", {
+        action: "renamed",
+        changes: { repository: { name: { from: "old-name" } } },
+        repository: { id: REPO_ID, full_name: NEW_NAME, name: "new-name", owner: { login: "owner" } }
+      })
+
+      assert_response :ok
+      assert_registrations_merged(survivor, kept, moved)
+    end
+
+    test "missed-rename collision moves registrations from the obsolete link to the survivor" do
+      survivor, kept, moved = links_with_registrations
+
+      post_event("issue_comment", {
+        action: "created",
+        comment: { id: 93, body: "hi", user: { login: "alice", type: "User", id: 1 } },
+        issue: { number: 99, pull_request: {} },
+        repository: { id: REPO_ID, full_name: NEW_NAME }
+      })
+
+      assert_response :ok
+      assert_registrations_merged(survivor, kept, moved)
+    end
+
+    # The obsolete link holds two registrations; the survivor already holds one
+    # of the same accounts, so the merge must move one and deduplicate the other.
+    def links_with_registrations
+      survivor = CollavreGithub::RepositoryLink.create!(
+        creative: @creative,
+        github_account: @account,
+        repository_full_name: NEW_NAME,
+        repository_id: REPO_ID,
+        webhook_secret: "obsolete-secret"
+      )
+      other = CollavreGithub::Account.create!(
+        user: users(:two), github_uid: "67890", login: "other", name: "Other", token: "other-token"
+      )
+      kept = CollavreGithub::RepositoryMembership.create!(github_account: @account, github_repository_link: survivor)
+      CollavreGithub::RepositoryMembership.create!(github_account: @account, github_repository_link: @link)
+      moved = CollavreGithub::RepositoryMembership.create!(github_account: other, github_repository_link: @link)
+      [ survivor, kept, moved ]
+    end
+
+    def assert_registrations_merged(survivor, kept, moved)
+      assert_equal @link.webhook_secret, survivor.reload.webhook_secret
+      assert survivor.encrypted_attribute?(:webhook_secret)
+      refute_includes survivor.read_attribute_before_type_cast(:webhook_secret), @link.webhook_secret
+      assert_not CollavreGithub::RepositoryLink.exists?(@link.id)
+      assert_equal [ kept.id, moved.id ].sort,
+        CollavreGithub::RepositoryMembership.where(github_repository_link: survivor).pluck(:id).sort
+      assert_equal 2, CollavreGithub::RepositoryMembership.count
+    end
+
     # --- 401 visibility ----------------------------------------------------
     #
     # These model the production incident exactly: the channel still carries the

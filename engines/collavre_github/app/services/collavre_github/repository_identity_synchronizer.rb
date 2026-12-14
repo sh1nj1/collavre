@@ -10,7 +10,7 @@ module CollavreGithub
       anchor:,
       repository_id:,
       full_name:,
-      trusted_secret: nil,
+      use_anchor_secret: false,
       allow_anchor_backfill: false
     )
       return [] if anchor.blank? || repository_id.blank? || full_name.blank?
@@ -20,7 +20,7 @@ module CollavreGithub
           anchor: anchor,
           repository_id: repository_id,
           full_name: full_name,
-          trusted_secret: trusted_secret,
+          use_anchor_secret: use_anchor_secret,
           allow_anchor_backfill: allow_anchor_backfill
         ).call
       end
@@ -30,13 +30,13 @@ module CollavreGithub
       anchor:,
       repository_id:,
       full_name:,
-      trusted_secret:,
+      use_anchor_secret:,
       allow_anchor_backfill:
     )
       @anchor = anchor
       @repository_id = repository_id
       @full_name = full_name.to_s
-      @trusted_secret = trusted_secret
+      @use_anchor_secret = use_anchor_secret
       @allow_anchor_backfill = allow_anchor_backfill
     end
 
@@ -73,7 +73,7 @@ module CollavreGithub
     attr_reader :anchor,
       :repository_id,
       :full_name,
-      :trusted_secret,
+      :use_anchor_secret,
       :allow_anchor_backfill
 
     def candidate_links
@@ -114,15 +114,8 @@ module CollavreGithub
     end
 
     def merge_links!(obsolete:, survivor:)
-      survivor.update!(
-        webhook_secret: trusted_secret.presence || survivor.webhook_secret,
-        webhook_hook_id: survivor.webhook_hook_id || obsolete.webhook_hook_id,
-        markdown_sync_enabled: survivor.markdown_sync_enabled? || obsolete.markdown_sync_enabled?,
-        markdown_root_creative_id: survivor.markdown_root_creative_id || obsolete.markdown_root_creative_id,
-        sync_branch: survivor.sync_branch.presence || obsolete.sync_branch,
-        last_synced_at: [ survivor.last_synced_at, obsolete.last_synced_at ].compact.max
-      )
-      obsolete.destroy!
+      survivor.webhook_secret = anchor.webhook_secret if use_anchor_secret && anchor.webhook_secret.present?
+      survivor.absorb!(obsolete)
     end
 
     def rename_channels(old_name, creative_ids)

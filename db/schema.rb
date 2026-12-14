@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_14_010000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_14_081225) do
   create_table "active_storage_attachments", force: :cascade do |t|
     t.bigint "blob_id", null: false
     t.datetime "created_at", null: false
@@ -548,6 +548,15 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_14_010000) do
     t.index ["repository_full_name"], name: "index_github_repository_links_on_repository_full_name"
     t.index ["repository_id"], name: "index_github_repository_links_on_repository_id"
     t.index ["webhook_hook_id"], name: "index_github_repository_links_on_webhook_hook_id"
+  end
+
+  create_table "github_repository_memberships", force: :cascade do |t|
+    t.integer "github_account_id", null: false
+    t.integer "github_repository_link_id", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["github_account_id"], name: "index_github_repository_memberships_on_github_account_id"
+    t.index ["github_repository_link_id", "github_account_id"], name: "idx_github_memberships_link_account", unique: true
   end
 
   create_table "github_webhook_deliveries", force: :cascade do |t|
@@ -1494,6 +1503,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_14_010000) do
   add_foreign_key "github_accounts", "users"
   add_foreign_key "github_repository_links", "creatives"
   add_foreign_key "github_repository_links", "github_accounts"
+  add_foreign_key "github_repository_memberships", "github_accounts", on_delete: :cascade
+  add_foreign_key "github_repository_memberships", "github_repository_links", on_delete: :cascade
   add_foreign_key "invitations", "creatives"
   add_foreign_key "invitations", "users", column: "inviter_id"
   add_foreign_key "labels", "creatives"

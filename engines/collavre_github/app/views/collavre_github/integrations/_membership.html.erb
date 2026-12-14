@@ -1,0 +1,5 @@
+<% if creative.has_permission?(Current.user, :read) && CollavreGithub::RepositoryMembership.links_for(creative).exists? %>
+  <%= link_to t("collavre_github.memberships.title"),
+              CollavreGithub::Engine.routes.url_helpers.creative_memberships_path(creative),
+              class: "popup-menu-item", data: { turbo_frame: "github-memberships" } %>
+<% end %>

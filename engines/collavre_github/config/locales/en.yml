@@ -1,6 +1,16 @@
 en:
   collavre_github:
     tool_category: "GitHub"
+    memberships:
+      registered: "Registered users (%{count})"
+      empty: "No users have registered yet."
+      title: "GitHub repository membership"
+      back: "Back to Creative"
+      description: "After joining, your GitHub PR comments can trigger AI in the linked Creative and its descendants wherever you can comment."
+      join: "Join with my account"
+      leave: "Leave"
+      denied: "Could not verify repository access. Check your GitHub account and permissions."
+      conflict: "This account already has a different connection."
     integration:
       label: "GitHub"
       description: "Connect repositories and receive webhook events"

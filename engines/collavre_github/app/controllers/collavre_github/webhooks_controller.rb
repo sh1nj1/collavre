@@ -642,7 +642,7 @@ module CollavreGithub
         anchor: @repository_link,
         repository_id: id,
         full_name: full_name,
-        trusted_secret: webhook_secret
+        use_anchor_secret: true
       )
       canonical_link_ids = CollavreGithub::RepositoryLink
         .where(repository_id: id, repository_full_name: full_name)
@@ -805,15 +805,8 @@ module CollavreGithub
     # obsolete row's sync/registration state where the survivor has none, and
     # remove the duplicate.
     def merge_repository_links!(obsolete:, survivor:)
-      survivor.update!(
-        webhook_secret: webhook_secret,
-        webhook_hook_id: survivor.webhook_hook_id || obsolete.webhook_hook_id,
-        markdown_sync_enabled: survivor.markdown_sync_enabled? || obsolete.markdown_sync_enabled?,
-        markdown_root_creative_id: survivor.markdown_root_creative_id || obsolete.markdown_root_creative_id,
-        sync_branch: survivor.sync_branch.presence || obsolete.sync_branch,
-        last_synced_at: [ survivor.last_synced_at, obsolete.last_synced_at ].compact.max
-      )
-      obsolete.destroy!
+      survivor.webhook_secret = webhook_secret
+      survivor.absorb!(obsolete)
     end
 
     # Channels carry their own copy of the repo name (dispatch matches on it),
