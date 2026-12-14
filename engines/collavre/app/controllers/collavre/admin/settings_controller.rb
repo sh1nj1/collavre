@@ -137,7 +137,9 @@ module Collavre
                                  min: JEV_ROUTING_TIMEOUT_RANGE_MS.min, max: JEV_ROUTING_TIMEOUT_RANGE_MS.max))
         end
 
-        { jev_routing_high_confidence: high, jev_routing_action_threshold: action_threshold, jev_routing_timeout_ms: timeout }.each do |key, value|
+        # The form always sends the checkbox, so a request without it keeps the default.
+        { jev_routing_high_confidence: high, jev_routing_action_threshold: action_threshold, jev_routing_timeout_ms: timeout,
+          routing_auto_reroute: params[:routing_auto_reroute] != "0" }.each do |key, value|
           SystemSetting.find_or_initialize_by(key: key).update!(value: value.to_s)
         end
       end

@@ -28,6 +28,8 @@ ko:
       jev_routing_action_threshold_hint: "이 값 미만이면 응답하지 않습니다. 단, 사람이 쓴 메시지는 Jev가 응답자 없음을 고른 경우에만 응답하지 않습니다. 이 값 이상이면 응답자 없음 확신도 기준을 초과한 경우를 제외하고 후보별 확률로 배정합니다. CI 실패, 머지, 리뷰 코멘트처럼 채널이 전달한 이벤트에는 두 기준을 적용하지 않고 항상 배정합니다."
       jev_routing_timeout_ms: "판정 제한 시간 (ms)"
       jev_routing_timeout_ms_hint: "Jev가 이 시간 안에 응답하지 않거나 실패하면 휴리스틱 bid로 대체합니다."
+      routing_auto_reroute: "라우팅된 에이전트가 실행하지 못하면 자동으로 재배정"
+      routing_auto_reroute_hint: "라우팅으로 선택된 에이전트가 사용량 한도에 도달하면 요청을 다른 적격 에이전트에게 바로 넘깁니다. 끄면 한도가 초기화될 때까지 기다리며, 안내 메시지의 ‘다른 에이전트로 재배정’ 버튼으로 직접 넘길 수 있습니다. @멘션과 토픽 고정 에이전트는 재배정하지 않습니다."
       jev_routing_invalid_confidences: "각 기준값은 0보다 크고 1 이하여야 합니다."
       jev_routing_invalid_timeout: "판정 제한 시간은 %{min}~%{max} ms 사이의 정수여야 합니다."
       llm_tier_light_markers: "light 등급 모델 표지"

@@ -113,20 +113,27 @@ with a stderr diagnostic. MCP initialization, dispatch and replies still work,
 including with an explicit session ID and a read-only configuration directory.
 Channel quota-timed recovery is unavailable in that environment.
 
-## Automatic rerouting
+## Rerouting
 
 When a turn is suspended for quota, the server offers its request to another
-agent before announcing the wait. Nobody has to act. This applies to a public
-human comment that was routed ambiently, and the original author must still
-have feedback access. Selection uses the current routing policy, excludes
-agents already assigned to this comment and applies the availability filter
-before arbitration. Topic pins remain exclusive. Mentions, workflow turns,
-loop turns and merged requests stay with the original agent.
+agent before announcing the wait. Nobody has to act. An administrator can turn
+this off under Admin > Settings > System ("Reroute automatically when a routed
+agent cannot run", on by default). The suspension notice also carries a
+"Route to another agent" button for anyone with feedback access, which is the
+only way to reroute when the setting is off and a way to try again when the
+automatic attempt found nobody.
+
+Both paths apply to a public human comment that was routed ambiently, and the
+original author must still have feedback access. Selection uses the current
+routing policy, excludes agents already assigned to this comment and applies
+the availability filter before arbitration. Topic pins remain exclusive.
+Mentions, workflow turns, loop turns and merged requests stay with the
+original agent.
 
 The server locks the suspended task after selection and cancels it only if
 the replacement dispatch is accepted. The new turn receives the original
 comment and resume summary, without inheriting execution credentials or
-tool approvals. The topic then shows a notice naming both agents instead of
-the suspension notice. A rejected dispatch, an empty selection or an error
-leaves the suspension, its notice and its scheduled resume intact. Rerouting
-never clears the original agent's quota block.
+tool approvals. After an automatic handover the topic shows a notice naming
+both agents instead of the suspension notice. A rejected dispatch, an empty
+selection or an error leaves the suspension, its notice and its scheduled
+resume intact. Rerouting never clears the original agent's quota block.

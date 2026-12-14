@@ -28,6 +28,8 @@ en:
       jev_routing_action_threshold_hint: "Below this probability, no agent replies; a message written by a person goes unanswered only if Jev also selects no one. Otherwise Jev ranks agents unless it confidently selects no one. An event a channel relays, such as a CI failure, a merge, or a review comment, skips both checks and is always assigned."
       jev_routing_timeout_ms: "Judge timeout (ms)"
       jev_routing_timeout_ms_hint: "If Jev does not answer within this time, or fails, routing falls back to the heuristic bid."
+      routing_auto_reroute: "Reroute automatically when a routed agent cannot run"
+      routing_auto_reroute_hint: "When an agent chosen by routing reaches its usage limit, its request goes to another eligible agent right away. When off, the request waits for the limit to reset unless someone presses “Route to another agent” on the notice. Mentions and topic-pinned agents are never rerouted."
       jev_routing_invalid_confidences: "Each threshold must be greater than 0 and at most 1."
       jev_routing_invalid_timeout: "Judge timeout must be a whole number between %{min} and %{max} ms."
       llm_tier_light_markers: "Light-tier model markers"

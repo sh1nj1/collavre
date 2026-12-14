@@ -47,6 +47,17 @@ module Collavre
         assert_equal 1, notices.count { |content| content.start_with?("⏸️") }
       end
 
+      test "with automatic rerouting off the suspension waits for the button" do
+        SystemSetting.create!(key: "routing_auto_reroute", value: "false")
+        task = running_turn
+        assert_enqueued_with(job: ResumeSuspendedTasksJob) { Recovery.suspend!(task, ExceededError.new) }
+        assert task.reload.suspended?
+        assert_no_enqueued_jobs only: AiAgentJob
+
+        assert_equal :accepted, Reroute.new(task).call
+        assert task.reload.cancelled?
+      end
+
       test "a failed handover leaves the suspension announced and scheduled" do
         task = running_turn
         Reroute.stub(:new, ->(*) { raise "judge down" }) do

@@ -254,9 +254,10 @@ module Collavre
 
         # A quota wait can outlast the request's usefulness, so an ambient
         # turn is offered to another eligible agent before it is announced as
-        # waiting. Whatever stops the handover leaves the suspension standing.
+        # waiting, unless an administrator left that to the notice's button.
+        # Whatever stops the handover leaves the suspension standing.
         def rerouted?(task)
-          return false unless task.suspend_reason == "quota"
+          return false unless task.suspend_reason == "quota" && SystemSetting.routing_auto_reroute?
 
           reroute = Collavre::Quota::Reroute.new(task)
           return false unless reroute.call == :accepted
