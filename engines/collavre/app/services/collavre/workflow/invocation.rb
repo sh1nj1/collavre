@@ -76,10 +76,17 @@ module Collavre
       def instruction_content(agents)
         [
           "#{agents.map { |agent| "@#{agent.name}:" }.join(" ")} #{@execution.rule_snapshot.fetch("instruction")}",
+          (pull_request_line if @execution.context["pr"]),
           (added_child_line if @execution.context.key?("parent")),
           (completed_line if @execution.context["event_name"] == "creative_completed"),
           (I18n.t("collavre.trigger_loop.instructions") if until_done?)
         ].compact.join("\n\n")
+      end
+
+      def pull_request_line
+        pr = @execution.context.fetch("pr")
+        I18n.t("collavre.workflow.runtime.pull_request", url: pr["html_url"], head: pr["head"],
+          ci: pr["ci"], mergeable: pr["mergeable"].to_json)
       end
 
       def added_child_line

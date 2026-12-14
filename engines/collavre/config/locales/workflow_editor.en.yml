@@ -15,6 +15,9 @@ en:
             comment:
               title: "When a matching comment is posted"
               description: "For example, a PR link goes to a reviewer"
+            codex_review:
+              title: "Codex Cloud Review"
+              description: "Emit github.mergeable on a Codex 👍 or a clean review comment. CI and approvals are separate."
             pr_monitor:
               title: "When an agent posts a PR link"
               description: "Start monitoring the PR in this topic"
@@ -41,7 +44,11 @@ en:
           auto: "Auto"
           advanced: "Advanced"
           handler: "Handled by"
+          custom_event: "Event name"
+          emits: "Event to emit"
+          transition: "Only when conditions become true"
           handlers:
+            emit: "Emit event"
             agent: "Agents"
             human: "A person (Inbox)"
             none: "Nobody (ignore)"
@@ -87,10 +94,13 @@ en:
             workflow_step_completed: "Another rule finished"
             post_response: "After an agent replies"
             pre_routing: "Before agent routing"
+            custom: "Custom event"
+            github_pr_checked: "GitHub PR checked"
             github_pr_opened: "GitHub pull request opened"
             github_pr_closed: "GitHub pull request closed without merge"
             github_pr_merged: "GitHub pull request merged"
           source_labels:
+            github_poll: "GitHub polling"
             github_webhook: "GitHub webhook"
             comment_callback: "Comment"
             cron: "Schedule"

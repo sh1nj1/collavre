@@ -24,7 +24,7 @@ function decisionHandler(type, handler) {
 // Hook events act around an agent turn instead of routing to a responder:
 // post_response runs a tool after a reply; pre_routing decides whether and how
 // a turn is handed to its agent. Each allows only its own handler types.
-export const HOOK_HANDLERS = { post_response: ['tool'], pre_routing: ['context', 'ask', 'block'] }
+export const HOOK_HANDLERS = { github_pr_checked: ['emit'], post_response: ['tool'], pre_routing: ['context', 'ask', 'block'] }
 export const HOOK_EVENTS = Object.keys(HOOK_HANDLERS)
 export const ROUTED_HANDLERS = ['agent', 'human', 'none']
 export const DECISION_HANDLERS = HOOK_HANDLERS.pre_routing
@@ -32,7 +32,7 @@ export const handlerTypesFor = event => HOOK_HANDLERS[event] || ROUTED_HANDLERS
 // Events whose rules can narrow to the linked item (or its direct children).
 export const SCOPED_EVENTS = ['child_added', 'creative_completed', 'pre_routing']
 // Events that carry no comment, so conditions on the comment never match them.
-export const COMMENTLESS_EVENTS = ['child_added', 'creative_completed']
+export const COMMENTLESS_EVENTS = ['github_pr_checked', 'child_added', 'creative_completed']
 export const PR_URL_PATTERN = 'https://github\\.com/[\\w.-]+/[\\w.-]+/pull/\\d+'
 // Common credential shapes: OpenAI/Anthropic-style keys, GitHub tokens, AWS
 // access key ids and PEM private keys.
@@ -48,6 +48,21 @@ export function templateRule(key, labels = {}) {
       on: 'child_added', handler: autoAgent(), when: { scope: 'direct' },
       topic_name: labels.template_topic_name, topic_seed: 'branch_main',
       run: { mode: 'until_done', max: 10, cooldown: 30 }
+    }
+  }
+  if (key === 'codex_review') {
+    return {
+      on: 'github_pr_checked', handler: { type: 'emit' },
+      emits: 'github.mergeable', transition: 'false_to_true',
+      when: { liquid: `{% assign bot = "chatgpt-codex-connector[bot]" %}
+{% assign body = pr.last_comment.body | downcase | replace: "’", "'" %}
+{% if pr.likes contains bot %}
+  true
+{% elsif pr.last_comment.author == bot %}
+  {% if body contains "didn't find any issues" or body contains "didn't find any major issues" %}
+    true
+  {% endif %}
+{% endif %}` }
     }
   }
   if (key === 'pr_monitor') {
@@ -118,12 +133,22 @@ export const COMMENT_CONDITIONS = ['when.author_agent', 'when.body_contains', 'w
 // back to Auto and drops judge.
 export function setEvent(rule, event) {
   const wasHook = HOOK_EVENTS.includes(rule.on)
+  if (rule.on === 'github_pr_checked') {
+    delete rule.emits
+    delete rule.transition
+  }
+  if (rule.on !== event) setPath(rule, 'when.source', undefined)
   rule.on = event
-  let dropped = SCOPED_EVENTS.includes(event) ? [] : ['when.scope']
-  if (COMMENTLESS_EVENTS.includes(event)) dropped = COMMENT_CONDITIONS
+  const dropped = SCOPED_EVENTS.includes(event) ? [] : ['when.scope']
+  if (COMMENTLESS_EVENTS.includes(event)) dropped.push(...COMMENT_CONDITIONS)
   dropped.forEach(path => setPath(rule, path, undefined))
   if (HOOK_EVENTS.includes(event)) {
     ROUTING_OPTIONS.forEach(key => setPath(rule, key, undefined))
+    if (event === 'github_pr_checked') {
+      setPath(rule, 'when.judge', undefined)
+      rule.emits = 'github.mergeable'
+      rule.transition = 'false_to_true'
+    }
     const allowed = HOOK_HANDLERS[event]
     const current = isObject(rule.handler) ? rule.handler.type : undefined
     if (!allowed.includes(current)) setHandlerType(rule, allowed[0])
@@ -149,6 +174,7 @@ const lines = value => {
 }
 
 const VALUE_READERS = {
+  emits: value => value.trim(),
   'when.scope': value => value,
   'when.author_agent': value => ({ yes: true, no: false })[value],
   'when.body_contains': lines,
@@ -166,7 +192,9 @@ const VALUE_READERS = {
 }
 
 const SETTERS = {
-  on: setEvent,
+  on: (rule, event) => setEvent(rule, event === 'custom' ? 'github.mergeable' : event),
+  custom_event: (rule, value) => { rule.on = value.trim() },
+  transition: (rule, checked) => setPath(rule, 'transition', checked ? 'false_to_true' : undefined),
   'handler.type': setHandlerType,
   'handler.action': setHandlerType,
   topic_seed: (rule, checked) => setPath(rule, 'topic_seed', checked ? 'branch_main' : undefined),

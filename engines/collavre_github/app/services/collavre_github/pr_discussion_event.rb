@@ -10,7 +10,9 @@ module CollavreGithub
 
     def self.poll(client, repo, number, since:)
       EVENTS.flat_map do |event, definition|
-        client.pull_request_discussion(repo, format(definition.endpoint, number)).filter_map do |resource|
+        resources = client.pull_request_discussion(repo, format(definition.endpoint, number))
+        yield event, resources if block_given?
+        Array(resources).filter_map do |resource|
           timestamp = resource[definition.timestamp]&.to_time
           next unless resource["id"].present? && timestamp && timestamp >= since
 

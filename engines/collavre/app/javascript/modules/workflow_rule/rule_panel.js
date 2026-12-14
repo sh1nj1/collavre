@@ -96,6 +96,7 @@ export class WorkflowRulePanel {
 
   change(input) {
     if (!this.canManage) return
+    if (['custom_event', 'emits'].includes(input.dataset.field) && !input.reportValidity()) return
     if (input.dataset.agent !== undefined) {
       toggleAgent(this.draft, input.dataset.agent === '' ? null : Number(input.dataset.agent), input.checked)
     } else if (input.dataset.source !== undefined) {

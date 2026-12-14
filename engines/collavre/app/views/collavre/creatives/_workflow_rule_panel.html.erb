@@ -8,7 +8,7 @@
   <div class="workflow-rule-templates" data-role="templates" hidden>
     <p class="workflow-rule-hint"><%= t("#{panel}.start_hint") %></p>
     <div class="workflow-rule-template-list">
-      <% { "child_added" => "📥", "comment" => "💬", "pr_monitor" => "🔗", "secret_guard" => "🛡️", "turn_context" => "📌", "blank" => "＋" }.each do |key, icon| %>
+      <% { "child_added" => "📥", "comment" => "💬", "codex_review" => "👍", "pr_monitor" => "🔗", "secret_guard" => "🛡️", "turn_context" => "📌", "blank" => "＋" }.each do |key, icon| %>
         <button type="button" class="workflow-rule-template" data-template="<%= key %>">
           <span aria-hidden="true"><%= icon %></span>
           <strong><%= t("#{panel}.templates.#{key}.title") %></strong>
@@ -19,6 +19,15 @@
   </div>
   <fieldset class="workflow-rule-controls" data-role="controls">
     <label class="workflow-rule-row"><span><%= t("#{panel}.when") %></span><select data-field="on"></select></label>
+    <% %w[custom_event emits].each do |field| %>
+      <label class="workflow-rule-row" data-role="<%= field == "emits" ? "emit-row" : "custom-row" %>">
+        <span><%= t("#{panel}.#{field}") %></span>
+        <input type="text" data-field="<%= field %>" maxlength="100" pattern="[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*)+" placeholder="github.mergeable" spellcheck="false">
+      </label>
+    <% end %>
+    <label class="workflow-rule-row" data-role="emit-row">
+      <input type="checkbox" data-field="transition"><span><%= t("#{panel}.transition") %></span>
+    </label>
     <div class="workflow-rule-row" data-role="who-row">
       <span><%= t("#{panel}.who") %></span>
       <div class="workflow-rule-agents" data-role="agents"></div>

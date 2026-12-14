@@ -12,7 +12,16 @@ module Collavre
         def initialize(name:, required_keys:, sources:, rule_only: false, hook: false) = super
       end
 
+      CUSTOM_NAME = /\A[a-z][a-z0-9_]*(?:\.[a-z][a-z0-9_]*)+\z/
+
+      def self.custom?(name)
+        name.is_a?(String) && name.bytesize <= 100 && CUSTOM_NAME.match?(name)
+      end
+
       EVENTS = {
+        "github_pr_checked" => Definition.new(
+          name: "github_pr_checked", required_keys: %w[creative pr], sources: %w[github_poll], rule_only: true, hook: true
+        ),
         "comment_created" => Definition.new(
           name: "comment_created",
           required_keys: %w[comment creative],
@@ -61,7 +70,7 @@ module Collavre
       end
 
       def self.known?(name)
-        EVENTS.key?(name.to_s)
+        EVENTS.key?(name.to_s) || custom?(name)
       end
 
       def self.rule_only?(name)
@@ -73,6 +82,10 @@ module Collavre
       end
 
       def self.fetch(name)
+        if custom?(name)
+          return Definition.new(name: name, required_keys: %w[creative], sources: %w[workflow], rule_only: true)
+        end
+
         EVENTS.fetch(name.to_s) do
           raise UnknownEvent,
             "Unknown system event #{name.inspect}. Known events: #{names.join(', ')}"

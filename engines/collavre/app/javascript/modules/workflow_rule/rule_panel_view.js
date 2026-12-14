@@ -103,7 +103,9 @@ function toggleRows(root, rule, handlerType) {
   toggle('comment-condition', COMMENTLESS_EVENTS.includes(rule.on))
   toggle('who-row', handlerType !== 'agent')
   toggle('tool-row', handlerType !== 'tool')
-  toggle('hook-only', !hook)
+  toggle('hook-only', !hook || handlerType === 'emit')
+  toggle('emit-row', handlerType !== 'emit')
+  toggle('custom-row', !String(rule.on).includes('.'))
   toggle('routing-option', hook)
   toggle('handler-row', hook)
   toggle('pre-dispatch-row', rule.on !== 'pre_routing')
@@ -118,6 +120,9 @@ function fillFields(root, rule) {
   const handlerType = stringOr(isObject(rule.handler) ? rule.handler.type : undefined, 'agent')
   limitHandlers(field('handler.type'), rule.on, handlerType)
   field('handler.type').value = handlerType
+  if (field('emits')) field('emits').value = stringOr(rule.emits)
+  if (field('transition')) field('transition').checked = rule.transition === 'false_to_true'
+  if (field('custom_event')) field('custom_event').value = stringOr(rule.on)
   field('when.scope').value = when.scope || 'subtree'
   field('when.author_agent').value = authorValue(when.author_agent)
   field('when.body_contains').value = ruleArray(when.body_contains).join('\n')
@@ -145,10 +150,10 @@ export function labelScopes(select, event, labels) {
 }
 
 export function renderRule(root, rule, record, labels) {
-  const events = ruleArray(record.events)
+  const events = [...ruleArray(record.events), { name: 'custom', sources: ['workflow'] }]
   const handler = isObject(rule.handler) ? rule.handler : {}
   const when = isObject(rule.when) ? rule.when : {}
-  const event = events.find(item => item.name === rule.on)
+  const event = events.find(item => item.name === (String(rule.on).includes('.') ? 'custom' : rule.on))
   renderEvents(root.querySelector('[data-field="on"]'), events, rule.on, labels)
   renderAgents(root.querySelector('[data-role="agents"]'), ruleArray(record.agents),
     ruleArray(handler.agent_ids).filter(Number.isInteger), labels)

@@ -51,6 +51,21 @@ module Collavre
         assert_equal @owner, AiAgent::TaskWorkspaceUser.resolve(task)
       end
 
+      test "a custom PR event identifies the triggering revision in the subscriber prompt" do
+        configure("on" => "github.mergeable")
+        pr = { "repository" => "org/repo", "number" => 42, "html_url" => "https://github.com/org/repo/pull/42",
+               "head" => "abc123", "ci" => "pending", "mergeable" => false, "last_comment" => { "body" => "external text" } }
+        context = { "creative" => { "id" => @creative.id }, "topic" => { "id" => @source_topic.id }, "pr" => pr }
+        parent = SystemEvents::Envelope.root("github_pr_checked", source: "github_poll")
+        outcome = SystemEvents::Dispatcher.dispatch_with_outcome("github.mergeable", context, source: "workflow", parent: parent)
+        execution = Execution.find(outcome.workflow_execution_id)
+        messages = AiAgent::MessageBuilder.new(agent: @agent, context: execution.admissions.first!.context,
+          original_comment: invocation(execution)).build[:messages]
+        prompt = messages.find { |item| item[:kind] == :trigger }[:parts].filter_map { |part| part[:text] }.join
+        [ @rule.description, pr["html_url"], pr["head"], "pending", "false" ].each { |value| assert_includes prompt, value }
+        refute_includes prompt, "external text"
+      end
+
       test "an until_done rule loop saves the human it first ran for and no AI principal" do
         @rule.update!(data: @rule.data.deep_merge("workflow_rule" => { "run" => { "mode" => "until_done" } }))
         collaborator, ai_author = users(:two), users(:three)

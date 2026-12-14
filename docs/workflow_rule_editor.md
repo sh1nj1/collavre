@@ -13,7 +13,7 @@ Saved rules route immediately; there is no shadow or opt-in mode.
    conversion is one-way: a rule cannot be turned back into another type.
 2. The rule's rich text is its instruction. Below it, the inline editor shows the
    rule settings panel. A rule without settings first offers starting templates
-   (child item added, matching comment, PR monitor, block messages with secrets,
+   (child item added, matching comment, PR monitor, Codex Cloud Review, block messages with secrets,
    add context to every turn, blank) that fill in and save the panel.
 3. Basic settings are **When** (the event) and **Who**: Auto (empty `agent_ids`,
    ordinary routing picks the responder) or one or more agents. **Advanced**
@@ -131,19 +131,50 @@ the reason `pick_lacks_capability` or `pick_lacks_runtime`.
 
 ## Hook rules
 
-Hook events act around an agent turn instead of routing it to a responder.
+Hook events run handlers directly. Only PR check hooks accept `emits`.
+Agent turn hooks run before routing or after a reply.
 They allow only their own handler types, and the routing options `emits`,
 `topic_name`, `topic_seed` and `run` are rejected on them (the panel hides
 those fields and the Handled by row):
 
 | Event | Runs | Allowed handlers |
 |---|---|---|
+| `github_pr_checked` | during a monitored PR poll | `emit` |
 | `post_response` | after an agent's final reply | `tool` |
 | `pre_routing` | before agent selection | `block`, `ask`, `context` |
-| routed events (`comment_created`, `workflow_step_completed`, `child_added`, `creative_completed`, `github_pr_*`) | — | `agent`, `human`, `none` |
+| routed events (`comment_created`, `workflow_step_completed`, `child_added`, `creative_completed`, GitHub webhooks, custom events) | — | `agent`, `human`, `none` |
 
 Every matching hook rule runs; the first-match rule above applies to routed
 events only.
+
+### GitHub PR checks and custom events
+
+Start monitoring a PR in a topic and link a workflow document to its creative.
+Add the **Codex Cloud Review** template to the document. The template emits
+`github.mergeable` for a thumbs-up on the PR by `chatgpt-codex-connector[bot]`
+or a latest comment by that account saying it found no issues or no major
+issues. Add a second rule, choose **Custom event**, enter `github.mergeable`
+and select the agent or Inbox recipient. A matching rule can also filter on
+`pr`. Custom event names consist of lowercase identifiers separated by dots
+(up to 100 characters). They have source `workflow` and never route by default.
+
+The template checks the review signal only. A reaction belongs to the PR and
+can survive new commits. It does not certify the current head, required checks,
+branch protection or approval requirements. To require green CI and no conflict,
+wrap the template condition in a Liquid `if pr.ci == "success" and pr.mergeable == true`.
+
+Each complete poll provides `pr.repository`, `number`, `html_url`, `head`,
+`mergeable` (nullable), `conflict`, `ci` (success, failure, pending or unknown),
+`reviews` (latest approved, changes_requested or dismissed state by login),
+`likes` (logins) and `last_comment.author` and `last_comment.body` across issue
+comments, inline comments and submitted reviews. The hook accepts source and
+Liquid conditions. It runs only while its saver retains admin access to the
+rule and target.
+
+With `transition: false_to_true` the first true result fires. Further true
+results are suppressed until a false result for that rule on the monitored PR
+channel. Incomplete API reads and Liquid errors preserve the previous result.
+Omit the transition to publish on every matching poll.
 
 ### pre_routing
 

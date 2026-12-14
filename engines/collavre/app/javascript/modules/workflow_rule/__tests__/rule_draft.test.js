@@ -91,6 +91,18 @@ test('creative_completed keeps the scope and drops the comment conditions', () =
   expect(rule).toEqual({ on: 'creative_completed', when: { scope: 'direct', liquid: 'y' } })
 })
 
+test('github_pr_checked drops the scope along with the comment conditions', () => {
+  const rule = {
+    on: 'child_added', handler: { type: 'agent', agent_ids: [] },
+    when: { scope: 'direct', body_contains: ['x'], liquid: 'y' }
+  }
+  setEvent(rule, 'github_pr_checked')
+  expect(rule).toEqual({
+    on: 'github_pr_checked', handler: { type: 'emit' }, when: { liquid: 'y' },
+    emits: 'github.mergeable', transition: 'false_to_true'
+  })
+})
+
 test('applyField reads each control into the payload', () => {
   const rule = {}
   expect(applyField(rule, 'on', 'child_added')).toBe(true)
@@ -156,7 +168,7 @@ test('moving to a hook event drops routing options and switches to a tool; leavi
   expect(rule).toEqual({
     on: 'post_response', handler: { type: 'tool', name: '', arguments: {} }, when: { body_contains: ['x'] }
   })
-  expect(HOOK_EVENTS).toEqual(['post_response', 'pre_routing'])
+  expect(HOOK_EVENTS).toEqual(['github_pr_checked', 'post_response', 'pre_routing'])
 
   rule.when.judge = { questions: {} }
   setEvent(rule, 'comment_created')
@@ -261,4 +273,21 @@ test('applyField reads the pre_routing action, reason and content', () => {
   expect(rule.handler).toEqual({ type: 'ask', reason: 'Secrets are not allowed' })
   applyField(rule, 'handler.reason', '  ')
   expect(rule.handler).toEqual({ type: 'ask' })
+})
+
+test('Codex Cloud Review emits once per transition and supports editing', () => {
+  const rule = templateRule('codex_review')
+  expect(rule.when.liquid).toContain('chatgpt-codex-connector[bot]')
+  expect(rule.when.liquid).toContain('pr.last_comment.author == bot')
+  expect(rule.when.liquid).toContain('pr.likes contains bot')
+  const blank = setEvent(templateRule('blank'), 'github_pr_checked')
+  expect(blank).toEqual({ on: 'github_pr_checked', handler: { type: 'emit' },
+    emits: 'github.mergeable', transition: 'false_to_true' })
+  expect(rule).toMatchObject(blank)
+  applyField(rule, 'transition', false)
+  applyField(rule, 'emits', ' repo.ready ')
+  expect(rule.emits).toBe('repo.ready')
+  expect(rule.transition).toBeUndefined()
+  setEvent(rule, 'post_response')
+  expect(rule.emits).toBeUndefined()
 })

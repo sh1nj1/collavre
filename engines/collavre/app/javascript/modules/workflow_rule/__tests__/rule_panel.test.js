@@ -29,6 +29,9 @@ function panelHtml(labels = LABELS) {
     </div>
     <fieldset data-role="controls">
       <select data-field="on"></select>
+      <input data-field="custom_event" pattern=".+[.].+" data-role="custom-row">
+      <input data-field="emits" data-role="emit-row">
+      <input data-field="transition" type="checkbox" data-role="emit-row">
       <div data-role="who-row"><div data-role="agents"></div></div>
       <p data-role="pre-dispatch-row"></p>
       <label data-role="pre-dispatch-row"><select data-field="handler.action"><option value="block"></option><option value="ask"></option><option value="context"></option></select></label>
@@ -121,7 +124,7 @@ test('shows only for saved rules and loads their settings once', async () => {
   expect($('[data-role="templates"]').hidden).toBe(true)
   expect($('[data-role="controls"]').hidden).toBe(false)
   expect(field('on').value).toBe('child_added')
-  expect([...field('on').options].map(option => option.textContent)).toEqual(['Comment created', 'Child item added', 'After an agent replies', 'Before an agent receives a message'])
+  expect([...field('on').options].map(option => option.textContent)).toEqual(['Comment created', 'Child item added', 'After an agent replies', 'Before an agent receives a message', 'custom'])
   const agents = [...document.querySelectorAll('[data-agent]')]
   expect(agents.map(box => [box.parentElement.textContent, box.checked]))
     .toEqual([['Auto', false], ['Claude', false], ['Codex', true], ['Unavailable agent (7)', true]])
@@ -618,4 +621,21 @@ test('scope options keep their text when labels are missing', () => {
   labelScopes(select, 'pre_routing', undefined)
   labelScopes(select, 'child_added', { scopes: { direct: 'Under' } })
   expect([...select.options].map(option => option.textContent)).toEqual(['Under', 'Subtree'])
+})
+
+test('edits the checked event and switches to a custom subscription', async () => {
+  await openRule(record({ rule: {
+    on: 'github_pr_checked', handler: { type: 'emit' }, emits: 'github.mergeable', transition: 'false_to_true'
+  } }))
+  expect(field('transition').checked).toBe(true)
+  expect(field('emits').value).toBe('github.mergeable')
+  csrfFetch.mockResolvedValue(respond(record()))
+  change(field('on'), 'custom')
+  await flush()
+  expect(field('custom_event').hidden).toBe(false)
+  change(field('custom_event'), 'comment_created')
+  expect(lastBody().on).toBe('github.mergeable')
+  change(field('custom_event'), 'repo.ready')
+  await flush()
+  expect(lastBody()).toEqual({ on: 'repo.ready', handler: { type: 'agent', agent_ids: [] } })
 })
