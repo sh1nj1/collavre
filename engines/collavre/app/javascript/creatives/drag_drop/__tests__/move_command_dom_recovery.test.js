@@ -779,4 +779,92 @@ describe('the view of a branch that is read again', () => {
 
     expect(expandBranchWithChildren).toHaveBeenCalledTimes(2)
   })
+
+  const cronTask = (key, saved) => `
+    <span data-cron-key="${key}">
+      <input data-cron-badge-target="messageInput" value="${saved}" data-cron-saved-message="${saved}">
+    </span>`
+  const rowWithCron = (id, key, saved) => `
+    <creative-tree-row creative-id="${id}" parent-id="9" level="2">${cronTask(key, saved)}</creative-tree-row>`
+  const cronInput = (key) => childrenContainer().querySelector(`[data-cron-key="${key}"] input`)
+
+  test('a cron message being typed survives the branch being redrawn', async () => {
+    const { draggedRow, targetRow } = mountTree()
+    unloadedTarget(targetRow)
+    draggedRow.remove()
+    childrenContainer().innerHTML = rowWithCron('3', 'cron-3', 'Saved')
+    cronInput('cron-3').value = 'Typed, not saved'
+    expandBranchWithChildren.mockImplementationOnce(
+      answerWith(rowWithCron('3', 'cron-3', 'Saved') + rowWithCron('4', 'cron-4', 'Other'))
+    )
+
+    await expect(reloadBranch(targetRow)).resolves.toBe(true)
+
+    expect(cronInput('cron-3').value).toBe('Typed, not saved')
+    expect(cronInput('cron-4').value).toBe('Other')
+  })
+
+  test('a draft in a row taken off the screen to be read with the branch comes back', async () => {
+    const tree = mountList(['3', '9'])
+    const moved = tree.querySelector('creative-tree-row[creative-id="3"]')
+    moved.insertAdjacentHTML('beforeend', cronTask('cron-3', 'Saved'))
+    moved.querySelector('input').value = 'Typed, not saved'
+    unloadedTarget(tree.querySelector('creative-tree-row[creative-id="9"]'))
+    expandBranchWithChildren.mockImplementationOnce(answerWith(rowWithCron('3', 'cron-3', 'Saved')))
+
+    expect(renderCommittedMove(['3', '77'], '9', 'child')).toBe(true)
+    await settle()
+
+    expect(cronInput('cron-3').value).toBe('Typed, not saved')
+  })
+
+  test('a draft is kept when another move has the branch read a second time', async () => {
+    const { draggedRow, targetRow } = mountTree()
+    unloadedTarget(targetRow)
+    childrenContainer().innerHTML = rowWithCron('5', 'cron-5', 'Saved')
+    cronInput('cron-5').value = 'Typed, not saved'
+    const draggedState = { row: draggedRow, parentId: '1', level: 2, isRoot: false }
+    // A move lands as the first answer is drawn, so the branch is read once more.
+    expandBranchWithChildren.mockImplementationOnce(answerWith(rowWithCron('5', 'cron-5', 'Saved'), () => {
+      applyMove({ direction: 'up', targetRow, draggedState, draggedChildren: null, moveContext: createMoveContext(draggedState, targetRow, null) })
+    }))
+    expandBranchWithChildren.mockImplementationOnce(answerWith(rowWithCron('5', 'cron-5', 'Saved')))
+
+    await expect(reloadBranch(targetRow)).resolves.toBe(true)
+
+    expect(cronInput('cron-5').value).toBe('Typed, not saved')
+  })
+
+  test('typing that follows a restored draft is not overwritten by the second pass', async () => {
+    const { draggedRow, targetRow } = mountTree()
+    unloadedTarget(targetRow)
+    draggedRow.remove()
+    childrenContainer().innerHTML = rowThree('expanded') + cronTask('cron-3', 'Saved')
+    cronInput('cron-3').value = 'First draft'
+    expandBranchWithChildren.mockImplementationOnce(answerWith(rowThree() + cronTask('cron-3', 'Saved')))
+    // Restoring the open row reads its branch; the user keeps typing meanwhile.
+    expandBranchWithChildren.mockImplementationOnce(() => {
+      cronInput('cron-3').value = 'First draft, continued'
+      return Promise.resolve(true)
+    })
+
+    await expect(reloadBranch(targetRow)).resolves.toBe(true)
+
+    expect(cronInput('cron-3').value).toBe('First draft, continued')
+  })
+
+  test('a branch that cannot be read forgets what it kept', async () => {
+    const { targetRow } = mountTree()
+    unloadedTarget(targetRow)
+    childrenContainer().innerHTML = rowWithCron('5', 'cron-5', 'Saved')
+    cronInput('cron-5').value = 'Stale draft'
+    expandBranchWithChildren.mockImplementationOnce(() => Promise.resolve(false))
+    await expect(reloadBranch(targetRow)).resolves.toBe(false)
+
+    expandBranchWithChildren.mockImplementationOnce(answerWith(rowWithCron('5', 'cron-5', 'Saved again')))
+    childrenContainer().innerHTML = ''
+    await expect(reloadBranch(targetRow)).resolves.toBe(true)
+
+    expect(cronInput('cron-5').value).toBe('Saved again')
+  })
 })

@@ -19,11 +19,7 @@ import { creativeTreeController } from '../tree_controller_lookup';
 import { restoreTreeEmptyState } from '../../modules/creative_tree_empty_state';
 import { listIsFiltered } from '../tree_reload_events';
 import { dispatchCreativeTreeUpdated } from '../tree_renderer';
-import {
-  captureCreativeTreeViewState,
-  mergeCreativeTreeViewState,
-  restoreCreativeTreeViewState,
-} from '../tree_view_state';
+import { branchView, captureView, carryView, forgetView, restoreBranchView } from './branch_view';
 
 export function createMoveContext(draggedState, targetRow, draggedChildren) {
   return {
@@ -65,22 +61,6 @@ function noteMove() {
   moveGeneration += 1;
 }
 
-// What the rows that were taken off the screen to be read with a branch looked
-// like, kept until that branch has been drawn.
-const carriedViews = new WeakMap();
-
-// Which rows are open and checked, where the list is scrolled and what holds
-// focus. The server answers with the saved state of a branch, not the one on screen.
-function branchView(row, container) {
-  return mergeCreativeTreeViewState(captureCreativeTreeViewState(container), carriedViews.get(row));
-}
-
-async function restoreBranchView(row, container, view, isCurrent) {
-  await Promise.all(Array.from(container.querySelectorAll('creative-tree-row'), (drawn) => drawn.updateComplete));
-  await restoreCreativeTreeViewState(container, view, { isCurrent });
-  if (isCurrent()) carriedViews.delete(row);
-}
-
 // Redraws one branch from the server and leaves every row outside it alone.
 // The whole list is refetched only when the branch cannot be read.
 export function reloadBranch(row) {
@@ -100,6 +80,8 @@ export function reloadBranch(row) {
   };
   const readable = Boolean(container?.dataset.loadUrl);
   const view = readable ? branchView(row, container) : null;
+  // A read that is discarded and started again still knows what was on screen.
+  if (readable) carryView(row, view);
   if (readable) container.dataset.loaded = 'false';
   const reading = readable && expandBranchWithChildren(row, container, { isCurrent });
   // The read is under way, so an expansion that notices the branch must not start its own.
@@ -107,7 +89,10 @@ export function reloadBranch(row) {
   return Promise.resolve(reading).then(async (shown) => {
     if (shown) await restoreBranchView(row, container, view, isCurrent);
     if (discarded === 'outdated') return document.contains(row) ? reloadBranch(row) : false;
-    if (!shown && !discarded) document.dispatchEvent(new CustomEvent('creative-sync:refetch'));
+    if (!shown && !discarded) {
+      forgetView(row);
+      document.dispatchEvent(new CustomEvent('creative-sync:refetch'));
+    }
     return shown;
   });
 }
@@ -226,7 +211,7 @@ function drawMove(tree, rows, destination, someNeverDrawn) {
   if (someNeverDrawn) {
     // Rows that were never drawn can only come from the branch they joined.
     if (!getChildrenContainer(destination.parentRow)?.dataset.loadUrl) return false;
-    carriedViews.set(destination.parentRow, captureCreativeTreeViewState(tree));
+    carryView(destination.parentRow, captureView(tree));
     rows.forEach((row) => removeBlock(tree, row));
     reloadBranch(destination.parentRow);
     return true;
