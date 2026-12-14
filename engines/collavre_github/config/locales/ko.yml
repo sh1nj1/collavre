@@ -1,6 +1,14 @@
 ko:
   collavre_github:
     tool_category: "GitHub"
+    memberships:
+      title: "GitHub 저장소 사용자 등록"
+      back: "Creative로 돌아가기"
+      description: "등록하면 이 저장소와 연결된 Creative와 그 하위에서 댓글 권한이 있는 경우 GitHub PR 댓글로 AI를 호출할 수 있습니다."
+      join: "내 계정 등록"
+      leave: "등록 해제"
+      denied: "GitHub에서 저장소 접근을 확인하지 못했습니다. 계정과 권한을 확인해 주세요."
+      conflict: "이미 다른 계정과 연결되어 있습니다."
     integration:
       label: "GitHub"
       description: "저장소를 연결하고 웹훅 이벤트를 받습니다"

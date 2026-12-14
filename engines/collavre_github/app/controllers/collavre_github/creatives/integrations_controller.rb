@@ -7,7 +7,7 @@ module CollavreGithub
       before_action :set_creative
       before_action :set_origin
       before_action :ensure_read_permission
-      before_action :ensure_admin_permission, only: [ :show, :update, :resync ]
+      before_action :ensure_admin_permission
 
       def show
         account = Current.user.github_account
@@ -334,11 +334,6 @@ module CollavreGithub
       end
 
       def destroy
-        unless @creative.has_permission?(Current.user, :write)
-          render json: { error: integration_forbidden_message }, status: :forbidden
-          return
-        end
-
         account = Current.user.github_account
         unless account
           render json: { error: I18n.t("collavre_github.errors.not_connected") }, status: :unprocessable_entity

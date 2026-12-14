@@ -79,6 +79,7 @@ Connect GitHub repositories and receive webhook events.
 ### Models
 - `CollavreGithub::Account` - OAuth tokens and GitHub credentials
 - `CollavreGithub::RepositoryLink` - Creative ↔ GitHub repository mapping
+- `CollavreGithub::RepositoryMembership` - Personal opt-in for a repository link and its descendants
 - `CollavreGithub::GithubPrChannel` - PR discussion channel attached to a topic
 - `CollavreGithub::WebhookDelivery` - Webhook delivery idempotency ledger
 
@@ -90,6 +91,18 @@ Connect GitHub repositories and receive webhook events.
 - `CollavreGithub::Tools::GithubPrCommitsService` - Fetch PR commits
 - `CollavreGithub::Tools::PrMonitorService` - Attach a PR channel to a topic
 - `CollavreGithub::Tools::PrStateSetService` - Update tracked PR state
+
+### Personal membership
+
+Admins manage links and hooks. Readers can join or leave a verified link from
+the Creative overflow menu. Membership applies to the entire link subtree,
+even when joined from a child. Link owners also opt in explicitly.
+Joining and dispatch both check the repository ID using the member's token.
+
+For PR discussion events, webhooks and polling resolve the GitHub user ID
+and require feedback permission on the target Creative. Unverified comments
+remain visible as channel messages with direct AI dispatch disabled. This
+does not filter conversation history or grant agent access to credentials.
 
 ### Routes
 ```

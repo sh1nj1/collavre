@@ -4,21 +4,24 @@ module CollavreGithub
     before_action -> { enforce_auth_provider!(:github) }, only: :callback
 
     def callback
+      unless Current.user
+        return redirect_to collavre.new_session_path, alert: I18n.t("collavre_github.auth.login_first")
+      end
+
       auth = request.env["omniauth.auth"]
       account = CollavreGithub::Account.find_or_initialize_by(github_uid: auth.uid)
-
-      if account.new_record?
-        unless Current.user
-          redirect_to collavre.new_session_path, alert: I18n.t("collavre_github.auth.login_first")
-          return
-        end
-        account.user_id = Current.user.id
+      account.user_id = Current.user.id if account.new_record?
+      if account.user_id != Current.user.id || (account.new_record? && Current.user.github_account)
+        return redirect_to collavre.creatives_path, alert: I18n.t("collavre_github.memberships.conflict")
       end
 
       store_fresh_token(account, auth)
 
       creative_id = session.delete(:github_creative_id)
-      if creative_id.present?
+      membership_creative_id = request.env["omniauth.params"]&.fetch("membership_creative_id", nil)
+      if membership_creative_id.present?
+        redirect_to creative_memberships_path(membership_creative_id)
+      elsif creative_id.present?
         redirect_to setup_auth_path(creative_id: creative_id)
       else
         redirect_to collavre.creatives_path, notice: I18n.t("collavre_github.auth.connected")

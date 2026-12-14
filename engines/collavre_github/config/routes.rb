@@ -31,6 +31,7 @@ CollavreGithub::Engine.routes.draw do
 
   # Creative integration endpoints
   resources :creatives, only: [] do
+    resources :memberships, module: :creatives, only: [ :index, :create, :destroy ]
     resource :integration, module: :creatives, only: [ :show, :update, :destroy ] do
       post :resync, on: :member
       patch :owner_delegation, on: :member, to: "owner_delegations#update"

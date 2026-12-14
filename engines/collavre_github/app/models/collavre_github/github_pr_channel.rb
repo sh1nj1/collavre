@@ -180,7 +180,13 @@ module CollavreGithub
       return unless injected
 
       start_discussion_tracking! if definition
-      comment = inject_into_topic!(injected)
+      comment = if definition
+        resource = payload.fetch(definition.resource)
+        author = discussion_author(resource, payload)
+        inject_into_topic!(author ? injected.with(speaker: author) : injected, skip_dispatch: author.nil?)
+      else
+        inject_into_topic!(injected)
+      end
       update!(config: config.merge("discussion_event_ids" => delivered + [ key ])) if key
       return unless event == "pull_request" && payload["action"] == "closed"
 
@@ -213,6 +219,14 @@ module CollavreGithub
     end
 
     private
+
+    def discussion_author(resource, payload)
+      uid = resource.dig("user", "id")
+      return if payload["sender"] && payload.dig("sender", "id") != uid
+      return if resource["updated_at"] && resource["updated_at"] != resource["created_at"]
+
+      RepositoryMembership.discussion_author(topic.creative, repo_full_name, uid)
+    end
 
     def initialize_discussion_tracking
       # GitHub event timestamps have second precision.

@@ -1,0 +1,21 @@
+<main class="container">
+  <%= link_to t("collavre_github.memberships.back"), collavre.creative_path(@creative) %>
+  <h1><%= t("collavre_github.memberships.title") %></h1>
+  <p><%= t("collavre_github.memberships.description") %></p>
+  <% if !@account || @account.reconnect_required? %>
+    <%= button_to t("collavre_github.integration.login_button"), "/auth/github",
+                  params: { membership_creative_id: @creative.id }, form: { data: { turbo: false } } %>
+  <% else %>
+    <p>@<%= @account.login %></p>
+  <% end %>
+  <% @links.order(:repository_full_name).each do |link| %>
+    <section>
+      <strong><%= link.repository_full_name %></strong>
+      <% if @registered.include?(link.id) %>
+        <%= button_to t("collavre_github.memberships.leave"), creative_membership_path(@creative, link), method: :delete %>
+      <% elsif @account && !@account.reconnect_required? %>
+        <%= button_to t("collavre_github.memberships.join"), creative_memberships_path(@creative), params: { link_id: link.id } %>
+      <% end %>
+    </section>
+  <% end %>
+</main>

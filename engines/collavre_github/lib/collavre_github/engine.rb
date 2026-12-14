@@ -29,6 +29,7 @@ module CollavreGithub
 
     initializer "collavre_github.register_integration", after: :load_config_initializers do
       Rails.application.config.to_prepare do
+        Collavre::ViewExtensions.register(:creative_overflow, partial: "collavre_github/integrations/membership")
         if defined?(Collavre::IntegrationRegistry)
           Collavre::IntegrationRegistry.register(:github, {
             label: I18n.t("collavre_github.integration.label", default: "GitHub"),

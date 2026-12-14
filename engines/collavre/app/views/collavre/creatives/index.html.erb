@@ -156,6 +156,7 @@
             <span aria-hidden="true"><%= svg_tag 'archive.svg', width: 16, height: 16 %></span> <%= t('collavre.creatives.index.show_archived') %>
           </button>
         <% end %>
+        <%= render_extension_slot(:creative_overflow, creative: current_creative) if authenticated? && current_creative %>
         <% if can_manage_integrations %>
           <div class="creative-overflow-divider"></div>
           <%= render 'integrations_menu', creative: current_creative %>

@@ -95,10 +95,11 @@ module Collavre
       update!(latest_label: label, latest_link: link, last_event_at: Time.current)
     end
 
-    def inject_into_topic!(injected_message)
+    def inject_into_topic!(injected_message, skip_dispatch: false)
       transaction do
         comment = topic.creative.comments.create!(
           user: injected_message.speaker,
+          skip_dispatch: skip_dispatch,
           topic_id: topic.id,
           content: injected_message.message,
           private: false
