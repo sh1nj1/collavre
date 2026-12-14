@@ -261,6 +261,22 @@ module Collavre
         assert_not PreRoutingHooks.new(trigger).blocked?
       end
 
+      test "private agent tool messages use the delivery from_ai value for Liquid blocks" do
+        entry = rule("block")
+        save(entry, entry.data["workflow_rule"].merge("when" => { "liquid" => "comment.from_ai == true" }))
+        @agent.update!(searchable: false)
+        CreativeShare.create!(creative: @target, user: @agent, permission: :feedback, shared_by: users(:one))
+        destination = @target.topics.create!(name: "Destination", user: users(:one))
+
+        result = Current.set(user: @agent, agent_turn: { user: users(:one), task: @task }) do
+          Tools::TopicMessageCreateService.new.call(topic_id: destination.id, content: "Please deploy")
+        end
+
+        assert_equal false, Comment.find(result[:id]).dispatch_payload.dig(:comment, :from_ai)
+        logs = ActivityLog.where(activity: "routing_decision", comment_id: result[:id])
+        assert_not logs.any? { |record| record.log["outcome"] == "filtered" }
+      end
+
       test "agent topic messages judge once across self-route validation and dispatch" do
         entry = rule("block")
         save(entry, entry.data["workflow_rule"].merge("when" => { "judge" => judge_config }))
