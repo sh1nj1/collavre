@@ -25,7 +25,7 @@ class GlobalControlsCssTest < ApplicationSystemTestCase
     <small class="form-text">Help</small>
     <div class="comments-popup-actions"><button class="popup-close-btn">×</button></div>
     <form id="new-comment-form" style="width:280px"><textarea></textarea></form>
-    <div class="comment-actions"><button class="copy-comment-link-btn">Copy link</button></div>
+    <div class="comment-actions"><button class="copy-comment-link-btn comment-action-btn">Copy link</button></div>
     <button class="creative-action-btn" id="voice-comments-btn">Voice</button>
     <div class="comment-content-action-controls"><button type="button">Translate</button></div>
   HTML
