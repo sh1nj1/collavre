@@ -11,22 +11,24 @@ module Collavre
     FALLBACK_ID = "agent"
     DEFAULT_VENDOR = "google"
     DEFAULT_MODEL = "gemini-3.5-flash-lite"
+    CLI_PROXY_VENDOR = "cli_proxy"
+    CLI_PROXY_MODEL = "paperclip/claude_local"
     # The vendor select lists Gemini as "google"; the env default may say "gemini".
     VENDOR_ALIASES = { "gemini" => "google" }.freeze
 
     attr_reader :agent, :shared_creative_id
 
-    # The LLM a new agent starts on: the gateway being set up, else the gateway
-    # and model of the owner's latest CLI Proxy agent (known to work for them),
-    # else the system default provider.
+    # The LLM a new agent starts on: CLI Proxy, on the gateway being set up or
+    # else the owner's usable gateway serving the fewest agents. The gateway is
+    # nil when the owner has none to offer yet.
     def self.llm_defaults(owner, gateway: nil)
-      return { llm_vendor: "cli_proxy", llm_model: "paperclip/claude_local", agent_gateway: gateway } if gateway
+      gateway ||= least_loaded_gateway(owner)
+      { llm_vendor: CLI_PROXY_VENDOR, llm_model: gateway_model(gateway), agent_gateway: gateway }
+    end
 
-      recent = recent_gateway_agent(owner)
-      if recent
-        return { llm_vendor: "cli_proxy", llm_model: recent.llm_model, agent_gateway: recent.agent_gateway }
-      end
-
+    # What a registration without an explicit LLM falls back to when the owner
+    # has no gateway: the system default provider.
+    def self.system_llm_defaults
       vendor = ENV.fetch("COLLAVRE_DEFAULT_LLM_VENDOR", DEFAULT_VENDOR).to_s.strip.downcase
       {
         llm_vendor: VENDOR_ALIASES.fetch(vendor, vendor),
@@ -35,20 +37,32 @@ module Collavre
       }
     end
 
-    def self.recent_gateway_agent(owner)
-      owner.created_ai_users.where(llm_vendor: "cli_proxy").where.not(agent_gateway_id: nil)
-           .order(id: :desc).includes(:agent_gateway).limit(5)
-           .find { |agent| usable_gateway?(agent.agent_gateway, owner) && agent.llm_model.present? }
+    # Ties keep the gateway list's name order.
+    def self.least_loaded_gateway(owner)
+      gateways = owner.owned_agent_gateways.active.order(:name).to_a
+      counts = User.where(agent_gateway_id: gateways.map(&:id)).group(:agent_gateway_id).count
+      gateways.select { |gateway| usable_gateway?(gateway, counts.fetch(gateway.id, 0)) }
+              .min_by { |gateway| counts.fetch(gateway.id, 0) }
     end
-    private_class_method :recent_gateway_agent
+    private_class_method :least_loaded_gateway
 
-    # A gateway that already serves an agent accepts another only with an
-    # identity secret (User#validate_cli_proxy_gateway).
-    def self.usable_gateway?(gateway, owner)
-      gateway.present? && gateway.owner_id == owner.id && gateway.active? && gateway.chat_capable? &&
-        gateway.identity_secret.present?
+    # Without an identity secret a gateway serves one agent at most, and only
+    # in shared mode (User#validate_cli_proxy_gateway).
+    def self.usable_gateway?(gateway, agent_count)
+      return false unless gateway.chat_capable?
+
+      gateway.identity_secret.present? || (agent_count.zero? && gateway.shared?)
     end
     private_class_method :usable_gateway?
+
+    # The engine the gateway's newest agent runs on is known to work there.
+    def self.gateway_model(gateway)
+      return CLI_PROXY_MODEL unless gateway
+
+      gateway.agents.where(llm_vendor: CLI_PROXY_VENDOR).where.not(llm_model: [ nil, "" ])
+             .order(id: :desc).pick(:llm_model) || CLI_PROXY_MODEL
+    end
+    private_class_method :gateway_model
 
     # "Code Reviewer" -> "code_reviewer"; a name with no ASCII letters or digits
     # (e.g. Korean) falls back to "agent". Taken ids get a short random suffix.
@@ -107,7 +121,7 @@ module Collavre
     # An explicit vendor is taken as given (its model and gateway included);
     # without one the whole LLM setup comes from the defaults.
     def llm_attributes
-      chosen = @attributes[:llm_vendor].present? ? @attributes : self.class.llm_defaults(@owner)
+      chosen = @attributes[:llm_vendor].present? ? @attributes : default_llm
       {
         llm_vendor: chosen[:llm_vendor],
         llm_model: chosen[:llm_model],
@@ -117,6 +131,13 @@ module Collavre
         reasoning_effort: @attributes[:reasoning_effort],
         codex_fast_mode: ActiveModel::Type::Boolean.new.cast(@attributes[:codex_fast_mode]) || false
       }
+    end
+
+    # CLI Proxy cannot run without a gateway, so an owner who has none still
+    # gets a working agent on the system default provider.
+    def default_llm
+      defaults = self.class.llm_defaults(@owner)
+      defaults[:agent_gateway] ? defaults : self.class.system_llm_defaults
     end
 
     def share_to_creative

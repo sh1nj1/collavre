@@ -28,7 +28,9 @@
   </div>
 
   <%# Everything below has a working default, so a name is enough to add an agent. %>
-  <details class="agent-advanced-settings" <%= "open" if @user || @copy_source %>>
+  <%# CLI Proxy is preselected; with no gateway to offer, the required gateway choice must be visible. %>
+  <% needs_gateway = @llm_defaults[:agent_gateway].nil? %>
+  <details class="agent-advanced-settings" <%= "open" if @user || @copy_source || needs_gateway %>>
     <summary><%= t('collavre.users.new_ai.advanced_settings') %></summary>
 
     <div class="form-group">

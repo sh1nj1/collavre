@@ -860,6 +860,8 @@ class UsersControllerAiTest < ActionDispatch::IntegrationTest
   end
 
   test "new ai form asks only for a name and keeps the rest in collapsed advanced settings" do
+    gateway = Collavre::AgentGateway.create!(owner: @admin, name: "Ready proxy", base_url: "https://proxy.example.com",
+                                             admin_key: "admin", completion_key: "completion")
     get new_ai_users_url
 
     assert_response :success
@@ -869,10 +871,21 @@ class UsersControllerAiTest < ActionDispatch::IntegrationTest
     assert_select "details.agent-advanced-settings:not([open])" do
       assert_select "summary", I18n.t("collavre.users.new_ai.advanced_settings")
       assert_select "input[name='ai_id']:not([required])"
-      assert_select "select[name='llm_vendor'] option[selected][value='google']"
-      assert_select "input[name='llm_model'][value=?]", Collavre::AgentRegistration.llm_defaults(@admin)[:llm_model]
+      assert_select "select[name='llm_vendor'] option[selected][value='cli_proxy']"
+      assert_select "select[name='agent_gateway_id'] option[selected][value=?]", gateway.id.to_s
+      assert_select "input[name='llm_model'][value='paperclip/claude_local']"
       assert_select "input[name='routing_expression']"
       assert_select "textarea[name='agent_conf']"
+    end
+  end
+
+  test "new ai form preselects CLI Proxy and shows the gateway choice when there is no gateway" do
+    get new_ai_users_url
+
+    assert_response :success
+    assert_select "details.agent-advanced-settings[open]" do
+      assert_select "select[name='llm_vendor'] option[selected][value='cli_proxy']"
+      assert_select "select[name='agent_gateway_id'] option[selected]", count: 0
     end
   end
 
@@ -889,17 +902,19 @@ class UsersControllerAiTest < ActionDispatch::IntegrationTest
     assert agent.ai_user?
   end
 
-  test "new ai form preselects the gateway of the owner's latest CLI Proxy agent" do
-    gateway = Collavre::AgentGateway.create!(owner: @admin, name: "Reusable proxy", base_url: "https://proxy.example.com",
-                                             admin_key: "admin", completion_key: "completion", identity_secret: "i" * 32)
+  test "new ai form preselects the gateway serving the fewest agents" do
+    busy, quiet = %w[A-busy B-quiet].map do |name|
+      Collavre::AgentGateway.create!(owner: @admin, name: name, base_url: "https://proxy.example.com",
+                                     admin_key: "admin", completion_key: "completion", identity_secret: "i" * 32)
+    end
     post create_ai_users_url, params: { name: "On Gateway", llm_vendor: "cli_proxy", llm_model: "paperclip/codex_local",
-                                        agent_gateway_id: gateway.id }
+                                        agent_gateway_id: busy.id }
 
     get new_ai_users_url
 
     assert_select "select[name='llm_vendor'] option[selected][value='cli_proxy']"
-    assert_select "select[name='agent_gateway_id'] option[selected][value=?]", gateway.id.to_s
-    assert_select "input[name='llm_model'][value='paperclip/codex_local']"
+    assert_select "select[name='agent_gateway_id'] option[selected][value=?]", quiet.id.to_s
+    assert_select "input[name='llm_model'][value='paperclip/claude_local']"
   end
 
   test "copying an ai user opens advanced settings with its values" do
@@ -915,6 +930,8 @@ class UsersControllerAiTest < ActionDispatch::IntegrationTest
   end
 
   test "copy_from ignores agents the user did not create and non-agents" do
+    Collavre::AgentGateway.create!(owner: users(:one), name: "Ready proxy", base_url: "https://proxy.example.com",
+                                   admin_key: "admin", completion_key: "completion")
     [ @ai_user.id, users(:two).id, 0 ].each do |id|
       get new_ai_users_url, params: { copy_from: id }
 

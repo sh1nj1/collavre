@@ -49,49 +49,73 @@ class Collavre::AgentRegistrationTest < ActiveSupport::TestCase
   test "the system default provider follows the environment and maps gemini to google" do
     with_env("COLLAVRE_DEFAULT_LLM_VENDOR" => " Gemini ", "COLLAVRE_DEFAULT_LLM_MODEL" => "custom-model") do
       assert_equal({ llm_vendor: "google", llm_model: "custom-model", agent_gateway: nil },
-                   Collavre::AgentRegistration.llm_defaults(@owner))
+                   Collavre::AgentRegistration.system_llm_defaults)
     end
     with_env("COLLAVRE_DEFAULT_LLM_VENDOR" => "anthropic") do
-      assert_equal "anthropic", Collavre::AgentRegistration.llm_defaults(@owner)[:llm_vendor]
+      assert_equal "anthropic", Collavre::AgentRegistration.system_llm_defaults[:llm_vendor]
     end
   end
 
+  test "defaults are CLI Proxy even before the owner has a gateway" do
+    gateway(owner: users(:two))
+    gateway(active: false)
+    gateway(completion_key: nil)
+
+    assert_equal({ llm_vendor: "cli_proxy", llm_model: "paperclip/claude_local", agent_gateway: nil },
+                 Collavre::AgentRegistration.llm_defaults(@owner))
+  end
+
   test "a gateway being set up wins over everything else" do
-    gw = gateway
+    gateway(name: "A idle")
+    gw = gateway(name: "B setup")
     assert_equal({ llm_vendor: "cli_proxy", llm_model: "paperclip/claude_local", agent_gateway: gw },
                  Collavre::AgentRegistration.llm_defaults(@owner, gateway: gw))
   end
 
-  test "defaults reuse the gateway and model of the owner's latest usable CLI Proxy agent" do
-    working = gateway(identity_secret: "i" * 32)
-    saved, first = register({ name: "First", llm_vendor: "cli_proxy", llm_model: "paperclip/codex_local", agent_gateway: working })
-    assert saved, first.agent.errors.full_messages.to_sentence
+  test "defaults pick the usable gateway serving the fewest agents" do
+    busy = gateway(name: "A busy", identity_secret: "i" * 32)
+    quiet = gateway(name: "B quiet", identity_secret: "i" * 32)
+    2.times do |index|
+      saved, on_busy = register({ name: "Busy #{index}", llm_vendor: "cli_proxy", llm_model: "paperclip/claude_local", agent_gateway: busy })
+      assert saved, on_busy.agent.errors.full_messages.to_sentence
+    end
+    saved, on_quiet = register({ name: "Quiet", llm_vendor: "cli_proxy", llm_model: "paperclip/codex_local", agent_gateway: quiet })
+    assert saved, on_quiet.agent.errors.full_messages.to_sentence
 
-    retired = gateway(identity_secret: "i" * 32)
-    saved, second = register({ name: "Second", llm_vendor: "cli_proxy", llm_model: "paperclip/claude_local", agent_gateway: retired })
-    assert saved, second.agent.errors.full_messages.to_sentence
-    retired.update_columns(active: false)
-
-    assert_equal({ llm_vendor: "cli_proxy", llm_model: "paperclip/codex_local", agent_gateway: working },
+    # The engine of the gateway's newest agent is reused.
+    assert_equal({ llm_vendor: "cli_proxy", llm_model: "paperclip/codex_local", agent_gateway: quiet },
                  Collavre::AgentRegistration.llm_defaults(@owner))
 
-    saved, third = register({ name: "Third" })
-    assert saved, third.agent.errors.full_messages.to_sentence
-    assert_equal [ "cli_proxy", "paperclip/codex_local", working.id ],
-                 [ third.agent.llm_vendor, third.agent.llm_model, third.agent.agent_gateway_id ]
+    saved, auto = register({ name: "Auto" })
+    assert saved, auto.agent.errors.full_messages.to_sentence
+    assert_equal [ "cli_proxy", "paperclip/codex_local", quiet.id ],
+                 [ auto.agent.llm_vendor, auto.agent.llm_model, auto.agent.agent_gateway_id ]
 
-    first.agent.update_columns(llm_model: nil)
-    third.agent.update_columns(llm_model: "")
-    assert_equal "google", Collavre::AgentRegistration.llm_defaults(@owner)[:llm_vendor]
+    # quiet now serves as many agents as busy: the tie keeps name order.
+    assert_equal busy, Collavre::AgentRegistration.llm_defaults(@owner)[:agent_gateway]
+
+    empty = gateway(name: "C empty")
+    assert_equal({ llm_vendor: "cli_proxy", llm_model: "paperclip/claude_local", agent_gateway: empty },
+                 Collavre::AgentRegistration.llm_defaults(@owner))
+
+    on_quiet.agent.update_columns(llm_model: "")
+    auto.agent.update_columns(llm_model: nil)
+    assert_equal "paperclip/claude_local", Collavre::AgentRegistration.llm_defaults(@owner, gateway: quiet)[:llm_model]
   end
 
-  test "a gateway that cannot take a second agent is not reused" do
-    single = gateway
-    saved, only = register({ name: "Only", llm_vendor: "cli_proxy", llm_model: "paperclip/claude_local", agent_gateway: single })
+  test "a gateway that cannot take another agent is skipped" do
+    single = gateway(name: "A single")
+    gateway(name: "B per user", workspace_mode: :per_user, identity_secret: "i" * 32).update_columns(identity_secret: nil)
+    saved, only = register({ name: "Only" })
     assert saved, only.agent.errors.full_messages.to_sentence
+    assert_equal single, only.agent.agent_gateway
 
-    assert_equal "google", Collavre::AgentRegistration.llm_defaults(@owner)[:llm_vendor]
-    assert register({ name: "Next" }).first
+    with_env("COLLAVRE_DEFAULT_LLM_VENDOR" => nil, "COLLAVRE_DEFAULT_LLM_MODEL" => nil) do
+      assert_nil Collavre::AgentRegistration.llm_defaults(@owner)[:agent_gateway]
+      saved, nxt = register({ name: "Next" })
+      assert saved, nxt.agent.errors.full_messages.to_sentence
+      assert_equal [ "google", nil ], [ nxt.agent.llm_vendor, nxt.agent.agent_gateway_id ]
+    end
   end
 
   test "generated ids fall back for non-ASCII names and avoid taken ones" do
