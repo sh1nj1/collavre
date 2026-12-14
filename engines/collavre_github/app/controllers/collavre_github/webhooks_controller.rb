@@ -805,7 +805,8 @@ module CollavreGithub
     # obsolete row's sync/registration state where the survivor has none, and
     # remove the duplicate.
     def merge_repository_links!(obsolete:, survivor:)
-      survivor.absorb!(obsolete, webhook_secret: webhook_secret)
+      survivor.webhook_secret = webhook_secret
+      survivor.absorb!(obsolete)
     end
 
     # Channels carry their own copy of the repo name (dispatch matches on it),

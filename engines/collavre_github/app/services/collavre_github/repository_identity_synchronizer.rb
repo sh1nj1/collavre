@@ -114,7 +114,8 @@ module CollavreGithub
     end
 
     def merge_links!(obsolete:, survivor:)
-      survivor.absorb!(obsolete, webhook_secret: trusted_secret.presence || survivor.webhook_secret)
+      survivor.webhook_secret = trusted_secret if trusted_secret.present?
+      survivor.absorb!(obsolete)
     end
 
     def rename_channels(old_name, creative_ids)

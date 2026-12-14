@@ -97,8 +97,7 @@ module CollavreGithub
     # Folds a duplicate row for the same repository into this one: settings the
     # survivor lacks and the obsolete row's registrations are kept, then the
     # duplicate is removed.
-    def absorb!(obsolete, webhook_secret:)
-      self.webhook_secret = webhook_secret
+    def absorb!(obsolete)
       update!(
         webhook_hook_id: webhook_hook_id || obsolete.webhook_hook_id,
         markdown_sync_enabled: markdown_sync_enabled? || obsolete.markdown_sync_enabled?,
