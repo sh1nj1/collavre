@@ -1,6 +1,7 @@
 import { setExpanded, setHasChildren } from './drag_drop/dom'
 import { loadChildren } from '../lib/api/creatives'
 import { renderCreativeTree, dispatchCreativeTreeUpdated } from './tree_renderer'
+import { latestBranchRead, readBranch } from './branch_reads'
 
 // A collapsed branch is rendered empty with `data-loaded="false"`, so revealing
 // its container on its own shows nothing. Fill it the way a click-driven
@@ -15,9 +16,11 @@ export function expandBranchWithChildren(row, container, { isCurrent = () => tru
     return Promise.resolve(true)
   }
 
-  return loadChildren(loadUrl)
+  return readBranch(container, (isLatest) => loadChildren(loadUrl)
     .then((data) => {
       if (!isCurrent()) return false
+      // A read that started later draws the branch; this answer is older.
+      if (!isLatest()) return latestBranchRead(container)
       const nodes = Array.isArray(data?.creatives) ? data.creatives : []
       renderCreativeTree(container, nodes)
       container.dataset.loaded = 'true'
@@ -35,5 +38,5 @@ export function expandBranchWithChildren(row, container, { isCurrent = () => tru
     .catch((error) => {
       console.error('Failed to load children for branch expansion', error)
       return false
-    })
+    }))
 }
