@@ -40,6 +40,9 @@ class OauthProviderTest < ApplicationSystemTestCase
     # default 2s wait, which left the assertion looking at the still-visible
     # consent screen and failing flakily. Wait explicitly for the navigation to
     # complete instead of relying on the default timeout.
+    # Wait on the address first: reading the page text while the browser is
+    # replacing the document fails with a driver error Capybara does not retry.
+    assert_current_path "/oauth/authorize/native", ignore_query: true, wait: NAV_WAIT
     assert_no_content "Authorize Test Client to use your account?", wait: NAV_WAIT
     assert_content "Authorization code", wait: NAV_WAIT
     assert_selector "code#authorization_code", text: /.+/, wait: NAV_WAIT
