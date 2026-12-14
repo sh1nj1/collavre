@@ -7,6 +7,8 @@ module CollavreGithub
       before_action :set_creative, :ensure_read_permission, :load_memberships
 
       def index
+        @links = @links.preload(:creative).order(:repository_full_name)
+        @members_by_link = registered_members
         @registered = @memberships.pluck(:github_repository_link_id)
       end
 
@@ -26,6 +28,18 @@ module CollavreGithub
       end
 
       private
+
+      def registered_members
+        managed = @links.group_by(&:creative).select { |creative, _| creative.has_permission?(Current.user, :admin) }
+        members = managed.values.flatten.to_h { |link| [ link.id, [] ] }
+        return members if members.empty?
+
+        RepositoryMembership.where(github_repository_link_id: members.keys)
+          .joins(github_account: :user).order("github_accounts.login")
+          .pluck(:github_repository_link_id, "users.name", "github_accounts.login")
+          .each { |id, name, login| members.fetch(id) << [ name, login ] }
+        members
+      end
 
       def load_memberships
         @account = Current.user.github_account

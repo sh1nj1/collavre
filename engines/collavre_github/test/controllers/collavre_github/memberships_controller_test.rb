@@ -43,6 +43,34 @@ module CollavreGithub
       assert_equal original, @link.reload.attributes
     end
 
+    test "link admins see names and logins grouped by repository including inherited links" do
+      membership = RepositoryMembership.create!(github_repository_link: @link, github_account: @account)
+      RepositoryLink.create!(creative: @child, github_account: @link.github_account,
+        repository_full_name: "acme/empty", repository_id: 456)
+      sign_in_as(@owner)
+      get @path
+      assert_select "main.container > section", count: 2 do |sections|
+        assert_select sections.first, "details p", I18n.t("collavre_github.memberships.empty")
+        assert_select sections.last, "details li", "Test User (@member)"
+      end
+      membership.destroy!
+      get @path
+      assert_select "section details li", count: 0
+    end
+
+    test "child administration does not reveal parent registrations" do
+      RepositoryMembership.create!(github_repository_link: @link, github_account: @link.github_account)
+      get @path
+      assert_select "section details", count: 0
+      Collavre::CreativeShare.create!(creative: @child, user: @user, permission: :admin)
+      RepositoryLink.create!(creative: @child, github_account: @account,
+        repository_full_name: "acme/child", repository_id: 456)
+      get @path
+      assert_response :success
+      assert_select "section details", count: 1
+      assert_not_includes response.body, "@#{@link.github_account.login}"
+    end
+
     test "inaccessible and replaced repositories cannot be joined" do
       stub_request(:get, "https://api.github.com/repos/acme/repo").to_return(status: 404)
       post @path, params: { link_id: @link.id }

@@ -2,6 +2,8 @@ en:
   collavre_github:
     tool_category: "GitHub"
     memberships:
+      registered: "Registered users (%{count})"
+      empty: "No users have registered yet."
       title: "GitHub repository membership"
       back: "Back to Creative"
       description: "After joining, your GitHub PR comments can trigger AI in the linked Creative and its descendants wherever you can comment."

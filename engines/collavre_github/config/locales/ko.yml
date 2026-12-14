@@ -2,6 +2,8 @@ ko:
   collavre_github:
     tool_category: "GitHub"
     memberships:
+      registered: "등록 사용자 (%{count})"
+      empty: "아직 등록한 사용자가 없습니다."
       title: "GitHub 저장소 사용자 등록"
       back: "Creative로 돌아가기"
       description: "등록하면 이 저장소와 연결된 Creative와 그 하위에서 댓글 권한이 있는 경우 GitHub PR 댓글로 AI를 호출할 수 있습니다."
