@@ -2,6 +2,8 @@ module CollavreGithub
   class RepositoryLink < ApplicationRecord
     self.table_name = "github_repository_links"
 
+    include TrustedBots
+
     belongs_to :creative, class_name: "Collavre::Creative"
     belongs_to :github_account, class_name: "CollavreGithub::Account"
     belongs_to :markdown_root_creative, class_name: "Collavre::Creative", optional: true
@@ -103,7 +105,8 @@ module CollavreGithub
         markdown_sync_enabled: markdown_sync_enabled? || obsolete.markdown_sync_enabled?,
         markdown_root_creative_id: markdown_root_creative_id || obsolete.markdown_root_creative_id,
         sync_branch: sync_branch.presence || obsolete.sync_branch,
-        last_synced_at: [ last_synced_at, obsolete.last_synced_at ].compact.max
+        last_synced_at: [ last_synced_at, obsolete.last_synced_at ].compact.max,
+        trusted_bot_logins: (trusted_bot_logins | obsolete.trusted_bot_logins).sort.first(MAX_TRUSTED_BOTS)
       )
       RepositoryMembership.transfer!(from: obsolete, to: self)
       obsolete.destroy!

@@ -108,7 +108,8 @@ module CollavreGithub
         repository_full_name: "acme/child", repository_id: 456)
       get @path
       assert_response :success
-      assert_select "section details", count: 1
+      assert_select "section details:not(.trusted-bots)", count: 1
+      assert_select "section details.trusted-bots", count: 1
       assert_not_includes response.body, "@#{@link.github_account.login}"
     end
 

@@ -181,9 +181,10 @@ module CollavreGithub
 
       start_discussion_tracking! if definition
       comment = if definition
-        resource = payload.fetch(definition.resource)
-        author = discussion_author(resource, payload)
-        inject_into_topic!(author ? injected.with(speaker: author) : injected, skip_dispatch: author.nil?)
+        source = PrDiscussionSource.new(self, payload.fetch(definition.resource), payload)
+        author = source.member
+        inject_into_topic!(author ? injected.with(speaker: author) : injected,
+          skip_dispatch: author.nil? && !source.trusted_bot?)
       else
         inject_into_topic!(injected)
       end
@@ -219,14 +220,6 @@ module CollavreGithub
     end
 
     private
-
-    def discussion_author(resource, payload)
-      uid = resource.dig("user", "id")
-      return if payload["sender"] && payload.dig("sender", "id") != uid
-      return if resource["updated_at"] && resource["updated_at"] != resource["created_at"]
-
-      RepositoryMembership.discussion_author(topic.creative, repo_full_name, uid)
-    end
 
     def initialize_discussion_tracking
       # GitHub event timestamps have second precision.

@@ -104,6 +104,11 @@ and require feedback permission on the target Creative. Unverified comments
 remain visible as channel messages with direct AI dispatch disabled. This
 does not filter conversation history or grant agent access to credentials.
 
+A GitHub App such as a review bot cannot join a link. A link admin lists the
+bot logins to trust in the same dialog (`trusted_bot_logins`, up to 20 per
+link). A comment or review whose author has type `Bot` and a listed login is
+posted under the channel's name and dispatched like other channel events.
+
 ### Routes
 ```
 /github/...                  # GitHub integration UI

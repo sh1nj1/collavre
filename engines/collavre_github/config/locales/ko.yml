@@ -11,6 +11,13 @@ ko:
       leave: "등록 해제"
       denied: "GitHub에서 저장소 접근을 확인하지 못했습니다. 계정과 권한을 확인해 주세요."
       conflict: "이미 다른 계정과 연결되어 있습니다."
+      trusted_bots:
+        title: "신뢰하는 봇 (%{count})"
+        description: "여기에 등록한 GitHub App의 PR 댓글과 리뷰는 등록 사용자의 댓글처럼 AI를 호출합니다. 이 저장소에 설치된 신뢰할 수 있는 봇만 추가하세요."
+        login: "봇 로그인"
+        add: "추가"
+        remove: "삭제"
+        invalid: "chatgpt-codex-connector[bot] 같은 GitHub App 로그인을 입력하세요. 저장소마다 봇을 20개까지 등록할 수 있습니다."
     integration:
       label: "GitHub"
       description: "저장소를 연결하고 웹훅 이벤트를 받습니다"

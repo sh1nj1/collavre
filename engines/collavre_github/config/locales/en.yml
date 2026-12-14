@@ -11,6 +11,13 @@ en:
       leave: "Leave"
       denied: "Could not verify repository access. Check your GitHub account and permissions."
       conflict: "This account already has a different connection."
+      trusted_bots:
+        title: "Trusted bots (%{count})"
+        description: "PR comments and reviews from these GitHub Apps trigger AI like a registered user's. Add only bots installed on this repository that you trust."
+        login: "Bot login"
+        add: "Add"
+        remove: "Remove"
+        invalid: "Enter a GitHub App login such as chatgpt-codex-connector[bot]. A repository can trust up to 20 bots."
     integration:
       label: "GitHub"
       description: "Connect repositories and receive webhook events"

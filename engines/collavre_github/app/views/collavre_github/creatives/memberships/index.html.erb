@@ -37,6 +37,25 @@
             </ul>
           <% end %>
         </details>
+        <details class="trusted-bots">
+          <summary><%= t("collavre_github.memberships.trusted_bots.title", count: link.trusted_bot_logins.size) %></summary>
+          <p><%= t("collavre_github.memberships.trusted_bots.description") %></p>
+          <ul>
+            <% link.trusted_bot_logins.each do |login| %>
+              <li style="display: flex; align-items: center; justify-content: space-between; gap: var(--space-2)">
+                <span>@<%= login %></span>
+                <%= button_to t("collavre_github.memberships.trusted_bots.remove"), creative_trusted_bot_path(@creative, link),
+                              method: :delete, params: { login: login } %>
+              </li>
+            <% end %>
+          </ul>
+          <%= form_with url: creative_trusted_bots_path(@creative), style: "display: flex; gap: var(--space-2)" do |form| %>
+            <%= form.hidden_field :link_id, value: link.id %>
+            <%= form.text_field :login, required: true, maxlength: 105, placeholder: "chatgpt-codex-connector[bot]",
+                                aria: { label: t("collavre_github.memberships.trusted_bots.login") } %>
+            <%= form.submit t("collavre_github.memberships.trusted_bots.add") %>
+          <% end %>
+        </details>
       <% end %>
     </section>
   <% end %>
