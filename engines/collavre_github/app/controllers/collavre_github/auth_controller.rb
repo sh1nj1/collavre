@@ -16,16 +16,7 @@ module CollavreGithub
       end
 
       store_fresh_token(account, auth)
-
-      creative_id = session.delete(:github_creative_id)
-      membership_creative_id = request.env["omniauth.params"]&.fetch("membership_creative_id", nil)
-      if membership_creative_id.present?
-        redirect_to creative_memberships_path(membership_creative_id)
-      elsif creative_id.present?
-        redirect_to setup_auth_path(creative_id: creative_id)
-      else
-        redirect_to collavre.creatives_path, notice: I18n.t("collavre_github.auth.connected")
-      end
+      redirect_after_connection
     end
 
     def setup
@@ -55,6 +46,18 @@ module CollavreGithub
     end
 
     private
+
+    def redirect_after_connection
+      creative_id = session.delete(:github_creative_id)
+      membership_creative_id = request.env["omniauth.params"]&.fetch("membership_creative_id", nil)
+      if membership_creative_id.present?
+        redirect_to creative_memberships_path(membership_creative_id)
+      elsif creative_id.present?
+        redirect_to setup_auth_path(creative_id: creative_id)
+      else
+        redirect_to collavre.creatives_path, notice: I18n.t("collavre_github.auth.connected")
+      end
+    end
 
     # An existing account is updated under its row lock so a concurrent grant
     # cannot lend the old token after it was retired.
