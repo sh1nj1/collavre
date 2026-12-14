@@ -187,6 +187,10 @@ ko:
       topic_delete_error: 토픽을 삭제할 수 없습니다.
       topic_archive_error: 토픽을 보관할 수 없습니다.
       topic_restore_error: 토픽을 복원할 수 없습니다.
+      inbox_view_original: 원문 보기
+      inbox_view_chat: 채팅 보기
+      inbox_reply_sent: 전송 완료
+      inbox_reply_failed: 답글을 보내지 못했습니다. 최신 알림과 채팅 권한을 확인한 뒤 다시 보내주세요.
       inbox_reply_button: 답글
       replace_button: 바꾸기
       move_no_selection: 이동할 메시지를 선택해주세요.

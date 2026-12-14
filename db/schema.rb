@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_14_130000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_14_140000) do
   create_table "active_storage_attachments", force: :cascade do |t|
     t.bigint "blob_id", null: false
     t.datetime "created_at", null: false
@@ -349,6 +349,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_14_130000) do
     t.integer "quoted_creative_id"
     t.datetime "deleting_at"
     t.json "quote_anchors"
+    t.integer "inbox_reply_id"
     t.index ["action_executed_by_id"], name: "index_comments_on_action_executed_by_id"
     t.index ["approver_id"], name: "index_comments_on_approver_id"
     t.index ["async_approval_recovery_pending"], name: "index_comments_on_pending_async_approval"
@@ -360,6 +361,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_14_130000) do
     t.index ["creative_id", "private", "topic_id", "id"], name: "index_comments_on_creative_topic_private_and_id"
     t.index ["creative_id", "private", "user_id", "topic_id"], name: "index_comments_on_creative_private_user_id_and_topic"
     t.index ["creative_id"], name: "index_comments_on_creative_id"
+    t.index ["inbox_reply_id"], name: "index_comments_on_inbox_reply_id"
     t.index ["notification_key"], name: "index_comments_on_notification_key", unique: true, where: "notification_key IS NOT NULL"
     t.index ["quoted_comment_id"], name: "index_comments_on_quoted_comment_id"
     t.index ["quoted_creative_id"], name: "index_comments_on_quoted_creative_id"
@@ -1484,6 +1486,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_14_130000) do
   add_foreign_key "comment_versions", "comments"
   add_foreign_key "comment_versions", "comments", column: "review_comment_id"
   add_foreign_key "comments", "comment_versions", column: "selected_version_id"
+  add_foreign_key "comments", "comments", column: "inbox_reply_id", on_delete: :nullify
   add_foreign_key "comments", "creatives"
   add_foreign_key "comments", "topics"
   add_foreign_key "comments", "users"

@@ -65,15 +65,19 @@ module Collavre
         @comment.content = "#{@comment.content}\n\n#{response}"
         @comment.skip_dispatch = true
       end
-      if @comment.save
-        # Cross-post inbox inline replies to the original creative/topic
-        InboxReplyService.call(@comment)
-
+      saved = if inbox_system_comment?
+        InboxReplyService.save(@comment, alarm_id: params[:inbox_alarm_id])
+      else
+        @comment.save
+      end
+      if saved
         # Dispatch is handled by Comment#after_create_commit callback
         render_comment_response(status: :created)
       else
         render json: { errors: @comment.errors.full_messages }, status: :unprocessable_entity
       end
+    rescue InboxReplyService::DeliveryError
+      render json: { errors: [ I18n.t("collavre.comments.inbox_reply_failed") ] }, status: :conflict
     end
 
     def update

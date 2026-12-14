@@ -1278,6 +1278,31 @@ describe('FormController - Review Quote Chips', () => {
       expect(getQuotes(controller).map(q => [q.creativeId, q.feedback])).toEqual([[12, '']])
     })
 
+    test('sends the displayed inbox alarm and keeps a failed reply for retry', async () => {
+      const list = document.createElement('div')
+      list.id = 'comments-list'
+      list.innerHTML = '<div class="comment-item" data-comment-id="78"><div class="comment-content">Source</div></div>'
+      container.appendChild(list)
+      controller._isInbox = true
+      controller.currentTopicId = controller._systemTopicId = 10
+      controller._updateInboxReplyMode()
+      expect(controller.quoteIndicatorTextTarget.textContent).toBe('Source')
+      controller.textareaTarget.value = 'Answer'
+      fetchMock.mockResolvedValueOnce({ ok: false, status: 409, json: async () => ({ errors: ['Failed'] }) })
+      controller.handleSend(new Event('click'))
+      await settle()
+
+      expect(fetchMock).toHaveBeenCalledTimes(1)
+      expect(fetchMock.mock.calls[0][1].body.get('inbox_alarm_id')).toBe('78')
+      expect(controller.textareaTarget.value).toBe('Answer')
+      document.querySelector('dialog button').click()
+      await settle()
+      controller.handleSend(new Event('click'))
+      await settle()
+      expect(fetchMock.mock.calls[1][1].body.get('comment[content]')).toBe('Answer')
+      expect(controller.textareaTarget.value).toBe('')
+    })
+
     test('a send after the permission reset does not bring the dropped feedback back', async () => {
       quoteSlide(controller, 11, 'Slide two')
       controller.textareaTarget.value = 'Shorten the title'

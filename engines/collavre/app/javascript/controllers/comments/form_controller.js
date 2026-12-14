@@ -447,6 +447,9 @@ export default class extends Controller {
     if (effectiveTopicId) {
       formData.append('comment[topic_id]', effectiveTopicId)
     }
+    if (this._isInboxSystemTopic && !submittedEditingId) {
+      formData.append('inbox_alarm_id', this._inboxAlarmId || '')
+    }
     this._appendPendingReview(formData)
 
     let settlementUi = Promise.resolve()
@@ -1159,6 +1162,7 @@ export default class extends Controller {
 
     // Find the latest alarm (system message) in the comment list
     const latestAlarm = this._findLatestAlarm()
+    this._inboxAlarmId = latestAlarm?.closest('.comment-item')?.dataset.commentId
     if (latestAlarm) {
       const alarmText = latestAlarm.textContent?.trim() || ''
       const truncated = alarmText.length > 100 ? alarmText.substring(0, 100) + '…' : alarmText
