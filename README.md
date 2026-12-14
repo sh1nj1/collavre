@@ -201,3 +201,5 @@ JavaScript is bundled with `jsbundling-rails`, so `npm ci` must run before
 
 Collavre is distributed under the terms of the
 [GNU Affero General Public License v3.0](LICENSE).
+
+<!-- Temporary marker for the GitHub mergeability event test. -->
