@@ -96,6 +96,18 @@ module Collavre
         assert_empty @anchor.comment_versions
       end
 
+      test "a re-anchored turn revises against the comment it was delivered, not the one it was created for" do
+        stale = revision
+        @request = @creative.comments.create!(content: "Newer ask", user: @user, topic: @topic, skip_dispatch: true)
+        @task.update!(trigger_event_payload: { "comment" => { "id" => @request.id } })
+
+        assert_not_equal @request.id, @task.reload.trigger_comment_id
+        assert_equal I18n.t("collavre.ai_agent.sub_topic.revision_skipped"), apply(stale)
+        assert_equal "Done", apply(revision)
+        assert_equal "New\nbody", @anchor.reload.content
+        assert_equal @request.id, @anchor.comment_versions.order(:version_number).last.review_comment_id
+      end
+
       test "only the author sees instructions for a complete public source outside explicit review" do
         assert_not_includes prompt(@user), "revise-source"
         @request.update_columns(private: true)

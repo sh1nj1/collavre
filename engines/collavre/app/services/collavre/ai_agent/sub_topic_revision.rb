@@ -39,13 +39,22 @@ module Collavre
           topic = Topic.lock.find_by(id: @task.topic_id, creative_id: @task.creative_id)
           next unless topic&.sub_topic? && !topic.archived? && @task.agent_id == @agent.id
 
-          request = Comment.public_only.lock.find_by(id: @task.trigger_comment_id, topic: topic, creative_id: topic.creative_id)
+          request = Comment.public_only.lock.find_by(id: delivered_comment_id, topic: topic, creative_id: topic.creative_id)
           anchor = Comment.public_only.lock.find_by(id: topic.anchor_comment_id, topic_id: topic.parent_topic_id,
                                                     creative_id: topic.creative_id)
           next unless request && anchor && self.class.marker(request, anchor, @agent) == "<!-- revise-source:#{token} -->"
 
           ReviewHandler.new(request, @agent).record_revision(anchor, content, @task, run_options)
         end
+      end
+
+      private
+
+      # A queued turn can be re-anchored to a newer comment: the payload moves,
+      # the column keeps the comment the task was created for. The marker was
+      # issued for the delivered one.
+      def delivered_comment_id
+        @task.trigger_event_payload&.dig("comment", "id") || @task.trigger_comment_id
       end
     end
   end
