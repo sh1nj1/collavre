@@ -213,10 +213,13 @@ module Collavre
         end
 
         # Whoever the approval comment was routed to, a tool that acts on the
-        # creative owner's account runs only on that owner's own approval.
+        # creative owner's account runs only on that owner's own approval. The
+        # owner is the effective one (`Creative#user`), as in the approval routing
+        # and the tool itself: a linked creative belongs to its origin's owner.
         def invoke_approved_tool(task, tool_name, arguments)
           owner_only = ToolApprovalPolicy.creative_owner_only?(tool_name, arguments)
-          if owner_only && !(task&.creative && comment.approver_id == task.creative.user_id)
+          owner = task&.creative&.user
+          if owner_only && !(owner && comment.approver_id == owner.id)
             raise InvalidActionError, I18n.t("collavre.comments.approve_creative_owner_required")
           end
 
