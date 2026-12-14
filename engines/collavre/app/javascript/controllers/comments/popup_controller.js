@@ -5,6 +5,7 @@ import { clearChatActiveRow, disconnectCreativeProgress, markChatActiveRow, obse
 import chatHistory from '../../lib/chat_history'
 import chatDrafts from '../../lib/chat_drafts'
 import PopupFullscreen from './popup_fullscreen'
+import { canStartDismissSwipe } from './popup_swipe'
 import PopupMobileHistory from './popup_mobile_history'
 import { openingFocusOptions } from './popup_focus'
 import { openFromUrl, scheduleOpenFromUrl, clearPendingOpenFromUrl } from './popup_url_open'
@@ -729,18 +730,13 @@ export default class extends Controller {
   }
 
   handleTouchStart(event) {
-    if (!this.isMobile()) return
-    // Ignore swipe when share modal is open
-    const shareModal = document.getElementById("share-creative-modal")
-    if (shareModal && shareModal.style.display === "flex") {
-      this.touchStartY = null
-      return
-    }
-    if (event.target.closest('#comments-list, .sub-topic-source, .sub-topic-source-resizer, .chat-nav-dropdown, .common-popup')) {
-      this.touchStartY = null
-    } else {
-      this.touchStartY = event.touches[0].clientY
-    }
+    this.touchStartY = null
+    if (!this.isMobile() || event.touches.length !== 1) return
+
+    if (!canStartDismissSwipe(this, event.target)) return
+    if (document.getElementById('share-creative-modal')?.style.display === 'flex') return
+
+    this.touchStartY = event.touches[0].clientY
   }
 
   handleTouchEnd(event) {
