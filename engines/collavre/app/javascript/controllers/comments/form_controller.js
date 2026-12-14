@@ -13,6 +13,7 @@ import { focusWhenAvailable } from '../../lib/utils/focus'
 import { openingFocusOptions } from './popup_focus'
 import { applyQuoteTarget, creativeQuoteSource, creativeQuoteTarget, scrollToQuoteSource } from '../../lib/creative_quote'
 import { placeComment } from './sub_topic_source'
+import { setSubmitMode } from './submit_button_mode'
 
 // In-flight comment sends, keyed by creative id. This lives at module scope —
 // not on the controller instance — so the duplicate-submit guard survives a
@@ -58,7 +59,6 @@ export default class extends Controller {
 
     this.handleSubmit = this.handleSubmit.bind(this)
     this.handleSend = this.handleSend.bind(this)
-    this.defaultSubmitNodes ??= this.submitTarget.cloneNode(true)
     this.handlePointerSend = this.handlePointerSend.bind(this)
     this.handleTouchSend = this.handleTouchSend.bind(this)
     this.handleCancel = this.handleCancel.bind(this)
@@ -265,7 +265,7 @@ export default class extends Controller {
       this.privateCheckboxTarget.dispatchEvent(new Event('change'))
     }
     this.clearImageAttachments()
-    this.submitTarget.textContent = this.element.dataset.updateCommentText
+    setSubmitMode(this.submitTarget, 'edit', this.element.dataset.updateCommentText)
     if (this.cancelTarget) this.cancelTarget.style.display = ''
     requestAnimationFrame(() => this._autoResize())
     this.focusTextarea({ explicit: true })
@@ -286,10 +286,8 @@ export default class extends Controller {
   resetForm() {
     this.formTarget.reset()
     this.editingId = null
-    this.submitTarget.replaceChildren(...this.defaultSubmitNodes.cloneNode(true).childNodes)
+    setSubmitMode(this.submitTarget, null)
     this.submitTarget.disabled = false
-    this.submitTarget.classList.remove('review-submit-btn')
-    this.submitTarget.classList.remove('inbox-reply-btn')
     if (this.cancelTarget) this.cancelTarget.style.display = 'none'
     this.clearImageAttachments()
     this.cancelQuote()
@@ -1000,8 +998,8 @@ export default class extends Controller {
     store.quotes.forEach((quote) => {
       const chip = document.createElement('div')
       chip.className = 'review-quote-chip'
-      if (quote.id === store.activeId) {
-        chip.classList.add('review-quote-chip--active')
+      if (store.activeId === null || quote.id === store.activeId) {
+        chip.classList.add('review-quote-chip--highlighted')
       }
 
       // Type toggle (review / question)
@@ -1091,18 +1089,16 @@ export default class extends Controller {
   _updateSubmitButton() {
     const state = this._reviewStore.buttonState
     if (state === 'normal') {
-      this.submitTarget.replaceChildren(...this.defaultSubmitNodes.cloneNode(true).childNodes)
-      this.submitTarget.classList.remove('review-submit-btn')
+      setSubmitMode(this.submitTarget, null)
       return
     }
 
-    this.submitTarget.classList.add('review-submit-btn')
     const labels = {
       'add': this._getI18nText('reviewAddQuote', '+ Add'),
       'send-review': this._getI18nText('reviewSend', 'Send review'),
       'send-question': this._getI18nText('reviewSendQuestion', 'Send question'),
     }
-    this.submitTarget.textContent = labels[state]
+    setSubmitMode(this.submitTarget, state, labels[state])
   }
 
   _restoreOrdinaryDraft() {
@@ -1133,8 +1129,7 @@ export default class extends Controller {
       this._inboxReplyMode = false
       // Reset submit button if not in review mode
       if (!this._reviewStore || this._reviewStore.isEmpty) {
-        this.submitTarget.replaceChildren(...this.defaultSubmitNodes.cloneNode(true).childNodes)
-        this.submitTarget.classList.remove('inbox-reply-btn')
+        setSubmitMode(this.submitTarget, null)
       }
       if (this._inboxReplyIndicator) {
         this.quoteIndicatorTarget.style.display = 'none'
@@ -1157,9 +1152,7 @@ export default class extends Controller {
     // Find the latest alarm (system message) in the comment list
     this._showInboxReplyTarget(this._findLatestAlarm())
 
-    // Change submit button to reply text
-    this.submitTarget.textContent = this._getI18nText('inboxReplyButton', 'Reply')
-    this.submitTarget.classList.add('inbox-reply-btn')
+    setSubmitMode(this.submitTarget, 'inbox-reply', this._getI18nText('inboxReplyButton', 'Reply'))
   }
 
   _showInboxReplyTarget(latestAlarm) {
