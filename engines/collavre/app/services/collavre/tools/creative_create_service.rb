@@ -19,6 +19,23 @@ module Tools
     tool_param :creative_type, description: TYPE_PARAM_DESCRIPTION, required: false
     tool_param :rule, description: RULE_PARAM_DESCRIPTION, required: false
 
+    # Check only the request itself. Permissions and placement are evaluated
+    # against live records when the approved call executes.
+    def approval_error(arguments)
+      args = arguments.is_a?(Hash) ? arguments.symbolize_keys : {}
+      invalid = invalid_argument(args)
+      return { error: I18n.t("collavre.tools.invalid_argument", name: invalid) } if invalid
+
+      if workflow_type?(args[:creative_type])
+        return workflow_error(args[:rule]) if args[:rule]
+
+        return
+      end
+      return { error: type_error_message(:rule_type_required, type: RULE_TYPE) } if args[:rule].present?
+
+      block_split_plan(args[:description], whole: false, id: args[:parent_id]).last
+    end
+
     sig do
       params(
         description: String, parent_id: T.nilable(Integer), progress: T.nilable(Numeric),
@@ -45,10 +62,11 @@ module Tools
         end
       end
 
+      rule = nil if rule == {} && !workflow_type?(creative_type)
       targets = review_targets(parent, before_id, after_id)
       return type_review_error(parent_id) if type_change_under_review?(creative_type, rule, targets)
 
-      shape, title_error = block_split_plan(description, whole: rule_input?(creative_type, rule), id: parent_id)
+      shape, title_error = block_split_plan(description, whole: !rule.nil? || workflow_type?(creative_type), id: parent_id)
       return title_error if title_error
 
       Creatives::AiWritePolicy.capture(creatives: targets, anchor: parent) do
@@ -60,6 +78,14 @@ module Tools
     end
 
     private
+
+    def invalid_argument(args)
+      signature = T::Private::Methods.signature_for_method(self.class.instance_method(:call))
+      types = signature.kwarg_types
+      invalid = (args.keys - types.keys).first || types.keys.find { |key| !types[key].valid?(args[key]) }
+      return invalid if invalid
+      :progress if args[:progress] && !args[:progress].between?(0, 1)
+    end
 
     # Creates the Creative and, when the content is longer than one block,
     # files everything after its title line under it.
@@ -75,9 +101,14 @@ module Tools
     end
 
     # A workflow rule cannot have children, so its body is never split.
-    def rule_input?(creative_type, rule)
-      !rule.nil? || (creative_type.is_a?(String) && creative_type.valid_encoding? &&
-        Creatives::TypeTransition.normalize(creative_type) == RULE_TYPE)
+    def workflow_type?(creative_type)
+      creative_type&.valid_encoding? && Creatives::TypeTransition.normalize(creative_type) == RULE_TYPE
+    end
+
+    def workflow_error(rule)
+      draft = Creative.new(data: { "kind" => RULE_TYPE, "workflow_rule" => rule.deep_stringify_keys })
+      parsed, errors = Workflow::Rule.parse(draft, validate_liquid: true)
+      { error: type_error_message(:invalid_rule), details: errors } unless parsed
     end
 
     def review_targets(parent, before_id, after_id)
