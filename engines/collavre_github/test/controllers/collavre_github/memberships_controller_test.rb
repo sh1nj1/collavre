@@ -32,6 +32,26 @@ module CollavreGithub
       assert_no_membership
     end
 
+    test "membership actions stay in the dialog and show access errors" do
+      get creatives_path(id: @child.id)
+      assert_select "#creative-overflow-menu a[data-turbo-frame='github-memberships'][href=?]", @path
+      assert_select "dialog#github-memberships-dialog" do
+        assert_select "turbo-frame#github-memberships"
+        assert_select "form[method=dialog] button"
+      end
+
+      headers = { "Turbo-Frame" => "github-memberships" }
+      get @path, headers: headers
+      assert_select "turbo-frame#github-memberships" do
+        assert_select "h1, a", count: 0
+        assert_select "form[action=?]", @path
+      end
+      stub_request(:get, "https://api.github.com/repos/acme/repo").to_return(status: 404)
+      post @path, params: { link_id: @link.id }, headers: headers
+      follow_redirect! headers: headers
+      assert_select "#github-memberships [role=alert]", I18n.t("collavre_github.memberships.denied")
+    end
+
     test "shared links show repositories from the origin hierarchy only" do
       folder = create_creative(@user)
       shell = Collavre::Creative.create!(user: @user, parent: folder, origin: @child)
@@ -41,7 +61,7 @@ module CollavreGithub
       get creatives_path(id: shell.id)
       assert_select "#creative-overflow-menu a[href=?]", path
       get path
-      assert_select "main.container section strong", count: 1, text: "acme/repo"
+      assert_select "#github-memberships section strong", count: 1, text: "acme/repo"
       assert_select "section details", count: 0
     end
 
@@ -69,7 +89,7 @@ module CollavreGithub
         repository_full_name: "acme/empty", repository_id: 456)
       sign_in_as(@owner)
       get @path
-      assert_select "main.container > section", count: 2 do |sections|
+      assert_select "#github-memberships > section", count: 2 do |sections|
         assert_select sections.first, "details p", I18n.t("collavre_github.memberships.empty")
         assert_select sections.last, "details li", "Test User (@member)"
       end

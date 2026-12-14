@@ -1,0 +1,12 @@
+<dialog id="github-memberships-dialog" class="modal-dialog" aria-labelledby="github-memberships-title"
+        style="margin: 0; color: var(--text-primary)">
+  <header class="modal-dialog-header">
+    <span id="github-memberships-title" class="modal-dialog-title"><%= t("collavre_github.memberships.title") %></span>
+  </header>
+  <div class="modal-dialog-body">
+    <%= turbo_frame_tag "github-memberships" %>
+  </div>
+  <form method="dialog" class="modal-dialog-footer" data-turbo="false">
+    <button type="submit"><%= t("collavre_github.setup.close") %></button>
+  </form>
+</dialog>

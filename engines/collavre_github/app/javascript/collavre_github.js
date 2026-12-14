@@ -3,6 +3,16 @@ import { alertDialog, confirmDialog } from 'collavre/lib/utils/dialog';
 import { renderAgentAccess, bindAgentAccess, bindOwnerDelegation } from './github_agent_access.js';
 import { deriveConnectState, shouldShowConnectNext } from './github_wizard_state.js';
 
+document.addEventListener('turbo:frame-load', ({ target }) => {
+  if (target.id !== 'github-memberships') return;
+  const dialog = target.closest('dialog');
+  if (dialog && !dialog.open) dialog.showModal();
+});
+
+document.addEventListener('turbo:before-cache', () => {
+  document.getElementById('github-memberships-dialog')?.close();
+});
+
 let githubIntegrationInitialized = false;
 
 if (!githubIntegrationInitialized) {

@@ -29,6 +29,7 @@ module CollavreGithub
 
     initializer "collavre_github.register_integration", after: :load_config_initializers do
       Rails.application.config.to_prepare do
+        Collavre::ViewExtensions.register(:creative_modals, partial: "collavre_github/integrations/membership_dialog")
         Collavre::ViewExtensions.register(:integration_menu_github, partial: "collavre_github/integrations/membership")
         if defined?(Collavre::IntegrationRegistry)
           Collavre::IntegrationRegistry.register(:github, {
