@@ -41,6 +41,18 @@ module Collavre
         assert_equal "New\nbody", @anchor.reload.content
       end
 
+      test "only the first closing line separates the source from a multiline reply" do
+        reply = "Done\r\n<!-- end-source -->\r\nMore"
+        assert_equal reply, apply(revision.gsub("\n", "\r\n").sub("Done", reply))
+        assert_equal "New\r\nbody", @anchor.reload.content
+      end
+
+      test "a long incomplete block is returned unchanged" do
+        text = revision.split("\n").first + "\n" + ("line\n" * 20_000)
+        assert_equal text, apply(text)
+        assert_empty @anchor.comment_versions
+      end
+
       test "discussion, examples and incomplete revisions never change the source" do
         [ "Answer", "Example\n#{revision}", revision.delete_suffix("Done"), revision.sub("New\nbody", " ") ].each do |text|
           assert_equal text, apply(text)

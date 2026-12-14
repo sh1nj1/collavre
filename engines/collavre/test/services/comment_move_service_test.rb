@@ -58,6 +58,18 @@ module Collavre
       assert_equal destination.id, comment.topic_id
     end
 
+    test "moves lock anchored sub-topics alongside source and destination before writing comments" do
+      source = @creative.topics.create!(name: "Source", user: @user)
+      destination = @creative.topics.create!(name: "Destination", user: @user)
+      anchor = @creative.comments.create!(topic: source, user: @user, content: "Draft")
+      child = @creative.topics.create!(name: "Discuss", user: @user, parent_topic: source, anchor_comment: anchor)
+      service = CommentMoveService.new(creative: @creative, user: @user)
+
+      locked = service.send(:lock_move_topics, [ anchor ], destination.id)
+
+      assert_equal [ source.id, destination.id, child.id ].sort, locked.keys
+    end
+
     test "locks topics before the source Creative for a mixed legacy move" do
       source = @creative.topics.create!(name: "Source", user: @user)
       destination = @creative.topics.create!(name: "Destination", user: @user)

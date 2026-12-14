@@ -5,7 +5,8 @@ module Collavre
     # A revision is opt-in. Bind the opening line to this request and snapshot
     # so copying an earlier answer cannot overwrite a newer version.
     class SubTopicRevision
-      BLOCK = /\A<!-- revise-source:([a-f0-9]{16}) -->\r?\n(.+?)\r?\n<!-- end-source -->\r?\n(.+)\z/m
+      OPENING = /\A<!-- revise-source:([a-f0-9]{16}) -->\r?\n/
+      CLOSING = /\r?\n<!-- end-source -->\r?\n/
 
       def self.marker(request, anchor, agent)
         return unless agent && anchor.user_id == agent.id && anchor.content.present?
@@ -17,11 +18,14 @@ module Collavre
       end
 
       def self.apply(text, task:, agent:, run_options: nil)
-        match = BLOCK.match(text)
-        return text unless match && task && match[2].present? && match[3].present?
+        opening = OPENING.match(text)
+        return text unless opening && task
 
-        applied = new(task, agent).update(match[1], match[2], run_options)
-        applied ? match[3] : I18n.t("collavre.ai_agent.sub_topic.revision_skipped")
+        content, _, reply = opening.post_match.partition(CLOSING)
+        return text if content.blank? || reply.blank?
+
+        applied = new(task, agent).update(opening[1], content, run_options)
+        applied ? reply : I18n.t("collavre.ai_agent.sub_topic.revision_skipped")
       end
 
       def initialize(task, agent)
