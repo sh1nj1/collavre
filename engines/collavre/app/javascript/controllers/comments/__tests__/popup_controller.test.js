@@ -26,6 +26,11 @@ describe('CommentsPopupController', () => {
           <h3 data-comments--popup-target="title">Title</h3>
         </div>
         <div data-comments--popup-target="list">List</div>
+        <div id="typing-indicator-row"><div id="typing-scroll-viewport"><div id="typing-indicator"></div></div></div>
+        <form id="new-comment-form">
+          <textarea class="shared-input-surface"></textarea>
+          <div class="comment-bottom"><div class="comment-actions"></div></div>
+        </form>
         <a data-comments--popup-target="fullscreenLink" href="#"></a>
         <button data-comments--popup-target="closeButton">
           <span data-comments--popup-target="closeIcon" aria-hidden="true"><svg data-icon="close"></svg></span>
@@ -322,6 +327,37 @@ describe('CommentsPopupController', () => {
 
         expect(close).toHaveBeenCalledTimes(1)
         expect(controller.touchStartY).toBeNull()
+    })
+
+    test.each([
+        '#comments-popup', '#typing-indicator-row', '#typing-scroll-viewport', '#typing-indicator',
+        '#new-comment-form', 'textarea', '.comment-bottom', '.comment-actions'
+    ])('closes mobile chat on a downward swipe on %s', (selector) => {
+        jest.spyOn(controller, 'isMobile').mockReturnValue(true)
+        const close = jest.spyOn(controller, 'close').mockImplementation(() => {})
+        const target = document.querySelector(selector)
+
+        controller.handleTouchStart({ target, touches: [{ clientY: 100 }] })
+        controller.handleTouchEnd({ changedTouches: [{ clientY: 180 }] })
+
+        expect(close).toHaveBeenCalledTimes(1)
+    })
+
+    test.each(['long draft', 'nested popup', 'message list'])('keeps chat open when scrolling a %s', (area) => {
+        jest.spyOn(controller, 'isMobile').mockReturnValue(true)
+        const close = jest.spyOn(controller, 'close')
+        let target = controller.listTarget
+        if (area === 'long draft') {
+            target = document.querySelector('textarea')
+            Object.defineProperty(target, 'scrollHeight', { value: 200 })
+        } else if (area === 'nested popup') {
+            target = document.querySelector('.comment-bottom').appendChild(document.createElement('div'))
+        }
+
+        controller.handleTouchStart({ target, touches: [{ clientY: 100 }] })
+        controller.handleTouchEnd({ changedTouches: [{ clientY: 180 }] })
+
+        expect(close).not.toHaveBeenCalled()
     })
 
     test('ignores header swipes while the share dialog is open', () => {

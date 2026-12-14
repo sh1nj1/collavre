@@ -732,11 +732,17 @@ export default class extends Controller {
     this.touchStartY = null
     if (!this.isMobile() || event.touches.length !== 1) return
 
-    // Only the header surface and title own swipe-to-dismiss. Nested overlays
-    // must never inherit the gesture, even when mounted inside the header.
-    const onHeader = this.hasHeaderTarget && event.target === this.headerTarget
-    const onTitle = this.hasTitleTarget && event.target === this.titleTarget
-    if (!onHeader && !onTitle) return
+    // Match the touched surface itself so nested popups never inherit dismissal.
+    const { target } = event
+    const onHeader = this.hasHeaderTarget && target === this.headerTarget
+    const onTitle = this.hasTitleTarget && target === this.titleTarget
+    const onComposer = target.matches(`
+      #typing-indicator-row, #typing-scroll-viewport, #typing-indicator,
+      #new-comment-form, #new-comment-form > textarea.shared-input-surface,
+      #new-comment-form > .comment-bottom, #new-comment-form > .comment-bottom > .comment-actions
+    `)
+    if (target !== this.element && !onHeader && !onTitle && !onComposer) return
+    if (target.tagName === 'TEXTAREA' && target.scrollHeight > target.clientHeight) return
     if (document.getElementById('share-creative-modal')?.style.display === 'flex') return
 
     this.touchStartY = event.touches[0].clientY
