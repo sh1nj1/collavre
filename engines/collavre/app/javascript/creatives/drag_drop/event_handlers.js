@@ -356,12 +356,23 @@ function notifyInvalidDrop() {
 
 import { attachBundleDragImage } from '../../lib/dnd/bundle_image.js';
 
-function getCreativeText(id) {
-  if (typeof document === 'undefined') return '';
-  const rowEl = document.querySelector(`creative-tree-row[creative-id="${id}"]`);
-  if (!rowEl) return '';
-  const content = rowEl.querySelector('.creative-content');
-  return content ? content.textContent.trim() : '';
+function getCreativeText(tree) {
+  const content = tree.querySelector('.creative-content, .creative-title-content');
+  if (!content) return '';
+
+  // Stop at the first line without cloning large images, tables or child rows.
+  const walker = document.createTreeWalker(content, NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_TEXT);
+  let text = '';
+  for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+    if (node.nodeType === Node.TEXT_NODE) {
+      text += node.data;
+      if (text.trimStart().includes('\n') || text.trimStart().length > 40) break;
+      continue;
+    }
+    if (node.matches('br, table, creative-tree-row')) break;
+    if (text.trim() && node.matches('p, div, h1, h2, h3, h4, h5, h6, li, pre, blockquote')) break;
+  }
+  return text.trim().split('\n', 1)[0].trimEnd();
 }
 
 export function handleDragStart(event) {
@@ -385,9 +396,8 @@ export function handleDragStart(event) {
   });
   event.dataTransfer.effectAllowed = 'copyMove';
 
-  // Custom bundle drag image for multi-select
-  if (selectedCreativeIds.length > 1) {
-    attachBundleDragImage(event, selectedCreativeIds.length, getCreativeText(creativeId));
+  if (event.dataTransfer.setDragImage) {
+    attachBundleDragImage(event, selectedCreativeIds.length, getCreativeText(tree));
   }
 
   const state = getDraggedState();

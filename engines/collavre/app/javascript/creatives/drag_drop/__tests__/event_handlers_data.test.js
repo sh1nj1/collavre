@@ -130,6 +130,27 @@ test('keeps topic moves as child drops', () => {
   expect(tree.classList.contains('drag-over-child')).toBe(true);
 });
 
+test.each([
+  ['<p>First <strong>line</strong></p><p>Next</p>', 'First line'],
+  ['Title<br>Body', 'Title'],
+  ['  Title  \nBody', 'Title'],
+  ['<img src="photo"><table><tr><td>Cell</td></tr></table>', '—'],
+  ['가'.repeat(41), '가'.repeat(40) + '…'],
+])('single drag previews only the first line of %s', (html, expected) => {
+  const { tree, target } = mountTarget();
+  tree.insertAdjacentHTML('beforeend', `<div class="creative-content">${html}</div>
+    <creative-tree-row><div class="creative-content">Child</div></creative-tree-row>`);
+  const transfer = dataTransfer();
+
+  handleDragStart({ target, dataTransfer: transfer });
+
+  const [[image]] = transfer.setDragImage.mock.calls;
+  expect(image.textContent).toBe(expected);
+  expect(image.querySelectorAll('.drag-bundle-card')).toHaveLength(1);
+  expect(image.querySelector('img, table, .drag-bundle-badge')).toBeNull();
+  expect(getDraggedState().selectedCreativeIds).toEqual(['7']);
+});
+
 test('starts a selected creative bundle through the shared writer', () => {
   document.body.innerHTML = `
     <input class="select-creative-checkbox" type="checkbox" value="2" checked>
@@ -147,6 +168,9 @@ test('starts a selected creative bundle through the shared writer', () => {
     dataTransfer: transfer,
   });
 
+  const [[image]] = transfer.setDragImage.mock.calls;
+  expect(image.querySelector('.drag-bundle-card--front').textContent).toBe('First');
+  expect(image.querySelector('.drag-bundle-badge').textContent).toBe('2');
   expect(transfer.effectAllowed).toBe('copyMove');
   expect(transfer.types).toContain(LEGACY_MIME_TYPES.creative);
   expect(JSON.parse(transfer.getData(LEGACY_MIME_TYPES.creative))).toMatchObject({
