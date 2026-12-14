@@ -170,24 +170,6 @@
     50% { opacity: 0; }
 }
 
-.review-hint {
-    background: var(--surface-btn);
-    color: var(--text-on-btn);
-    padding: var(--space-2) var(--space-3);
-    border-radius: var(--radius-2);
-    font-size: var(--text-0);
-    white-space: nowrap;
-    z-index: var(--layer-important, 999);
-    animation: review-hint-fade 3s ease-out forwards;
-    pointer-events: none;
-    box-shadow: var(--shadow-2, 0 2px 8px rgba(0,0,0,0.15));
-}
-
-@keyframes review-hint-fade {
-    0%, 70% { opacity: 1; }
-    100% { opacity: 0; }
-}
-
 .topic-create-option {
     color: var(--link);
     font-style: italic;

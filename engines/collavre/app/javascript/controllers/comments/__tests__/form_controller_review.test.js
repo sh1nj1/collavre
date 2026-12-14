@@ -309,7 +309,7 @@ describe('FormController - Review Quote Chips', () => {
     })
   })
 
-  test.each(['popup', 'button'])('review %s clears the message selection before focusing the composer', (entry) => {
+  test('review popup clears the message selection before focusing the composer', () => {
     const comment = document.createElement('div')
     comment.dataset.commentId = '42'
     comment.innerHTML = '<div class="comment-content">Selected message</div>'
@@ -327,19 +327,14 @@ describe('FormController - Review Quote Chips', () => {
     controller.textareaTarget.scrollIntoView = jest.fn()
 
     try {
-      if (entry === 'popup') {
-        commentController.showReviewPopup(comment.getBoundingClientRect(), selection.toString())
-        commentController._quotePopup.popup.handleItemSelect(0)
-      } else {
-        commentController.reviewClick({ preventDefault: jest.fn() })
-      }
+      commentController.showReviewPopup(comment.getBoundingClientRect(), selection.toString())
+      commentController._quotePopup.popup.handleItemSelect(0)
 
       expect(getQuotes(controller)[0]).toMatchObject({
         commentId: '42',
         text: 'Selected message',
         type: 'review',
-        // The popup's ranges come from mouseup (not run here); the button reads the live selection.
-        ranges: entry === 'button' ? [{ id: 42, start: 0, end: 16, text: 'Selected message' }] : [],
+        ranges: [],
       })
       expect(selection.toString()).toBe('')
       expect(clearSelection).toHaveBeenCalledTimes(1)
@@ -392,6 +387,13 @@ describe('FormController - Review Quote Chips', () => {
       Object.defineProperty(commentController, 'application', { value: application })
       return application
     }
+
+    test('starts a sub-topic from the message button without a selection', () => {
+      const startSubTopic = jest.fn()
+      withTopics({ startSubTopic })
+      commentController.startSubTopic()
+      expect(startSubTopic).toHaveBeenCalledWith('42', undefined, { ranges: undefined })
+    })
 
     test('offers Sub-topic for a message a sub-topic can start from, and starts it with the selection', () => {
       const startSubTopic = jest.fn()
