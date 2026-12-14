@@ -11,8 +11,15 @@ module Collavre
         # Ambient routing must hand this comment to an agent instead of judging
         # it not worth a reply. Not persisted: it only travels in the dispatch
         # payload of the commit that created the comment.
-        attribute :routing_owner_ids
         attribute :always_route, :boolean, default: false
+
+        # routing_owner_ids is a column, unlike always_route: every later door
+        # onto this comment (a reload, a waiter re-anchoring onto it) must keep
+        # the restriction the first dispatch had.
+        scope :outside_owner_scope, ->(owner_id) {
+          where(id: where.not(routing_owner_ids: nil).pluck(:id, :routing_owner_ids)
+            .filter_map { |id, owners| id unless owners.include?(owner_id) })
+        }
       end
 
       def dispatch_routing

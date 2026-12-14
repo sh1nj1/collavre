@@ -30,6 +30,8 @@ module Collavre
         eligible = eligible.or(deliberate_self_trigger(scope)) if deliberate_self_trigger_id
         eligible = eligible.where.not(id: review_message_ids)
         eligible = eligible.where.not(id: other_keep_comment_id) if other_keep_comment_id
+        # A waiter may not move onto an event the Matcher would refuse it.
+        eligible = eligible.where.not(id: scope.outside_owner_scope(@task.agent&.created_by_id).select(:id))
 
         TaskCoalescer.reanchor_scope_for_workspace_principal(eligible.order(id: :desc), @task)
       end

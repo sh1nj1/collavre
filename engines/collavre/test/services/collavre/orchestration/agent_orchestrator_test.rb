@@ -520,6 +520,31 @@ module Collavre
         assert_equal "human msg", refreshed.dig("comment", "content")
       end
 
+      test "refresh_deferred_context keeps a waiter off an event scoped to other owners" do
+        topic = Topic.create!(name: "Test Topic", creative: @creative, user: @user)
+        @ai_agent.update!(created_by_id: @user.id)
+        human_comment = Comment.create!(creative: @creative, user: @user, content: "human msg", topic: topic)
+        event = Comment.create!(creative: @creative, user: @user, content: "repo event", topic: topic,
+          skip_dispatch: true, routing_owner_ids: [ users(:two).id ])
+        queued_task = Task.create!(
+          name: "Queued task", status: "queued", trigger_event_name: "comment_created",
+          trigger_event_payload: {
+            "creative" => { "id" => @creative.id }, "topic" => { "id" => topic.id },
+            "comment" => { "id" => human_comment.id, "content" => "human msg" }, "chat" => { "content" => "human msg" }
+          },
+          agent: @ai_agent, topic_id: topic.id
+        )
+
+        AgentOrchestrator.send(:refresh_deferred_context!, queued_task)
+        assert_equal human_comment.id, queued_task.reload.trigger_event_payload.dig("comment", "id")
+
+        event.update!(routing_owner_ids: [ users(:two).id, @user.id ])
+        AgentOrchestrator.send(:refresh_deferred_context!, queued_task)
+        refreshed = queued_task.reload.trigger_event_payload
+        assert_equal event.id, refreshed.dig("comment", "id")
+        assert_equal [ users(:two).id, @user.id ], refreshed.dig("comment", "routing_owner_ids")
+      end
+
       test "refresh_deferred_context cancels task when no eligible comments remain" do
         topic = Topic.create!(name: "Test Topic", creative: @creative, user: @user)
 

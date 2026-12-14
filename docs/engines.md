@@ -108,6 +108,9 @@ Bot comments and reviews under the Channel identity, and the event comments
 posted on the linked Creative with the workflow events raised from them
 (`github_pr_opened`, `github_pr_closed`, `github_pr_merged`). Member credential settings
 do not affect candidate selection. Empty membership means display only.
+The scope is stored with the event comment (`comments.routing_owner_ids`), so a
+queued task that is later promoted cannot move onto an event outside its
+creator's scope.
 With either setting off, ordinary routing remains in place and bot discussions
 are display only. Credential grants still check the actual lender separately.
 
