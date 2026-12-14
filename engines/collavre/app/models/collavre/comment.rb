@@ -135,6 +135,7 @@ module Collavre
     belongs_to :action_executed_by, class_name: Collavre.configuration.user_class_name, optional: true
     belongs_to :task, class_name: "Collavre::Task", optional: true
     belongs_to :topic, class_name: "Collavre::Topic", optional: true
+    belongs_to :inbox_reply, class_name: "Collavre::Comment", optional: true
     belongs_to :quoted_comment, class_name: "Collavre::Comment", optional: true
 
     scope :public_only, -> { not_deleting.where(private: false) }
@@ -575,8 +576,7 @@ module Collavre
     end
 
     def creative_must_be_origin_creative
-      return unless creative
-      return unless creative.origin_id.present?
+      return unless creative&.origin_id.present?
 
       errors.add(:creative, "must be an origin creative")
     end

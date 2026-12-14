@@ -1,4 +1,5 @@
 <% comment_topic = comment.topic %>
+<% inbox_system = comment.creative.inbox? && comment_topic&.name == Collavre::Creative::SYSTEM_TOPIC_NAME %>
 <% current_topic_id = local_assigns[:current_topic_id] %>
 <% has_pending_action = comment.approval_action? && comment.action_executed_at.blank? %>
 <% sub_topic_startable = comment_topic.present? && !comment_topic.sub_topic? && !comment_topic.history? && !has_pending_action && !comment.private? %>
@@ -8,7 +9,7 @@
 <% quote_source = comment.quote_source_payload %>
 <% quote_source_url = collavre.creative_path(comment.quoted_creative_id) if comment.quoted_creative_id %>
 <% quote_destination_url = collavre.quote_destination_creative_comment_path(comment.creative_id, comment.id) if quote_source %>
-<div class="<%= class_names('comment-item', 'comment-has-quote-source': quote_source, 'sub-topic-reference': sub_topic_reference) %>" id="<%= dom_id(comment) %>"<% if quote_source %> data-quote-source="<%= quote_source.merge(url: quote_source_url, chatDestinationUrl: quote_destination_url, review: comment.creative_review_message? || comment.review_message?).to_json %>"<% end %> data-controller="comment"<% if sub_topic_reference && local_assigns[:reference_quote].present? %> data-sub-topic-quote="<%= local_assigns[:reference_quote] %>"<% end %> data-sub-topic-startable="<%= sub_topic_startable %>" data-user-id="<%= comment.user&.id %>" data-comment-id="<%= comment.id %>" data-topic-id="<%= comment_topic&.id %>" data-creative-id="<%= comment.creative_id %>" data-creative-owner-id="<%= comment.creative&.user_id %>" data-has-pending-action="<%= has_pending_action %>" data-approval-gate="<%= comment.approval_gate? || comment.claude_channel_approval_request? %>" data-approver-id="<%= approver_id %>" data-private="<%= comment.private? %>" data-command-message="<%= Collavre::CommentResendService.command_message?(comment) %>" data-inbox-system="<%= comment.creative.inbox? && comment_topic&.name == Collavre::Creative::SYSTEM_TOPIC_NAME %>" data-ai-user="<%= comment.user&.ai_user? %>" data-streaming="<%= local_assigns.fetch(:streaming, false) %>">
+<div class="<%= class_names('comment-item', 'comment-has-quote-source': quote_source, 'sub-topic-reference': sub_topic_reference) %>" id="<%= dom_id(comment) %>"<% if quote_source %> data-quote-source="<%= quote_source.merge(url: quote_source_url, chatDestinationUrl: quote_destination_url, review: comment.creative_review_message? || comment.review_message?).to_json %>"<% end %> data-controller="comment"<% if sub_topic_reference && local_assigns[:reference_quote].present? %> data-sub-topic-quote="<%= local_assigns[:reference_quote] %>"<% end %> data-sub-topic-startable="<%= sub_topic_startable %>" data-user-id="<%= comment.user&.id %>" data-comment-id="<%= comment.id %>" data-topic-id="<%= comment_topic&.id %>" data-creative-id="<%= comment.creative_id %>" data-creative-owner-id="<%= comment.creative&.user_id %>" data-has-pending-action="<%= has_pending_action %>" data-approval-gate="<%= comment.approval_gate? || comment.claude_channel_approval_request? %>" data-approver-id="<%= approver_id %>" data-private="<%= comment.private? %>" data-command-message="<%= Collavre::CommentResendService.command_message?(comment) %>" data-inbox-system="<%= inbox_system %>" data-ai-user="<%= comment.user&.ai_user? %>" data-streaming="<%= local_assigns.fetch(:streaming, false) %>">
   <%# A referenced parent message is not part of the sub-topic, so it stays out of its bulk selection. %>
   <% unless sub_topic_reference %>
     <div class="comment-select">
@@ -19,6 +20,18 @@
     </div>
   <% end %>
   <div class="comment-byline">
+    <% if inbox_system %>
+      <% destination = comment.user_id ? comment.inbox_reply : comment.quoted_comment %>
+      <% if destination %>
+        <span class="inbox-chat-links">
+          <% if comment.inbox_reply_id %>
+            <span class="inbox-reply-sent">✓ <%= t("collavre.comments.inbox_reply_sent") %></span>
+          <% end %>
+          <%= link_to t(comment.inbox_reply_id ? "collavre.comments.inbox_view_chat" : "collavre.comments.inbox_view_original"),
+                      collavre.creatives_path(id: destination.creative_id, comment_id: destination.id) %>
+        </span>
+      <% end %>
+    <% end %>
     <% if comment.user.present? %>
       <%= render Collavre::CommentUserMenuComponent.new(user: comment.user, menu_id: dom_id(comment, :user_menu)) %>
     <% else %>

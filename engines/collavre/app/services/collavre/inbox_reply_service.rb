@@ -7,8 +7,21 @@ module Collavre
   # cross-posts the reply to the original creative/topic that
   # the notification was about.
   class InboxReplyService
+    class DeliveryError < StandardError; end
+
+    def self.save(comment, alarm_id:)
+      Comment.transaction(requires_new: true) do
+        next false unless comment.save
+
+        new(comment).call(alarm_id: alarm_id)
+        true
+      end
+    end
+
     def self.call(comment)
       new(comment).call
+    rescue DeliveryError
+      nil
     end
 
     def initialize(comment)
@@ -16,13 +29,18 @@ module Collavre
       @creative = comment.creative
     end
 
-    def call
+    def call(alarm_id: nil)
       return unless eligible?
 
-      original = find_original_comment
-      return unless original
+      alarm = reply_target(alarm_id)
+      return unless alarm&.quoted_comment_id
 
-      cross_post(original)
+      original = Comment.visible_to(@comment.user).find_by(id: alarm.quoted_comment_id)
+      posted = cross_post(original) if original && !original.creative.archived?
+      raise DeliveryError unless posted
+
+      raise DeliveryError unless @comment.update_column(:inbox_reply_id, posted.id)
+      posted
     end
 
     private
@@ -34,19 +52,32 @@ module Collavre
         !@comment.user&.ai_user?
     end
 
-    # Find the most recent system notification in this topic before the user's comment.
-    # System notifications have user_id: nil and often a quoted_comment pointing
-    # to the original comment that triggered the notification.
-    def find_original_comment
-      latest_alarm = @creative.comments
+    # The notification this reply answers. The form names the one it displayed
+    # (alarm_id), and that one stays the target even when newer notifications
+    # arrived while the user was typing. A blank alarm_id means the form showed
+    # no target; saving then is refused while a notification exists, so a reply
+    # never goes to a notification the user was not shown. Callers that name
+    # nothing (alarm_id nil) answer the most recent notification.
+    def reply_target(alarm_id)
+      return latest_alarm if alarm_id.nil?
+
+      alarm = alarm_id.present? ? alarms.find_by(id: alarm_id) : nil
+      raise DeliveryError if alarm.nil? && (alarm_id.present? || latest_alarm)
+
+      alarm
+    end
+
+    def latest_alarm
+      alarms.order(id: :desc).first
+    end
+
+    # System notifications in this topic before the user's comment. They have
+    # user_id: nil and often a quoted_comment pointing to the original comment
+    # that triggered the notification.
+    def alarms
+      @creative.comments
         .where(topic: @comment.topic, user_id: nil)
         .where("comments.id < ?", @comment.id)
-        .order(id: :desc)
-        .first
-
-      return nil unless latest_alarm
-
-      latest_alarm.quoted_comment
     end
 
     def cross_post(original)

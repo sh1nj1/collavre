@@ -15,6 +15,24 @@ export function fetchCommentRequest(url, { method, body }) {
   })
 }
 
+export function appendCommentDestination(formData, controller, editingId) {
+  const topicId = controller.currentTopicId || controller._mainTopicId
+  if (topicId) formData.append('comment[topic_id]', topicId)
+  if (controller._isInboxSystemTopic && !editingId) {
+    formData.append('inbox_alarm_id', controller._inboxAlarmId || '')
+  }
+}
+
+// A failed inbox reply keeps the notification it was written for. Only when that
+// notification is gone, or none was shown, does the form pick the latest one, so
+// the indicator names the new target before the user sends again.
+function refreshInboxReplyTarget(controller) {
+  if (!controller._isInboxSystemTopic) return
+  const id = controller._inboxAlarmId
+  if (id && document.getElementById(`comment_${id}`)) return
+  controller._showInboxReplyTarget(controller._findLatestAlarm())
+}
+
 export function buildCommentRequest(creativeId, body, editingId) {
   const collectionUrl = `/creatives/${creativeId}/comments`
   const url = editingId ? `${collectionUrl}/${editingId}` : collectionUrl
@@ -24,10 +42,12 @@ export function buildCommentRequest(creativeId, body, editingId) {
 
 // The controller owns the existing retry flag and resets it when its UI settles.
 // Keep refresh effects limited to HEAD; comment responses do not rotate the token.
+// A 409 is a refused inbox reply (InboxReplyService::DeliveryError).
 export function parseCommentRequestResponse(response, retry, retryState) {
   if (response.status === 422 && !response.ok && !retryState._hasRetried) {
     retryState._hasRetried = true
     return refreshCsrfToken().then(retry).then(parseCommentResponse)
   }
+  if (response.status === 409) refreshInboxReplyTarget(retryState)
   return parseCommentResponse(response)
 }

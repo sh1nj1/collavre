@@ -1760,6 +1760,88 @@ class CommentsControllerTest < ActionDispatch::IntegrationTest
     assert_not_includes @response.body, %(data-key="inbox_notifications")
   end
 
+  test "inbox links to the original and the delivered reply after reload" do
+    inbox = Creative.inbox_for(@user)
+    original = @creative.comments.create!(user: @user, content: "Source")
+    alarm = inbox.comments.create!(topic: inbox.system_topic, content: "Notification",
+                                   skip_default_user: true, quoted_comment: original)
+    params = { inbox_alarm_id: alarm.id, comment: { content: "Answer", topic_id: alarm.topic_id } }
+
+    post creative_comments_path(inbox), params: params
+    assert_response :created
+    reply = inbox.comments.find_by!(content: "Answer")
+    delivered = reply.inbox_reply
+    assert_equal original, delivered.quoted_comment
+    assert_equal "Answer", delivered.content
+    assert_select ".inbox-reply-sent", count: 1
+    assert_select ".inbox-chat-links a[href=?]", creatives_path(id: @creative.id, comment_id: delivered.id)
+
+    get creative_comments_path(inbox), params: { topic_id: alarm.topic_id }
+    assert_select "#comment_#{alarm.id} .inbox-chat-links a[href=?]", creatives_path(id: @creative.id, comment_id: original.id)
+    assert_select "#comment_#{reply.id} .inbox-chat-links a[href=?]", creatives_path(id: @creative.id, comment_id: delivered.id)
+    assert_select ".inbox-reply-sent", count: 1
+
+    delivered.destroy!
+    assert_nil reply.reload.inbox_reply_id
+  end
+
+  test "inbox rolls back a reply to a missing alarm or a failed delivery before retry" do
+    inbox = Creative.inbox_for(@user)
+    original = @creative.comments.create!(user: @user, content: "Source")
+    alarm = inbox.comments.create!(topic: inbox.system_topic, content: "Notification",
+                                   skip_default_user: true, quoted_comment: original)
+    params = { inbox_alarm_id: alarm.id - 1, comment: { content: "Retry me", topic_id: alarm.topic_id } }
+    assert_no_difference("Comment.count") do
+      post creative_comments_path(inbox), params: params
+      assert_response :conflict
+      params[:inbox_alarm_id] = alarm.id
+      Comment.stub(:create!, ->(*) { raise "Delivery failed" }) do
+        post creative_comments_path(inbox), params: params
+      end
+      assert_response :conflict
+      assert_equal [ I18n.t("collavre.comments.inbox_reply_failed") ], response.parsed_body["errors"]
+    end
+
+    post creative_comments_path(inbox), params: params
+    assert_response :created
+    assert_equal 1, @creative.comments.where(content: "Retry me").count
+    assert_equal 1, inbox.comments.where(content: "Retry me").count
+  end
+
+  test "inbox reply goes to the displayed alarm after a newer notification arrives" do
+    inbox = Creative.inbox_for(@user)
+    original = @creative.comments.create!(user: @user, content: "Source")
+    newer_source = @creative.comments.create!(user: @user, content: "Newer source")
+    alarm, newer = [ original, newer_source ].map do |source|
+      inbox.comments.create!(topic: inbox.system_topic, content: "Notification",
+                             skip_default_user: true, quoted_comment: source)
+    end
+
+    post creative_comments_path(inbox),
+         params: { inbox_alarm_id: alarm.id, comment: { content: "Answer", topic_id: alarm.topic_id } }
+
+    assert_response :created
+    assert_equal original, inbox.comments.find_by!(content: "Answer").inbox_reply.quoted_comment
+    assert newer.id > alarm.id
+  end
+
+  test "inbox reply without a displayed alarm is refused only while a notification exists" do
+    inbox = Creative.inbox_for(@user)
+    topic = inbox.system_topic
+    params = { inbox_alarm_id: "", comment: { content: "Note", topic_id: topic.id } }
+
+    post creative_comments_path(inbox), params: params
+    assert_response :created
+    assert_nil inbox.comments.find_by!(content: "Note").inbox_reply_id
+
+    original = @creative.comments.create!(user: @user, content: "Source")
+    inbox.comments.create!(topic: topic, content: "Notification", skip_default_user: true, quoted_comment: original)
+    assert_no_difference("Comment.count") do
+      post creative_comments_path(inbox), params: params.deep_merge(comment: { content: "Unseen" })
+    end
+    assert_response :conflict
+  end
+
   test "create does not execute slash commands in the inbox System topic" do
     inbox = Creative.inbox_for(@user)
     system_topic = inbox.system_topic
