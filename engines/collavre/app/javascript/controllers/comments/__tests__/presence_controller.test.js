@@ -744,18 +744,43 @@ describe('CommentsPresenceController typing-row horizontal scroll', () => {
     const agentStatus = (status) => ({
       agent_status: { id: 9, name: 'Agent', status, task_id: 55, creative_id: '123', topic_id: '11' },
     })
-    const label = () => controller.typingIndicatorTarget.lastChild.textContent
+    const entry = () => controller.typingIndicatorTarget.lastChild
+    beforeEach(() => {
+      Object.assign(controller.typingIndicatorTarget.dataset, { workingText: 'Working', waitingText: 'Waiting' })
+    })
 
-    test('streaming reads as typing', () => {
+    test('pending approval uses a static ring alongside a human and a streaming agent', () => {
+      controller.participantsData = [
+        { id: 9, avatar_url: '/agent.png' },
+        { id: 7, default_avatar: true, avatar_url: '/default.png', initial: 'H' },
+      ]
+      controller.typingUsers['7'] = 'Human'
+      controller.handlePresenceMessage(agentStatus('pending_approval'))
+      controller.handlePresenceMessage({
+        agent_status: { ...agentStatus('streaming').agent_status, id: 10, name: 'Bot', task_id: 56 },
+      })
+      const [human, waiting, working] = controller.typingIndicatorTarget.querySelectorAll('.typing-entry')
+      expect(human.dataset.state).toBeUndefined()
+      expect(human.querySelector('.avatar-initial').textContent).toBe('H')
+      expect(waiting.dataset.state).toBe('waiting')
+      expect(waiting.getAttribute('aria-label')).toBe('Agent — Waiting')
+      expect(waiting.querySelector('img').getAttribute('src')).toBe('/agent.png')
+      expect(working.dataset.state).toBe('working')
+      expect(working.querySelector('.avatar-initial').textContent).toBe('B')
+    })
+
+    test('streaming shows the name without a suffix and announces the working state', () => {
       controller.handlePresenceMessage(agentStatus('streaming'))
 
-      expect(label()).toBe('Agent ...')
+      expect(entry().lastChild.textContent).toBe('Agent')
+      expect(entry().getAttribute('aria-label')).toBe('Agent — Working')
+      expect(entry().dataset.state).toBe('working')
     })
 
     test('thinking reads as waiting', () => {
       controller.handlePresenceMessage(agentStatus('thinking'))
 
-      expect(label()).toBe('Agent ⏳')
+      expect(entry().dataset.state).toBe('waiting')
     })
 
     // The reported bug: a long turn used to make the whole indicator (and with
@@ -764,11 +789,11 @@ describe('CommentsPresenceController typing-row horizontal scroll', () => {
       jest.useFakeTimers()
       try {
         controller.handlePresenceMessage(agentStatus('streaming'))
-        expect(label()).toBe('Agent ...')
+        expect(entry().dataset.state).toBe('working')
 
         jest.advanceTimersByTime(5000)
 
-        expect(label()).toBe('Agent ⏳')
+        expect(entry().dataset.state).toBe('waiting')
         expect(controller.activeAgentTasks['9']).toEqual([55])
         expect(controller.typingIndicatorTarget.querySelector('.agent-stop-btn')).not.toBeNull()
       } finally {
@@ -782,11 +807,13 @@ describe('CommentsPresenceController typing-row horizontal scroll', () => {
       jest.useFakeTimers()
       try {
         controller.handlePresenceMessage(agentStatus('streaming'))
+        const original = entry()
         jest.advanceTimersByTime(3000)
         controller.handlePresenceMessage(agentStatus('streaming'))
+        expect(entry()).toBe(original)
         jest.advanceTimersByTime(3000)
 
-        expect(label()).toBe('Agent ...')
+        expect(entry().dataset.state).toBe('working')
       } finally {
         jest.useRealTimers()
       }
@@ -807,11 +834,11 @@ describe('CommentsPresenceController typing-row horizontal scroll', () => {
 
         controller.handlePresenceMessage(statusFor('idle', 55))
         expect(controller.activeAgentTasks['9']).toEqual([66])
-        expect(label()).toBe('Agent ...')
+        expect(entry().dataset.state).toBe('working')
 
         jest.advanceTimersByTime(5000)
 
-        expect(label()).toBe('Agent ⏳')
+        expect(entry().dataset.state).toBe('waiting')
         expect(controller.activeAgentTasks['9']).toEqual([66])
         expect(controller.typingIndicatorTarget.querySelector('.agent-stop-btn')).not.toBeNull()
       } finally {
@@ -823,7 +850,7 @@ describe('CommentsPresenceController typing-row horizontal scroll', () => {
       controller.typingUsers['7'] = 'Human'
       controller.renderTypingIndicator()
 
-      expect(label()).toBe('Human ...')
+      expect(entry().textContent).toBe('Human ...')
     })
   })
 

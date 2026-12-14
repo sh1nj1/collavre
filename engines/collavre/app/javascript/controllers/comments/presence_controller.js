@@ -10,6 +10,7 @@ import PopupToggleGuard from '../../lib/popup_toggle_guard'
 import { elementAnchor } from '../../lib/common_popup'
 import ParticipantRefresh from '../../comments/participant_refresh'
 import { createUserMenu, healthStateFor, healthStateForUserId, userMenuLabels } from '../../comments/user_menu'
+import { buildTypingEntry } from './typing_entry'
 
 const TYPING_TIMEOUT = 3000
 const AGENT_TASK_POLL_INTERVAL = 15000 // Poll active task statuses every 15s
@@ -463,22 +464,9 @@ export default class extends Controller {
       this.refreshChannelChips(data.channel_chips.topic_id)
     }
     if (data.agent_status) {
-      const { id, name, status, task_id, topic_id: topicId, creative_id: agentCreativeId } = data.agent_status
-      // Only show typing indicator if agent is working on this specific creative
-      if (agentCreativeId && String(agentCreativeId) !== String(this.creativeId)) {
-        return
-      }
-      if (!topicId) {
-        // Turns are tracked per agent as an array, so a legacy idle has to match a
-        // member — String() on the array only happens to work at length 1.
-        const activeTaskIds = this.activeAgentTasks?.[id] || []
-        const matchingLegacyIdle = status === 'idle' && task_id &&
-          activeTaskIds.some((activeTaskId) => String(activeTaskId) === String(task_id))
-        if (!matchingLegacyIdle) return
-      } else if (!this.isSelectedTopic(topicId)) {
-        return
-      }
-
+      const { id, name, status, task_id } = data.agent_status
+      if (!this.agentStatusInScope(data.agent_status)) return
+      const sameStream = this.isRepeatedStream(data.agent_status)
       const isNewAgent = (status === 'thinking' || status === 'streaming') && !(id in this.typingUsers)
       if (LIVE_AGENT_STATUSES.has(status)) {
         this.typingUsers[id] = name
@@ -502,8 +490,25 @@ export default class extends Controller {
         this.maybeStopAgentTaskPoll()
       }
       this.syncGlobalAgentTasks()
-      this.renderTypingIndicator({ newItem: isNewAgent })
+      if (!sameStream) this.renderTypingIndicator({ newItem: isNewAgent })
     }
+  }
+
+  // Only show the typing indicator for an agent working on this creative + topic.
+  agentStatusInScope({ id, status, task_id, topic_id: topicId, creative_id: agentCreativeId }) {
+    if (agentCreativeId && String(agentCreativeId) !== String(this.creativeId)) return false
+    if (topicId) return this.isSelectedTopic(topicId)
+    // Turns are tracked per agent as an array, so a legacy idle has to match a
+    // member — String() on the array only happens to work at length 1.
+    const activeTaskIds = this.activeAgentTasks?.[id] || []
+    return Boolean(status === 'idle' && task_id &&
+      activeTaskIds.some((activeTaskId) => String(activeTaskId) === String(task_id)))
+  }
+
+  // Repeated stream heartbeats must re-arm the timeout without restarting the ripple.
+  isRepeatedStream({ id, name, status, task_id }) {
+    return status === 'streaming' && this.agentStates[id] === status &&
+      this.typingUsers[id] === name && (!task_id || this.activeAgentTasks[id]?.includes(task_id))
   }
 
   handleAccessRevoked() {
@@ -736,40 +741,19 @@ export default class extends Controller {
       this.typingIndicatorTarget.appendChild(stopBtn)
     }
 
-    if (this.participantsData) {
-      ids.forEach((id) => {
-        const user = this.participantsData.find((participant) => participant.id === parseInt(id, 10))
-        if (!user) return
-        const wrapper = document.createElement('span')
-        wrapper.className = 'avatar-wrapper'
-        const img = document.createElement('img')
-        img.src = user.avatar_url
-        img.alt = ''
-        img.width = 20
-        img.height = 20
-        img.className = 'avatar comment-presence-avatar'
-        img.style.borderRadius = '50%'
-        wrapper.appendChild(img)
-        if (user.default_avatar) {
-          const span = document.createElement('span')
-          span.className = 'avatar-initial'
-          span.textContent = user.initial
-          span.style.fontSize = `${Math.round(20 / 2)}px`
-          wrapper.appendChild(span)
-        }
-        this.typingIndicatorTarget.appendChild(wrapper)
-      })
-    }
-    const text = document.createElement('span')
-    const parts = ids.map((id) => {
-      const name = this.typingUsers[id]
-      const isAgentThinking = this.activeAgentTasks[id]?.length > 0 && this.agentStates[id] !== 'streaming'
-      return isAgentThinking ? `${name} \u23F3` : `${name} ...`
-    })
-    text.textContent = parts.join('  ')
-    this.typingIndicatorTarget.appendChild(text)
+    ids.forEach((id) => this.typingIndicatorTarget.appendChild(this.typingEntry(id)))
 
     if (stickToEnd) this.scrollRowToEnd()
+  }
+
+  typingEntry(id) {
+    return buildTypingEntry({
+      name: this.typingUsers[id],
+      user: this.participantsData?.find((participant) => String(participant.id) === id),
+      isAgent: !!this.agentStates[id] || this.activeAgentTasks[id]?.length > 0,
+      agentState: this.agentStates[id],
+      labels: this.typingIndicatorTarget.dataset,
+    })
   }
 
   // Distance (px) from the right edge still counted as "at the end". A small
