@@ -21,6 +21,23 @@ module CollavreGithub
         Collavre::Current.user = nil
       end
 
+      test "skips a duplicate open PR across topics until the first monitor is dismissed" do
+        other = @creative.topics.create!(user: @user, name: "Other")
+        first = GithubPrChannel.create!(topic: @topic, config: { "repo_full_name" => "Owner/Repo", "pr_number" => 77 })
+        args = { topic_id: other.id, pr_url: "https://github.com/owner/repo/pull/77" }
+        assert_no_difference -> { GithubPrChannel.count } do
+          result = PrMonitorService.new.call(**args)
+          assert_equal "already_monitored", result[:status]
+          assert_not result.key?(:topic)
+          assert_not result.key?(:channel_ref)
+        end
+        assert_empty other.comments
+        first.dismiss!
+        assert_difference -> { GithubPrChannel.active.count }, 1 do
+          PrMonitorService.new.call(**args)
+        end
+      end
+
       test "attaches a GithubPrChannel for given topic and PR URL" do
         result = PrMonitorService.new.call(
           topic_id: @topic.id,

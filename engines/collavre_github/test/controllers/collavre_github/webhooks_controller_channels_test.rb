@@ -58,6 +58,7 @@ module CollavreGithub
       # Two extra channels on the same PR. One raises in #handle, the other is healthy.
       # The healthy one must still receive the injection — the failing channel must
       # not poison the dispatch loop.
+      @channel.detach!
       broken_class = Class.new(GithubPrChannel) do
         def handle(event:, payload:)
           raise "boom"
@@ -101,8 +102,8 @@ module CollavreGithub
       assert_response :ok
       assert_equal before_sibling + 1, Collavre::Comment.where(topic_id: sibling_topic.id).count,
         "healthy sibling channel should still inject"
-      assert_equal before_original + 1, Collavre::Comment.where(topic_id: @topic.id).count,
-        "original healthy channel should still inject"
+      assert_equal before_original, Collavre::Comment.where(topic_id: @topic.id).count,
+        "detached channel stays silent"
       assert_equal 0, Collavre::Comment.where(topic_id: broken_topic.id).count,
         "broken channel should not inject"
     ensure
@@ -116,6 +117,7 @@ module CollavreGithub
       # before normalization landed). Webhook payloads always carry the
       # canonical lowercase value; comparison must be case-insensitive so
       # those rows still receive events.
+      @channel.detach!
       legacy_topic = Collavre::Topic.create!(creative: @creative, user: @user, name: "Legacy")
       GithubPrChannel.create!(
         topic: legacy_topic,
@@ -332,6 +334,8 @@ module CollavreGithub
     end
 
     test "pull_request.closed injects closing comment AND detaches channel" do
+      other = @creative.topics.create!(user: @user, name: "Duplicate")
+      duplicate = GithubPrChannel.create!(topic: other, config: @channel.config)
       payload = {
         action: "closed",
         pull_request: {
@@ -354,6 +358,9 @@ module CollavreGithub
       end
       assert_response :ok
       assert_predicate @channel.reload, :detached?
+      assert_predicate duplicate.reload, :detached?
+      assert_equal "merged", duplicate.pr_state
+      assert_empty other.comments
     end
   end
 end

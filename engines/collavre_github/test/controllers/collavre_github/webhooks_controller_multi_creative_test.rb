@@ -35,7 +35,7 @@ module CollavreGithub
 
     # Variant 2: link lives only on a shared ancestor; topics hang off two
     # different descendant creatives.
-    test "V2 link on a common ancestor reaches topics in both descendants" do
+    test "V2 inherited link delivers only to the first monitoring topic" do
       root = creatives(:root_parent)
       link!(root)
       ta = topic_with_channel(creatives(:unconvert_target))
@@ -44,7 +44,7 @@ module CollavreGithub
       deliver_issue_comment
 
       assert_equal 1, comments(ta), "descendant A channel"
-      assert_equal 1, comments(tb), "descendant B channel"
+      assert_equal 0, comments(tb), "descendant B channel"
     end
 
     # Variant 3: the second creative is a LINKED creative (origin_id set) whose

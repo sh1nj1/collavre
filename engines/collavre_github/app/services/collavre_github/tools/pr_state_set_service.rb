@@ -56,7 +56,10 @@ module CollavreGithub
         target, source = resolve_state(topic, repo, pr_number, state)
         return target if target.is_a?(Hash) # error payload
 
-        result = CollavreGithub::PrChannelStateUpdater.call(channel: channel, state: target)
+        update = -> { CollavreGithub::PrChannelStateUpdater.call(channel: channel, state: target) }
+        result = target == "open" ? PrMonitorScope.for_channel(channel).attach(&update) : update.call
+        return { ok: false, error: "already_monitored" } unless result
+
         {
           ok: true,
           channel_id: channel.id,

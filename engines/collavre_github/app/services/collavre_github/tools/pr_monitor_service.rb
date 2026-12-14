@@ -17,7 +17,9 @@ module CollavreGithub
         PR comments, reviews, merge conflicts, and failed CI checks are posted
         as topic messages. Every five minutes, verified repository links are
         checked for missed comments and reviews, merge conflicts, and failed
-        CI checks. Returns a typed channel reference. Idempotent.
+        CI checks. If another topic already monitors this open PR under the
+        same repository link, returns already_monitored without attaching.
+        Otherwise returns a typed channel reference. Idempotent.
       DESC
 
       tool_param :topic_id, description: "The Collavre topic id to attach the PR channel to."
@@ -34,10 +36,12 @@ module CollavreGithub
         Collavre::Tools::TopicAuthorizer.authorize_feedback!(topic)
         state = remote_pr_state(topic, repo, pr_number) || "open"
         channel = if state == "open"
-          attach_open_channel(topic, repo, pr_number)
+          PrMonitorScope.new(topic, repo, pr_number).attach { attach_open_channel(topic, repo, pr_number) }
         else
           register_closed_channel(topic, repo, pr_number, state)
         end
+
+        return { ok: true, status: "already_monitored", repo: repo, pr_number: pr_number, pr_state: state } unless channel
 
         result = {
           ok: true,
