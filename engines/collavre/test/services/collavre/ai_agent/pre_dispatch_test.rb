@@ -5,7 +5,7 @@ require_relative "../screening/screening_test_support"
 require_relative "../../../support/workflow_creative_helper"
 
 module Collavre
-  # pre_dispatch rules run once per turn, before screening, on both the LLM
+  # pre_routing rules run once per turn, before screening, on both the LLM
   # and the Claude Channel path.
   class AiAgentPreDispatchTest < ActiveSupport::TestCase
     include ScreeningTestSupport
@@ -305,7 +305,7 @@ module Collavre
     end
 
     def rule(type, handler = {})
-      created = create_workflow_rule(parent: @container, event: "pre_dispatch", handler: { "type" => type }.merge(handler))
+      created = create_workflow_rule(parent: @container, event: "pre_routing", handler: { "type" => type }.merge(handler))
       created.update!(data: Workflow::HookAuthorization.stamp(created.data, @owner))
       created
     end

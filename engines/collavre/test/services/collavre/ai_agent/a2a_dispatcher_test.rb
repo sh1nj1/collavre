@@ -1,11 +1,13 @@
 # frozen_string_literal: true
 
 require "test_helper"
+require_relative "../../../support/workflow_creative_helper"
 
 module Collavre
   module AiAgent
     class A2aDispatcherTest < ActiveSupport::TestCase
       include ActiveJob::TestHelper
+      include WorkflowCreativeHelper
 
       setup do
         @original_adapter = ActiveJob::Base.queue_adapter
@@ -23,6 +25,18 @@ module Collavre
 
       teardown do
         ActiveJob::Base.queue_adapter = @original_adapter
+      end
+
+      test "a rule blocking non-AI comments allows an agent handoff" do
+        container = create_rule_container
+        @creative.update!(data: { "context_ids" => [ container.id ] })
+        rule = create_workflow_rule(parent: container, event: "pre_routing", handler: { "type" => "block" })
+        data = rule.data.deep_merge("workflow_rule" => { "when" => { "liquid" => "comment.from_ai != true" } })
+        rule.update!(data: Workflow::HookAuthorization.stamp(data, @human))
+
+        dispatch("@Dispatch First: your turn")
+
+        assert_equal [ @first.id ], routed_agent_ids
       end
 
       test "every mentioned agent is scheduled" do

@@ -139,15 +139,27 @@ those fields and the Handled by row):
 | Event | Runs | Allowed handlers |
 |---|---|---|
 | `post_response` | after an agent's final reply | `tool` |
-| `pre_dispatch` | before a turn is handed to an agent | `block`, `ask`, `context` |
+| `pre_routing` | before agent selection | `block`, `ask`, `context` |
 | routed events (`comment_created`, `workflow_step_completed`, `child_added`, `creative_completed`, `github_pr_*`) | — | `agent`, `human`, `none` |
 
 Every matching hook rule runs; the first-match rule above applies to routed
 events only.
 
-### pre_dispatch
+### pre_routing
 
-A `pre_dispatch` rule decides whether, and with what extra context, a turn
+The migration renames `pre_dispatch` to `pre_routing` and refreshes only valid
+authorization digests, preserving the original author. Unsigned rules and rules
+with invalid digests stay unauthorized.
+
+A block ends selection before Matcher and Jev and records a routing decision.
+For a public topic message, a configured block
+reason is posted as a system notice. The reason can use the comment, topic
+and creative. A rule's own optional judge still runs. Owner approval and
+agent-specific context rendering need a selected agent and task, so they happen at
+delivery. Delivery rechecks authorization and evaluates changed inputs
+(including merged comments) and turns that bypass ordinary routing.
+
+A `pre_routing` rule decides whether, and with what extra context, a turn
 reaches its agent. Conditions are the usual `source`, `author_agent`,
 `body_contains`, `body_pattern`, `liquid`, `scope` and `judge`.
 `scope: direct` matches only turns on the creative whose context bar links the
@@ -157,7 +169,7 @@ it. The panel labels the scope options accordingly for this event.
 ```yaml
 kind: workflow_rule
 workflow_rule:
-  on: pre_dispatch
+  on: pre_routing
   when:
     body_pattern: "(?:sk-[A-Za-z0-9_-]{20,}|AKIA[0-9A-Z]{16})"
   handler:
@@ -167,14 +179,14 @@ workflow_rule:
 
 | Handler | Effect | Fields |
 |---|---|---|
-| `block` | The turn is not delivered; the sender is notified with the reason. | `reason` optional (Liquid, at most 500 characters) |
+| `block` | The comment stays in chat. No agent is selected or task created. | `reason` optional (Liquid, at most 500 characters) |
 | `ask` | The turn pauses until the agent's owner approves it. | `reason` optional (Liquid, at most 500 characters) |
 | `context` | The rendered content is appended to the agent's turn. | `content` required (Liquid, at most 4,000 characters); `reason` is not used |
 
 `content` is rejected on `block` and `ask`. When several rules match, the
 strictest outcome wins: `block` > `ask` > `context` > allow.
 
-In the panel, choosing **Before an agent receives a message** shows a **Then**
+In the panel, choosing **Before agent routing** shows a **Then**
 selector (block, ask, add context) with the reason field or the context text
 area. Switching to this event starts as `context` with empty content, which the
 server rejects until content is written, so picking the event never blocks or

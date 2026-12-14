@@ -65,11 +65,7 @@ module Collavre
 
       def dispatch_event(creative, mentioned_agents)
         payload = {
-          comment: {
-            id: @reply_comment.id,
-            content: @reply_comment.content,
-            user_id: @reply_comment.user_id
-          },
+          comment: @reply_comment.dispatch_payload.fetch(:comment),
           creative: {
             id: creative&.id,
             description: creative&.description

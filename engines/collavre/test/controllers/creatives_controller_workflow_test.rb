@@ -80,7 +80,7 @@ class CreativesControllerWorkflowTest < ActionDispatch::IntegrationTest
     assert_equal true, body.fetch("can_manage")
     assert_equal Collavre::SystemEvents::Vocabulary.names, body.fetch("events").map { |event| event.fetch("name") }
     assert_equal [ "child_added" ], body.fetch("events").find { |event| event["name"] == "child_added" }.fetch("sources")
-    assert_equal %w[post_response pre_dispatch], body.fetch("events").select { |event| event["hook"] }.map { |event| event["name"] }
+    assert_equal %w[post_response pre_routing], body.fetch("events").select { |event| event["hook"] }.map { |event| event["name"] }
     assert_includes body.fetch("agents"), { "id" => visible.id, "name" => visible.name }
     assert_not_includes response.body, "Private agent secret"
   end
@@ -170,15 +170,15 @@ class CreativesControllerWorkflowTest < ActionDispatch::IntegrationTest
     end
   end
 
-  test "pre_dispatch rules save with content and reject an empty context in both locales" do
-    valid = { "on" => "pre_dispatch", "handler" => { "type" => "context", "content" => "Follow the topic rules." } }
+  test "pre_routing rules save with content and reject an empty context in both locales" do
+    valid = { "on" => "pre_routing", "handler" => { "type" => "context", "content" => "Follow the topic rules." } }
     patch rule_path(@rule), params: { workflow_rule: valid }, as: :json
     assert_response :success
     assert_equal valid, @rule.reload.data.fetch("workflow_rule")
 
     %w[en ko].each do |locale|
       @user.update!(locale: locale)
-      empty = { "on" => "pre_dispatch", "handler" => { "type" => "context", "content" => "" } }
+      empty = { "on" => "pre_routing", "handler" => { "type" => "context", "content" => "" } }
       patch rule_path(@rule), params: { workflow_rule: empty }, as: :json
       assert_response :unprocessable_entity
       assert_includes response.parsed_body.fetch("errors"), I18n.t("collavre.workflow.rule.errors.context_content_missing", locale: locale)

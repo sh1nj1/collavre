@@ -30,7 +30,7 @@ en:
           template_topic_name: "Automation"
           template_block_reason: "This message looks like it contains a secret (an API key or private key). Remove it and send again."
           template_context_content: "Follow these rules in this topic:\n- "
-          pre_dispatch_hint: "Runs before the agent receives the message. When several rules match, the strictest action wins: block, then ask, then add context."
+          pre_routing_hint: "A block stops agent selection and task creation. Approval and context apply to the selected agent. When several rules match, the strictest action wins: block, then ask, then add context."
           action: "Then"
           reason: "Reason (optional; Liquid, up to 500 characters)"
           reason_placeholder: "Shown to the sender or the approver"
@@ -53,7 +53,7 @@ en:
           scopes:
             direct: "Only directly under the linked item"
             subtree: "Anywhere in the linked subtree"
-          pre_dispatch_scopes:
+          pre_routing_scopes:
             direct: "Only turns on the linked item itself"
             subtree: "Anywhere in the linked subtree"
           completed_scopes:
@@ -86,7 +86,7 @@ en:
             creative_completed: "Item reached 100% progress"
             workflow_step_completed: "Another rule finished"
             post_response: "After an agent replies"
-            pre_dispatch: "Before an agent receives a message"
+            pre_routing: "Before agent routing"
             github_pr_opened: "GitHub pull request opened"
             github_pr_closed: "GitHub pull request closed without merge"
             github_pr_merged: "GitHub pull request merged"

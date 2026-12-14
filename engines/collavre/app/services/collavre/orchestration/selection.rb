@@ -4,18 +4,22 @@ module Collavre
   module Orchestration
     # Resolves the exact responders for an event without scheduling work.
     class Selection
-      attr_reader :agents, :workflow_rule, :workflow_snapshot
+      attr_reader :pre_routing, :agents, :workflow_rule, :workflow_snapshot
 
-      def initialize(context, policy_resolver:, records: nil, candidate_overrides: {})
+      def initialize(context, policy_resolver:, records: nil, candidate_overrides: {}, routing_judgments: {})
         @context = context
         @policy_resolver = policy_resolver
         @records = records
         @candidate_overrides = candidate_overrides
+        @routing_judgments = routing_judgments
       end
 
       def call
+        @pre_routing = Workflow::PreRoutingHooks.new(@context, judgments: @routing_judgments)
+        @agents = []
+        return self if pre_routing.blocked?
+
         candidates = candidates_for_contexts
-        @agents = [] if candidates.empty?
         return self if candidates.empty?
 
         # Workflow responders outrank the topic pin, but retain configured floor control.
@@ -33,7 +37,7 @@ module Collavre
       private
 
       def candidates_for_contexts
-        matcher = Matcher.new(@context, @policy_resolver, @records)
+        matcher = Matcher.new(@context, @policy_resolver, @records, pre_routing.resolver)
         base = matcher.match
         @workflow_rule = matcher.workflow_rule
         @workflow_snapshot = matcher.workflow_snapshot

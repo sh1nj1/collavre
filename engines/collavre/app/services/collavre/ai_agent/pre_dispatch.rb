@@ -2,7 +2,7 @@
 
 module Collavre
   module AiAgent
-    # Runs the pre_dispatch workflow rules (Workflow::PreDispatchHooks) once
+    # Runs the pre_routing workflow rules (Workflow::PreDispatchHooks) once
     # per turn, before prompt-injection screening, on both the LLM and the
     # Claude Channel path. Rules can only make a turn stricter: a block ends
     # it here, an ask pauses it, and context rules add text for the agent.

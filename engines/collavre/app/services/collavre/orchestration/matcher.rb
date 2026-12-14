@@ -96,7 +96,8 @@ module Collavre
       # builds this matcher, so the policies and records it reads are read once
       # for the whole decision rather than once per component. Positional,
       # because callers pass the context as a brace-less hash.
-      def initialize(context, policy_resolver = nil, records = nil)
+      def initialize(context, policy_resolver = nil, records = nil, workflow_resolver = nil)
+        @workflow_resolver = workflow_resolver
         @context = context
         @policy_resolver = policy_resolver
         @records = records || DispatchRecords.new

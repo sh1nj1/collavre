@@ -12,10 +12,10 @@ screening under **Admin Settings → System**. The same section controls the
 flagged and blocked thresholds, whether to screen owner requests, and what
 happens when screening fails. Owner request screening is off by default.
 
-## Workflow pre_dispatch rules
+## Workflow pre_routing rules
 
 Screening is the mandatory system stage of dispatch. Workflow rules on the
-`pre_dispatch` event (see [Workflow rules](workflow_rule_editor.md#pre_dispatch))
+`pre_routing` event (see [Workflow rules](workflow_rule_editor.md#pre_routing))
 run before it and can only make dispatch stricter:
 
 - a `block` rule ends the turn and an `ask` rule pauses it for the agent

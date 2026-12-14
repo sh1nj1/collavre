@@ -84,7 +84,7 @@ module Collavre
       assert_equal %w[ask allow owner_approved], hook_decisions
       approved = @task.task_actions.where(action_type: "workflow_hook").last.payload
       assert_equal @agent_owner.id, approved["decided_by"]
-      assert_equal "pre_dispatch", approved["event"]
+      assert_equal "pre_routing", approved["event"]
     end
 
     test "an approved ask is not a screening approval" do
@@ -218,7 +218,7 @@ module Collavre
     private
 
     def rule(type, handler = {})
-      created = create_workflow_rule(parent: @container, event: "pre_dispatch", handler: { "type" => type }.merge(handler))
+      created = create_workflow_rule(parent: @container, event: "pre_routing", handler: { "type" => type }.merge(handler))
       created.update!(data: Workflow::HookAuthorization.stamp(created.data, @admin))
       created
     end

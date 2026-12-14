@@ -46,9 +46,12 @@ module Tools
       principal = workspace_user(user)
       envelope = agent_envelope if user.ai_user?
 
-      comment = create_comment(topic, content, user, principal, envelope)
+      judgments = {}
+      comment = create_comment(topic, content, user, principal) do |saved|
+        prepare_selection(saved, principal, envelope, judgments)
+      end
       if user.ai_user?
-        selection = prepare_selection(comment, principal, envelope)
+        selection = prepare_selection(comment, principal, envelope, judgments)
         reject_selected_self_route!(selection.agents, user, principal)
         dispatch_agent_message(comment, user, principal, selection, envelope)
       end
@@ -58,7 +61,7 @@ module Tools
 
     private
 
-    def create_comment(topic, content, user, principal, envelope)
+    def create_comment(topic, content, user, principal)
       Comment.transaction do
         topic.lock!
         TopicAuthorizer.authorize_feedback!(topic, user: user)
@@ -74,8 +77,8 @@ module Tools
         )
         prepare_comment!(comment)
         comment.save!
-        selection = prepare_selection(comment, principal, envelope) if user.ai_user?
-        reject_selected_self_route!(selection&.agents, user, principal)
+        # Only a principal-less self-route needs to roll back the comment.
+        reject_selected_self_route!(yield(comment).agents, user, principal) if user.ai_user? && principal.nil?
 
         comment
       end
@@ -108,10 +111,10 @@ module Tools
       raise ArgumentError, I18n.t("collavre.tools.topic_message_create.errors.current_topic")
     end
 
-    def prepare_selection(comment, principal, envelope)
+    def prepare_selection(comment, principal, envelope, judgments)
       Orchestration::AgentOrchestrator.prepare_selection(
         "comment_created", dispatch_payload(comment, principal, envelope),
-        candidate_overrides: candidate_overrides(comment.user, principal)
+        candidate_overrides: candidate_overrides(comment.user, principal), routing_judgments: judgments
       )
     end
 
@@ -123,6 +126,9 @@ module Tools
         { "sender" => SystemEvents::ContextBuilder.sender_context_for(principal) }
       end
       payload = dispatch_payload(comment, principal, envelope)
+      # Keep workflow selection aligned with Comment#dispatch_payload. Only
+      # loop tracking needs to count non-searchable agents as AI authors.
+      payload[:comment][:from_ai] = user.ai_user?
       if selected_agents.any? { |agent| agent.id == user.id }
         payload[Orchestration::DeferredTriggerScope::SELF_AUTHORED_COMMENT_ID_KEY] = comment.id
       end
@@ -150,7 +156,6 @@ module Tools
     def dispatch_payload(comment, principal, envelope)
       comment.dispatch_payload.merge(workspace_user_id: principal&.id).tap do |payload|
         payload[SystemEvents::Envelope::KEY] = envelope.to_h
-        payload[:comment][:from_ai] = comment.user.ai_user?
         payload[:usage_requester_attribution] = LlmUsage::Attribution.current_requesters
       end
     end

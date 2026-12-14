@@ -4,7 +4,7 @@ require "test_helper"
 
 module Collavre
   module Workflow
-    class PreDispatchRuleTest < ActiveSupport::TestCase
+    class PreRoutingRuleTest < ActiveSupport::TestCase
       test "parses block, ask and context directives into immutable hook rules" do
         rule, errors = Rule.parse(creative_with(payload("block", "reason" => "No secrets: {{ comment.content }}")))
 
@@ -31,10 +31,10 @@ module Collavre
         assert_not_equal Rule.from(creative), Rule.from(creative_with(payload("context", "content" => "Be long")))
       end
 
-      test "pre_dispatch takes only directives and directives only pre_dispatch" do
+      test "pre_routing takes only directives and directives only pre_routing" do
         [
-          { "on" => "pre_dispatch", "handler" => { "type" => "agent" } },
-          { "on" => "pre_dispatch", "handler" => { "type" => "tool", "name" => "pr_monitor" } },
+          { "on" => "pre_routing", "handler" => { "type" => "agent" } },
+          { "on" => "pre_routing", "handler" => { "type" => "tool", "name" => "pr_monitor" } },
           { "on" => "post_response", "handler" => { "type" => "block" } },
           { "on" => "comment_created", "handler" => { "type" => "ask" } },
           { "on" => "child_added", "handler" => { "type" => "context", "content" => "x" } }
@@ -42,11 +42,11 @@ module Collavre
           rule, errors = Rule.parse(creative_with(source))
 
           assert_nil rule, source.inspect
-          assert_equal [ Rule.error(:pre_dispatch_handler_mismatch) ], errors, source.inspect
+          assert_equal [ Rule.error(:pre_routing_handler_mismatch) ], errors, source.inspect
         end
       end
 
-      test "a pre_dispatch rule cannot set routing options but may use a judge" do
+      test "a pre_routing rule cannot set routing options but may use a judge" do
         rule, errors = Rule.parse(creative_with(payload("block").merge("topic_name" => "Main")))
         assert_nil rule
         assert_equal [ Rule.error(:hook_routing_options) ], errors
@@ -59,12 +59,12 @@ module Collavre
         assert rule.conditions.key?("judge")
       end
 
-      test "a rule cannot emit pre_dispatch" do
+      test "a rule cannot emit pre_routing" do
         rule, errors = Rule.parse(creative_with("on" => "comment_created", "handler" => { "type" => "human" },
-                                                "emits" => "pre_dispatch"))
+                                                "emits" => "pre_routing"))
 
         assert_nil rule
-        assert_equal [ Rule.error(:hook_emit, event: "pre_dispatch") ], errors
+        assert_equal [ Rule.error(:hook_emit, event: "pre_routing") ], errors
       end
 
       test "the reason must be a bounded Liquid template" do
@@ -100,7 +100,7 @@ module Collavre
       end
 
       test "every new parser error has an English and a Korean message" do
-        %i[pre_dispatch_handler_mismatch directive_reason_invalid directive_content_forbidden
+        %i[pre_routing_handler_mismatch directive_reason_invalid directive_content_forbidden
            context_content_missing context_content_invalid].each do |key|
           %i[en ko].each do |locale|
             assert I18n.exists?("collavre.workflow.rule.errors.#{key}", locale), "#{locale}.#{key}"
@@ -111,7 +111,7 @@ module Collavre
       private
 
       def payload(type, handler = {})
-        { "on" => "pre_dispatch", "handler" => { "type" => type }.merge(handler) }
+        { "on" => "pre_routing", "handler" => { "type" => type }.merge(handler) }
       end
 
       def creative_with(payload)

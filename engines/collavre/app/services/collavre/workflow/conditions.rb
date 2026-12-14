@@ -63,7 +63,8 @@ module Collavre
         Liquid::Template.parse(expression, error_mode: error_mode)
       end
 
-      def initialize(conditions, context, rule_id: nil)
+      def initialize(conditions, context, rule_id: nil, &judge)
+        @judge = judge
         @conditions = conditions
         @context = context
         @rule_id = rule_id
@@ -108,6 +109,8 @@ module Collavre
       end
 
       def judge_matches?(config)
+        return @judge.call(config) if @judge
+
         Judge.new(config, @context, rule_id: @rule_id).pass?
       end
 

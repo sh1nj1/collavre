@@ -12,11 +12,11 @@ const LABELS = {
   template_topic_name: 'Automation', invalid_json: 'Invalid JSON',
   events: {
     comment_created: 'Comment created', child_added: 'Child item added', post_response: 'After an agent replies',
-    pre_dispatch: 'Before an agent receives a message'
+    pre_routing: 'Before an agent receives a message'
   },
   source_labels: { cron: 'Schedule' },
   scopes: { direct: 'Only directly under the linked item', subtree: 'Anywhere in the linked subtree' },
-  pre_dispatch_scopes: { direct: 'Only turns on the linked item itself', subtree: 'Anywhere in the linked subtree' },
+  pre_routing_scopes: { direct: 'Only turns on the linked item itself', subtree: 'Anywhere in the linked subtree' },
   completed_scopes: { direct: 'Only the linked item itself', subtree: 'The linked item or anything in its subtree' }
 }
 
@@ -59,7 +59,7 @@ const EVENTS = [
   { name: 'comment_created', sources: ['comment_callback', 'cron'] },
   { name: 'child_added', sources: ['child_added'] },
   { name: 'post_response', sources: ['agent_reply'], hook: true },
-  { name: 'pre_dispatch', sources: ['comment_callback'], hook: true }
+  { name: 'pre_routing', sources: ['comment_callback'], hook: true }
 ]
 const AGENTS = [{ id: 1, name: 'Claude' }, { id: 2, name: 'Codex' }]
 
@@ -522,11 +522,11 @@ test('non-syntax errors while applying a field are not swallowed', async () => {
 const offeredHandlers = () => [...field('handler.type').options].filter(option => !option.hidden).map(option => option.value)
 const hidden = role => [...document.querySelectorAll(`[data-role="${role}"]`)].map(row => row.hidden)
 
-test('a pre_dispatch rule offers block, ask and context with their fields and hides routing options', async () => {
+test('a pre_routing rule offers block, ask and context with their fields and hides routing options', async () => {
   await openRule(record({
-    rule: { on: 'pre_dispatch', handler: { type: 'block', reason: 'No secrets' }, when: { body_pattern: 'sk-\\w+', scope: 'direct' } }
+    rule: { on: 'pre_routing', handler: { type: 'block', reason: 'No secrets' }, when: { body_pattern: 'sk-\\w+', scope: 'direct' } }
   }))
-  expect(field('on').value).toBe('pre_dispatch')
+  expect(field('on').value).toBe('pre_routing')
   expect(field('handler.action').value).toBe('block')
   expect(field('handler.reason').value).toBe('No secrets')
   expect(field('handler.content').value).toBe('')
@@ -554,7 +554,7 @@ test('a pre_dispatch rule offers block, ask and context with their fields and hi
   change(field('handler.content'), 'Follow the topic rules.')
   await flush()
   expect(lastBody()).toEqual({
-    on: 'pre_dispatch', handler: { type: 'context', content: 'Follow the topic rules.' },
+    on: 'pre_routing', handler: { type: 'context', content: 'Follow the topic rules.' },
     when: { body_pattern: 'sk-\\w+', scope: 'direct' }
   })
 
@@ -565,7 +565,7 @@ test('a pre_dispatch rule offers block, ask and context with their fields and hi
   expect(lastBody().handler).toEqual({ type: 'ask', reason: 'Check first' })
 })
 
-test('choosing pre_dispatch switches to context and server validation errors show inline', async () => {
+test('choosing pre_routing switches to context and server validation errors show inline', async () => {
   await openRule()
   expect(offeredHandlers()).toEqual(['agent', 'human', 'none'])
   expect(hidden('pre-dispatch-row')).toEqual([true, true])
@@ -574,9 +574,9 @@ test('choosing pre_dispatch switches to context and server validation errors sho
   expect(field('handler.action').value).toBe('')
 
   csrfFetch.mockResolvedValueOnce(respond({ errors: ['Content is required'] }, { ok: false, status: 422 }))
-  change(field('on'), 'pre_dispatch')
+  change(field('on'), 'pre_routing')
   await flush()
-  expect(lastBody()).toEqual({ on: 'pre_dispatch', handler: { type: 'context', content: '' } })
+  expect(lastBody()).toEqual({ on: 'pre_routing', handler: { type: 'context', content: '' } })
   expect(field('handler.action').value).toBe('context')
   expect(text('errors')).toBe('Content is required')
 
@@ -595,8 +595,8 @@ test('a stored handler type the event does not allow stays visible', async () =>
 
 const scopeLabels = () => [...field('when.scope').options].map(option => option.textContent)
 
-test('scope options describe the linked item itself for pre_dispatch and its children otherwise', async () => {
-  await openRule(record({ rule: { on: 'pre_dispatch', handler: { type: 'context', content: 'x' }, when: { scope: 'direct' } } }))
+test('scope options describe the linked item itself for pre_routing and its children otherwise', async () => {
+  await openRule(record({ rule: { on: 'pre_routing', handler: { type: 'context', content: 'x' }, when: { scope: 'direct' } } }))
   expect(scopeLabels()).toEqual(['Only turns on the linked item itself', 'Anywhere in the linked subtree'])
 
   csrfFetch.mockResolvedValue(respond(record()))
@@ -615,7 +615,7 @@ test('creative_completed describes the linked item itself and hides comment cond
 test('scope options keep their text when labels are missing', () => {
   const select = document.createElement('select')
   select.innerHTML = '<option value="direct">Direct</option><option value="subtree">Subtree</option>'
-  labelScopes(select, 'pre_dispatch', undefined)
+  labelScopes(select, 'pre_routing', undefined)
   labelScopes(select, 'child_added', { scopes: { direct: 'Under' } })
   expect([...select.options].map(option => option.textContent)).toEqual(['Under', 'Subtree'])
 })

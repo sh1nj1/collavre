@@ -3,7 +3,9 @@
 
 const isObject = value => value !== null && typeof value === 'object' && !Array.isArray(value)
 
-export const copyRule = rule => (isObject(rule) ? JSON.parse(JSON.stringify(rule)) : {})
+export function copyRule(rule) {
+  return isObject(rule) ? JSON.parse(JSON.stringify(rule)) : {}
+}
 export const ruleArray = value => (Array.isArray(value) ? value : [])
 
 const autoAgent = () => ({ type: 'agent', agent_ids: [] })
@@ -20,15 +22,15 @@ function decisionHandler(type, handler) {
 }
 
 // Hook events act around an agent turn instead of routing to a responder:
-// post_response runs a tool after a reply; pre_dispatch decides whether and how
+// post_response runs a tool after a reply; pre_routing decides whether and how
 // a turn is handed to its agent. Each allows only its own handler types.
-export const HOOK_HANDLERS = { post_response: ['tool'], pre_dispatch: ['context', 'ask', 'block'] }
+export const HOOK_HANDLERS = { post_response: ['tool'], pre_routing: ['context', 'ask', 'block'] }
 export const HOOK_EVENTS = Object.keys(HOOK_HANDLERS)
 export const ROUTED_HANDLERS = ['agent', 'human', 'none']
-export const DECISION_HANDLERS = HOOK_HANDLERS.pre_dispatch
+export const DECISION_HANDLERS = HOOK_HANDLERS.pre_routing
 export const handlerTypesFor = event => HOOK_HANDLERS[event] || ROUTED_HANDLERS
 // Events whose rules can narrow to the linked item (or its direct children).
-export const SCOPED_EVENTS = ['child_added', 'creative_completed', 'pre_dispatch']
+export const SCOPED_EVENTS = ['child_added', 'creative_completed', 'pre_routing']
 // Events that carry no comment, so conditions on the comment never match them.
 export const COMMENTLESS_EVENTS = ['child_added', 'creative_completed']
 export const PR_URL_PATTERN = 'https://github\\.com/[\\w.-]+/[\\w.-]+/pull/\\d+'
@@ -57,13 +59,13 @@ export function templateRule(key, labels = {}) {
   }
   if (key === 'secret_guard') {
     return {
-      on: 'pre_dispatch',
+      on: 'pre_routing',
       handler: decisionHandler('block', { reason: labels.template_block_reason }),
       when: { body_pattern: SECRET_PATTERN }
     }
   }
   if (key === 'turn_context') {
-    return { on: 'pre_dispatch', handler: decisionHandler('context', { content: labels.template_context_content }) }
+    return { on: 'pre_routing', handler: decisionHandler('context', { content: labels.template_context_content }) }
   }
   if (key === 'comment') return { on: 'comment_created', handler: autoAgent(), when: { body_contains: ['/pull/'] } }
   return { on: 'comment_created', handler: autoAgent() }
@@ -110,7 +112,7 @@ export const COMMENT_CONDITIONS = ['when.author_agent', 'when.body_contains', 'w
 // Scope only applies to scoped events; other events drop it, and commentless
 // events drop the comment conditions.
 // Moving to a hook event drops routing options and switches to the event's
-// first handler type unless the current one is allowed (pre_dispatch starts as
+// first handler type unless the current one is allowed (pre_routing starts as
 // context, which saves nothing until its content is written, so picking the
 // event never blocks or pauses turns by itself); leaving a hook event switches
 // back to Auto and drops judge.

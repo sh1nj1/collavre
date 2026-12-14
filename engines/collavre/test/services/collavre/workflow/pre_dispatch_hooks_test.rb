@@ -42,7 +42,7 @@ module Collavre
         assert_not_includes actions.map { |action| action.payload["rule_id"] }, later.id
 
         recorded = action_for(block)
-        assert_equal({ "rule_id" => block.id, "comment_id" => @comment.id, "event" => "pre_dispatch", "decision" => "block",
+        assert_equal({ "rule_id" => block.id, "comment_id" => @comment.id, "event" => "pre_routing", "decision" => "block",
                        "content_digest" => Digest::SHA256.hexdigest(@comment.content) }, recorded.payload)
         assert_equal "done", recorded.status
         assert_equal "allow", action_for(context_rule).payload["decision"]
@@ -106,7 +106,7 @@ module Collavre
       test "the context describes the turn and falls back to the trigger comment" do
         context = hooks.context
 
-        assert_equal "pre_dispatch", context["event_name"]
+        assert_equal "pre_routing", context["event_name"]
         assert_equal @comment.id, context.dig("comment", "id")
         assert_equal @topic.id, context.dig("comment", "topic_id")
         assert_equal @target.id, context.dig("creative", "id")
@@ -194,6 +194,176 @@ module Collavre
         assert outcome.block?
       end
 
+      test "a signed block stops dispatch before matching or arbitration and leaves the comment intact" do
+        block = rule("block")
+        save(block, block.data["workflow_rule"].merge("when" => { "body_contains" => [ "deploy" ] }))
+        Orchestration::Matcher.stub(:new, ->(*) { flunk "must not select agents" }) do
+          assert_no_difference "Task.count" do
+            assert_empty Orchestration::AgentOrchestrator.dispatch("comment_created", @comment.dispatch_payload)
+          end
+        end
+        assert_equal "Please deploy to production", @comment.reload.content
+        log = ActivityLog.find_by!(activity: "routing_decision", comment_id: @comment.id).log
+        assert_equal "filtered", log["outcome"]
+        assert_equal block.id, log["rule_id"]
+        assert_equal "pre_routing", block.reload.data.dig("workflow_rule", "on")
+      end
+
+      test "a Liquid block never treats a pending task as nil during routing" do
+        block = rule("block")
+        save(block, block.data["workflow_rule"].merge("when" => { "liquid" => "task.id == nil" }))
+
+        assert_not PreRoutingHooks.new(trigger).blocked?
+        assert_not hooks.call.block?
+      end
+
+      test "a task lookup defers the whole rule to delivery without suppressing a real block" do
+        block = rule("block")
+        expression = "{% assign current = task %}{% if current.id == #{@task.id} %}true{% endif %}"
+        save(block, block.data["workflow_rule"].merge("when" => { "liquid" => expression }))
+        routing = PreRoutingHooks.new(trigger)
+
+        assert_not routing.blocked?
+        assert_nil routing.receipt
+        assert hooks.call.block?
+      end
+
+      test "a comment condition mentioning task in a string still blocks before routing" do
+        block = rule("block")
+        save(block, block.data["workflow_rule"].merge("when" => { "liquid" => "comment.content != 'task'" }))
+
+        assert PreRoutingHooks.new(trigger).blocked?
+      end
+
+      test "a dry run does not post the configured reason and dispatch posts it without an agent" do
+        rule("block", { "reason" => "Blocked in {{ topic.id }}" })
+        assert_no_difference "Comment.count" do
+          assert_empty Orchestration::AgentOrchestrator.select("comment_created", @comment.dispatch_payload)
+        end
+        assert_difference "Comment.count", 1 do
+          assert_empty Orchestration::AgentOrchestrator.dispatch("comment_created", @comment.dispatch_payload)
+        end
+        notice = @target.comments.order(:id).last
+        assert_nil notice.user_id
+        assert_includes notice.content, "Blocked in #{@topic.id}"
+      end
+
+      test "a broken reason template does not undo the block or post a notice" do
+        rule("block", { "reason" => "{{ missing_field }}" })
+        assert_no_difference "Comment.count" do
+          assert_empty Orchestration::AgentOrchestrator.dispatch("comment_created", @comment.dispatch_payload)
+        end
+      end
+
+      test "an unauthorized block cannot run a judge or stop routing" do
+        block = rule("block")
+        block.update!(data: block.data.except(HookAuthorization::KEY))
+        assert_not PreRoutingHooks.new(trigger).blocked?
+      end
+
+      test "private agent tool messages use the delivery from_ai value for Liquid blocks" do
+        entry = rule("block")
+        save(entry, entry.data["workflow_rule"].merge("when" => { "liquid" => "comment.from_ai == true" }))
+        @agent.update!(searchable: false)
+        CreativeShare.create!(creative: @target, user: @agent, permission: :feedback, shared_by: users(:one))
+        destination = @target.topics.create!(name: "Destination", user: users(:one))
+
+        result = Current.set(user: @agent, agent_turn: { user: users(:one), task: @task }) do
+          Tools::TopicMessageCreateService.new.call(topic_id: destination.id, content: "Please deploy")
+        end
+
+        assert_equal false, Comment.find(result[:id]).dispatch_payload.dig(:comment, :from_ai)
+        logs = ActivityLog.where(activity: "routing_decision", comment_id: result[:id])
+        assert_not logs.any? { |record| record.log["outcome"] == "filtered" }
+      end
+
+      test "agent topic messages judge once across self-route validation and dispatch" do
+        entry = rule("block")
+        save(entry, entry.data["workflow_rule"].merge("when" => { "judge" => judge_config }))
+        CreativeShare.create!(creative: @target, user: @agent, permission: :feedback, shared_by: users(:one))
+        destination = @target.topics.create!(name: "Destination", user: users(:one))
+        calls = 0
+        judge = ->(*, **) { calls += 1; Struct.new(:pass?).new(true) }
+
+        Current.set(user: @agent, agent_turn: { user: nil, task: @task }) do
+          Judge.stub(:new, judge) do
+            Tools::TopicMessageCreateService.new.call(topic_id: destination.id, content: "Please deploy")
+          end
+        end
+
+        assert_equal 1, calls
+        assert_equal 1, ActivityLog.where(activity: "routing_decision", comment_id: destination.comments.first.id).count
+      end
+
+      test "selection reuses negative answers only for unchanged inputs in the same request" do
+        entry = rule("block")
+        payload = entry.data["workflow_rule"].merge("when" => { "judge" => judge_config })
+        save(entry, payload)
+        judgments = {}
+        answer = Struct.new(:pass?)
+        Judge.stub(:new, answer.new(false)) do
+          assert_not PreRoutingHooks.new(trigger, judgments: judgments).blocked?
+        end
+
+        Judge.stub(:new, answer.new(true)) do
+          assert_not PreRoutingHooks.new(trigger, judgments: judgments).blocked?
+          assert PreRoutingHooks.new(trigger).blocked?
+          edited = trigger
+          edited["comment"]["content"] = "Changed"
+          assert PreRoutingHooks.new(edited, judgments: judgments).blocked?
+          save(entry, payload.deep_merge("when" => { "judge" => { "pass_if" => { "risky" => "NO" } } }))
+          assert PreRoutingHooks.new(trigger, judgments: judgments).blocked?
+        end
+      end
+
+      test "a routing judge runs once and the selected agent renders context at delivery" do
+        entry = rule("context", { "content" => "Hello {{ agent.name }}" })
+        save(entry, entry.data["workflow_rule"].merge("when" => { "judge" => judge_config }))
+        rule("ask")
+        payload = @comment.dispatch_payload.deep_stringify_keys
+        routing = PreRoutingHooks.new(payload)
+        Judge.stub(:new, Struct.new(:pass?).new(true)) { assert_not routing.blocked? }
+        payload[PreRoutingHooks::KEY] = routing.receipt
+        Judge.stub(:new, ->(*) { flunk "must reuse the routing judgment" }) do
+          outcome = PreDispatchHooks.new(task: @task, agent: @agent, context: payload, creative: @target).call
+          assert outcome.ask?
+          assert_equal "Hello #{@agent.name}", outcome.contexts.first[:content]
+        end
+      end
+
+      test "an A2A handoff reuses the ask judgment when delivery adds comment metadata" do
+        entry = rule("ask")
+        save(entry, entry.data["workflow_rule"].merge("when" => { "judge" => judge_config }))
+        payload = trigger
+        routing = PreRoutingHooks.new(payload)
+        Judge.stub(:new, Struct.new(:pass?).new(true)) { assert_not routing.blocked? }
+        payload[PreRoutingHooks::KEY] = routing.receipt
+
+        Judge.stub(:new, ->(*) { flunk "must reuse the A2A judgment" }) do
+          assert PreDispatchHooks.new(task: @task, agent: @agent, context: payload, creative: @target).call.ask?
+        end
+      end
+
+      test "a changed trigger or forged receipt cannot bypass delivery checks" do
+        block = rule("block")
+        save(block, block.data["workflow_rule"].merge("when" => { "body_contains" => [ "changed" ] }))
+        payload = @comment.dispatch_payload.deep_stringify_keys
+        routing = PreRoutingHooks.new(payload)
+        assert_not routing.blocked?
+        payload[PreRoutingHooks::KEY] = routing.receipt
+        payload["comment"]["content"] = "changed"
+        assert PreDispatchHooks.new(task: @task, agent: @agent, context: payload, creative: @target).call.block?
+        assert_empty PreRoutingHooks.matches(PreRoutingHooks::KEY => "bogus")
+      end
+
+      test "a failed audit write cannot undo a block and a resolver failure fails open" do
+        rule("block")
+        hooks = PreRoutingHooks.new(trigger)
+        assert hooks.blocked?
+        ActivityLog.stub(:create!, ->(*) { raise "write failed" }) { hooks.commit! }
+        Resolver.stub(:new, ->(*) { raise "read failed" }) { assert_not PreRoutingHooks.new(trigger).blocked? }
+      end
+
       private
 
       def hooks(creative: @target)
@@ -215,7 +385,7 @@ module Collavre
 
       def rule(type, handler = {}, user: users(:one))
         @sequence = (@sequence || 0) + 1
-        created = create_workflow_rule(parent: @container, event: "pre_dispatch", sequence: @sequence,
+        created = create_workflow_rule(parent: @container, event: "pre_routing", sequence: @sequence,
                                        handler: { "type" => type }.merge(handler))
         save(created, created.data["workflow_rule"], user: user)
         created
