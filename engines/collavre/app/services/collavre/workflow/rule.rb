@@ -31,7 +31,7 @@ module Collavre
         "judge" => ->(value) { Judge.valid?(value) }
       }.freeze
 
-      def initialize(creative_id:, event_name:, conditions:, handler_type:, agent_ids:, emits:, tool: nil, directive: nil, transition: nil) = super
+      def initialize(tool: nil, directive: nil, transition: nil, **attributes) = super
 
       def self.parse(creative, diagnostics: [], validate_liquid: false)
         rule, errors = Parser.new(creative, diagnostics).parse
