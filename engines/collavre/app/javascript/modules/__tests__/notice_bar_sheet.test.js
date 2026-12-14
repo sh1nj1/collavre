@@ -5,7 +5,7 @@
 import { jest } from '@jest/globals'
 import NoticeSheet from '../notice_bar/sheet'
 
-const i18n = { more: 'More', dismiss: 'Dismiss', close: 'Close', later: 'Later', mission_hint: 'hint' }
+const i18n = { more: 'More', dismiss: 'Dismiss', close: 'Close', later: 'Later' }
 const item = { key: 'k1', kind: 'mission', icon: 'i', tag: 'Tag', title: 'Title', summary: 'S', body: 'B', cta: 'Go' }
 
 function makeStrip() {

@@ -16,7 +16,7 @@ const NoticeBarController = (await import('../notice_bar_controller')).default
 const I18N = {
   region: 'Notices', more: 'More', close: 'Close', dismiss: 'Dismiss', later: 'Later', stop_showing: 'Stop showing', ok: 'OK',
   completed: 'Completed', done_tag: 'Done', next: 'Next: %{title}', all_done: 'All done',
-  mission_done_toast: 'Mission done', group_done_toast: 'Group done', mission_hint: 'Stays until done',
+  mission_done_toast: 'Mission done', group_done_toast: 'Group done',
   snoozed: 'Snoozed', undo: 'Undo', target_missing: 'Target missing',
 }
 

@@ -74,7 +74,6 @@ export function buildSheet(item, i18n) {
   if (item.steps) content.append(buildSteps(item.steps))
 
   const actions = h('div', 'notice-sheet__actions')
-  if (mission) actions.append(h('span', 'notice-sheet__hint', i18n.mission_hint))
   const stopShowing = item.can_stop_showing ? buildButton(i18n.stop_showing, 'notice-sheet__stop-showing') : null
   const later = buildButton(mission ? i18n.later : i18n.close, 'notice-sheet__later')
   const cta = buildButton(item.cta, 'notice-sheet__button--primary notice-sheet__cta')

@@ -4,7 +4,7 @@
 
 import { h, kindClass, buildStrip, buildPeeks, buildSheet, buildToast, CHECK_SVG } from '../notice_bar/view'
 
-const i18n = { more: 'More', dismiss: 'Dismiss', close: 'Close', later: 'Later', mission_hint: 'Stays until done' }
+const i18n = { more: 'More', dismiss: 'Dismiss', close: 'Close', later: 'Later' }
 const item = { key: 'k1', kind: 'announcement', icon: 'i', tag: 'New', title: '<b>T</b>', summary: 'S', body: 'B', cta: 'Go' }
 
 describe('notice bar view', () => {
@@ -48,13 +48,13 @@ describe('notice bar view', () => {
     expect(buildPeeks([])).toEqual([])
   })
 
-  test('buildSheet for a mission includes steps, hint and a later button', () => {
+  test('buildSheet for a mission includes steps and a later button without a dismissal hint', () => {
     const steps = [{ title: 'one', state: 'done' }, { title: 'two', state: 'current' }, { title: 'three', state: 'todo' }]
     const parts = buildSheet({ ...item, kind: 'mission', steps }, i18n)
     const lis = parts.content.querySelectorAll('.notice-sheet__steps li')
     expect(Array.from(lis).map((li) => li.className)).toEqual(['is-done', 'is-current', ''])
     expect(Array.from(lis).map((li) => li.textContent)).toEqual(['✓one', '2two', '3three'])
-    expect(parts.content.querySelector('.notice-sheet__hint').textContent).toBe('Stays until done')
+    expect(parts.content.querySelector('.notice-sheet__hint')).toBeNull()
     expect(parts.later.textContent).toBe('Later')
     expect(parts.cta.textContent).toBe('Go')
     expect(parts.cta.className).toContain('notice-sheet__cta')
