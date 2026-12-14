@@ -249,7 +249,89 @@ module CollavreGithub
       assert_not_requested :get, check_runs_url("sha1")
     end
 
+    test "checked rules publish once per rising edge and route custom events without a source comment" do
+      stub_pr(mergeable: true)
+      install_rules('pr.likes contains "chatgpt-codex-connector[bot]"')
+      reactions = [ { content: "+1", user: { login: "chatgpt-codex-connector[bot]" } } ]
+      stub_request(:get, %r{#{@api}/issues/42/reactions}).to_return(
+        json(reactions), json(reactions), { status: 503 }, json(reactions), json([]), json(reactions)
+      )
+      executions = Collavre::Workflow::Execution.where(rule_id: @subscriber.id)
+      assert_difference -> { executions.count }, 2 do
+        6.times { PrBlockerMonitor.new(@channel).call }
+      end
+      context = executions.last.context
+      assert_equal "github.mergeable", context["event_name"]
+      assert_equal "workflow", context.dig("event", "source")
+      assert_equal 42, context.dig("pr", "number")
+      assert_equal "unknown", context.dig("pr", "ci")
+      assert_equal false, context.dig("pr", "conflict")
+      assert_empty topic_comments
+    end
+
+    test "checked rules see historical comments, review decisions and CI" do
+      install_rules('pr.last_comment.author == "codex" and pr.last_comment.body contains "clean"')
+      stub_checks("sha1", runs: [ { status: "completed", conclusion: "success" } ])
+      stub_discussion(comments: [ { id: 1, created_at: 1.day.ago.iso8601, user: { login: "codex" }, body: "clean" } ],
+        reviews: [ { id: 2, submitted_at: 2.days.ago.iso8601, user: { login: "sam" }, state: "APPROVED" } ])
+      stub_request(:get, %r{#{@api}/issues/42/reactions}).to_return(json([]))
+      PrBlockerMonitor.new(@channel).call
+      pr = Collavre::Workflow::Execution.find_by!(rule_id: @subscriber.id).context.fetch("pr")
+      assert_equal "success", pr["ci"]
+      assert_equal "approved", pr.dig("reviews", "sam")
+      assert pr["conflict"]
+    end
+
+    test "a custom event reaches an Inbox subscriber" do
+      install_rules("true", handler: "human")
+      stub_request(:get, %r{#{@api}/issues/42/reactions}).to_return(json([]))
+      PrBlockerMonitor.new(@channel).call
+      execution = Collavre::Workflow::Execution.find_by!(rule_id: @subscriber.id)
+      assert Collavre::CommentNotificationDelivery.exists?(workflow_execution_id: execution.id, recipient_id: users(:one).id)
+    end
+
+    test "requires a current authorization and skips incomplete polls" do
+      install_rules("true")
+      stub_request(:get, %r{#{@api}/issues/42/reactions}).to_return(json([]))
+      stub_request(:get, check_runs_url("sha1")).to_return(status: 500)
+      assert_no_difference -> { Collavre::Workflow::Execution.count } do
+        PrBlockerMonitor.new(@channel).call
+        stub_checks("sha1")
+        @emitter.update!(data: @emitter.data.except("workflow_rule_authorization"))
+        PrBlockerMonitor.new(@channel).call
+      end
+      assert_nil @channel.reload.config["pr_rule_matches"]
+    end
+
+    test "without transition pending and failing checks can each trigger the rule" do
+      install_rules('pr.ci == "pending" or pr.ci == "failure"', transition: false)
+      stub_request(:get, %r{#{@api}/issues/42/reactions}).to_return(json([]))
+      assert_difference -> { Collavre::Workflow::Execution.where(rule_id: @subscriber.id).count }, 2 do
+        stub_checks("sha1", runs: [ { status: "queued" } ])
+        PrBlockerMonitor.new(@channel).call
+        stub_checks("sha1", runs: [ failed_run(Time.current.iso8601) ])
+        PrBlockerMonitor.new(@channel).call
+      end
+    end
+
     private
+
+    def install_rules(expression, transition: true, handler: "none")
+      user = users(:one)
+      container = Collavre::Creative.create!(description: "Workflow", user: user)
+      emitter = { "on" => "github_pr_checked", "handler" => { "type" => "emit" },
+                  "when" => { "liquid" => expression }, "transition" => "false_to_true", "emits" => "github.mergeable" }
+      subscriber = { "on" => "github.mergeable", "handler" => { "type" => handler } }
+      emitter.delete("transition") unless transition
+      @emitter, @subscriber = [ emitter, subscriber ].map do |payload|
+        data = Collavre::Workflow::HookAuthorization.stamp({ "kind" => "workflow_rule", "workflow_rule" => payload }, user)
+        rule = Collavre::Creative.create!(parent: container, description: "Rule", user: user, data: data)
+        parsed, errors = Collavre::Workflow::Rule.parse(rule, validate_liquid: true)
+        assert parsed, errors.inspect
+        rule
+      end
+      @creative.update!(data: { "context_ids" => [ container.id ] })
+    end
 
     def topic_comments
       @creative.comments.where(topic_id: @topic.id)

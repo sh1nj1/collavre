@@ -2,14 +2,14 @@
 
 module Collavre
   module Workflow
-    class Rule < Data.define(:creative_id, :event_name, :conditions, :handler_type, :agent_ids, :emits, :tool, :directive)
+    class Rule < Data.define(:creative_id, :event_name, :conditions, :handler_type, :agent_ids, :emits, :tool, :directive, :transition)
       TOPIC_NAME_MAX_LENGTH = 255
       # pre_routing directives: stop the turn, ask before it, or add context.
       DIRECTIVE_TYPES = %w[block ask context].freeze
-      HANDLER_TYPES = (%w[agent human none tool] + DIRECTIVE_TYPES).freeze
+      HANDLER_TYPES = (%w[agent human none tool emit] + DIRECTIVE_TYPES).freeze
       # Hook events run every matching rule instead of routing the event to
       # one responder, so each takes only its own hook handlers.
-      HOOK_HANDLER_TYPES = { "post_response" => %w[tool].freeze, "pre_routing" => DIRECTIVE_TYPES }.freeze
+      HOOK_HANDLER_TYPES = { "github_pr_checked" => %w[emit].freeze, "post_response" => %w[tool].freeze, "pre_routing" => DIRECTIVE_TYPES }.freeze
       HOOK_EVENTS = SystemEvents::Vocabulary::EVENTS.values.select(&:hook).map(&:name).freeze
       # Liquid templates over the event context, bounded before and after rendering.
       DIRECTIVE_LIMITS = { "reason" => 500, "content" => 4000 }.freeze
@@ -31,7 +31,7 @@ module Collavre
         "judge" => ->(value) { Judge.valid?(value) }
       }.freeze
 
-      def initialize(creative_id:, event_name:, conditions:, handler_type:, agent_ids:, emits:, tool: nil, directive: nil) = super
+      def initialize(creative_id:, event_name:, conditions:, handler_type:, agent_ids:, emits:, tool: nil, directive: nil, transition: nil) = super
 
       def self.parse(creative, diagnostics: [], validate_liquid: false)
         rule, errors = Parser.new(creative, diagnostics).parse
@@ -126,13 +126,27 @@ module Collavre
           return if fatal?
 
           hook_event = HOOK_EVENTS.include?(@event_name)
-          if (mismatch = hook_handler_mismatch)
+          if (@event_name == "github_pr_checked") != (@handler_type == "emit")
+            add_fatal(:invalid_emitter)
+          elsif (mismatch = hook_handler_mismatch)
             add_fatal(mismatch)
+          elsif @handler_type == "emit"
+            validate_emitter
+          elsif payload.key?("transition")
+            add_fatal(:invalid_structure)
           elsif hook_event && ROUTING_OPTIONS.any? { |key| payload.key?(key) }
             add_fatal(:hook_routing_options)
           elsif !hook_event && @conditions.key?("judge")
             add_fatal(:judge_requires_hook)
           end
+        end
+
+        def validate_emitter
+          return add_fatal(:invalid_emitter) unless SystemEvents::Vocabulary.custom?(@emits)
+          return add_fatal(:invalid_structure) if payload.key?("transition") && payload["transition"] != "false_to_true"
+          return add_fatal(:invalid_structure) if payload.slice("topic_name", "topic_seed", "run").any? || @agent_ids.any?
+
+          add_fatal(:invalid_structure) if payload.fetch("when", {}).keys.difference(%w[source liquid]).any?
         end
 
         # pre_routing takes only directives and directives only pre_routing;
@@ -277,7 +291,7 @@ module Collavre
             agent_ids: immutable_copy(@agent_ids),
             emits: @emits,
             tool: @tool,
-            directive: @directive
+            transition: immutable_copy(payload["transition"]), directive: @directive
           )
         end
 

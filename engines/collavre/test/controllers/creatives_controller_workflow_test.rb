@@ -54,8 +54,8 @@ class CreativesControllerWorkflowTest < ActionDispatch::IntegrationTest
       assert_equal "/creatives/RULE_ID/workflow_rule", panel.first["data-url-template"]
       assert_equal I18n.t("collavre.workflow.editor.panel.auto"), JSON.parse(panel.first["data-labels"]).fetch("auto")
     end
-    assert_select "[data-workflow-rule-panel] [data-template]", count: 6
-    %w[pr_monitor secret_guard turn_context].each do |key|
+    assert_select "[data-workflow-rule-panel] [data-template]", count: 7
+    %w[pr_monitor codex_review secret_guard turn_context].each do |key|
       assert_select "[data-workflow-rule-panel] [data-template=#{key}]", count: 1
     end
     assert_select "[data-workflow-rule-panel] [data-field='handler.action'] option", count: 3
@@ -80,7 +80,7 @@ class CreativesControllerWorkflowTest < ActionDispatch::IntegrationTest
     assert_equal true, body.fetch("can_manage")
     assert_equal Collavre::SystemEvents::Vocabulary.names, body.fetch("events").map { |event| event.fetch("name") }
     assert_equal [ "child_added" ], body.fetch("events").find { |event| event["name"] == "child_added" }.fetch("sources")
-    assert_equal %w[post_response pre_routing], body.fetch("events").select { |event| event["hook"] }.map { |event| event["name"] }
+    assert_equal %w[github_pr_checked post_response pre_routing], body.fetch("events").select { |event| event["hook"] }.map { |event| event["name"] }
     assert_includes body.fetch("agents"), { "id" => visible.id, "name" => visible.name }
     assert_not_includes response.body, "Private agent secret"
   end

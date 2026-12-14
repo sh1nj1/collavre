@@ -15,6 +15,9 @@ ko:
             comment:
               title: "조건에 맞는 댓글이 달리면"
               description: "예: PR 링크 → 리뷰어"
+            codex_review:
+              title: "Codex Cloud Review"
+              description: "Codex의 👍 또는 이상 없음 댓글에 github.mergeable 발행. CI와 승인은 별도 조건입니다."
             pr_monitor:
               title: "에이전트가 PR 링크를 올리면"
               description: "이 토픽에서 PR 모니터링 시작"
@@ -41,7 +44,11 @@ ko:
           auto: "자동"
           advanced: "고급"
           handler: "처리 주체"
+          custom_event: "이벤트 이름"
+          emits: "발행할 이벤트"
+          transition: "조건이 충족되는 순간에만 발행"
           handlers:
+            emit: "이벤트 발행"
             agent: "에이전트"
             human: "사람 (인박스)"
             none: "처리 안 함"
@@ -87,10 +94,13 @@ ko:
             workflow_step_completed: "다른 규칙 실행 완료"
             post_response: "에이전트 응답 후"
             pre_routing: "에이전트 라우팅 전"
+            custom: "사용자 정의 이벤트"
+            github_pr_checked: "GitHub PR 주기 조회"
             github_pr_opened: "GitHub PR 열림"
             github_pr_closed: "GitHub PR 머지 없이 닫힘"
             github_pr_merged: "GitHub PR 머지됨"
           source_labels:
+            github_poll: "GitHub 주기 조회"
             github_webhook: "GitHub 웹훅"
             comment_callback: "댓글"
             cron: "예약"

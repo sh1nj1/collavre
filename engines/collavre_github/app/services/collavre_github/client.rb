@@ -49,14 +49,14 @@ module CollavreGithub
       client.paginate("repos/#{repo_full_name}/#{endpoint}").map { |item| item.to_h.deep_stringify_keys }
     rescue Octokit::Error, Faraday::Error => e
       Rails.logger.warn("GitHub PR discussion fetch failed: #{e.class}")
-      []
+      nil
     end
 
     def pull_request_check_runs(repo_full_name, sha)
       client.check_runs_for_ref(repo_full_name, sha).check_runs
     rescue Octokit::Error, Faraday::Error => e
       Rails.logger.warn("GitHub check runs fetch failed: #{e.class}")
-      []
+      nil
     end
 
     def pull_request_commit_statuses(repo_full_name, sha)
@@ -65,7 +65,7 @@ module CollavreGithub
       end.statuses
     rescue Octokit::Error, Faraday::Error => e
       Rails.logger.warn("GitHub commit statuses fetch failed: #{e.class}")
-      []
+      nil
     end
 
     def pull_request_commit_messages(repo_full_name, number)

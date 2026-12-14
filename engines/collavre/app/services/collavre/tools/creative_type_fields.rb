@@ -18,9 +18,11 @@ module Collavre
         "workflow_rule; replaces the whole rule. Keys: " \
         "on (required): event name - 'comment_created', 'child_added', " \
         "'creative_completed' (a Creative with children reached 100% progress), 'workflow_step_completed', " \
-        "'github_pr_opened', 'github_pr_closed' (without merge), 'github_pr_merged', " \
+        "'github_pr_opened', 'github_pr_closed' (without merge), 'github_pr_merged', a custom dotted name like 'github.mergeable', " \
         "'post_response' (after an agent reply; every matching rule runs, nothing is routed) or " \
         "'pre_routing' (before agent selection; every matching rule runs, the strictest wins). " \
+        "For 'github_pr_checked' use handler: {type: 'emit'}, emits: 'github.mergeable', transition: 'false_to_true', " \
+        "when: {liquid: 'pr.ci == \"success\"'}. Routed events use " \
         "handler (required): {type: 'agent'|'human'|'none', agent_ids: [user ids]}; agent with no agent_ids lets " \
         "normal routing pick the responder. post_response takes only {type: 'tool', name: 'tool_name', " \
         "arguments: {param: 'Liquid template'}}; the tool runs as the replying agent, once per body_pattern " \

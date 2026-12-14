@@ -105,6 +105,12 @@ module Collavre
         refute Conditions.match?({ "body_contains" => [ "deploy" ] }, { "comment" => {} })
       end
 
+      test "reports excessive Liquid output separately from a false condition" do
+        checker = Conditions.new({ "liquid" => "{% for i in (1..5000) %}true{% endfor %}" }, {})
+        assert_not checker.match?
+        assert checker.liquid_error
+      end
+
       test "evaluates wrapped and complete Liquid expressions" do
         context = { "comment" => { "content" => "deploy now" } }
 

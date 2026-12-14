@@ -5,6 +5,19 @@ require "test_helper"
 module Collavre
   module Workflow
     class RuleTest < ActiveSupport::TestCase
+      test "only checked hooks can emit custom events directly" do
+        payload = { "on" => "github_pr_checked", "handler" => { "type" => "emit" }, "emits" => "repo.ready" }
+        assert Rule.from(creative_with(payload)).hook?
+        [ { "on" => "comment_created" }, { "handler" => { "type" => "none" } },
+          { "emits" => "comment_created" }, { "emits" => "bad..name" }, { "transition" => "always" },
+          { "run" => {} }, { "when" => { "author_agent" => true } } ].each do |overrides|
+          assert_nil Rule.parse(creative_with(payload.merge(overrides))).first
+        end
+        subscriber = { "on" => "repo.ready", "handler" => { "type" => "human" } }
+        assert Rule.from(creative_with(subscriber))
+        assert_nil Rule.parse(creative_with(subscriber.merge("transition" => "false_to_true"))).first
+      end
+
       test "parses a workflow rule into an immutable value" do
         creative = creative_with({
           "on" => "comment_created",
@@ -31,7 +44,7 @@ module Collavre
         assert rule.handler_type.frozen?
         assert rule.agent_ids.frozen?
         assert rule.emits.frozen?
-        assert_equal %w[agent human none tool block ask context], Rule::HANDLER_TYPES
+        assert_equal %w[agent human none tool emit block ask context], Rule::HANDLER_TYPES
       end
 
       test "returns nil without errors for a creative that is not a rule" do

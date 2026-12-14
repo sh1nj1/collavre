@@ -34,7 +34,7 @@ module Collavre
       private
 
       def rule_warnings(rule)
-        return [ I18n.t("collavre.workflow.runtime.non_emitting") ] if rule&.emits.present? && !rule.responder?
+        return [ I18n.t("collavre.workflow.runtime.non_emitting") ] if rule&.emits.present? && !rule.responder? && rule.handler_type != "emit"
         return [] unless rule&.responder?
 
         # Where the rule applies is only known once a creative uses it as a

@@ -29,8 +29,14 @@ module CollavreGithub
 
     def poll_updates(client, link, pr, repo, number)
       since = channel.discussion_poll_since
-      discussion = PrDiscussionEvent.poll(client, repo, number, since: since)
-      failures = check_failures(client, repo, pr.head.sha)
+      snapshot = PrCheckSnapshot.new(channel, pr)
+      discussion = PrDiscussionEvent.poll(client, repo, number, since: since) do |event, resources|
+        snapshot.collect(event, resources)
+      end
+      runs = client.pull_request_check_runs(repo, pr.head.sha)
+      statuses = client.pull_request_commit_statuses(repo, pr.head.sha)
+      snapshot.complete(client, runs, statuses)
+      failures = check_failures(Array(runs), Array(statuses))
       channel.with_lock do
         next unless monitoring?(repo, number)
         next unless repository_link(repo)&.repository_id == link.repository_id
@@ -40,6 +46,7 @@ module CollavreGithub
         discussion.each do |_timestamp, event, payload|
           channel.deliver_event!(event: event, payload: payload)
         end
+        snapshot.publish
       end
     end
 
@@ -57,13 +64,13 @@ module CollavreGithub
       links.first if repo_ids.one? && repo_ids.first.present?
     end
 
-    def check_failures(client, repo, head)
-      runs = client.pull_request_check_runs(repo, head).filter_map do |run|
+    def check_failures(check_runs, commit_statuses)
+      runs = check_runs.filter_map do |run|
         next unless run.status == "completed" && FAILURE_CONCLUSIONS.include?(run.conclusion)
 
         [ "run:#{run.id}:#{run.completed_at}", run.name ]
       end
-      statuses = client.pull_request_commit_statuses(repo, head).filter_map do |status|
+      statuses = commit_statuses.filter_map do |status|
         next unless FAILURE_STATES.include?(status.state)
 
         [ "status:#{status.id}", status.context ]

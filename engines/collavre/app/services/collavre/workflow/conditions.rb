@@ -63,6 +63,8 @@ module Collavre
         Liquid::Template.parse(expression, error_mode: error_mode)
       end
 
+      attr_reader :liquid_error
+
       def initialize(conditions, context, rule_id: nil, &judge)
         @judge = judge
         @conditions = conditions
@@ -116,8 +118,12 @@ module Collavre
 
       def liquid_matches?(expression)
         template = self.class.parse_liquid(expression)
-        template.render(@context.except("agent", :agent)).strip == "true"
+        template.resource_limits.render_length_limit = 16_384
+        template.resource_limits.render_score_limit = 10_000
+        template.resource_limits.assign_score_limit = 65_536
+        template.render!(@context.except("agent", :agent).deep_dup).strip == "true"
       rescue StandardError => e
+        @liquid_error = true
         Rails.logger.error("[Workflow::Conditions] Liquid error=#{e.class.name} rule_id=#{@rule_id.inspect}")
         false
       end
