@@ -11,11 +11,12 @@ module Collavre
         # Ambient routing must hand this comment to an agent instead of judging
         # it not worth a reply. Not persisted: it only travels in the dispatch
         # payload of the commit that created the comment.
+        attribute :routing_owner_ids
         attribute :always_route, :boolean, default: false
       end
 
       def dispatch_routing
-        { always_route: always_route.presence }
+        { always_route: always_route.presence, routing_owner_ids: routing_owner_ids }
       end
     end
   end

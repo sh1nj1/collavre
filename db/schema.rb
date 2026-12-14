@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_14_130000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_14_150000) do
   create_table "active_storage_attachments", force: :cascade do |t|
     t.bigint "blob_id", null: false
     t.datetime "created_at", null: false
@@ -504,7 +504,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_14_130000) do
   end
 
   create_table "github_accounts", force: :cascade do |t|
-    t.boolean "agent_access_enabled", default: false, null: false
+    t.boolean "agent_access_enabled", default: true, null: false
     t.string "avatar_url"
     t.datetime "created_at", null: false
     t.string "github_uid", null: false
@@ -539,7 +539,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_14_130000) do
     t.datetime "updated_at", null: false
     t.bigint "webhook_hook_id"
     t.string "webhook_secret", null: false
-    t.boolean "owner_delegation_enabled", default: false, null: false
+    t.boolean "owner_delegation_enabled", default: true, null: false
     t.index ["creative_id", "repository_full_name"], name: "index_github_links_on_creative_and_repo", unique: true
     t.index ["creative_id"], name: "index_github_repository_links_on_creative_id"
     t.index ["github_account_id"], name: "index_github_repository_links_on_github_account_id"

@@ -20,7 +20,7 @@ module CollavreGithub
       data = JSON.parse(response.body)
       assert data["connected"]
       assert_equal @account.login, data["account"]["login"]
-      assert_equal false, data["account"]["agent_access_enabled"]
+      assert_equal true, data["account"]["agent_access_enabled"]
       assert_equal [], data["selected_repositories"]
     end
 
@@ -90,7 +90,7 @@ module CollavreGithub
       other = create_user(email: "other-github@example.com", name: "Other")
       account = CollavreGithub::Account.create!(user: other, github_uid: "other-id", login: "other", token: "gho_other")
       link = CollavreGithub::RepositoryLink.create!(creative: @creative, github_account: account,
-                                                    repository_full_name: "other/repo")
+                                                    repository_full_name: "other/repo", owner_delegation_enabled: false)
 
       patch "/github/creatives/#{@creative.id}/integration/owner_delegation",
             params: { repository: link.repository_full_name, enabled: true }, as: :json
@@ -276,6 +276,9 @@ module CollavreGithub
       assert data["success"]
       assert_includes data["selected_repositories"], "testuser/repo1"
       assert data["webhooks"]["testuser/repo1"].present?
+      link = @account.repository_links.sole
+      assert link.owner_delegation_enabled?
+      assert_equal @account, RepositoryMembership.find_by!(github_repository_link: link).github_account
       assert_equal [
         [ :repository_entered, 101 ],
         [ :name_entered, "testuser/repo1" ],

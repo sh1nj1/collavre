@@ -153,6 +153,9 @@ module Collavre
       # branch of #match shares. One predicate, so the two doors cannot come to
       # disagree about what "may answer this creative" means.
       def has_creative_permission?(agent)
+        owners = @context.dig("comment", "routing_owner_ids")
+        return false if owners && !owners.include?(agent.created_by_id)
+
         # All agents need feedback permission on the creative to respond
         # searchable only affects discoverability, not response permission
         creative = matched_creative

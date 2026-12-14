@@ -9,7 +9,7 @@ module CollavreGithub
   # - An AI agent never has a GitHub account of its own. It borrows the account
   #   of the sole human requester or, in their absence, its owner, only when:
   #     * it names that task (X-Collavre-Task) and the task is its own and active,
-  #     * attribution is unambiguous and the owner explicitly allowed delegation
+  #     * attribution is unambiguous and owner delegation is enabled
   #       on the repository link when the task has no human requester,
   #     * that person can write to the task's creative,
   #     * that person allowed AI agents to use their GitHub account,

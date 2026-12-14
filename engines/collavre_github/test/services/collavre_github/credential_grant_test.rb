@@ -12,7 +12,7 @@ module CollavreGithub
       @project = creatives(:tshirt)
       @task_creative = Collavre::Creative.create!(user: @owner, description: "Task", parent: @project)
       CollavreGithub::RepositoryLink.create!(creative: @project, github_account: @account,
-                                             repository_full_name: "Acme/App")
+                                             repository_full_name: "Acme/App", owner_delegation_enabled: false)
       @task = task_for(requester_ids: [ @owner.id ])
     end
 

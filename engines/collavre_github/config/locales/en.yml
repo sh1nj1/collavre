@@ -6,7 +6,7 @@ en:
       empty: "No users have registered yet."
       title: "GitHub repository membership"
       back: "Back to Creative"
-      description: "After joining, your GitHub PR comments can trigger AI in the linked Creative and its descendants wherever you can comment."
+      description: "After joining, your GitHub PR comments can trigger AI in the linked Creative and its descendants wherever you can comment. The connector joins automatically. When both GitHub access settings are on for the connector, only agents created by members can receive PR events, including bot reviews."
       join: "Join with my account"
       leave: "Leave"
       denied: "Could not verify repository access. Check your GitHub account and permissions."
@@ -57,7 +57,7 @@ en:
     agent_access:
       owner_delegation: "Allow agent-owner GitHub access when there is no human requester"
       label: "Allow AI agents to use my GitHub account for git and gh"
-      hint: "Lent only for tasks you requested, and only when the task's creative is linked to the repository. The lent token itself is your full GitHub token: while lent it works on every repository your account can access. Every lend is recorded in tool usage."
+      hint: "Access and delegation default to on for new accounts and links. Your account can be lent for tasks you request and, with repository delegation, for your agents when there is no human requester. The lent token itself is your full GitHub token: while lent it works on every repository your account can access. Every lend is recorded in tool usage."
       save_error: "Failed to save the AI agent access setting."
     credentials:
       errors:

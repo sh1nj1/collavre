@@ -17,7 +17,7 @@ module CollavreGithub
       data = JSON.parse(response.body)
       assert_equal @account.login, data["login"]
       assert_equal @account.name, data["name"]
-      assert_equal false, data["agent_access_enabled"]
+      assert_equal true, data["agent_access_enabled"]
     end
 
     test "update turns AI agent access on and off" do

@@ -82,16 +82,17 @@ module CollavreGithub
     end
 
     def self.connect!(link:, creative:, account:, identity:)
-      return creative.github_repository_links.create!(
-        github_account: account, repository_full_name: identity.full_name, repository_id: identity.id
-      ) unless link
+      transaction do
+        link&.lock!
+        next link if link&.github_account_id == account.id
 
-      link.with_lock do
-        if link.github_account_id != account.id
-          link.update!(github_account: account, owner_delegation_enabled: false)
-        end
+        link ||= creative.github_repository_links.create!(
+          github_account: account, repository_full_name: identity.full_name, repository_id: identity.id
+        )
+        link.update!(github_account: account, owner_delegation_enabled: false) if link.github_account_id != account.id
+        RepositoryMembership.find_or_create_by!(github_account: account, github_repository_link: link)
+        link
       end
-      link
     end
 
     # Folds a duplicate row for the same repository into this one: settings the

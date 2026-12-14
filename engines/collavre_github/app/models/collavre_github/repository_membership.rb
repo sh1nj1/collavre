@@ -29,6 +29,18 @@ module CollavreGithub
       false
     end
 
+    # nil keeps ordinary routing. An enabled link with no members must
+    # produce an empty scope, never an unrestricted dispatch.
+    def self.routing_owner_ids(creative, repo)
+      links = links_for(creative).joins(:github_account)
+        .where("LOWER(repository_full_name) = ?", repo.downcase)
+        .where(owner_delegation_enabled: true, github_accounts: { agent_access_enabled: true, token_revoked_at: nil })
+      return unless links.exists?
+
+      where(github_repository_link_id: links.select(:id)).joins(:github_account)
+        .where(github_accounts: { token_revoked_at: nil }).distinct.pluck("github_accounts.user_id")
+    end
+
     def self.discussion_author(creative, repo, uid)
       return if uid.blank?
 

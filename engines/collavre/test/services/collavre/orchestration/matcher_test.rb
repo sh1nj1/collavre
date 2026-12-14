@@ -28,6 +28,19 @@ module Collavre
         User.where.not(llm_vendor: nil).update_all(routing_expression: nil)
       end
 
+      test "a channel owner scope also applies to explicit mentions" do
+        @ai_agent.update!(creator: @user)
+        context = {
+          "event_name" => "comment_created",
+          "creative" => { "id" => @creative.id },
+          "comment" => { "routing_owner_ids" => [ users(:two).id ] },
+          "chat" => { "mentioned_user" => { "id" => @ai_agent.id } }
+        }
+        assert_empty Matcher.new(context).match
+        context["comment"]["routing_owner_ids"] << @user.id
+        assert_equal [ @ai_agent ], Matcher.new(context).match
+      end
+
       # --- Mention-based routing ---
 
       test "matches mentioned AI agent" do

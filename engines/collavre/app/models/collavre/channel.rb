@@ -101,11 +101,12 @@ module Collavre
     # did (monitoring or preview attached); it is then judged like any message.
     # So is an event relayed under an agent's own name (its PR comment), or
     # agents answering each other's relayed comments would never stop.
-    def inject_into_topic!(injected_message, skip_dispatch: false, always_route: true)
+    def inject_into_topic!(injected_message, skip_dispatch: false, always_route: true, routing_owner_ids: nil)
       transaction do
         comment = topic.creative.comments.create!(
           user: injected_message.speaker,
-          skip_dispatch: skip_dispatch,
+          skip_dispatch: skip_dispatch || routing_owner_ids == [],
+          routing_owner_ids: routing_owner_ids,
           always_route: always_route && !injected_message.speaker.ai_user?,
           topic_id: topic.id,
           content: injected_message.message,

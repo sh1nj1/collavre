@@ -96,10 +96,20 @@ Connect GitHub repositories and receive webhook events.
 
 Admins manage links and hooks. Readers can join or leave a verified link from
 the Creative overflow menu. Membership applies to the entire link subtree,
-even when joined from a child. Link owners also opt in explicitly.
-Joining and dispatch both check the repository ID using the member's token.
+even when joined from a child. Connecting a repository registers the connector.
+Saving an unchanged link does not undo a subsequent leave. Joining and human
+author attribution check the repository ID using the member's token.
 
-For PR discussion events, webhooks and polling resolve the GitHub user ID
+New accounts enable agent access and new links enable owner delegation by
+default. Existing settings are preserved. Transferring a link resets delegation.
+When both settings are on for the connector, PR events can reach only agents
+created by registered members of enabled links in scope. This includes GitHub
+Bot comments and reviews under the Channel identity. Member credential settings
+do not affect candidate selection. Empty membership means display only.
+With either setting off, ordinary routing remains in place and bot discussions
+are display only. Credential grants still check the actual lender separately.
+
+For human PR discussion events, webhooks and polling resolve the GitHub user ID
 and require feedback permission on the target Creative. Unverified comments
 remain visible as channel messages with direct AI dispatch disabled. This
 does not filter conversation history or grant agent access to credentials.

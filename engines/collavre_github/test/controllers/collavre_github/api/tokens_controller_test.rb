@@ -60,6 +60,7 @@ module CollavreGithub
                                      trigger_event_payload: { "comment" => { "id" => comment.id } })
         headers = bearer(@agent).merge("X-Collavre-Task" => task.id.to_s)
         link = @account.repository_links.sole
+        link.update!(owner_delegation_enabled: false)
 
         post "/github/api/token", params: { repo: "VReRV/plan42" }, headers: headers
         assert_response :forbidden

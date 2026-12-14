@@ -25,6 +25,7 @@ module CollavreGithub
     end
 
     test "posts conflicts and failed checks in the attached topic once" do
+      RepositoryMembership.create!(github_account: @link.github_account, github_repository_link: @link)
       stub_checks("sha1", runs: [
         { id: 1, name: "Rails", status: "completed", conclusion: "failure" },
         { id: 2, name: "Lint", status: "completed", conclusion: "success" },
@@ -54,6 +55,7 @@ module CollavreGithub
       assert_not checks.private?
       assert_equal @channel.pr_url, @channel.reload.latest_link
       assert_equal %w[comment_created comment_created], dispatched.map(&:first)
+      assert_equal [ @parent.user_id ], dispatched.first.last.dig(:comment, :routing_owner_ids)
       assert_equal [ conflict.id, checks.id ], dispatched.map { |_, payload| payload.dig(:comment, :id) }
       assert_equal [ @topic.id, @topic.id ], dispatched.map { |_, payload| payload.dig(:topic, :id) }
     end
