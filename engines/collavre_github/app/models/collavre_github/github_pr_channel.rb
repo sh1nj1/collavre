@@ -181,9 +181,7 @@ module CollavreGithub
 
       start_discussion_tracking! if definition
       comment = if definition
-        resource = payload.fetch(definition.resource)
-        author = discussion_author(resource, payload)
-        inject_into_topic!(author ? injected.with(speaker: author) : injected, skip_dispatch: author.nil?)
+        inject_discussion!(injected, payload.fetch(definition.resource), payload["sender"])
       else
         inject_into_topic!(injected)
       end
@@ -220,12 +218,16 @@ module CollavreGithub
 
     private
 
-    def discussion_author(resource, payload)
+    # Membership establishes who may speak under a local identity. The topic
+    # decides whether a new discussion message needs a response.
+    def inject_discussion!(injected, resource, sender)
       uid = resource.dig("user", "id")
-      return if payload["sender"] && payload.dig("sender", "id") != uid
-      return if resource["updated_at"] && resource["updated_at"] != resource["created_at"]
+      if (sender && sender["id"] != uid) || (resource["updated_at"] && resource["updated_at"] != resource["created_at"])
+        return inject_into_topic!(injected, skip_dispatch: true)
+      end
 
-      RepositoryMembership.discussion_author(topic.creative, repo_full_name, uid)
+      author = RepositoryMembership.discussion_author(topic.creative, repo_full_name, uid)
+      inject_into_topic!(author ? injected.with(speaker: author) : injected, always_route: false)
     end
 
     def initialize_discussion_tracking

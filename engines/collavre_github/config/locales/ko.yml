@@ -6,7 +6,7 @@ ko:
       empty: "아직 등록한 사용자가 없습니다."
       title: "GitHub 저장소 사용자 등록"
       back: "Creative로 돌아가기"
-      description: "등록하면 이 저장소와 연결된 Creative와 그 하위에서 댓글 권한이 있는 경우 GitHub PR 댓글로 AI를 호출할 수 있습니다."
+      description: "등록하면 댓글 권한이 있는 Creative에서 내 GitHub PR 댓글이 내 Collavre 이름으로 표시됩니다. 미등록 사용자의 댓글도 Channel 이름으로 에이전트에게 전달될 수 있습니다."
       join: "내 계정 등록"
       leave: "등록 해제"
       denied: "GitHub에서 저장소 접근을 확인하지 못했습니다. 계정과 권한을 확인해 주세요."

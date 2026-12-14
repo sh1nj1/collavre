@@ -31,7 +31,15 @@ class CommentTranslationLayoutTest < ApplicationSystemTestCase
             fixture.innerHTML = arguments[0];
             document.body.append(fixture);
           JS
-          assert_selector '#translation-layout-fixture .comment-content-action-controls button:disabled'
+          assert_selector "#translation-layout-fixture .comment-content-action-controls button:disabled" do |button|
+            page.evaluate_script(<<~JS, button)
+              (() => {
+                const button = arguments[0].getBoundingClientRect();
+                const actions = document.querySelector('#translation-layout-fixture .comment-action-container');
+                return button.width >= 40 && button.right <= actions.getBoundingClientRect().left;
+              })()
+            JS
+          end
           height = page.evaluate_script("document.querySelector('#translation-layout-fixture .comment-item').getBoundingClientRect().height")
           height_without_controls = page.evaluate_script(<<~JS)
             (() => {

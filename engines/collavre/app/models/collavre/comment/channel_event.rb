@@ -3,7 +3,7 @@
 module Collavre
   class Comment
     # A comment Channel#inject_into_topic! posted for an event that needs
-    # someone to look at it (CI failure, merge, review comment, ...).
+    # someone to look at it (CI failure, merge, ...).
     module ChannelEvent
       extend ActiveSupport::Concern
 
