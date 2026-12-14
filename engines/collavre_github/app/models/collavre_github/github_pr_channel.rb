@@ -197,11 +197,16 @@ module CollavreGithub
     # The closing comment whose workflow event +delivery+ has not dispatched
     # yet. Only the delivery that closed the channel owns it, so a redelivery
     # retries the dispatch while any other delivery leaves it alone.
+    #
+    # The owner scope is not persisted on the comment, so the reload restores
+    # it: the workflow event routes within the same registered owners.
     def pending_workflow_comment(delivery)
       pending = config[PENDING_WORKFLOW_EVENT]
       return unless pending.is_a?(Hash) && pending["delivery"] == delivery
 
-      Collavre::Comment.find_by(id: pending["comment_id"])
+      comment = Collavre::Comment.find_by(id: pending["comment_id"])
+      comment&.routing_owner_ids = member_owner_ids
+      comment
     end
 
     def workflow_event_dispatched!

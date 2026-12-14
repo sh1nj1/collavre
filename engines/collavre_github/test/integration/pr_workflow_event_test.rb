@@ -89,6 +89,37 @@ module CollavreGithub
       end
     end
 
+    test "a monitored PR's workflow event routes within the registered owners" do
+      deck_rules = create_rule_container
+      deck = create_workflow_creative(description: "Deck", parent: @creative, data: { "context_ids" => [ deck_rules.id ] })
+      rule = create_workflow_rule(parent: deck_rules, event: "github_pr_merged", handler: { "type" => "none" })
+      topic = deck.topics.create!(name: "Implementation", user: users(:one))
+      GithubPrChannel.create!(topic: topic, config: { "repo_full_name" => "owner/repo", "pr_number" => 42 })
+      @link.update!(owner_delegation_enabled: true)
+      @link.github_account.update!(agent_access_enabled: true)
+      RepositoryMembership.create!(github_account: @link.github_account, github_repository_link: @link)
+
+      deliver("closed", merged: true)
+
+      execution = Collavre::Workflow::Execution.find_by!(rule_id: rule.id)
+      assert_equal [ users(:one).id ], execution.context.dig("comment", "routing_owner_ids")
+    end
+
+    test "a monitored PR's workflow event stays scoped when nobody is registered" do
+      deck_rules = create_rule_container
+      deck = create_workflow_creative(description: "Deck", parent: @creative, data: { "context_ids" => [ deck_rules.id ] })
+      rule = create_workflow_rule(parent: deck_rules, event: "github_pr_merged", handler: { "type" => "none" })
+      topic = deck.topics.create!(name: "Implementation", user: users(:one))
+      GithubPrChannel.create!(topic: topic, config: { "repo_full_name" => "owner/repo", "pr_number" => 42 })
+      @link.update!(owner_delegation_enabled: true)
+      @link.github_account.update!(agent_access_enabled: true)
+
+      deliver("closed", merged: true)
+
+      execution = Collavre::Workflow::Execution.find_by!(rule_id: rule.id)
+      assert_equal [], execution.context.dig("comment", "routing_owner_ids")
+    end
+
     test "a failed workflow dispatch on a monitored topic is retried by a redelivery" do
       deck_rules = create_rule_container
       deck = create_workflow_creative(description: "Deck", parent: @creative, data: { "context_ids" => [ deck_rules.id ] })
