@@ -23,7 +23,6 @@ class ChatBarListPopupTest < ApplicationSystemTestCase
     # Keep the comments button visible without relying on desktop hover timing.
     Comment.create!(creative: @creative, user: @user, content: "Open chat") unless @creative.comments.exists?
     visit root_path
-    wait_for_notice_bar
     assert_selector "#creative-#{@creative.id}", wait: 5
     within("#creative-#{@creative.id}") do
       find(".comments-btn").click

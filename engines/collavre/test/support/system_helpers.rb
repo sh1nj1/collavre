@@ -28,16 +28,31 @@ module SystemHelpers
 
   # The notice bar drops in shortly after page load and pushes the page down,
   # so a click whose coordinates Selenium computed earlier can land on the
-  # element above the intended one. Call this after a visit, before clicking.
+  # element above the intended one. Every visit therefore waits for the bar
+  # to settle before the test goes on to click anything.
+  def visit(...)
+    super
+    wait_for_notice_bar
+  end
+
+  # Polled from Ruby rather than awaited in an async script: a tab that is not
+  # being painted never finishes its animations, and the drag helpers shorten
+  # the driver's script timeout for the rest of the session. When the bar has
+  # not settled within the wait time the test simply carries on.
   def wait_for_notice_bar
-    page.evaluate_async_script(<<~JS)
-      const done = arguments[0];
+    page.execute_script(<<~JS)
       const bar = document.querySelector('[data-controller~="notice-bar"]');
-      const controller = bar && window.Stimulus.getControllerForElementAndIdentifier(bar, 'notice-bar');
+      const controller = bar && window.Stimulus?.getControllerForElementAndIdentifier(bar, 'notice-bar');
+      window.__noticeBarSettled = false;
       Promise.resolve(controller?.work)
         .then(() => Promise.allSettled(controller?.stackTarget.getAnimations().map(a => a.finished) || []))
-        .then(() => done());
+        .then(() => { window.__noticeBarSettled = true; });
     JS
+    deadline = Process.clock_gettime(Process::CLOCK_MONOTONIC) + Capybara.default_max_wait_time
+    until page.evaluate_script("window.__noticeBarSettled === true")
+      break if Process.clock_gettime(Process::CLOCK_MONOTONIC) > deadline
+      sleep 0.05
+    end
   end
 
   def resize_window_to(width = 1200, height = 800)
