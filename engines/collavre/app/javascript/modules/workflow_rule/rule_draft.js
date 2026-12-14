@@ -139,8 +139,8 @@ export function setEvent(rule, event) {
   }
   if (rule.on !== event) setPath(rule, 'when.source', undefined)
   rule.on = event
-  let dropped = SCOPED_EVENTS.includes(event) ? [] : ['when.scope']
-  if (COMMENTLESS_EVENTS.includes(event)) dropped = COMMENT_CONDITIONS
+  const dropped = SCOPED_EVENTS.includes(event) ? [] : ['when.scope']
+  if (COMMENTLESS_EVENTS.includes(event)) dropped.push(...COMMENT_CONDITIONS)
   dropped.forEach(path => setPath(rule, path, undefined))
   if (HOOK_EVENTS.includes(event)) {
     ROUTING_OPTIONS.forEach(key => setPath(rule, key, undefined))
