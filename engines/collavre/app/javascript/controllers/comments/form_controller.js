@@ -3,7 +3,7 @@ import { getDragKind } from '../../lib/dnd/envelope'
 import { Controller } from '@hotwired/stimulus'
 import { renderMarkdownInContainer } from '../../lib/utils/markdown'
 import { wrapHtmlInCodeBlocks } from '../../lib/html_code_block_wrapper'
-import { buildCommentRequest, parseCommentRequestResponse } from './comment_form_request'
+import { appendCommentDestination, buildCommentRequest, parseCommentRequestResponse } from './comment_form_request'
 import ReviewQuotesStore from './review_quotes_store'
 import FormDraftManager from './form_draft_manager'
 import { appendRunOptions } from './run_options_controller'
@@ -443,13 +443,7 @@ export default class extends Controller {
     }
 
     const formData = new FormData(this.formTarget)
-    const effectiveTopicId = this.currentTopicId || this._mainTopicId
-    if (effectiveTopicId) {
-      formData.append('comment[topic_id]', effectiveTopicId)
-    }
-    if (this._isInboxSystemTopic && !submittedEditingId) {
-      formData.append('inbox_alarm_id', this._inboxAlarmId || '')
-    }
+    appendCommentDestination(formData, this, submittedEditingId)
     this._appendPendingReview(formData)
 
     let settlementUi = Promise.resolve()
@@ -1161,7 +1155,14 @@ export default class extends Controller {
     }
 
     // Find the latest alarm (system message) in the comment list
-    const latestAlarm = this._findLatestAlarm()
+    this._showInboxReplyTarget(this._findLatestAlarm())
+
+    // Change submit button to reply text
+    this.submitTarget.textContent = this._getI18nText('inboxReplyButton', 'Reply')
+    this.submitTarget.classList.add('inbox-reply-btn')
+  }
+
+  _showInboxReplyTarget(latestAlarm) {
     this._inboxAlarmId = latestAlarm?.closest('.comment-item')?.dataset.commentId
     if (latestAlarm) {
       const alarmText = latestAlarm.textContent?.trim() || ''
@@ -1170,10 +1171,6 @@ export default class extends Controller {
       this.quoteIndicatorTextTarget.textContent = truncated
       this._inboxReplyIndicator = true
     }
-
-    // Change submit button to reply text
-    this.submitTarget.textContent = this._getI18nText('inboxReplyButton', 'Reply')
-    this.submitTarget.classList.add('inbox-reply-btn')
   }
 
   _findLatestAlarm() {

@@ -49,28 +49,14 @@ module Collavre
         render json: { error: I18n.t("collavre.comments.no_permission") }, status: :forbidden and return
       end
 
-      comment_attributes = comment_params.except(:images)
-      image_attachments = comment_params[:images]
-
-      @comment = @creative.comments.build(comment_attributes)
+      attributes = comment_params
+      @comment = @creative.comments.build(attributes.except(:images))
 
       validate_comment_targets! or return
 
       @comment.user = Current.user
-      @comment.images.attach(image_attachments) if image_attachments.present?
-      response = unless inbox_system_comment?
-        ::Comments::CommandProcessor.new(comment: @comment, user: Current.user).call
-      end
-      if response.present?
-        @comment.content = "#{@comment.content}\n\n#{response}"
-        @comment.skip_dispatch = true
-      end
-      saved = if inbox_system_comment?
-        InboxReplyService.save(@comment, alarm_id: params[:inbox_alarm_id])
-      else
-        @comment.save
-      end
-      if saved
+      @comment.images.attach(attributes[:images]) if attributes[:images].present?
+      if save_comment
         # Dispatch is handled by Comment#after_create_commit callback
         render_comment_response(status: :created)
       else
@@ -282,6 +268,17 @@ module Collavre
 
     def current_topic_context
       params[:topic_id].presence || params.dig(:comment, :topic_id).presence
+    end
+
+    def save_comment
+      return InboxReplyService.save(@comment, alarm_id: params[:inbox_alarm_id]) if inbox_system_comment?
+
+      response = ::Comments::CommandProcessor.new(comment: @comment, user: Current.user).call
+      if response.present?
+        @comment.content = "#{@comment.content}\n\n#{response}"
+        @comment.skip_dispatch = true
+      end
+      @comment.save
     end
 
     def inbox_system_comment?

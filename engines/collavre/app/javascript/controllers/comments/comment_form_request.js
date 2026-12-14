@@ -15,6 +15,14 @@ export function fetchCommentRequest(url, { method, body }) {
   })
 }
 
+export function appendCommentDestination(formData, controller, editingId) {
+  const topicId = controller.currentTopicId || controller._mainTopicId
+  if (topicId) formData.append('comment[topic_id]', topicId)
+  if (controller._isInboxSystemTopic && !editingId) {
+    formData.append('inbox_alarm_id', controller._inboxAlarmId || '')
+  }
+}
+
 export function buildCommentRequest(creativeId, body, editingId) {
   const collectionUrl = `/creatives/${creativeId}/comments`
   const url = editingId ? `${collectionUrl}/${editingId}` : collectionUrl

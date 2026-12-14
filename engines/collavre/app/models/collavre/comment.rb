@@ -576,8 +576,7 @@ module Collavre
     end
 
     def creative_must_be_origin_creative
-      return unless creative
-      return unless creative.origin_id.present?
+      return unless creative&.origin_id.present?
 
       errors.add(:creative, "must be an origin creative")
     end
