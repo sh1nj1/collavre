@@ -24,6 +24,23 @@ module Collavre
       assert_equal "creative_retrieval_service", error.tool_name
     end
 
+    test "a tool acting on the creative owner's account asks that owner even on a flagged turn" do
+      host = users(:two)
+      @task.update!(creative: Creative.create!(description: "Someone else's", user: host))
+      direct = RubyLLM::ToolCall.new(id: "call-2", name: "ai_agent_create", arguments: { "name" => "X" })
+      wrapped = RubyLLM::ToolCall.new(id: "call-3", name: "meta_tool", arguments: {
+        "action" => "call", "tool_name" => "ai_agent_create", "arguments" => { "name" => "X" }
+      })
+
+      [ direct, wrapped ].product([ true, false ]).each do |call, flagged|
+        @call = call
+        assert_equal host, assert_raises(ApprovalPendingError) { check(flagged) }.approver
+      end
+
+      @task.update!(creative: nil)
+      assert_nil assert_raises(ApprovalPendingError) { check(true) }.approver
+    end
+
     test "an unflagged turn keeps the normal tool policy" do
       assert_nil check(false)
       assert_nil check(nil)

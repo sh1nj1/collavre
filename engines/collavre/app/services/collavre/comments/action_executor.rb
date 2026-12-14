@@ -192,7 +192,7 @@ module Collavre
             return task.pending_tool_call["result"]
           end
 
-          result = ApprovedToolInvocation.call(task, tool_name, arguments)
+          result = invoke_approved_tool(task, tool_name, arguments)
 
           if task
             task.update!(
@@ -210,6 +210,17 @@ module Collavre
           end
 
           result
+        end
+
+        # Whoever the approval comment was routed to, a tool that acts on the
+        # creative owner's account runs only on that owner's own approval.
+        def invoke_approved_tool(task, tool_name, arguments)
+          owner_only = ToolApprovalPolicy.creative_owner_only?(tool_name, arguments)
+          if owner_only && !(task&.creative && comment.approver_id == task.creative.user_id)
+            raise InvalidActionError, I18n.t("collavre.comments.approve_creative_owner_required")
+          end
+
+          ApprovedToolInvocation.call(task, tool_name, arguments)
         end
 
         # The row lock is held until the outer transaction commits, so a Stop racing

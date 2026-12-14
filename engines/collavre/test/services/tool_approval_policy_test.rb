@@ -31,4 +31,18 @@ class ToolApprovalPolicyTest < ActiveSupport::TestCase
     refute Collavre::ToolApprovalPolicy.required?("creative_update_service")
     refute Collavre::ToolApprovalPolicy.agent_requires_approval?(nil, "creative_update_service")
   end
+
+  test "only tools acting on the creative owner's account are owner-only, through any wrapper" do
+    policy = Collavre::ToolApprovalPolicy
+    wrapped = { "action" => "call", "tool_name" => "ai_agent_create", "arguments" => { "name" => "X" } }
+
+    assert policy.creative_owner_only?("ai_agent_create")
+    assert policy.creative_owner_only?("ai_agent_create", { "name" => "X" })
+    assert policy.creative_owner_only?("meta_tool", wrapped)
+    assert policy.creative_owner_only?("meta_tool", { action: "run", tool_name: "meta_tool", arguments: wrapped })
+    refute policy.creative_owner_only?("meta_tool", wrapped.merge("action" => "get"))
+    refute policy.creative_owner_only?("meta_tool", "ai_agent_create")
+    refute policy.creative_owner_only?("creative_retrieval_service", { "id" => 1 })
+    refute policy.creative_owner_only?("no_such_tool")
+  end
 end

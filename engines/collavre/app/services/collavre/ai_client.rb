@@ -313,8 +313,17 @@ module Collavre
         tool_call: tool_call,
         task: task,
         messages: AiAgent::ApprovalConversation.dump(@conversation&.messages || []),
-        approver: (task&.agent&.creator if flagged)
+        approver: tool_call_approver(tool_call, task, flagged)
       )
+    end
+
+    # nil leaves the decision with the creative owner. A flagged turn normally
+    # goes to the agent's owner instead, except for a tool that acts on the
+    # creative owner's account.
+    def tool_call_approver(tool_call, task, flagged)
+      return task&.creative&.user if ToolApprovalPolicy.creative_owner_only?(tool_call.name, tool_call.arguments)
+
+      task&.agent&.creator if flagged
     end
 
     def add_messages(conversation, contents)

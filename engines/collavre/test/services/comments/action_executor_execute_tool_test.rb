@@ -332,6 +332,39 @@ class Comments::ActionExecutorExecuteToolTest < ActiveSupport::TestCase
 
   private
 
+  test "a creative-owner-only tool runs on the owner's approval alone" do
+    owner, outsider = @creative.user, users(:ai_bot).creator || users(:two)
+    outsider = users(:two) if outsider == owner
+    task = Collavre::Task.create!(name: "Register", status: "pending_approval", agent: users(:ai_bot),
+                                  creative: @creative, pending_tool_call: {
+                                    "tool_name" => "ai_agent_create", "tool_call_id" => "call_9",
+                                    "arguments" => { "name" => "X" }
+                                  })
+    comment_for = lambda do |approver, resume|
+      @creative.comments.create!(user: users(:ai_bot), content: "Approve?", approver: approver, action: JSON.generate(
+        { "action" => "execute_tool", "tool_name" => "ai_agent_create", "arguments" => { "name" => "X" } }.merge(resume)
+      ))
+    end
+    resume = { "resume" => { "task_id" => task.id, "tool_call_id" => "call_9" } }
+
+    Collavre::Comments::ApprovedToolInvocation.stub(:call, ->(*) { flunk "Must not run without the owner's approval" }) do
+      [ [ outsider, resume ], [ owner, {} ] ].each do |approver, target|
+        error = assert_raises(Comments::ActionExecutor::ExecutionError) do
+          Comments::ActionExecutor.new(comment: comment_for.call(approver, target), executor: approver).call
+        end
+        assert_equal I18n.t("collavre.comments.approve_creative_owner_required"), error.message
+      end
+    end
+    refute task.reload.pending_tool_call.key?("approved")
+
+    Collavre::Comments::ApprovedToolInvocation.stub(:call, { "success" => true }) do
+      Collavre::AiAgentJob.stub(:perform_later, nil) do
+        Comments::ActionExecutor.new(comment: comment_for.call(owner, resume), executor: owner).call
+      end
+    end
+    assert task.reload.pending_tool_call["approved"]
+  end
+
   def approval_comment
     @creative.comments.create!(
       user: @agent,

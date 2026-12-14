@@ -42,6 +42,12 @@ module Tools
       true
     end
 
+    # The agent lands in the creative owner's account, so nobody else — not
+    # even the calling agent's owner on a screening-flagged turn — may approve.
+    def self.creative_owner_approval?
+      true
+    end
+
     sig do
       params(name: String, instructions: T.nilable(String), trigger: T.nilable(String))
         .returns(T::Hash[Symbol, T.untyped])

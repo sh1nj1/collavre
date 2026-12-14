@@ -9,17 +9,31 @@ module Collavre
     # Check every executable wrapper without changing the call persisted for
     # approval and conversation replay. Discovery never executes its target.
     def self.required_for_call?(tool_call, agent: nil)
-      name, arguments = tool_call.name, tool_call.arguments
+      called_tool_names(tool_call.name, tool_call.arguments).any? { |name| required?(name, agent: agent) }
+    end
+
+    # A tool that acts on the creative owner's account (it declares
+    # creative_owner_approval?) can only be approved by that owner — never by
+    # the calling agent's owner, who decides for a screening-flagged turn.
+    def self.creative_owner_only?(tool_name, arguments = nil)
+      called_tool_names(tool_name, arguments).any? { |name| system_tool_declares?(name, :creative_owner_approval?) }
+    end
+
+    # The named tool followed by every tool its meta_tool wrappers would run.
+    def self.called_tool_names(name, arguments)
+      names = []
       loop do
-        return true if required?(name, agent: agent)
-        return false unless name == "meta_tool" && arguments.is_a?(Hash)
+        names << name
+        break unless name == "meta_tool" && arguments.is_a?(Hash)
 
         args = arguments.stringify_keys
-        return false unless %w[run call].include?(args["action"])
+        break unless %w[run call].include?(args["action"])
 
         name, arguments = args["tool_name"], args["arguments"]
       end
+      names
     end
+    private_class_method :called_tool_names
 
     def self.required?(tool_name, agent: nil)
       McpTool.find_by(name: tool_name)&.requires_approval? ||
@@ -34,9 +48,14 @@ module Collavre
     end
 
     def self.system_tool_requires_approval?(tool_name)
-      klass = ToolMeta.registry.find { |service| service.tool_metadata[:name] == tool_name }
-      klass.respond_to?(:requires_approval?) && klass.requires_approval?
+      system_tool_declares?(tool_name, :requires_approval?)
     end
     private_class_method :system_tool_requires_approval?
+
+    def self.system_tool_declares?(tool_name, predicate)
+      klass = ToolMeta.registry.find { |service| service.tool_metadata[:name] == tool_name }
+      klass.respond_to?(predicate) && klass.public_send(predicate)
+    end
+    private_class_method :system_tool_declares?
   end
 end
