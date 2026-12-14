@@ -333,6 +333,44 @@ module CollavreGithub
       assert_response :ok
     end
 
+    test "a competing close commits before the waiting delivery acquires the link lock" do
+      other = @creative.topics.create!(user: @user, name: "Duplicate")
+      duplicate = GithubPrChannel.create!(topic: other, config: @channel.config)
+      channels = [ @channel, duplicate ]
+      payload = {
+        "action" => "closed",
+        "pull_request" => { "number" => 99, "merged" => false, "html_url" => "https://github.com/owner/repo/pull/99" },
+        "repository" => { "full_name" => @link.repository_full_name }
+      }
+      # Both requests saw active channels. Run the winner while the loser
+      # waits, keeping the loser's in-memory candidates stale.
+      winner = lambda do |&block|
+        PrMonitorScope.dispatch(channels, event: "pull_request", payload: payload, delivery: "winner")
+        assert_predicate duplicate, :active?
+        block.call
+      end
+      waiting = Collavre::Creative.find(@creative.id)
+      find = Collavre::Creative.method(:find)
+      first = true
+      intercept = lambda do |id|
+        next find.call(id) unless first && id == @creative.id
+
+        first = false
+        waiting
+      end
+      waiting.stub(:with_lock, winner) do
+        Collavre::Creative.stub(:find, intercept) do
+          PrMonitorScope.dispatch(channels, event: "pull_request", payload: payload, delivery: "waiting")
+        end
+      end
+
+      assert @channel.reload.pending_workflow_comment("winner")
+      assert_equal 1, @topic.comments.count
+      assert_equal "closed_without_merge", duplicate.reload.pr_state
+      assert_predicate duplicate, :detached?
+      assert_empty other.comments
+    end
+
     test "pull_request.closed injects closing comment AND detaches channel" do
       other = @creative.topics.create!(user: @user, name: "Duplicate")
       duplicate = GithubPrChannel.create!(topic: other, config: @channel.config)

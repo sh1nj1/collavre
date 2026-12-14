@@ -333,28 +333,13 @@ module CollavreGithub
       # so legacy mixed-case rows continue to match the canonical lowercase
       # payload value.
       repository_id, = repository_identity(payload)
-      delivered_scopes = Set.new
+      channels = []
       GithubPrChannel.active.not_dismissed.find_each do |channel|
         next unless channel.repo_full_name.to_s.downcase == repo && channel.pr_number == pr_number
         next unless channel_in_repo_scope?(channel, linked_creative_ids, repository_id: repository_id)
-
-        begin
-          # Row-level lock + re-check guards against duplicate dispatch when the
-          # same webhook is redelivered (GitHub retries on 5xx) or two webhooks
-          # arrive concurrently. Without it, both processes read state=active
-          # and each inject the closing comment. The query-level .active scope
-          # alone does not race-protect the inject+detach window.
-          PrMonitorScope.for_channel(channel).deliver_once(
-            channel, delivered_scopes, event: event, payload: payload, delivery: delivery_guid
-          )
-        rescue => e
-          # Isolate per-channel failures so one broken channel does not block
-          # sibling channels monitoring the same PR.
-          Rails.logger.error(
-            "[CollavreGithub] channel #{channel.id} dispatch failed: #{e.class}: #{e.message}"
-          )
-        end
+        channels << channel
       end
+      PrMonitorScope.dispatch(channels, event: event, payload: payload, delivery: delivery_guid)
       PrWorkflowEvent.dispatch_pending(event, payload, links: links, delivery_guid: delivery_guid)
     end
 

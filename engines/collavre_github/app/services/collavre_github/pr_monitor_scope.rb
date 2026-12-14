@@ -36,18 +36,43 @@ module CollavreGithub
       end
     end
 
-    def deliver_once(channel, delivered_scopes, event:, payload:, delivery:)
-      channel.with_lock do
-        next unless channel.active? && !channel.dismissed?
-
-        if delivered_scopes.include?(creative_id)
-          close_duplicate(channel, event, payload)
+    def self.dispatch(channels, event:, payload:, delivery:)
+      channels.group_by { |channel| for_channel(channel).creative_id }.each do |id, group|
+        if event == "pull_request" && payload["action"] == "closed"
+          close_group(id, group, payload, delivery)
         else
-          channel.deliver_event!(event: event, payload: payload, delivery: delivery)
-          delivered_scopes.add(creative_id)
+          group.any? { |channel| deliver(channel, event, payload, delivery) }
         end
       end
     end
+
+    def self.deliver(channel, event, payload, delivery)
+      channel.with_lock do
+        next unless channel.active? && !channel.dismissed?
+
+        channel.deliver_event!(event: event, payload: payload, delivery: delivery)
+        true
+      end
+    rescue => e
+      Rails.logger.error("[CollavreGithub] channel #{channel.id} dispatch failed: #{e.class}: #{e.message}")
+      false
+    end
+
+    # Share the attachment lock and commit all detaches together. A competing
+    # delivery may have collected the same candidates before this lock.
+    def self.close_group(id, group, payload, delivery)
+      Collavre::Creative.find(id).with_lock do
+        owner, *duplicates = GithubPrChannel.where(id: group.map(&:id)).active.not_dismissed.order(:id).lock.to_a
+        next unless owner
+
+        owner.deliver_event!(event: "pull_request", payload: payload, delivery: delivery)
+        duplicates.each do |channel|
+          channel.pr_state = owner.pr_state
+          channel.detach!
+        end
+      end
+    end
+    private_class_method :deliver, :close_group
 
     def monitored_elsewhere?
       first = matching_channels.active.not_dismissed.order(:id)
@@ -59,14 +84,6 @@ module CollavreGithub
 
     def matching_channels
       GithubPrChannel.where(pr_number: @number).where("LOWER(repo_full_name) = ?", @repo)
-    end
-
-    # Keep legacy duplicate badges accurate without a second workflow.
-    def close_duplicate(channel, event, payload)
-      return unless event == "pull_request" && payload["action"] == "closed"
-
-      channel.pr_state = payload.dig("pull_request", "merged") ? "merged" : "closed_without_merge"
-      channel.detach!
     end
 
     def linked_ancestor(creative)
