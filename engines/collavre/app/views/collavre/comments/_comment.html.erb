@@ -77,7 +77,7 @@
         <span class="grayscale-emoji">☺</span>
       </button>
 
-      <button class="<%= ['convert-comment-btn', ('comment-owner-only' unless can_convert_comment)].compact.join(' ') %>" data-comment-target="ownerButton" data-comment-id="<%= comment.id %>" title="<%= t('collavre.comments.convert_to_creative') %>">
+      <button class="<%= ['convert-comment-btn', 'comment-action-btn', ('comment-owner-only' unless can_convert_comment)].compact.join(' ') %>" data-comment-target="ownerButton" data-comment-id="<%= comment.id %>" title="<%= t('collavre.comments.convert_to_creative') %>">
         <%= t('collavre.comments.convert_button') %>
       </button>
       <% if has_pending_action %>
@@ -90,15 +90,15 @@
           </button>
         <% end %>
       <% end %>
-      <button class="edit-comment-btn comment-owner-only" data-comment-target="ownerButton" data-comment-id="<%= comment.id %>" data-comment-content="<%= comment.content %>" data-comment-private="<%= comment.private? %>" title="<%= t('collavre.comments.update_comment') %>">
+      <button class="edit-comment-btn comment-action-btn comment-owner-only" data-comment-target="ownerButton" data-comment-id="<%= comment.id %>" data-comment-content="<%= comment.content %>" data-comment-private="<%= comment.private? %>" title="<%= t('collavre.comments.update_comment') %>">
         <%= t('collavre.comments.edit_button') %>
       </button>
       <% if sub_topic_startable %>
-        <button type="button" class="sub-topic-comment-btn" data-action="click->comment#startSubTopic">
+        <button type="button" class="sub-topic-comment-btn comment-action-btn" data-action="click->comment#startSubTopic" title="<%= t('collavre.topics.sub_topic.start_button') %>">
           <%= t('collavre.topics.sub_topic.start_button') %>
         </button>
       <% end %>
-      <button class="copy-comment-link-btn" data-comment-id="<%= comment.id %>" data-comment-url="<%= collavre.creative_comment_url(comment.creative, comment, Rails.application.config.action_mailer.default_url_options) %>" title="<%= t('collavre.comments.copy_link_button') %>">
+      <button class="copy-comment-link-btn comment-action-btn" data-comment-id="<%= comment.id %>" data-comment-url="<%= collavre.creative_comment_url(comment.creative, comment, Rails.application.config.action_mailer.default_url_options) %>" title="<%= t('collavre.comments.copy_link_button') %>">
         <%= t('collavre.comments.copy_link_button') %>
       </button>
     </div>

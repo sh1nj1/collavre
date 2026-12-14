@@ -28,11 +28,8 @@
 #attach-image-btn,
 #cancel-edit-btn,
 #new-comment-form button[type="submit"],
-.convert-comment-btn,
 .delete-comment-btn,
-.edit-comment-btn,
-.sub-topic-comment-btn,
-.copy-comment-link-btn {
+.comment-action-btn {
     border: none;
     background: none;
     font-weight: bold;
@@ -41,11 +38,8 @@
 }
 
 /* Buttons inherit the body font globally; keep the per-message action strip at its prior size. */
-.convert-comment-btn,
 .delete-comment-btn,
-.edit-comment-btn,
-.sub-topic-comment-btn,
-.copy-comment-link-btn {
+.comment-action-btn {
     font-size: 0.8125rem;
 }
 

@@ -206,6 +206,9 @@ class SubTopicsControllerTest < ActionDispatch::IntegrationTest
     get creative_comments_path(@creative, topic_id: @main.id)
     assert_response :success
     assert_select "#comment_#{@comment.id}[data-sub-topic-startable='true']" do
+      %w[convert-comment-btn edit-comment-btn sub-topic-comment-btn copy-comment-link-btn].each do |action|
+        assert_select ".comment-action-container > button.#{action}.comment-action-btn", count: 1
+      end
       assert_select "button.sub-topic-comment-btn[data-action='click->comment#startSubTopic']", text: I18n.t("collavre.topics.sub_topic.start_button")
       assert_select ".comment-sub-topic-badge[data-topic-id='#{sub_topic.id}']" do
         assert_select ".comment-sub-topic-name", text: "Second"
