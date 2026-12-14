@@ -13,7 +13,7 @@ class InboxReplyTest < ApplicationSystemTestCase
     path = collavre.creatives_path(id: inbox.id, comment_id: alarm.id)
     visit path
     assert_selector "#comment_#{alarm.id} .inbox-chat-links a"
-    assert_selector ".inbox-reply-btn", text: "Reply"
+    assert_selector '[data-submit-mode="inbox-reply"][aria-label="Reply"] .submit-send-icon'
     # Rails omits the CSRF meta tag when forgery protection is disabled in tests.
     page.execute_script(<<~JS)
       if (!document.querySelector('meta[name="csrf-token"]')) {

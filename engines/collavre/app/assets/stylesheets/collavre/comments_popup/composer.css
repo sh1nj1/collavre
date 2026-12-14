@@ -227,6 +227,14 @@
     width: 28px;
     height: 28px;
     color: var(--color-text);
+    /* Hovering shows the button's own tooltip, not the icon's <title>. */
+    pointer-events: none;
+}
+
+/* "Add" only queues a quote, so it shows a plus instead of the send arrow. */
+button:not([data-submit-mode="add"]) > .submit-add-icon,
+button[data-submit-mode="add"] > .submit-send-icon {
+    display: none;
 }
 
 @media (max-width: 600px) {

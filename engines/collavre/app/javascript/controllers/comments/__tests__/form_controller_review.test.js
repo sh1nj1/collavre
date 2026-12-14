@@ -445,7 +445,7 @@ describe('FormController - Review Quote Chips', () => {
       expect(getQuotes(controller)[0]).toMatchObject({ commentId: '42', text: 'Selected message', type: 'question', creativeId: null })
       expect(controller.quotedCommentIdTarget.value).toBe('42')
       expect(commentController._quotePopup.element.style.display).toBe('none')
-      expect(controller.submitTarget.textContent).toBe('Send question')
+      expect(controller.submitTarget.getAttribute('aria-label')).toBe('Send question')
     })
 
     test('pickQuoteAction without a form controller only clears the selection and hides', () => {
@@ -659,6 +659,27 @@ describe('FormController - Review Quote Chips', () => {
   })
 
   describe('_commitActiveQuote', () => {
+    test('highlights all quotes in the summary and only the selected one while editing', () => {
+      const highlighted = () => Array.from(
+        container.querySelectorAll('.review-quote-chip--highlighted .review-quote-chip-text'),
+        el => el.textContent
+      )
+      controller.appendReviewQuote(1, 'First')
+      expect(highlighted()).toEqual(['First'])
+      controller.textareaTarget.value = 'Feedback'
+      controller._commitActiveQuote()
+      expect(highlighted()).toEqual(['First'])
+      expect(container.querySelector('.review-quote-chip-feedback').textContent).toContain('Feedback')
+
+      controller.appendReviewQuote(2, 'Second')
+      expect(highlighted()).toEqual(['Second'])
+      controller.textareaTarget.value = 'More feedback'
+      controller._commitActiveQuote()
+      expect(highlighted()).toEqual(['First', 'Second'])
+      container.querySelector('.review-quote-chip-text').click()
+      expect(highlighted()).toEqual(['First'])
+    })
+
     test('saves feedback and deactivates', () => {
       controller.appendReviewQuote(1, 'text')
       controller.textareaTarget.value = 'my feedback'
@@ -674,26 +695,68 @@ describe('FormController - Review Quote Chips', () => {
   describe('_updateSubmitButton', () => {
     test('default state when no quotes', () => {
       controller._updateSubmitButton()
-      expect(controller.submitTarget.classList.contains('review-submit-btn')).toBe(false)
+      expect(controller.submitTarget.dataset.submitMode).toBeUndefined()
     })
 
     test('"+ Add" when active review quote', () => {
       controller.appendReviewQuote(1, 'text')
-      expect(controller.submitTarget.textContent).toBe('+ Add')
-      expect(controller.submitTarget.classList.contains('review-submit-btn')).toBe(true)
+      expect(controller.submitTarget.getAttribute('aria-label')).toBe('+ Add')
+      expect(controller.submitTarget.dataset.submitMode).toBe('add')
     })
 
     test('"Send question" when active question quote', () => {
       controller.appendReviewQuote(1, 'text')
       controller._reviewStore.toggleType(getQuotes(controller)[0].id)
       controller._updateSubmitButton()
-      expect(controller.submitTarget.textContent).toBe('Send question')
+      expect(controller.submitTarget.getAttribute('aria-label')).toBe('Send question')
     })
 
     test('"Send review" when all quotes committed', () => {
       controller.appendReviewQuote(1, 'text')
       controller._commitActiveQuote()
-      expect(controller.submitTarget.textContent).toBe('Send review')
+      expect(controller.submitTarget.getAttribute('aria-label')).toBe('Send review')
+    })
+  })
+
+  describe('submit button keeps its content in every mode', () => {
+    const expectMode = (mode, label) => {
+      const button = controller.submitTarget
+      expect(button.textContent).toBe('Send')
+      expect(button.dataset.submitMode).toBe(mode)
+      expect(button.getAttribute('aria-label')).toBe(label)
+      expect(button.getAttribute('title')).toBe(label)
+    }
+
+    test('editing labels the button and reset clears it', () => {
+      controller.element.dataset.updateCommentText = 'Update Comment'
+      jest.spyOn(controller, 'clearImageAttachments').mockImplementation(() => {})
+      controller.startEditing({ id: 7, content: 'old', private: false })
+      expectMode('edit', 'Update Comment')
+
+      controller.resetForm()
+      expectMode(undefined, null)
+    })
+
+    test('review modes label the button and clear when quotes are gone', () => {
+      controller.appendReviewQuote(1, 'text')
+      expectMode('add', '+ Add')
+      controller._commitActiveQuote()
+      expectMode('send-review', 'Send review')
+
+      controller._reviewStore.clear()
+      controller._updateSubmitButton()
+      expectMode(undefined, null)
+    })
+
+    test('inbox reply labels the button and leaving the System topic clears it', () => {
+      controller._isInbox = true
+      controller.currentTopicId = controller._systemTopicId = 10
+      controller._updateInboxReplyMode()
+      expectMode('inbox-reply', 'Reply')
+
+      controller.currentTopicId = 11
+      controller._updateInboxReplyMode()
+      expectMode(undefined, null)
     })
   })
 
@@ -768,10 +831,10 @@ describe('FormController - Review Quote Chips', () => {
 
     test('updates button text on toggle', () => {
       controller.appendReviewQuote(1, 'text')
-      expect(controller.submitTarget.textContent).toBe('+ Add')
+      expect(controller.submitTarget.getAttribute('aria-label')).toBe('+ Add')
 
       container.querySelector('.review-quote-type-toggle').click()
-      expect(controller.submitTarget.textContent).toBe('Send question')
+      expect(controller.submitTarget.getAttribute('aria-label')).toBe('Send question')
     })
   })
 

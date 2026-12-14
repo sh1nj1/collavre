@@ -231,7 +231,7 @@
     transition: border-color 0.15s ease, background 0.15s ease;
 }
 
-.review-quote-chip--active {
+.review-quote-chip--highlighted {
     border-left-color: var(--color-active);
     background: color-mix(in srgb, var(--color-active) 8%, transparent);
 }
@@ -289,16 +289,6 @@
 
 .review-quote-chip-remove:hover {
     color: var(--color-danger);
-}
-
-.review-submit-btn {
-    font-size: var(--text-0) !important;
-    white-space: nowrap;
-}
-
-.inbox-reply-btn {
-    font-size: var(--text-0) !important;
-    white-space: nowrap;
 }
 
 .comment-highlight {

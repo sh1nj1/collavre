@@ -321,7 +321,7 @@
       <%= render "collavre/comments/thinking_icon" %>
     </button>
     <button class="creative-action-btn" id="cancel-edit-btn" data-comments--form-target="cancel" type="button" style="display:none;"><%= t('app.cancel') %></button>
-    <button class="creative-action-btn" type="submit" data-comments--form-target="submit"><%= svg_tag 'send.svg', class: 'send-icon' %></button>
+    <button class="creative-action-btn" type="submit" data-comments--form-target="submit"><%= svg_tag 'send.svg', class: 'send-icon submit-send-icon' %><%= svg_tag 'plus.svg', class: 'send-icon submit-add-icon' %></button>
     </div>
     <%= render "collavre/comments/agent_run_options" %>
     <div class="comment-attachment-list" data-comments--form-target="attachmentList" aria-live="polite"></div>
