@@ -293,7 +293,10 @@
     <button type="button" id="scroll-prev-msg-btn" class="scroll-prev-msg-btn" data-action="click->comments--list#scrollToPreviousMessage" title="<%= t('collavre.comments.scroll_to_prev', default: 'Previous message') %>" aria-label="<%= t('collavre.comments.scroll_to_prev', default: 'Previous message') %>">&#8963;</button>
     <div id="typing-scroll-viewport" data-comments--presence-target="scrollRow">
       <div id="channel-chips-container" data-comments--presence-target="channelChips"></div>
-      <div id="typing-indicator" data-comments--presence-target="typingIndicator" data-comments--popup-target="typingIndicator" data-stop-agent-text="<%= t('collavre.comments.stop_agent') %>"></div>
+      <div id="typing-indicator" data-comments--presence-target="typingIndicator" data-comments--popup-target="typingIndicator"
+           data-working-text="<%= t('collavre.comments.agent_working') %>"
+           data-waiting-text="<%= t('collavre.comments.agent_waiting') %>"
+           data-stop-agent-text="<%= t('collavre.comments.stop_agent') %>"></div>
     </div>
   </div>
   <form id="new-comment-form" data-comments--popup-target="form" data-comments--form-target="form" data-controller="comments--run-options" data-action="reset->comments--run-options#afterReset" style="display:none;">

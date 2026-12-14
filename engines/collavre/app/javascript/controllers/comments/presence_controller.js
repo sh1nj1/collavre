@@ -479,6 +479,9 @@ export default class extends Controller {
         return
       }
 
+      // Repeated stream heartbeats must re-arm the timeout without restarting the ripple.
+      const sameStream = status === 'streaming' && this.agentStates[id] === status &&
+        this.typingUsers[id] === name && (!task_id || this.activeAgentTasks[id]?.includes(task_id))
       const isNewAgent = (status === 'thinking' || status === 'streaming') && !(id in this.typingUsers)
       if (LIVE_AGENT_STATUSES.has(status)) {
         this.typingUsers[id] = name
@@ -502,7 +505,7 @@ export default class extends Controller {
         this.maybeStopAgentTaskPoll()
       }
       this.syncGlobalAgentTasks()
-      this.renderTypingIndicator({ newItem: isNewAgent })
+      if (!sameStream) this.renderTypingIndicator({ newItem: isNewAgent })
     }
   }
 
@@ -736,40 +739,47 @@ export default class extends Controller {
       this.typingIndicatorTarget.appendChild(stopBtn)
     }
 
-    if (this.participantsData) {
-      ids.forEach((id) => {
-        const user = this.participantsData.find((participant) => participant.id === parseInt(id, 10))
-        if (!user) return
-        const wrapper = document.createElement('span')
-        wrapper.className = 'avatar-wrapper'
+    ids.forEach((id) => this.typingIndicatorTarget.appendChild(this.typingEntry(id)))
+
+    if (stickToEnd) this.scrollRowToEnd()
+  }
+
+  typingEntry(id) {
+    const entry = document.createElement('span')
+    entry.className = 'typing-entry'
+    const name = this.typingUsers[id]
+    const user = this.participantsData?.find((participant) => String(participant.id) === id)
+    const isAgent = !!this.agentStates[id] || this.activeAgentTasks[id]?.length > 0
+    if (isAgent) {
+      const working = this.agentStates[id] === 'streaming'
+      entry.dataset.state = working ? 'working' : 'waiting'
+      const labels = this.typingIndicatorTarget.dataset
+      entry.title = working ? labels.workingText : labels.waitingText
+      entry.setAttribute('role', 'img')
+      entry.setAttribute('aria-label', `${name} — ${entry.title}`)
+    }
+    if (user || isAgent) {
+      const wrapper = document.createElement('span')
+      wrapper.className = 'avatar-wrapper'
+      wrapper.setAttribute('aria-hidden', 'true')
+      if (user?.avatar_url) {
         const img = document.createElement('img')
         img.src = user.avatar_url
         img.alt = ''
-        img.width = 20
-        img.height = 20
+        img.width = img.height = 20
         img.className = 'avatar comment-presence-avatar'
-        img.style.borderRadius = '50%'
         wrapper.appendChild(img)
-        if (user.default_avatar) {
-          const span = document.createElement('span')
-          span.className = 'avatar-initial'
-          span.textContent = user.initial
-          span.style.fontSize = `${Math.round(20 / 2)}px`
-          wrapper.appendChild(span)
-        }
-        this.typingIndicatorTarget.appendChild(wrapper)
-      })
+      }
+      if (user?.default_avatar || !user?.avatar_url) {
+        const initial = document.createElement('span')
+        initial.className = 'avatar-initial'
+        initial.textContent = user?.initial || Array.from(name || '')[0] || ''
+        wrapper.appendChild(initial)
+      }
+      entry.appendChild(wrapper)
     }
-    const text = document.createElement('span')
-    const parts = ids.map((id) => {
-      const name = this.typingUsers[id]
-      const isAgentThinking = this.activeAgentTasks[id]?.length > 0 && this.agentStates[id] !== 'streaming'
-      return isAgentThinking ? `${name} \u23F3` : `${name} ...`
-    })
-    text.textContent = parts.join('  ')
-    this.typingIndicatorTarget.appendChild(text)
-
-    if (stickToEnd) this.scrollRowToEnd()
+    entry.append(isAgent ? name : `${name} ...`)
+    return entry
   }
 
   // Distance (px) from the right edge still counted as "at the end". A small
