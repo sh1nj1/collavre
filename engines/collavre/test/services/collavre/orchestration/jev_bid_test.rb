@@ -143,11 +143,8 @@ module Collavre
         notice = Channel::InjectedMessage.new(speaker: Channel.bot_user, message: "PR #1 has failed CI checks: test.",
                                               label: "PR #1", link: "https://example.test/pull/1")
         contexts = []
-        selection = Struct.new(:agents, :workflow_rule, :workflow_snapshot) do
-          def call = self
-          def commit! = self
-        end.new([])
-        capture = ->(context, **) { contexts << context and selection }
+        build = Selection.method(:new)
+        capture = ->(context, **options) { contexts << context and build.call(context, **options) }
 
         Selection.stub(:new, capture) { channel.inject_into_topic!(notice) }
 
