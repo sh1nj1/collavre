@@ -204,3 +204,18 @@
   margin: 0;
   padding: 0;
 }
+
+.agent-conf-help > summary {
+  cursor: pointer;
+  margin-bottom: var(--space-2);
+}
+
+.agent-conf-help dl {
+  margin: 0;
+  padding-inline-start: 2ch;
+  overflow-wrap: anywhere;
+}
+
+.agent-conf-help dd {
+  margin: 0 0 var(--space-2);
+}

@@ -35,6 +35,23 @@ class UsersControllerAiTest < ActionDispatch::IntegrationTest
     assert_select "label", I18n.t("collavre.users.edit_ai.meta_skills_title")
   end
 
+  { en: "YAML settings and defaults", ko: "YAML 설정 항목과 기본값" }.each do |locale, title|
+    test "YAML help starts collapsed on new and edit pages in #{locale}" do
+      @admin.update!(locale: locale)
+      [ new_ai_users_url, edit_ai_user_url(@ai_user) ].each do |url|
+        get url
+        assert_select "details.agent-conf-help:not([open])", count: 1 do
+          assert_select "summary", text: title
+          assert_select "code", text: "context:"
+          assert_select "dl dt code", count: 8
+          assert_select "dl dd", count: 8
+          assert_select "dl dt:first-child", text: "chat_history"
+          assert_select "dl dt:last-of-type", text: "max_prompt_chars"
+        end
+      end
+    end
+  end
+
   { en: "Parameters", ko: "매개변수" }.each do |locale, label|
     test "tool parameter summaries are localized in #{locale} on new and edit pages" do
       @admin.update!(locale: locale)

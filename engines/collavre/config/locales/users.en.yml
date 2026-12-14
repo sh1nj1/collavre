@@ -80,7 +80,17 @@ en:
         clear_api_key_help: After saving, the agent will use the system default or
           a keyless gateway.
         agent_conf_label: "Agent Configuration (YAML)"
-        agent_conf_help: "YAML configuration for agent behavior. chat_history: max previous messages (default 50), chat_history_size: max total characters (default 100000), context.creative_children_level: depth of children to include in creative context (default nil → follows user setting, 0=no children, 1=direct children, 2=grandchildren), context.referenced_creative_size: max characters of a creative linked in chat to inline (default 4000; larger ones are sent as a reference card), context.referenced_creative_total_size: max characters of all linked creatives per turn (default 12000), context.creative_context_size: max characters of the current creative's subtree (default 100000; deeper levels are dropped to fit), context.context_creatives_total_size: max characters of all Context Creatives (default 50000), context.max_prompt_chars: cap on the whole prompt (default 500000; oldest history and other context are shed to fit)."
+        agent_conf_help:
+          summary: "YAML settings and defaults"
+          context:
+            chat_history: "Maximum previous messages (default 50)"
+            chat_history_size: "Maximum total characters in previous messages (default 100000)"
+            creative_children_level: "Child depth (nil follows the user setting by default, 0 excludes children, 1 includes direct children, 2 includes grandchildren)"
+            referenced_creative_size: "Maximum characters per linked creative (default 4000). Larger creatives appear as reference cards only."
+            referenced_creative_total_size: "Maximum characters across all linked creatives per turn (default 12000)"
+            creative_context_size: "Maximum characters in the current creative’s subtree (default 100000). Deeper levels are omitted first."
+            context_creatives_total_size: "Maximum characters across all Context Creatives (default 50000)"
+            max_prompt_chars: "Maximum characters in the entire prompt (default 500000). The oldest messages and other context are omitted first."
       update_ai:
         success: AI Agent updated successfully.
       sessions:
