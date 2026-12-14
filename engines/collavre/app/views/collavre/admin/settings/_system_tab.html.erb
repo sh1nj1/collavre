@@ -56,6 +56,15 @@
           <%= t('admin.settings.jev_routing_timeout_ms_hint') %>
         </div>
       </div>
+      <div>
+        <%= f.label :routing_auto_reroute do %>
+          <%= f.check_box :routing_auto_reroute, checked: SystemSetting.routing_auto_reroute? %>
+          <%= t('admin.settings.routing_auto_reroute') %>
+        <% end %>
+        <div class="help-text" style="font-size: 0.85em; color: var(--color-text-muted); margin-top: 0.25em;">
+          <%= t('admin.settings.routing_auto_reroute_hint') %>
+        </div>
+      </div>
       <% Collavre::Orchestration::LlmTier.marker_lists.each do |tier, markers| %>
         <div>
           <%= f.label "llm_tier_#{tier}_markers", t("admin.settings.llm_tier_#{tier}_markers") %>

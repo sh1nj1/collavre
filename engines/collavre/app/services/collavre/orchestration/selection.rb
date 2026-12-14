@@ -6,7 +6,8 @@ module Collavre
     class Selection
       attr_reader :pre_routing, :agents, :workflow_rule, :workflow_snapshot
 
-      def initialize(context, policy_resolver:, records: nil, candidate_overrides: {}, routing_judgments: {})
+      def initialize(context, policy_resolver:, records: nil, candidate_overrides: {}, routing_judgments: {}, candidate_filter: nil)
+        @candidate_filter = candidate_filter
         @context = context
         @policy_resolver = policy_resolver
         @records = records
@@ -20,6 +21,7 @@ module Collavre
         return self if pre_routing.blocked?
 
         candidates = candidates_for_contexts
+        candidates = @candidate_filter.call(candidates) if @candidate_filter
         return self if candidates.empty?
 
         # Workflow responders outrank the topic pin, but retain configured floor control.

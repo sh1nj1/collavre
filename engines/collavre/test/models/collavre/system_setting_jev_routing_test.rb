@@ -24,6 +24,14 @@ module Collavre
       end
     end
 
+    test "automatic rerouting is on until an administrator turns it off" do
+      assert SystemSetting.routing_auto_reroute?
+      setting = SystemSetting.create!(key: "routing_auto_reroute", value: "false")
+      refute SystemSetting.routing_auto_reroute?
+      setting.update!(value: "true")
+      assert SystemSetting.routing_auto_reroute?
+    end
+
     test "the action threshold is independent of none confidence" do
       SystemSetting.create!(key: "jev_routing_high_confidence", value: "0.6")
       SystemSetting.create!(key: "jev_routing_action_threshold", value: "0.7")

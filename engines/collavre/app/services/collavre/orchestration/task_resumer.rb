@@ -244,12 +244,29 @@ module Collavre
           detach_partial_reply(task) if suspension[:from] == "running"
           if suspension[:outcome] == :escalated
             post_notice(task, "escalated", cause: I18n.t("#{NOTICE_SCOPE}.escalation_causes.too_many_resumes"))
-          else
+          elsif !rerouted?(task)
             post_suspended_notice(task) if suspension[:announce]
             schedule_resume(task) if task.resume_not_before
           end
         rescue ActiveRecord::RecordNotFound
           nil
+        end
+
+        # A quota wait can outlast the request's usefulness, so an ambient
+        # turn is offered to another eligible agent before it is announced as
+        # waiting, unless an administrator left that to the notice's button.
+        # Whatever stops the handover leaves the suspension standing.
+        def rerouted?(task)
+          return false unless task.suspend_reason == "quota" && SystemSetting.routing_auto_reroute?
+
+          reroute = Collavre::Quota::Reroute.new(task)
+          return false unless reroute.call == :accepted
+
+          post_notice(task, "rerouted", successor: reroute.agent.display_name)
+          true
+        rescue StandardError => e
+          Rails.logger.error("[TaskResumer] Could not reroute task #{task.id}: #{e.class}: #{e.message}")
+          false
         end
 
         # Runs once the row lock is gone too, so a Stop, a late reply or another

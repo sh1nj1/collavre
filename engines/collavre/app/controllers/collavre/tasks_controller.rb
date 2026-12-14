@@ -25,6 +25,13 @@ module Collavre
       head Quota::Recheck.call(task)
     end
 
+    def reroute_quota
+      task = Task.find(params[:id])
+      return head :forbidden unless task.creative&.has_permission?(Current.user, :feedback)
+
+      head Quota::Reroute.new(task).call
+    end
+
     def cancel
       task = Task.find(params[:id])
       creative = task.creative || Creative.find_by(id: task.trigger_event_payload&.dig("creative", "id"))

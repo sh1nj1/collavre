@@ -97,7 +97,7 @@ module Collavre
         creative_history_retention_count creative_history_retention_days
         screening_enabled screening_model screening_threshold screening_block_threshold screening_owner_turns
         screening_error_policy jev_routing_high_confidence jev_routing_action_threshold jev_routing_timeout_ms
-        llm_tier_light_markers llm_tier_deep_markers
+        llm_tier_light_markers llm_tier_deep_markers routing_auto_reroute
       ].each { |k| Rails.cache.delete("system_setting:#{k}") }
     end
 
@@ -269,6 +269,12 @@ module Collavre
     def self.jev_routing_timeout_ms
       value = Integer(cached_value("jev_routing_timeout_ms"), exception: false)
       value&.positive? ? [ value, MAX_JEV_ROUTING_TIMEOUT_MS ].min : DEFAULT_JEV_ROUTING_TIMEOUT_MS
+    end
+
+    # On unless an administrator turned it off: a routed turn that cannot run
+    # is handed to another agent without anyone asking.
+    def self.routing_auto_reroute?
+      cached_value("routing_auto_reroute") != "false"
     end
 
     # Model-name markers of one AI routing tier ("light" / "deep"), as the

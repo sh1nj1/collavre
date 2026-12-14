@@ -113,6 +113,26 @@ class AdminSettingsControllerTest < ActionDispatch::IntegrationTest
     assert_equal 1500, SystemSetting.jev_routing_timeout_ms
   end
 
+  test "an administrator can turn automatic rerouting off and back on" do
+    sign_in_as(@admin, password: "password")
+    routing = { auth_providers: [ "email" ], jev_routing_high_confidence: "0.9", jev_routing_action_threshold: "0.5",
+                jev_routing_timeout_ms: "500" }
+    get collavre.admin_settings_path
+    assert_select "input[type='checkbox'][name='routing_auto_reroute'][checked]"
+
+    patch collavre.admin_settings_path, params: routing.merge(routing_auto_reroute: "0")
+    assert_redirected_to collavre.admin_settings_path
+    refute SystemSetting.routing_auto_reroute?
+    get collavre.admin_settings_path
+    assert_select "input[type='checkbox'][name='routing_auto_reroute']:not([checked])"
+
+    patch collavre.admin_settings_path, params: { auth_providers: [ "email" ] }
+    refute SystemSetting.routing_auto_reroute?
+
+    patch collavre.admin_settings_path, params: routing.merge(routing_auto_reroute: "1")
+    assert SystemSetting.routing_auto_reroute?
+  end
+
   test "Jev routing settings are left alone when the form omits them" do
     sign_in_as(@admin, password: "password")
     patch collavre.admin_settings_path, params: { auth_providers: [ "email" ] }

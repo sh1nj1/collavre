@@ -15,6 +15,7 @@ en:
           gateway_restart: "⏸️ The gateway connection for @%{agent} was interrupted while it was replying. The reply resumes automatically once the gateway is back."
           quota: "⏸️ @%{agent} reached its usage limit. The reply resumes automatically once the limit resets."
           quota_until: "⏸️ @%{agent} reached its usage limit. The reply resumes automatically after %{time}."
+        rerouted: "⏭️ @%{agent} reached its usage limit, so @%{successor} is replying instead."
         resumed: "▶️ Resuming @%{agent}'s paused reply."
         escalated: "⚠️ @%{agent}'s paused reply could not be resumed (%{cause}). Please send your message again."
         escalation_causes:
