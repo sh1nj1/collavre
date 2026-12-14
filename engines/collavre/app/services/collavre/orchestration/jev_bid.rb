@@ -10,7 +10,9 @@ module Collavre
     #   2. One judge call (RelevanceScorers::Jev) over the kept candidates.
     #   3. Suppress low action probability and high-confidence "none". A
     #      person's message is not suppressed on the action score alone: it
-    #      stays unanswered only when the judge also picked "none".
+    #      stays unanswered only when the judge also picked "none". A channel
+    #      event (CI failure, merge, review comment, ...) is never suppressed:
+    #      it always goes to the best ranked agent.
     #      Rank only kept agents by Jev probability. A pick lacking a required
     #      capability or machine feature triggers a bid among matching agents
     #      (all kept agents if none match).
@@ -55,8 +57,8 @@ module Collavre
 
         action = decision.needs_agent_action
         return heuristic(kept, decision, "fallback_heuristic", "no_action_score") if action.nil?
-        return silent("low_action_probability") if low_action?(action, decision)
-        return silent("jev_none") if decision.responder_id.nil? && decision.responder_confidence.to_f > SystemSetting.jev_routing_high_confidence
+        reason = silence_reason(action, decision)
+        return silent(reason) if reason
 
         pick, score = scores.max_by { |agent, probability| [ probability, agent.id == decision.responder_id ? 1 : 0 ] }
         return heuristic(kept, decision, "fallback_heuristic", "no_ranking") unless score.positive?
@@ -70,6 +72,18 @@ module Collavre
 
         reason = pick.id == decision.responder_id ? "jev_pick" : "jev_probability"
         Outcome.new([ pick ], "assigned", reason)
+      end
+
+      # Why nobody should answer, or nil. A channel event skips both checks.
+      def silence_reason(action, decision)
+        return if always_route?
+        return "low_action_probability" if low_action?(action, decision)
+
+        "jev_none" if decision.responder_id.nil? && decision.responder_confidence.to_f > SystemSetting.jev_routing_high_confidence
+      end
+
+      def always_route?
+        @context.dig("comment", "always_route") == true
       end
 
       # Below the threshold, bot notices and agent messages stay unanswered. A
@@ -125,6 +139,7 @@ module Collavre
             "rejections" => filtered.rejections.to_h { |id, reason| [ id.to_s, reason.to_s ] },
             "jev" => decision.to_log.merge("choice" => choice(decision)),
             "latency_ms" => decision.latency_ms,
+            "always_route" => always_route?,
             "outcome" => outcome.name, "reason" => outcome.reason,
             "selected" => outcome.agents.map(&:id)
           }

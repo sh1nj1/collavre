@@ -63,7 +63,7 @@ module Tools
       # from stopped/dismissed) announces in the topic. Subsequent idempotent
       # attaches stay silent so frequent restarts do not spam the timeline.
       if status == :created || status == :reactivated
-        channel.inject_into_topic!(channel.attached_message)
+        channel.inject_into_topic!(channel.attached_message, always_route: false)
       end
 
       {

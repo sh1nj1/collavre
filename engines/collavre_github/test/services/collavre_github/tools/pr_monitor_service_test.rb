@@ -84,6 +84,16 @@ module CollavreGithub
         assert_includes comment.content, "https://github.com/owner/repo/pull/77"
       end
 
+      test "the announcement only confirms the attach, so routing may leave it unanswered" do
+        payloads = []
+        capture = ->(_event, payload, **) { payloads << payload and [] }
+        Collavre::SystemEvents::Dispatcher.stub(:dispatch, capture) do
+          PrMonitorService.new.call(topic_id: @topic.id, pr_url: "https://github.com/owner/repo/pull/77")
+        end
+
+        assert_equal [ false ], payloads.map { |payload| payload[:comment].key?(:always_route) }
+      end
+
       test "idempotent re-attach does not inject a duplicate announcement" do
         PrMonitorService.new.call(topic_id: @topic.id, pr_url: "https://github.com/owner/repo/pull/77")
         assert_no_difference -> { @creative.comments.count } do

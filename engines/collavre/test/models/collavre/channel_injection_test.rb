@@ -38,5 +38,32 @@ module Collavre
       assert_equal "https://github.com/owner/repo/pull/42", @channel.latest_link
       assert_not_nil @channel.last_event_at
     end
+
+    test "inject_into_topic! dispatches the comment as one routing must not leave unanswered" do
+      payloads = dispatched_payloads { @channel.inject_into_topic!(@msg) }
+
+      assert_equal [ true ], payloads.map { |payload| payload.dig(:comment, :always_route) }
+    end
+
+    test "inject_into_topic! leaves a confirmation notice to ordinary routing" do
+      payloads = dispatched_payloads { @channel.inject_into_topic!(@msg, always_route: false) }
+
+      assert_equal [ false ], payloads.map { |payload| payload[:comment].key?(:always_route) }
+    end
+
+    test "an ordinary comment is not marked for forced routing" do
+      comment = Comment.create!(creative: @creative, topic: @topic, user: @user, content: "hi", skip_dispatch: true)
+
+      assert_not comment.dispatch_payload[:comment].key?(:always_route)
+    end
+
+    private
+
+    def dispatched_payloads
+      payloads = []
+      capture = ->(_event, payload, **) { payloads << payload and [] }
+      SystemEvents::Dispatcher.stub(:dispatch, capture) { yield }
+      payloads
+    end
   end
 end

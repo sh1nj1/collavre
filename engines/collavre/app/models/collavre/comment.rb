@@ -166,7 +166,7 @@ module Collavre
     include Broadcastable
     include Notifiable
     include Approvable
-    include ClaudeChannelPermission, CreationEvents, ImageCdnEviction, BulkFollowUpJobs, CreativeQuote, QuoteAnchors, BatchDestruction
+    include ClaudeChannelPermission, CreationEvents, ImageCdnEviction, BulkFollowUpJobs, CreativeQuote, QuoteAnchors, BatchDestruction, ChannelEvent
 
     attribute :skip_default_user, :boolean, default: false
     attribute :skip_dispatch, :boolean, default: false
@@ -231,7 +231,7 @@ module Collavre
           user_id: user_id,
           from_ai: user&.searchable? || false,
           quoted_comment_id: quoted_comment_id,
-          **dispatch_loop_identity
+          **dispatch_loop_identity, **dispatch_routing
         }.compact,
         creative: {
           id: creative_id,
