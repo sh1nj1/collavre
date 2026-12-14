@@ -25,7 +25,7 @@ en:
       jev_routing_high_confidence: "Confidence threshold for no responder"
       jev_routing_high_confidence_hint: "If Jev selects no one and confidence exceeds this value, no agent replies."
       jev_routing_action_threshold: "Minimum probability that action is needed"
-      jev_routing_action_threshold_hint: "Below this probability, no agent replies; a message written by a person goes unanswered only if Jev also selects no one. Otherwise Jev ranks agents unless it confidently selects no one."
+      jev_routing_action_threshold_hint: "Below this probability, no agent replies; a message written by a person goes unanswered only if Jev also selects no one. Otherwise Jev ranks agents unless it confidently selects no one. An event a channel relays, such as a CI failure, a merge, or a review comment, skips both checks and is always assigned."
       jev_routing_timeout_ms: "Judge timeout (ms)"
       jev_routing_timeout_ms_hint: "If Jev does not answer within this time, or fails, routing falls back to the heuristic bid."
       jev_routing_invalid_confidences: "Each threshold must be greater than 0 and at most 1."

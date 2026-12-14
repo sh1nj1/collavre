@@ -65,6 +65,7 @@ module Collavre
         assert_equal 1, log.log.dig("jev", "urgency")
         assert_kind_of Integer, log.log["latency_ms"]
         assert_equal [ "assigned", "jev_pick", [ @writer.id ] ], log.log.values_at("outcome", "reason", "selected")
+        assert_equal false, log.log["always_route"]
       end
 
       test "a confident none keeps every agent silent" do
@@ -80,6 +81,74 @@ module Collavre
 
         assert_empty run_arbiter(judge, [ @helper, @writer ])
         assert_equal %w[silent low_action_probability], routing_logs.sole.log.values_at("outcome", "reason")
+      end
+
+      test "a channel event below the action threshold goes to the highest scoring agent" do
+        @comment.update!(user: Channel.bot_user)
+        judge = fake_judge do |options|
+          answer(options, choice: "none", confidence: 0.52, action: 0.46,
+                 probabilities: { "none" => 0.52, key(@writer) => 0.28, key(@helper) => 0.2 })
+        end
+
+        assert_equal [ @writer ], run_channel_event(judge, [ @helper, @writer ])
+        log = routing_logs.sole.log
+        assert_equal [ "assigned", "jev_probability", true ], log.values_at("outcome", "reason", "always_route")
+        assert_equal 0.46, log.dig("jev", "needs_agent_action")
+      end
+
+      test "a channel event is assigned even when the judge confidently picks none" do
+        @comment.update!(user: Channel.bot_user)
+        judge = fake_judge do |options|
+          answer(options, choice: "none", confidence: 0.97, action: 0.1,
+                 probabilities: { "none" => 0.97, key(@helper) => 0.02, key(@writer) => 0.01 })
+        end
+
+        assert_equal [ @helper ], run_channel_event(judge, [ @helper, @writer ])
+        assert_equal %w[assigned jev_probability], routing_logs.sole.log.values_at("outcome", "reason")
+      end
+
+      test "a channel event relayed under a person's name is assigned as well" do
+        judge = fake_judge do |options|
+          answer(options, choice: "none", confidence: 0.97, action: 0.1,
+                 probabilities: { "none" => 0.97, key(@helper) => 0.02, key(@writer) => 0.01 })
+        end
+
+        assert_equal [ @helper ], run_channel_event(judge, [ @helper, @writer ])
+        assert_equal %w[assigned jev_probability], routing_logs.sole.log.values_at("outcome", "reason")
+      end
+
+      test "a channel event with no ranked agent falls back to the heuristic bid" do
+        judge = fake_judge do |options|
+          answer(options, choice: "none", confidence: 1.0, action: 0.1,
+                 probabilities: { "none" => 1.0, key(@helper) => 0.0, key(@writer) => 0.0 })
+        end
+
+        selected = RelevanceScorer.stub(:default, FlatScorer) { run_channel_event(judge, [ @helper, @writer ]) }
+
+        assert_equal [ @helper ], selected
+        assert_equal %w[fallback_heuristic no_ranking], routing_logs.sole.log.values_at("outcome", "reason")
+      end
+
+      test "a channel event still fails open when the judge fails" do
+        judge = fake_judge { |_options| Timeout::Error.new("slow") }
+
+        selected = RelevanceScorer.stub(:default, FlatScorer) { run_channel_event(judge, [ @helper, @writer ]) }
+
+        assert_equal [ @helper ], selected
+        assert_equal "fail_open", routing_logs.sole.log["outcome"]
+      end
+
+      test "an event injected by a channel reaches the arbiter marked for forced routing" do
+        channel = Channel.create!(topic: @topic, type: "Collavre::Channel")
+        notice = Channel::InjectedMessage.new(speaker: Channel.bot_user, message: "PR #1 has failed CI checks: test.",
+                                              label: "PR #1", link: "https://example.test/pull/1")
+        contexts = []
+        build = Selection.method(:new)
+        capture = ->(context, **options) { contexts << context and build.call(context, **options) }
+
+        Selection.stub(:new, capture) { channel.inject_into_topic!(notice) }
+
+        assert_equal [ true ], contexts.map { |context| context.dig("comment", "always_route") }
       end
 
       test "low action probability suppresses an agent's message" do
@@ -426,6 +495,12 @@ module Collavre
 
       def run_arbiter(judge, candidates)
         RoutingJudge.stub(:new, judge) { Arbiter.new(context).select(candidates) }
+      end
+
+      # A comment Channel#inject_into_topic! posted for an event that needs a look.
+      def run_channel_event(judge, candidates)
+        marked = context.deep_merge("comment" => { "always_route" => true })
+        RoutingJudge.stub(:new, judge) { Arbiter.new(marked).select(candidates) }
       end
 
       def fake_judge(&block)

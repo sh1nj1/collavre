@@ -43,6 +43,16 @@ module Collavre
         end
       end
 
+      test "the announcement only confirms the attach, so routing may leave it unanswered" do
+        payloads = []
+        capture = ->(_event, payload, **) { payloads << payload and [] }
+        Collavre::SystemEvents::Dispatcher.stub(:dispatch, capture) do
+          PreviewAttachService.new.call(topic_id: @topic.id, preview_url: "http://localhost:4001", worktree_id: "wt-1")
+        end
+
+        assert_equal [ false ], payloads.map { |payload| payload[:comment].key?(:always_route) }
+      end
+
       test "idempotent: same (topic, worktree_id) does not duplicate channel or re-announce" do
         2.times do
           PreviewAttachService.new.call(

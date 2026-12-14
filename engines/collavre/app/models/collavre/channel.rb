@@ -95,11 +95,18 @@ module Collavre
       update!(latest_label: label, latest_link: link, last_event_at: Time.current)
     end
 
-    def inject_into_topic!(injected_message, skip_dispatch: false)
+    # always_route: a channel event (CI failure, merge, review comment, ...)
+    # needs someone to look at it, so the Jev routing judge may not leave it
+    # unanswered. Pass false for a notice that only confirms what an agent just
+    # did (monitoring or preview attached); it is then judged like any message.
+    # So is an event relayed under an agent's own name (its PR comment), or
+    # agents answering each other's relayed comments would never stop.
+    def inject_into_topic!(injected_message, skip_dispatch: false, always_route: true)
       transaction do
         comment = topic.creative.comments.create!(
           user: injected_message.speaker,
           skip_dispatch: skip_dispatch,
+          always_route: always_route && !injected_message.speaker.ai_user?,
           topic_id: topic.id,
           content: injected_message.message,
           private: false

@@ -60,7 +60,7 @@ module CollavreGithub
 
       def attach_open_channel(topic, repo, pr_number)
         channel, status = find_or_attach_channel(topic, repo, pr_number)
-        channel.inject_into_topic!(channel.attached_message) if status != :noop
+        channel.inject_into_topic!(channel.attached_message, always_route: false) if status != :noop
         channel
       end
 
