@@ -104,15 +104,13 @@ module Collavre
 
     def perform_request(method, url, body:, headers:)
       uri = URI.parse(url)
-      http = build_connection(uri)
-      http.use_ssl = uri.scheme == "https"
-      http.open_timeout = @open_timeout
-      http.read_timeout = @read_timeout
-
       req = build_request(method, uri, body, headers)
+      http = @endpoint_policy ? open_pinned_connection(uri) : build_connection(uri)
       return Response.new(http.request(req)) unless @max_response_bytes
 
       bounded_response(http, req)
+    ensure
+      http.finish if @endpoint_policy && http&.started?
     end
 
     def with_request_timeout(&block)
@@ -121,11 +119,28 @@ module Collavre
       Timeout.timeout(@request_timeout, &block)
     end
 
-    def build_connection(uri)
-      return Net::HTTP.new(uri.host, uri.port) unless @endpoint_policy
+    # Only opening the connection is safe to retry. A request may already
+    # have reached the server even when reading its response fails.
+    def open_pinned_connection(uri)
+      addresses = @endpoint_policy.resolve!(uri)
+      addresses.each_with_index do |address, index|
+        http = build_connection(uri, address)
+        begin
+          return http.start
+        rescue SystemCallError, Net::OpenTimeout, SocketError
+          raise if index == addresses.size - 1
+        end
+      end
+    end
 
-      pinned_ip = @endpoint_policy.resolve!(uri).first
-      Net::HTTP.new(uri.host, uri.port, nil).tap { |http| http.ipaddr = pinned_ip }
+    def build_connection(uri, address = nil)
+      http = address ? Net::HTTP.new(uri.host, uri.port, nil) : Net::HTTP.new(uri.host, uri.port)
+      http.ipaddr = address if address
+      http.max_retries = 0 if address
+      http.use_ssl = uri.scheme == "https"
+      http.open_timeout = @open_timeout
+      http.read_timeout = @read_timeout
+      http
     end
 
     def bounded_response(http, request)
