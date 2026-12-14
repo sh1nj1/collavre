@@ -101,7 +101,6 @@ body.dark-mode {
   /* Keep timed-visibility elements (toasts, hints) fully visible
      instead of letting the collapsed fade-out hide them instantly. */
   .share-modal-message,
-  .review-hint,
   .comment-copy-notice.visible {
     animation: none !important;
     opacity: 1 !important;

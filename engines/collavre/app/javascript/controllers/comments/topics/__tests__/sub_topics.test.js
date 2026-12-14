@@ -221,6 +221,15 @@ describe('startSubTopic', () => {
         expect(c._startingSubTopic).toBe(false)
     })
 
+    test('opens a whole-message sub-topic without adding an empty quote', async () => {
+        csrfFetch.mockResolvedValue(response({ json: SUB }))
+        const c = controller()
+        await startSubTopic(c, '9')
+        expect(JSON.parse(csrfFetch.mock.calls[0][1].body)).toStrictEqual({ comment_id: '9' })
+        expect(selectCreatedTopic).toHaveBeenCalledWith(c, String(SUB.id))
+        expect(c.formController.appendReviewQuote).not.toHaveBeenCalled()
+    })
+
     test('quotes the passage in the composer once the sub-topic is open', async () => {
         csrfFetch.mockResolvedValue(response({ json: SUB }))
         const c = controller()

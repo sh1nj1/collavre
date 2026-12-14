@@ -301,45 +301,8 @@ export default class extends Controller {
     return this.application.getControllerForElementAndIdentifier(popup, 'comments--form')
   }
 
-  // Stimulus action: click->comment#reviewClick (bound via data-action in template)
-  reviewClick(event) {
-    event.preventDefault()
-    const selectedText = this._getSelectedTextInContent()
-    if (!selectedText) {
-      this._showReviewHint(event.currentTarget)
-      return
-    }
-    const commentId = this.element.dataset.commentId
-    const ranges = commentQuoteRanges(this.element, window.getSelection().getRangeAt(0))
-    const formController = this.findFormController()
-    // Clearing ranges after focus removes the textarea's typing caret in WebKit.
-    window.getSelection().removeAllRanges()
-    if (formController) {
-      formController.appendReviewQuote(commentId, selectedText, { ranges })
-      const textarea = formController.textareaTarget
-      if (textarea) {
-        textarea.scrollIntoView({ behavior: 'smooth', block: 'center' })
-        textarea.focus()
-        textarea.selectionStart = textarea.selectionEnd = textarea.value.length
-      }
-    }
-  }
-
-  _showReviewHint(button) {
-    // Remove any existing hint
-    document.querySelectorAll('.review-hint').forEach(el => el.remove())
-
-    // Show hint popup near the button using fixed positioning
-    const rect = button.getBoundingClientRect()
-    const hint = document.createElement('div')
-    hint.className = 'review-hint'
-    hint.textContent = button.dataset.hintText || 'Select text to review'
-    hint.style.position = 'fixed'
-    hint.style.top = `${rect.top - 8}px`
-    hint.style.left = `${rect.left + rect.width / 2}px`
-    hint.style.transform = 'translate(-50%, -100%)'
-    document.body.appendChild(hint)
-    hint.addEventListener('animationend', () => hint.remove(), { once: true })
+  startSubTopic() {
+    startPickedSubTopic(this, 'sub_topic')
   }
 
   _getSelectedTextInContent() {

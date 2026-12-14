@@ -187,6 +187,15 @@ class SubTopicsControllerTest < ActionDispatch::IntegrationTest
     assert_equal [ reply.id ], rendered_comment_ids
   end
 
+  test "private messages do not offer a shared sub-topic" do
+    @comment.update!(private: true)
+    get creative_comments_path(@creative, topic_id: @main.id)
+    assert_response :success
+    assert_select "#comment_#{@comment.id}[data-sub-topic-startable='false']" do
+      assert_select ".sub-topic-comment-btn", count: 0
+    end
+  end
+
   test "the anchored message lists its sub-topics and only messages outside a sub-topic can start one" do
     sub_topic = start(quote: "Second")
     reply = @creative.comments.create!(content: "Reply", user: @user, topic: sub_topic, skip_dispatch: true)
@@ -197,6 +206,7 @@ class SubTopicsControllerTest < ActionDispatch::IntegrationTest
     get creative_comments_path(@creative, topic_id: @main.id)
     assert_response :success
     assert_select "#comment_#{@comment.id}[data-sub-topic-startable='true']" do
+      assert_select "button.sub-topic-comment-btn[data-action='click->comment#startSubTopic']", text: I18n.t("collavre.topics.sub_topic.start_button")
       assert_select ".comment-sub-topic-badge[data-topic-id='#{sub_topic.id}']" do
         assert_select ".comment-sub-topic-name", text: "Second"
         assert_select ".comment-sub-topic-count", text: "1"
@@ -205,6 +215,7 @@ class SubTopicsControllerTest < ActionDispatch::IntegrationTest
 
     get creative_comments_path(@creative, topic_id: sub_topic.id)
     assert_response :success
+    assert_select "#comment_#{reply.id} .sub-topic-comment-btn", count: 0
     assert_select "#comment_#{reply.id}[data-sub-topic-startable='false'] .comment-sub-topics", count: 0
     # The reference is the original itself, so another passage of it can start a sibling sub-topic.
     assert_select "#comment_#{@comment.id}[data-sub-topic-startable='true']"

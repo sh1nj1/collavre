@@ -1,7 +1,7 @@
 <% comment_topic = comment.topic %>
 <% current_topic_id = local_assigns[:current_topic_id] %>
 <% has_pending_action = comment.approval_action? && comment.action_executed_at.blank? %>
-<% sub_topic_startable = comment_topic.present? && !comment_topic.sub_topic? && !comment_topic.history? && !has_pending_action %>
+<% sub_topic_startable = comment_topic.present? && !comment_topic.sub_topic? && !comment_topic.history? && !has_pending_action && !comment.private? %>
 <% sub_topic_reference = local_assigns[:reference_comment_id].present? && local_assigns[:reference_comment_id] == comment.id %>
 <% approver_id = comment.approver_id %>
 <% has_engine_login = comment.task&.trigger_event_payload&.key?("engine_login") %>
@@ -93,9 +93,9 @@
       <button class="edit-comment-btn comment-owner-only" data-comment-target="ownerButton" data-comment-id="<%= comment.id %>" data-comment-content="<%= comment.content %>" data-comment-private="<%= comment.private? %>" title="<%= t('collavre.comments.update_comment') %>">
         <%= t('collavre.comments.edit_button') %>
       </button>
-      <% if comment.user&.ai_user? %>
-        <button class="review-comment-btn" data-action="click->comment#reviewClick" data-comment-id="<%= comment.id %>" title="<%= t('collavre.comments.review_button') %>" data-hint-text="<%= t('collavre.comments.review_select_hint') %>">
-          <%= t('collavre.comments.review_button') %>
+      <% if sub_topic_startable %>
+        <button type="button" class="sub-topic-comment-btn" data-action="click->comment#startSubTopic">
+          <%= t('collavre.topics.sub_topic.start_button') %>
         </button>
       <% end %>
       <button class="copy-comment-link-btn" data-comment-id="<%= comment.id %>" data-comment-url="<%= collavre.creative_comment_url(comment.creative, comment, Rails.application.config.action_mailer.default_url_options) %>" title="<%= t('collavre.comments.copy_link_button') %>">

@@ -137,7 +137,7 @@ export async function startSubTopic(controller, commentId, quote, { ranges = [] 
         if (!response.ok) return alertDialog(await errorMessage(controller, response))
 
         await openStartedSubTopic(controller, await response.json())
-        quoteInComposer(controller, commentId, quote, ranges)
+        if (quote) quoteInComposer(controller, commentId, quote, ranges)
     } catch (error) {
         console.error('Failed to start sub-topic', error)
     } finally {
