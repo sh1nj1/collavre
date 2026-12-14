@@ -12,7 +12,11 @@ jest.unstable_mockModule('../tree_renderer', () => ({
 const { loadChildren } = await import('../../lib/api/creatives')
 const { renderCreativeTree } = await import('../tree_renderer')
 const { expandBranchWithChildren } = await import('../branch_expansion')
-const { captureCreativeTreeViewState, restoreCreativeTreeViewState } = await import('../tree_view_state')
+const {
+  captureCreativeTreeViewState,
+  mergeCreativeTreeViewState,
+  restoreCreativeTreeViewState,
+} = await import('../tree_view_state')
 
 function row(id, expanded = false) {
   return `
@@ -301,4 +305,30 @@ describe('creative tree view state', () => {
     expect(creative.hasAttribute('expanded')).toBe(false)
   })
 
+})
+
+describe('merging an earlier view under the current one', () => {
+  const current = {
+    scrollTop: 40,
+    selectedIds: new Set(['2']),
+    expansion: [{ creativeId: '1', expanded: false }, { creativeId: '2', expanded: true }],
+  }
+
+  test('the current view stands alone when nothing was carried', () => {
+    expect(mergeCreativeTreeViewState(current, undefined)).toBe(current)
+  })
+
+  test('rows only the earlier view knows are added, and the current one wins the rest', () => {
+    const earlier = {
+      scrollTop: 0,
+      selectedIds: new Set(['7']),
+      expansion: [{ creativeId: '7', expanded: true }, { creativeId: '1', expanded: true }],
+    }
+
+    const merged = mergeCreativeTreeViewState(current, earlier)
+
+    expect(merged.scrollTop).toBe(40)
+    expect([...merged.selectedIds]).toEqual(['7', '2'])
+    expect(merged.expansion).toEqual([{ creativeId: '7', expanded: true }, ...current.expansion])
+  })
 })

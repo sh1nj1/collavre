@@ -34,6 +34,28 @@ class WorkspaceTreeDragDropSystemTest < ApplicationSystemTestCase
     assert_equal @right_root, @left_root.reload.parent
   end
 
+  # The center list has both rows, so a drag that starts in the workspace tree
+  # moves them where they are instead of making the list fetch itself again.
+  test "a drag from the workspace tree moves the creative tree rows in place" do
+    sibling = Creative.create!(description: "Right sibling", user: @user, parent: @right_root, sequence: 5)
+    visit collavre.creatives_path(id: @right_root.id)
+    assert_workspace_and_center_rows(sibling, @right_child)
+    assert_selector "#creative-#{sibling.id}", wait: 10
+    page.execute_script("document.querySelectorAll('#creatives creative-tree-row').forEach((row) => { row.dataset.keptAcrossDrop = 'true' })")
+
+    html5_drag_by_offset(
+      find("#workspace-creative-#{@right_child.id}"),
+      find("#creative-#{sibling.id}"),
+      0,
+      60,
+    )
+
+    assert_selector "#creatives > creative-tree-row:nth-of-type(2)[creative-id='#{@right_child.id}']", wait: 10
+    sleep 1
+    assert_equal [ sibling, @right_child ], @right_root.reload.children.order(:sequence).to_a
+    assert_selector "#creatives creative-tree-row[data-kept-across-drop='true']", count: 2
+  end
+
   test "user can drag from the creative tree into the workspace tree" do
     visit collavre.creatives_path(id: @left_root.id)
     assert_workspace_and_center_rows(@right_root, @left_child)

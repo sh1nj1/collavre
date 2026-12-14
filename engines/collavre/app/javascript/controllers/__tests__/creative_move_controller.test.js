@@ -140,6 +140,28 @@ test.each(['child', 'up', 'down'])('executes %s through the command and refreshe
   expect(document.activeElement).toBe(document.querySelector('[data-creative-move-id]'))
 })
 
+// A move the center list can draw from its own rows changes only those rows;
+// the list is not invalidated, and the workspace tree is told where they went.
+test('draws a multi-row move in place instead of invalidating the list', async () => {
+  document.body.insertAdjacentHTML('beforeend', `
+    <div id="creatives" data-loaded="true">
+      <creative-tree-row creative-id="5" level="1"></creative-tree-row>
+      <creative-tree-row creative-id="6" level="1"></creative-tree-row>
+      <creative-tree-row creative-id="99" level="1"></creative-tree-row>
+    </div>`)
+  const workspace = jest.fn()
+  document.addEventListener('workspace-tree:invalidate', workspace, { once: true })
+  destination()
+  controller.ids = ['5', '6']
+  controller.directionTarget.value = 'down'
+  executeMoveCommand.mockResolvedValue({ status: 'success', ok: true, succeededIds: ['5', '6'], failedIds: [], ancestorIds: [] })
+  await submit()
+  expect(invalidateCreativeTree).not.toHaveBeenCalled()
+  expect(workspace.mock.calls[0][0].detail).toEqual({ direction: 'down', targetCreativeId: '99' })
+  const order = [...document.querySelectorAll('#creatives > creative-tree-row')].map(row => row.getAttribute('creative-id'))
+  expect(order).toEqual(['99', '5', '6'])
+})
+
 test('rejects a selected creative as destination without submitting', async () => {
   destination(2)
   expect(controller.statusTarget.textContent).toBe('Invalid')

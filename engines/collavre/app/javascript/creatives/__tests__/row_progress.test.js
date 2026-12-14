@@ -8,7 +8,9 @@ jest.unstable_mockModule('../../lib/api/creatives', () => ({ default: { get } })
 jest.unstable_mockModule('../tree_renderer', () => ({ replaceProgressControl, syncProgressHtmlFromDom }))
 const listIsFiltered = jest.fn()
 jest.unstable_mockModule('../tree_reload_events', () => ({ listIsFiltered }))
-const { refreshMovedBranchProgress, refreshProgressAbove, shownElsewhere, branchShownElsewhere } = await import('../row_progress')
+const {
+  refreshMovedBranchProgress, refreshMovedRowsProgress, refreshProgressAbove, shownElsewhere, branchShownElsewhere,
+} = await import('../row_progress')
 
 const row = (id) => document.querySelector(`creative-tree-row[creative-id="${id}"]`)
 
@@ -62,6 +64,25 @@ test('a move to or from the top level, or under a parent that is off screen, ref
 
   // Row 6's parent is not rendered, so the walk ends at row 6.
   expect(fetchCreative.mock.calls.map(([id]) => id)).toEqual(['2', '1', '6'])
+  expect(get).not.toHaveBeenCalled()
+})
+
+// A move the list did not start: the parents on screen are walked, and the
+// server names the rows above the parents that are not.
+test('a committed move refetches the rows above its parents and the rows the server names, once each', async () => {
+  const fetchCreative = jest.fn().mockResolvedValue({ progress: 0 })
+
+  await refreshMovedRowsProgress({ fromParentIds: ['2', '2'], toParentId: '4', ancestorIds: ['1', '6', '77'] }, fetchCreative)
+
+  expect(fetchCreative.mock.calls.map(([id]) => id)).toEqual(['2', '1', '4', '6'])
+})
+
+test('a committed move within one parent, or in a filtered list, fetches nothing', async () => {
+  await refreshMovedRowsProgress({ fromParentIds: ['2'], toParentId: 2 })
+  await refreshMovedRowsProgress({})
+  listIsFiltered.mockReturnValue(true)
+  await refreshMovedRowsProgress({ fromParentIds: ['2'], toParentId: '4', ancestorIds: ['1'] })
+
   expect(get).not.toHaveBeenCalled()
 })
 

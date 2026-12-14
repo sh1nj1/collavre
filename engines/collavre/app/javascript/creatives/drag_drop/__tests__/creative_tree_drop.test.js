@@ -11,11 +11,15 @@ const applyMove = jest.fn(() => ({ newParentId: '2' }))
 const revertMove = jest.fn()
 const runMoveWithDomRecovery = jest.fn()
 
+// Stands in for the adapter's verdict on a drop it moved as it was dropped; a
+// drop it did not move is drawn by the real one (see move_command_dom_recovery).
+const landedInPlace = jest.fn((moveContext, result) => Boolean(result.ok && moveContext?.rendered))
 jest.unstable_mockModule('../operations', () => ({
   createMoveContext,
   applyMove,
   revertMove,
   runMoveWithDomRecovery,
+  landedInPlace,
 }))
 jest.unstable_mockModule('../../../lib/api/drag_drop', () => ({
   sendNewOrder: jest.fn(),
@@ -519,6 +523,34 @@ describe('right creative tree drop wiring', () => {
     expect(JSON.parse(signal[1])).toEqual(expect.objectContaining({ creativeId, treeId, creativeIds: succeededIds }))
     setItem.mockRestore()
     consoleError.mockRestore()
+  })
+
+  // A drag that did not move its rows as they were dropped (several rows, or one
+  // from the workspace tree or another window) is handed over to be drawn once
+  // the server has it, and the list is refetched only if that could not be done.
+  test.each([true, false])('hands a landed multi-row drop over to be drawn (drawn: %s)', async (drawn) => {
+    window.localStorage.setItem(DRAG_TOKEN_STORAGE_KEY, 'token-under-test')
+    resetDragSessionCache()
+    landedInPlace.mockReturnValueOnce(drawn)
+    const completion = jest.fn()
+    window.addEventListener('collavre:creative-drop-complete', completion, { once: true })
+    const result = {
+      status: 'success', ok: true, succeededIds: ['8', '9'], failedIds: [], failures: [], ancestorIds: ['5'],
+    }
+    runMoveWithDomRecovery.mockResolvedValue(result)
+    const dataTransfer = transfer()
+    dataTransfer.setData('application/x-collavre-creative', JSON.stringify({
+      creativeId: '9', treeId: 'creative-9', selectedCreativeIds: ['8', '9'],
+      token: 'token-under-test', sourceWindowId: 'other-window',
+    }))
+
+    await handleDrop(dragEvent(tree('1'), dataTransfer, { clientY: 90 }))
+
+    expect(applyMove).not.toHaveBeenCalled()
+    expect(landedInPlace).toHaveBeenCalledWith(null, result, expect.objectContaining({
+      mode: 'move', targetCreativeId: '1', direction: 'down', creativeIds: ['8', '9'],
+    }))
+    expect(completion.mock.calls[0][0].detail.rendered).toBe(drawn)
   })
 
   // A partial view can hand back an envelope whose tree id no longer resolves,

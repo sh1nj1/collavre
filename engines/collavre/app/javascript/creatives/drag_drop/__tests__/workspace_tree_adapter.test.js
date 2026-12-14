@@ -87,6 +87,35 @@ describe('workspace tree drag and drop adapter', () => {
     }))
   })
 
+  // The center list draws the move from the rows it has, so a multi-row drop
+  // that it can show does not make it refetch.
+  test('reports a multi-row move the center list drew in place as rendered', async () => {
+    document.body.insertAdjacentHTML('beforeend', `
+      <div id="creatives" data-loaded="true">
+        <creative-tree-row creative-id="8" level="1"></creative-tree-row>
+        <creative-tree-row creative-id="9" level="1"></creative-tree-row>
+        <creative-tree-row creative-id="3" level="1"></creative-tree-row>
+      </div>`)
+    const completion = jest.fn()
+    window.addEventListener('collavre:creative-drop-complete', completion, { once: true })
+    execute.mockResolvedValueOnce({ status: 'success', succeededIds: ['9', '8'], ancestorIds: [] })
+    const transfer = dataTransfer()
+    writeDragData(transfer, {
+      kind: 'creative',
+      ids: ['9', '8'],
+      payload: { creativeId: '9', treeId: 'creative-9', sourceWindowId: 'right-window' },
+    })
+
+    event('dragover', document.getElementById('workspace-creative-3'), transfer, { clientY: 90 })
+    event('drop', document.getElementById('workspace-creative-3'), transfer, { clientY: 90 })
+    await flush()
+
+    expect(completion.mock.calls[0][0].detail.rendered).toBe(true)
+    const order = [...document.querySelectorAll('#creatives > creative-tree-row')].map(row => row.getAttribute('creative-id'))
+    expect(order).toEqual(['3', '9', '8'])
+    document.getElementById('creatives').remove()
+  })
+
   test('accepts a right-tree envelope and reloads through the completion event', async () => {
     const transfer = dataTransfer()
     writeDragData(transfer, {

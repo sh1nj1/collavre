@@ -1,0 +1,108 @@
+/** @jest-environment jsdom */
+import { jest } from '@jest/globals'
+import ExpansionController from '../../controllers/creatives/expansion_controller'
+import { expandBranchWithChildren } from '../branch_expansion'
+import { latestBranchRead, readBranch } from '../branch_reads'
+
+const flush = () => new Promise((resolve) => setTimeout(resolve, 0))
+const node = (id) => ({ id, dom_id: `creative-${id}`, level: 2, description: `row ${id}` })
+const answer = (ids) => ({ ok: true, headers: new Headers(), json: async () => ({ creatives: ids.map(node) }) })
+const drawnIds = (container) => Array.from(container.querySelectorAll('creative-tree-row'), (row) => row.getAttribute('creative-id'))
+
+describe('reads of one branch', () => {
+  let row
+  let container
+  let pending
+  let controller
+
+  beforeEach(() => {
+    document.body.innerHTML = '<section><creative-tree-row creative-id="1" has-children></creative-tree-row><div id="creative-children-1" data-loaded="false" data-load-url="/creatives/1/children"></div></section>'
+    row = document.querySelector('creative-tree-row')
+    container = document.getElementById('creative-children-1')
+    pending = []
+    global.fetch = jest.fn(() => new Promise((resolve, reject) => { pending.push({ resolve, reject }) }))
+    controller = Object.create(ExpansionController.prototype)
+    jest.spyOn(console, 'error').mockImplementation(() => {})
+  })
+
+  afterEach(() => {
+    console.error.mockRestore()
+  })
+
+  test('the newest read is the only one that counts as latest', async () => {
+    let first
+    let second
+    readBranch(container, (isLatest) => { first = isLatest })
+    expect(first()).toBe(true)
+    const done = readBranch(container, (isLatest) => { second = isLatest; return 'drawn' })
+    expect(first()).toBe(false)
+    expect(second()).toBe(true)
+    await expect(done).resolves.toBe('drawn')
+  })
+
+  test('the latest read settles with whether the branch holds rows, even when it failed or never ran', async () => {
+    await expect(latestBranchRead(container)).resolves.toBe(false)
+    readBranch(container, () => Promise.reject(new Error('offline'))).catch(() => {})
+    container.innerHTML = '<creative-tree-row creative-id="2"></creative-tree-row>'
+    await expect(latestBranchRead(container)).resolves.toBe(true)
+  })
+
+  test('an expansion answered after a later read leaves what that read drew', async () => {
+    const opening = controller.ensureLoaded(row, container)
+    const moved = expandBranchWithChildren(row, container)
+    pending[1].resolve(answer([2, 3]))
+    await expect(moved).resolves.toBe(true)
+    pending[0].resolve(answer([2]))
+    await expect(opening).resolves.toBe(true)
+    expect(drawnIds(container)).toEqual(['2', '3'])
+    expect(row.hasChildren).toBe(true)
+    expect(row.loadingChildren).toBe(false)
+  })
+
+  test('an expansion answered before the later read waits for it', async () => {
+    const opening = controller.ensureLoaded(row, container)
+    const moved = expandBranchWithChildren(row, container)
+    pending[0].resolve(answer([2]))
+    await flush()
+    expect(drawnIds(container)).toEqual([])
+    pending[1].resolve(answer([2, 3]))
+    await expect(opening).resolves.toBe(true)
+    await moved
+    expect(drawnIds(container)).toEqual(['2', '3'])
+  })
+
+  test('an expansion that fails after a later read does not mark the branch empty', async () => {
+    const opening = controller.ensureLoaded(row, container)
+    const moved = expandBranchWithChildren(row, container)
+    pending[1].resolve(answer([3]))
+    await moved
+    pending[0].reject(new Error('offline'))
+    await expect(opening).resolves.toBe(true)
+    expect(row.hasChildren).toBe(true)
+    expect(drawnIds(container)).toEqual(['3'])
+  })
+
+  test('a branch read answered after a later expansion leaves what the expansion drew', async () => {
+    const hovered = expandBranchWithChildren(row, container)
+    const opening = controller.ensureLoaded(row, container)
+    pending[1].resolve(answer([2, 3]))
+    await expect(opening).resolves.toBe(true)
+    pending[0].resolve(answer([2]))
+    await expect(hovered).resolves.toBe(true)
+    expect(drawnIds(container)).toEqual(['2', '3'])
+  })
+
+  test('a lone expansion still draws its answer and a lone failure still empties the branch', async () => {
+    const opening = controller.ensureLoaded(row, container)
+    pending[0].resolve(answer([2]))
+    await expect(opening).resolves.toBe(true)
+    expect(drawnIds(container)).toEqual(['2'])
+
+    container.dataset.loaded = 'false'
+    const failing = controller.ensureLoaded(row, container)
+    pending[1].reject(new Error('offline'))
+    await expect(failing).resolves.toBe(false)
+    expect(row.hasChildren).toBe(false)
+    expect(container.dataset.loaded).toBe('true')
+  })
+})

@@ -1,5 +1,5 @@
-import { hasPendingCreativeSaves, applyPendingCreativeSyncData } from '../../modules/pending_creative_sync'
-import { Controller } from '@hotwired/stimulus'
+import { applyPendingCreativeSyncData } from '../../modules/pending_creative_sync'
+import { ReloadableTree } from '../../creatives/tree_reload'
 import { renderCreativeTree, appendCreativeNodes, dispatchCreativeTreeUpdated } from '../../creatives/tree_renderer'
 import { parseEmojis } from '../../utils/emoji_parser'
 import {
@@ -15,7 +15,7 @@ import {
 
 const TREE_RETRY_DELAYS_MS = [200, 600]
 
-export default class extends Controller {
+export default class extends ReloadableTree {
   static values = {
     url: String,
     // Neither fallback is an HTML string any more: showEmptyState() clones the
@@ -35,6 +35,7 @@ export default class extends Controller {
     this.loadingIndicator = null
     this._editing = false
     this._reloadHoldCount = 0
+    this._pendingBranches = new Map()
     this._pagination = null
     this._sentinel = null
     this._sentinelObserver = null
@@ -140,66 +141,6 @@ export default class extends Controller {
 
   _applyPendingSyncData() {
     applyPendingCreativeSyncData(this.element)
-  }
-
-  debouncedLoad({ preserveView = false } = {}) {
-    if (this._debouncedLoadTimer) clearTimeout(this._debouncedLoadTimer)
-    this._debouncedPreserveView = this._debouncedPreserveView || preserveView
-    this._debouncedLoadTimer = setTimeout(() => {
-      // Re-check rather than trusting the check requestReload() already made.
-      // Switching rows is a `creative-editing:stop` immediately followed by a
-      // `creative-editing:start`, so a refetch drained on the stop is still
-      // sitting in this debounce window when the next row opens — and load()
-      // replaces the whole container, which would take that row, the editor
-      // attached inside it and the unsaved draft out of the document. Re-pend
-      // instead of dropping it: the reload is still owed, just not yet safe.
-      if (this._editing || this._reloadHoldCount > 0 || hasPendingCreativeSaves(this.element)) {
-        this._pendingRefetch = true
-        return
-      }
-      const shouldPreserveView = this._debouncedPreserveView
-      this._debouncedPreserveView = false
-      this.load({ preserveView: shouldPreserveView })
-    }, 300)
-  }
-
-  // Editing-aware reload — the entry point for anything that wants the tree
-  // refetched in response to something that already happened elsewhere (the sync
-  // channel, an archive/unarchive that landed, a delete that promoted children to
-  // the root). load() replaces the whole container, which takes the row an open
-  // editor is attached to out of the document along with the unsaved draft inside
-  // it; those callers can land at any moment, including long after the user has
-  // moved on to editing a different row. So the reload waits for
-  // `creative-editing:stop`, which _handleEditStop drains.
-  //
-  // Call load() directly only for reloads the user just asked for and is waiting
-  // on (filter change, archive toggle), where re-rendering is the point.
-  requestReload() {
-    if (this._editing || this._reloadHoldCount > 0 || hasPendingCreativeSaves(this.element)) {
-      this._pendingRefetch = true
-      return
-    }
-    this.debouncedLoad({ preserveView: true })
-  }
-
-  // Keep editing-aware reloads pending while an operation is between its local
-  // edit flush and its server response. The counter makes overlapping requests
-  // release independently without allowing an early reload between them.
-  beginReloadHold() {
-    this._reloadHoldCount += 1
-  }
-
-  endReloadHold() {
-    if (this._reloadHoldCount > 0) this._reloadHoldCount -= 1
-    this._drainPendingReload()
-  }
-
-  // Runs a reload that was deferred, and only that: `creative-sync:release`
-  // announces that a save settled, which is not by itself a reason to refetch.
-  _drainPendingReload() {
-    if (!this._pendingRefetch || this._editing || this._reloadHoldCount > 0 || hasPendingCreativeSaves(this.element)) return
-    this._pendingRefetch = false
-    this.debouncedLoad({ preserveView: true })
   }
 
   load({ preserveView = false } = {}) {

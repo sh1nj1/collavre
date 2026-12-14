@@ -2,6 +2,7 @@ import { Controller } from '@hotwired/stimulus'
 import { reserveExpansionIntent } from '../../lib/api/expansion_intent'
 import { queueExpansionSave } from '../../lib/api/expansion_save_queue'
 import { renderCreativeTree, dispatchCreativeTreeUpdated } from '../../creatives/tree_renderer'
+import { latestBranchRead, readBranch } from '../../creatives/branch_reads'
 
 export default class extends Controller {
   static targets = ['expand']
@@ -154,12 +155,20 @@ export default class extends Controller {
 
     row.loadingChildren = true
 
-    return fetch(url, { headers: { Accept: 'application/json' } })
+    // A read that started later (a move that landed in the branch) draws it;
+    // this answer may be from before that move.
+    const superseded = () => latestBranchRead(childrenDiv).then((has) => {
+      row.hasChildren = has
+      return has
+    })
+
+    return readBranch(childrenDiv, (isLatest) => fetch(url, { headers: { Accept: 'application/json' } })
       .then((response) => {
         if (!response.ok) throw new Error(`Failed to load children: ${response.status}`)
         return response.json()
       })
       .then((data) => {
+        if (!isLatest()) return superseded()
         const nodes = Array.isArray(data?.creatives) ? data.creatives : []
         renderCreativeTree(childrenDiv, nodes)
         childrenDiv.dataset.loaded = 'true'
@@ -170,13 +179,14 @@ export default class extends Controller {
       })
       .catch((error) => {
         console.error(error)
+        if (!isLatest()) return superseded()
         row.hasChildren = false
         childrenDiv.dataset.loaded = 'true'
         return false
       })
       .finally(() => {
         row.loadingChildren = false
-      })
+      }))
   }
 
   initializeRows(container) {

@@ -163,7 +163,7 @@ function failureFromError(id, error) {
   };
 }
 
-function buildResult(command, { succeeded, failures, payloads = [] }) {
+function buildResult(command, { succeeded, failures, payloads = [], ancestorIds = [] }) {
   const failedIds = new Set(failures.map((failure) => failure.id));
   const succeededIds = command.ids.filter((id) => succeeded.has(id));
   let status = MOVE_STATUSES.FAILURE;
@@ -181,6 +181,8 @@ function buildResult(command, { succeeded, failures, payloads = [] }) {
     failedIds: command.ids.filter((id) => failedIds.has(id)),
     failures,
     payloads,
+    // Rows whose progress a reorder changed, as the server names them.
+    ancestorIds,
     // Always false: see the partial success policy at the top of this file.
     rolledBack: false,
   };
@@ -197,6 +199,17 @@ async function waitForMoveSaves(ids) {
   // Keep the move reversible until that draft has been saved successfully.
   const failed = apiQueue.failedItems.find(item => keys.includes(item.dedupeKey));
   if (failed) throw new Error(failed.lastError || 'Queued save failed');
+}
+
+// The move has landed by the time its body is read, so a body that is missing
+// or unreadable only costs the progress refresh it would have named.
+async function rolledUpAncestorIds(response) {
+  try {
+    const data = await response.json();
+    return Array.isArray(data?.ancestor_ids) ? data.ancestor_ids.map(String) : [];
+  } catch {
+    return [];
+  }
 }
 
 async function executeReorder(command, api) {
@@ -221,7 +234,11 @@ async function executeReorder(command, api) {
   const unauthenticated = isAuthenticationRedirect(response);
 
   if (response && response.ok && !unauthenticated) {
-    return buildResult(command, { succeeded: new Set(ids), failures: [] });
+    return buildResult(command, {
+      succeeded: new Set(ids),
+      failures: [],
+      ancestorIds: await rolledUpAncestorIds(response),
+    });
   }
 
   const status = typeof response?.status === 'number' ? response.status : null;

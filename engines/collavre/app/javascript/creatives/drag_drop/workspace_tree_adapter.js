@@ -94,9 +94,9 @@ function completionDetail(ids, payload, targetId, direction) {
   }
 }
 
-function notifyMoveCompletion(ids, payload, targetId, direction, mode) {
+function notifyMoveCompletion({ succeededIds: ids, ancestorIds }, payload, targetId, direction, mode) {
   const detail = completionDetail(ids, payload, targetId, direction)
-  const rendered = mode === 'move' && ids.length === 1 && renderCommittedMove(ids[0], targetId, direction)
+  const rendered = mode === 'move' && renderCommittedMove(ids, targetId, direction, { ancestorIds })
   dispatchDropCompletion({ ...detail, rendered })
   if (mode === 'move' && detail.sourceWindowId) emitDropSignal(detail)
 }
@@ -121,7 +121,7 @@ async function performWorkspaceDrop({ root, execute, partialFailureMessage, el: 
   // nothing landing is the one case with nobody to notify.
   if (result.succeededIds.length === 0) return
 
-  notifyMoveCompletion(result.succeededIds, payload, targetItem.dataset.creativeId, hit, mode)
+  notifyMoveCompletion(result, payload, targetItem.dataset.creativeId, hit, mode)
 }
 
 function workspaceDropEffect({ event }) {
