@@ -719,3 +719,64 @@ describe('landedInPlace', () => {
     expect(refreshMovedRowsProgress).toHaveBeenCalledWith({ fromParentIds: ['1', '1'], toParentId: '1', ancestorIds: ['1'] })
   })
 })
+
+// The server answers a branch read with the saved state of its rows. What the
+// user had open and checked on screen has to survive the branch being redrawn.
+describe('the view of a branch that is read again', () => {
+  const rowThree = (attributes = '', checked = '') => `
+    <creative-tree-row creative-id="3" parent-id="9" level="2" ${attributes}>
+      <input type="checkbox" class="select-creative-checkbox" value="3" ${checked}>
+    </creative-tree-row>
+    <div class="creative-children" id="creative-children-3" data-loaded="false" data-load-url="/creatives/3/children"></div>`
+  const answerWith = (html, before = () => {}) => (_row, container) => {
+    before()
+    container.innerHTML = html
+    return Promise.resolve(true)
+  }
+  const redrawnRow = () => childrenContainer().querySelector('creative-tree-row[creative-id="3"]')
+  const settle = () => new Promise((resolve) => setTimeout(resolve))
+
+  test('rows that were open and checked stay that way', async () => {
+    const { draggedRow, targetRow } = mountTree()
+    document.getElementById('creatives').setAttribute('data-select-mode-active', '')
+    unloadedTarget(targetRow)
+    draggedRow.remove()
+    childrenContainer().innerHTML = rowThree('expanded', 'checked')
+    expandBranchWithChildren.mockImplementationOnce(answerWith(rowThree()))
+
+    await expect(reloadBranch(targetRow)).resolves.toBe(true)
+
+    expect(expandBranchWithChildren).toHaveBeenCalledTimes(2)
+    expect(expandBranchWithChildren).toHaveBeenLastCalledWith(
+      redrawnRow(), document.getElementById('creative-children-3'), { isCurrent: expect.any(Function) }
+    )
+    expect(redrawnRow().querySelector('input').checked).toBe(true)
+  })
+
+  test('a row taken off the screen to be read with the branch comes back open', async () => {
+    const tree = mountList(['3', '9'])
+    tree.querySelector('creative-tree-row[creative-id="3"]').setAttribute('expanded', '')
+    unloadedTarget(tree.querySelector('creative-tree-row[creative-id="9"]'))
+    expandBranchWithChildren.mockImplementationOnce(answerWith(rowThree()))
+
+    expect(renderCommittedMove(['3', '77'], '9', 'child')).toBe(true)
+    await settle()
+
+    expect(topLevelRowIds()).toEqual(['9'])
+    expect(expandBranchWithChildren).toHaveBeenCalledTimes(2)
+    expect(expandBranchWithChildren.mock.calls[1][0]).toBe(redrawnRow())
+  })
+
+  test('a move that lands while the view is put back has the branch read again', async () => {
+    const { draggedRow, targetRow } = mountTree()
+    unloadedTarget(targetRow)
+    const draggedState = { row: draggedRow, parentId: '1', level: 2, isRoot: false }
+    expandBranchWithChildren.mockImplementationOnce(answerWith('', () => {
+      applyMove({ direction: 'up', targetRow, draggedState, draggedChildren: null, moveContext: createMoveContext(draggedState, targetRow, null) })
+    }))
+
+    await expect(reloadBranch(targetRow)).resolves.toBe(true)
+
+    expect(expandBranchWithChildren).toHaveBeenCalledTimes(2)
+  })
+})

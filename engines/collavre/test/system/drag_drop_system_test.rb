@@ -93,6 +93,25 @@ class DragDropSystemTest < ApplicationSystemTestCase
     assert_selector "#creatives > creative-tree-row[data-kept-across-drop='true']", count: 2
   end
 
+  # The branch is redrawn from the server, which knows nothing of what the user
+  # opened on screen: a row dropped while open has to still be open afterwards.
+  test "nesting an open row into a collapsed branch keeps it open" do
+    Creative.create!(description: "Task B1", user: @user, parent: @child_b, sequence: 0)
+    grandchild = Creative.create!(description: "Task A1", user: @user, parent: @child_a, sequence: 0)
+    visit collavre.creative_path(@root)
+
+    assert_selector "#creative-#{@child_a.id}", wait: 5
+    find("#creative-#{@child_a.id} .creative-toggle-btn").click
+    assert_selector "#creative-#{grandchild.id}", wait: 5
+
+    drag_and_drop_with_offset(find("#creative-#{@child_a.id}"), find("#creative-#{@child_b.id}"), 0, 0)
+
+    assert_selector "#creative-children-#{@child_b.id} > creative-tree-row", count: 2, wait: 5
+    assert_selector "#creative-children-#{@child_b.id} creative-tree-row[creative-id='#{@child_a.id}'][expanded]", wait: 5
+    assert_selector "#creative-children-#{@child_b.id} #creative-#{grandchild.id}", wait: 5
+    assert_equal @child_b, @child_a.reload.parent
+  end
+
   # A multi-row drag is not moved as it is dropped; the rows are moved once the
   # server has the new order, and they are the same rows.
   test "dragging several selected rows keeps the rendered rows instead of reloading the tree" do

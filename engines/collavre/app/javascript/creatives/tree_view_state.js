@@ -107,3 +107,15 @@ export async function restoreCreativeTreeViewState(element, state, { isCurrent =
   state.scrolling.scrollTop = state.scrollTop
   restoreFocus(element, state.focus)
 }
+
+// A view captured before some rows were taken off the screen, laid under the
+// view of the rows still on it. What is on screen now wins where both know a row.
+export function mergeCreativeTreeViewState(current, earlier) {
+  if (!earlier) return current
+  const known = new Set(current.expansion.map(({ creativeId }) => creativeId))
+  return {
+    ...current,
+    selectedIds: new Set([...earlier.selectedIds, ...current.selectedIds]),
+    expansion: [...earlier.expansion.filter(({ creativeId }) => !known.has(creativeId)), ...current.expansion],
+  }
+}
