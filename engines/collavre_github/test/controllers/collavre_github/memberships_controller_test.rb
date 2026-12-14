@@ -37,7 +37,8 @@ module CollavreGithub
       assert_select "#creative-overflow-menu a[data-turbo-frame='github-memberships'][href=?]", @path
       assert_select "dialog#github-memberships-dialog" do
         assert_select "turbo-frame#github-memberships"
-        assert_select "form[method=dialog] button"
+        assert_select "header form[method=dialog] button.popup-close-btn[aria-label]", text: "×"
+        assert_select ".modal-dialog-footer", count: 0
       end
 
       headers = { "Turbo-Frame" => "github-memberships" }
