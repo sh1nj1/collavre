@@ -209,6 +209,32 @@ module Collavre
         assert_equal "pre_dispatch", block.reload.data.dig("workflow_rule", "on")
       end
 
+      test "a legacy Liquid block never treats a pending task as nil during routing" do
+        block = rule("block")
+        save(block, block.data["workflow_rule"].merge("on" => "pre_dispatch", "when" => { "liquid" => "task.id == nil" }))
+
+        assert_not PreRoutingHooks.new(trigger).blocked?
+        assert_not hooks.call.block?
+      end
+
+      test "a task lookup defers the whole rule to delivery without suppressing a real block" do
+        block = rule("block")
+        expression = "{% assign current = task %}{% if current.id == #{@task.id} %}true{% endif %}"
+        save(block, block.data["workflow_rule"].merge("when" => { "liquid" => expression }))
+        routing = PreRoutingHooks.new(trigger)
+
+        assert_not routing.blocked?
+        assert_nil routing.receipt
+        assert hooks.call.block?
+      end
+
+      test "a comment condition mentioning task in a string still blocks before routing" do
+        block = rule("block")
+        save(block, block.data["workflow_rule"].merge("when" => { "liquid" => "comment.content != 'task'" }))
+
+        assert PreRoutingHooks.new(trigger).blocked?
+      end
+
       test "a dry run does not post the configured reason and dispatch posts it without an agent" do
         rule("block", { "reason" => "Blocked in {{ topic.id }}" })
         assert_no_difference "Comment.count" do

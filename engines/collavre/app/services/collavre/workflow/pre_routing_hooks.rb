@@ -74,12 +74,20 @@ module Collavre
       # Recheck cheap conditions and authorization on each selection. Only
       # the model answer is shared within one topic message creation.
       def matches_rule?(rule, key)
-        conditions = Conditions.new({}, context) do |config|
+        conditions = Conditions.new({}, routing_context) do |config|
           @judgments.fetch(key) do
             @judgments[key] = Judge.new(config, context, rule_id: rule.creative_id).pass?
           end
         end
-        conditions.match?(rule.conditions, rule_id: rule.creative_id, anchor_id: resolver.anchor_for(rule.creative_id))
+        catch(:defer_to_delivery) do
+          conditions.match?(rule.conditions, rule_id: rule.creative_id, anchor_id: resolver.anchor_for(rule.creative_id))
+        end
+      end
+
+      # Liquid resolves Proc values lazily. Stop at the first actual task
+      # lookup, before a missing ID can match or trigger a judge call.
+      def routing_context
+        @routing_context ||= context.merge("task" => -> { throw :defer_to_delivery, false })
       end
 
       def context
