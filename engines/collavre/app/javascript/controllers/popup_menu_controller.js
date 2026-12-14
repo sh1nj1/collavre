@@ -16,6 +16,9 @@ export default class extends Controller {
   static targets = ['menu', 'button']
 
   connect() {
+    this.handlePointerDown = (event) => {
+      this.pressStartedInside = this.element.contains(event.target)
+    }
     this.handleOutsideClick = this.handleOutsideClick.bind(this)
     this.handleViewportChange = this.handleViewportChange.bind(this)
     this._popupId = 'popup-menu-' + (this.menuTarget.id || this.element.id || this.element.dataset.popupId || Math.random().toString(36).slice(2))
@@ -211,16 +214,22 @@ export default class extends Controller {
   }
 
   handleOutsideClick(event) {
+    // A selection drag can click a common ancestor outside the menu.
+    // Keyboard clicks have no preceding pointerdown and a zero click count.
+    if (event.detail > 0 && this.pressStartedInside) return
     if (!this.element.contains(event.target)) {
       this.hide()
     }
   }
 
   addOutsideClickListener() {
+    document.addEventListener('pointerdown', this.handlePointerDown, true)
     document.addEventListener('click', this.handleOutsideClick)
   }
 
   removeOutsideClickListener() {
+    this.pressStartedInside = false
+    document.removeEventListener('pointerdown', this.handlePointerDown, true)
     document.removeEventListener('click', this.handleOutsideClick)
   }
 
