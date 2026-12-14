@@ -659,6 +659,27 @@ describe('FormController - Review Quote Chips', () => {
   })
 
   describe('_commitActiveQuote', () => {
+    test('highlights all quotes in the summary and only the selected one while editing', () => {
+      const highlighted = () => Array.from(
+        container.querySelectorAll('.review-quote-chip--highlighted .review-quote-chip-text'),
+        el => el.textContent
+      )
+      controller.appendReviewQuote(1, 'First')
+      expect(highlighted()).toEqual(['First'])
+      controller.textareaTarget.value = 'Feedback'
+      controller._commitActiveQuote()
+      expect(highlighted()).toEqual(['First'])
+      expect(container.querySelector('.review-quote-chip-feedback').textContent).toContain('Feedback')
+
+      controller.appendReviewQuote(2, 'Second')
+      expect(highlighted()).toEqual(['Second'])
+      controller.textareaTarget.value = 'More feedback'
+      controller._commitActiveQuote()
+      expect(highlighted()).toEqual(['First', 'Second'])
+      container.querySelector('.review-quote-chip-text').click()
+      expect(highlighted()).toEqual(['First'])
+    })
+
     test('saves feedback and deactivates', () => {
       controller.appendReviewQuote(1, 'text')
       controller.textareaTarget.value = 'my feedback'

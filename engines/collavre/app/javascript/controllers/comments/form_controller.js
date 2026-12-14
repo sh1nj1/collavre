@@ -998,8 +998,8 @@ export default class extends Controller {
     store.quotes.forEach((quote) => {
       const chip = document.createElement('div')
       chip.className = 'review-quote-chip'
-      if (quote.id === store.activeId) {
-        chip.classList.add('review-quote-chip--active')
+      if (store.activeId === null || quote.id === store.activeId) {
+        chip.classList.add('review-quote-chip--highlighted')
       }
 
       // Type toggle (review / question)
