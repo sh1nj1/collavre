@@ -308,18 +308,4 @@ class ChatBarListPopupTest < ApplicationSystemTestCase
     end
     assert_current_path Collavre::Engine.routes.url_helpers.edit_ai_user_path(agent)
   end
-
-  private
-
-  # The notice bar can shift the avatar after Selenium computes touch coordinates.
-  def wait_for_notice_bar
-    page.evaluate_async_script(<<~JS)
-      const done = arguments[0];
-      const bar = document.querySelector('[data-controller~="notice-bar"]');
-      const controller = bar && window.Stimulus.getControllerForElementAndIdentifier(bar, 'notice-bar');
-      Promise.resolve(controller?.work)
-        .then(() => Promise.allSettled(controller?.stackTarget.getAnimations().map(a => a.finished) || []))
-        .then(() => done());
-    JS
-  end
 end

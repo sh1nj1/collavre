@@ -26,6 +26,20 @@ module SystemHelpers
     target
   end
 
+  # The notice bar drops in shortly after page load and pushes the page down,
+  # so a click whose coordinates Selenium computed earlier can land on the
+  # element above the intended one. Call this after a visit, before clicking.
+  def wait_for_notice_bar
+    page.evaluate_async_script(<<~JS)
+      const done = arguments[0];
+      const bar = document.querySelector('[data-controller~="notice-bar"]');
+      const controller = bar && window.Stimulus.getControllerForElementAndIdentifier(bar, 'notice-bar');
+      Promise.resolve(controller?.work)
+        .then(() => Promise.allSettled(controller?.stackTarget.getAnimations().map(a => a.finished) || []))
+        .then(() => done());
+    JS
+  end
+
   def resize_window_to(width = 1200, height = 800)
     page.current_window.resize_to(width, height)
   rescue Capybara::NotSupportedByDriverError

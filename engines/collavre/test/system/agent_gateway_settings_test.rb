@@ -66,6 +66,7 @@ class AgentGatewaySettingsTest < ApplicationSystemTestCase
 
   test "Turbo shows the one-time registration token after creating and reissuing" do
     visit collavre.new_agent_gateway_path
+    wait_for_notice_bar
     fill_in "agent_gateway_name", with: "Office tunnel"
     generated_help = I18n.t("collavre.agent_gateways.tunnel.generated_secrets_help")
     assert_no_text generated_help
