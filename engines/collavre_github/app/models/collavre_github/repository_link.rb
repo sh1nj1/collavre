@@ -98,8 +98,8 @@ module CollavreGithub
     # survivor lacks and the obsolete row's registrations are kept, then the
     # duplicate is removed.
     def absorb!(obsolete, webhook_secret:)
+      self.webhook_secret = webhook_secret
       update!(
-        webhook_secret: webhook_secret,
         webhook_hook_id: webhook_hook_id || obsolete.webhook_hook_id,
         markdown_sync_enabled: markdown_sync_enabled? || obsolete.markdown_sync_enabled?,
         markdown_root_creative_id: markdown_root_creative_id || obsolete.markdown_root_creative_id,

@@ -1007,6 +1007,9 @@ module CollavreGithub
     end
 
     def assert_registrations_merged(survivor, kept, moved)
+      assert_equal @link.webhook_secret, survivor.reload.webhook_secret
+      assert survivor.encrypted_attribute?(:webhook_secret)
+      refute_includes survivor.read_attribute_before_type_cast(:webhook_secret), @link.webhook_secret
       assert_not CollavreGithub::RepositoryLink.exists?(@link.id)
       assert_equal [ kept.id, moved.id ].sort,
         CollavreGithub::RepositoryMembership.where(github_repository_link: survivor).pluck(:id).sort
