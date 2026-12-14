@@ -58,7 +58,6 @@ export default class extends Controller {
 
     this.handleSubmit = this.handleSubmit.bind(this)
     this.handleSend = this.handleSend.bind(this)
-    this.defaultSubmitNodes ??= this.submitTarget.cloneNode(true)
     this.handlePointerSend = this.handlePointerSend.bind(this)
     this.handleTouchSend = this.handleTouchSend.bind(this)
     this.handleCancel = this.handleCancel.bind(this)
@@ -265,7 +264,7 @@ export default class extends Controller {
       this.privateCheckboxTarget.dispatchEvent(new Event('change'))
     }
     this.clearImageAttachments()
-    this.submitTarget.textContent = this.element.dataset.updateCommentText
+    this._setSubmitMode('edit', this.element.dataset.updateCommentText)
     if (this.cancelTarget) this.cancelTarget.style.display = ''
     requestAnimationFrame(() => this._autoResize())
     this.focusTextarea({ explicit: true })
@@ -286,10 +285,8 @@ export default class extends Controller {
   resetForm() {
     this.formTarget.reset()
     this.editingId = null
-    this.submitTarget.replaceChildren(...this.defaultSubmitNodes.cloneNode(true).childNodes)
+    this._setSubmitMode(null)
     this.submitTarget.disabled = false
-    this.submitTarget.classList.remove('review-submit-btn')
-    this.submitTarget.classList.remove('inbox-reply-btn')
     if (this.cancelTarget) this.cancelTarget.style.display = 'none'
     this.clearImageAttachments()
     this.cancelQuote()
@@ -1091,18 +1088,31 @@ export default class extends Controller {
   _updateSubmitButton() {
     const state = this._reviewStore.buttonState
     if (state === 'normal') {
-      this.submitTarget.replaceChildren(...this.defaultSubmitNodes.cloneNode(true).childNodes)
-      this.submitTarget.classList.remove('review-submit-btn')
+      this._setSubmitMode(null)
       return
     }
 
-    this.submitTarget.classList.add('review-submit-btn')
     const labels = {
       'add': this._getI18nText('reviewAddQuote', '+ Add'),
       'send-review': this._getI18nText('reviewSend', 'Send review'),
       'send-question': this._getI18nText('reviewSendQuestion', 'Send question'),
     }
-    this.submitTarget.textContent = labels[state]
+    this._setSubmitMode(state, labels[state])
+  }
+
+  // The button keeps its icon and size in every mode; the mode is announced
+  // through the label and tooltip, and CSS swaps the icon for "add".
+  _setSubmitMode(mode, label) {
+    const button = this.submitTarget
+    if (!mode) {
+      delete button.dataset.submitMode
+      button.removeAttribute('aria-label')
+      button.removeAttribute('title')
+      return
+    }
+    button.dataset.submitMode = mode
+    button.setAttribute('aria-label', label)
+    button.setAttribute('title', label)
   }
 
   _restoreOrdinaryDraft() {
@@ -1133,8 +1143,7 @@ export default class extends Controller {
       this._inboxReplyMode = false
       // Reset submit button if not in review mode
       if (!this._reviewStore || this._reviewStore.isEmpty) {
-        this.submitTarget.replaceChildren(...this.defaultSubmitNodes.cloneNode(true).childNodes)
-        this.submitTarget.classList.remove('inbox-reply-btn')
+        this._setSubmitMode(null)
       }
       if (this._inboxReplyIndicator) {
         this.quoteIndicatorTarget.style.display = 'none'
@@ -1157,9 +1166,7 @@ export default class extends Controller {
     // Find the latest alarm (system message) in the comment list
     this._showInboxReplyTarget(this._findLatestAlarm())
 
-    // Change submit button to reply text
-    this.submitTarget.textContent = this._getI18nText('inboxReplyButton', 'Reply')
-    this.submitTarget.classList.add('inbox-reply-btn')
+    this._setSubmitMode('inbox-reply', this._getI18nText('inboxReplyButton', 'Reply'))
   }
 
   _showInboxReplyTarget(latestAlarm) {
