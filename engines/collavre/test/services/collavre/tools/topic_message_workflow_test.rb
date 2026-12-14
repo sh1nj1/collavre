@@ -60,6 +60,7 @@ module Collavre
           # Only principal-less calls need a pre-commit selection to guard against self-routing.
           expected_selections = with_principal ? 1 : 2
           assert_equal expected_selections, envelopes.size
+          assert_equal [ @worker.id ], jobs.map(&:first)
           envelope = SystemEvents::Envelope.in(jobs.first.last)
           assert_equal [ envelope ] * expected_selections, envelopes
           assert_equal "comment_created", envelope.name
