@@ -140,10 +140,12 @@ module Collavre
       defaults[:agent_gateway] ? defaults : self.class.system_llm_defaults
     end
 
+    # Access is resolved against a linked creative's origin, so a grant on the
+    # shell itself would give the agent nothing.
     def share_to_creative
       return if @creative_id.blank?
 
-      creative = Creative.find_by(id: @creative_id)
+      creative = Creative.find_by(id: @creative_id)&.effective_origin
       return unless creative&.has_permission?(@owner, :admin)
 
       CreativeShare.find_or_create_by!(creative: creative, user: @agent) do |share|

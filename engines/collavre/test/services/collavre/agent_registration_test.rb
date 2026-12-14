@@ -162,6 +162,18 @@ class Collavre::AgentRegistrationTest < ActiveSupport::TestCase
     assert_equal @owner, share.shared_by
   end
 
+  test "shares on the origin when given a linked creative" do
+    origin = Collavre::Creative.create!(user: @owner, description: "Origin")
+    link = Collavre::Creative.create!(user: @owner, origin_id: origin.id)
+    saved, registration = register({ name: "Linked Sharer" }, creative_id: link.id)
+
+    assert saved
+    assert_equal origin.id, registration.shared_creative_id
+    assert Collavre::CreativeShare.exists?(creative: origin, user: registration.agent)
+    refute Collavre::CreativeShare.exists?(creative: link, user: registration.agent)
+    assert origin.has_permission?(registration.agent, :feedback)
+  end
+
   test "does not share on a missing creative or one the owner cannot administer" do
     foreign = Collavre::Creative.create!(user: users(:two), description: "Not mine")
 
