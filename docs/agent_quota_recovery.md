@@ -112,3 +112,18 @@ If the session directory cannot be written, local quota tracking is disabled
 with a stderr diagnostic. MCP initialization, dispatch and replies still work,
 including with an explicit session ID and a read-only configuration directory.
 Channel quota-timed recovery is unavailable in that environment.
+
+## Manual rerouting
+
+A feedback user can request another agent from the suspension notice for a
+public human comment. The original author must still have feedback access.
+Selection uses the current routing policy, excludes agents already assigned
+to this comment and applies the availability filter before arbitration.
+Topic pins remain exclusive. Mentions, workflow turns, loop turns and merged
+requests are outside this path.
+
+The server locks the suspended task after selection and cancels it only if
+the replacement dispatch is accepted. The new turn receives the original
+comment and resume summary, without inheriting execution credentials or
+tool approvals. A rejected dispatch or an empty selection leaves the old
+reservation intact. Rerouting never clears the original agent's quota block.

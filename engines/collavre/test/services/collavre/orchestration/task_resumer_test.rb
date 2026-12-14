@@ -239,6 +239,7 @@ module Collavre
         notice = notices.last
         html = ApplicationController.render(partial: "collavre/comments/comment", locals: { comment: notice })
         assert Nokogiri::HTML.fragment(html).at_css(".quota-recheck[data-task-id='#{task.id}']")
+        assert Nokogiri::HTML.fragment(html).at_css("button[data-reroute][data-task-id='#{task.id}']")
         task.update!(status: "cancelled")
         html = ApplicationController.render(partial: "collavre/comments/comment", locals: { comment: notice })
         assert_nil Nokogiri::HTML.fragment(html).at_css(".quota-recheck")

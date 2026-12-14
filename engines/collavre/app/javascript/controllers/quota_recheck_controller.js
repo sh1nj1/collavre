@@ -17,8 +17,13 @@ export default class extends Controller {
     button.textContent = labels.checking
     let delay = 30000
     try {
-      const response = await csrfFetch(`/tasks/${labels.taskId}/recheck_quota`, { method: 'POST' })
-      if (response.status === 429) button.textContent = labels.cooldown
+      const action = labels.reroute ? 'reroute_quota' : 'recheck_quota'
+      const response = await csrfFetch(`/tasks/${labels.taskId}/${action}`, { method: 'POST' })
+      if (response.status === 202 && labels.reroute) {
+        button.textContent = labels.reroute
+        return
+      }
+      if (response.status === 429 && labels.cooldown) button.textContent = labels.cooldown
       else if (response.status !== 202) throw new Error('Quota recheck rejected')
     } catch {
       button.textContent = labels.failed
