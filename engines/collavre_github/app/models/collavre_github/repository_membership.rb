@@ -11,6 +11,15 @@ module CollavreGithub
       RepositoryLink.where(creative_id: ids).where.not(repository_id: nil)
     end
 
+    # A link merge keeps one row per repository; registrations follow the
+    # survivor instead of being removed with the obsolete row.
+    def self.transfer!(from:, to:)
+      taken = where(github_repository_link_id: to.id).pluck(:github_account_id)
+      where(github_repository_link_id: from.id)
+        .where.not(github_account_id: taken)
+        .update_all(github_repository_link_id: to.id)
+    end
+
     def self.accessible?(account, link)
       return false unless account && !account.reconnect_required? && link.repository_id.present?
 

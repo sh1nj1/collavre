@@ -114,15 +114,7 @@ module CollavreGithub
     end
 
     def merge_links!(obsolete:, survivor:)
-      survivor.update!(
-        webhook_secret: trusted_secret.presence || survivor.webhook_secret,
-        webhook_hook_id: survivor.webhook_hook_id || obsolete.webhook_hook_id,
-        markdown_sync_enabled: survivor.markdown_sync_enabled? || obsolete.markdown_sync_enabled?,
-        markdown_root_creative_id: survivor.markdown_root_creative_id || obsolete.markdown_root_creative_id,
-        sync_branch: survivor.sync_branch.presence || obsolete.sync_branch,
-        last_synced_at: [ survivor.last_synced_at, obsolete.last_synced_at ].compact.max
-      )
-      obsolete.destroy!
+      survivor.absorb!(obsolete, webhook_secret: trusted_secret.presence || survivor.webhook_secret)
     end
 
     def rename_channels(old_name, creative_ids)
