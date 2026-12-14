@@ -153,6 +153,25 @@ function refetchListener() {
   return refetch
 }
 
+test('defers an unsafe branch read before fetching and again before rendering', async () => {
+  const { targetRow } = mountTree()
+  unloadedTarget(targetRow)
+  const refetch = refetchListener()
+  const deferBranchReload = jest.fn().mockReturnValueOnce(true).mockReturnValueOnce(false).mockReturnValueOnce(true)
+  const original = window.Stimulus
+  window.Stimulus = { getControllerForElementAndIdentifier: () => ({ deferBranchReload }) }
+  try {
+    await reloadBranch(targetRow)
+    expect(expandBranchWithChildren).not.toHaveBeenCalled()
+    expandBranchWithChildren.mockImplementationOnce((_row, _container, { isCurrent }) => Promise.resolve(isCurrent()))
+    await expect(reloadBranch(targetRow)).resolves.toBe(false)
+    expect(deferBranchReload).toHaveBeenLastCalledWith(targetRow, reloadBranch)
+    expect(refetch).not.toHaveBeenCalled()
+  } finally {
+    window.Stimulus = original
+  }
+})
+
 // Only the branch the row joined is read from the server; every row outside it
 // stays as it is.
 test('a drop into a branch that was never loaded reads that branch once it lands', async () => {
@@ -171,7 +190,7 @@ test('a drop into a branch that was never loaded reads that branch once it lands
   })
   await Promise.resolve()
 
-  expect(expandBranchWithChildren).toHaveBeenCalledWith(targetRow, childrenContainer())
+  expect(expandBranchWithChildren).toHaveBeenCalledWith(targetRow, childrenContainer(), { isCurrent: expect.any(Function) })
   expect(refetch).not.toHaveBeenCalled()
 })
 
@@ -504,7 +523,7 @@ test('a move into a branch that was never loaded reads only that branch', () => 
 
   expect(renderCommittedMove('3', '9', 'child')).toBe(true)
 
-  expect(expandBranchWithChildren).toHaveBeenCalledWith(targetRow, childrenContainer())
+  expect(expandBranchWithChildren).toHaveBeenCalledWith(targetRow, childrenContainer(), { isCurrent: expect.any(Function) })
   expect(topLevelRowIds()).toEqual(['9'])
 })
 
@@ -574,7 +593,7 @@ test('a row that was never drawn is read with the branch it joined', () => {
   expect(renderCommittedMove(['3', '77'], '9', 'child')).toBe(true)
 
   expect(topLevelRowIds()).toEqual(['9'])
-  expect(expandBranchWithChildren).toHaveBeenCalledWith(targetRow, childrenContainer())
+  expect(expandBranchWithChildren).toHaveBeenCalledWith(targetRow, childrenContainer(), { isCurrent: expect.any(Function) })
 })
 
 test.each([

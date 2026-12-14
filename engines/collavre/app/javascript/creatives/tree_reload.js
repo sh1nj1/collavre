@@ -1,0 +1,85 @@
+import { Controller } from '@hotwired/stimulus'
+import { hasPendingCreativeSaves } from '../modules/pending_creative_sync'
+
+// Coordinates whole-tree and branch refreshes around edits, saves and reload holds.
+export class ReloadableTree extends Controller {
+  debouncedLoad({ preserveView = false } = {}) {
+    if (this._debouncedLoadTimer) clearTimeout(this._debouncedLoadTimer)
+    this._debouncedPreserveView = this._debouncedPreserveView || preserveView
+    this._debouncedLoadTimer = setTimeout(() => {
+      // Re-check rather than trusting the check requestReload() already made.
+      // Switching rows is a `creative-editing:stop` immediately followed by a
+      // `creative-editing:start`, so a refetch drained on the stop is still
+      // sitting in this debounce window when the next row opens — and load()
+      // replaces the whole container, which would take that row, the editor
+      // attached inside it and the unsaved draft out of the document. Re-pend
+      // instead of dropping it: the reload is still owed, just not yet safe.
+      if (this._reloadBlocked()) {
+        this._pendingRefetch = true
+        return
+      }
+      const shouldPreserveView = this._debouncedPreserveView
+      this._debouncedPreserveView = false
+      this.load({ preserveView: shouldPreserveView })
+    }, 300)
+  }
+
+  _reloadBlocked() {
+    return this._editing || this._reloadHoldCount > 0 || hasPendingCreativeSaves(this.element)
+  }
+
+  // A move can finish while another row is being edited. Coalesce retries
+  // by destination and fetch fresh children after the last save settles.
+  deferBranchReload(row, retry) {
+    if (!this._reloadBlocked()) return false
+    this._pendingBranches.set(row, retry)
+    return true
+  }
+
+  // Editing-aware reload — the entry point for anything that wants the tree
+  // refetched in response to something that already happened elsewhere (the sync
+  // channel, an archive/unarchive that landed, a delete that promoted children to
+  // the root). load() replaces the whole container, which takes the row an open
+  // editor is attached to out of the document along with the unsaved draft inside
+  // it; those callers can land at any moment, including long after the user has
+  // moved on to editing a different row. So the reload waits for
+  // `creative-editing:stop`, which _handleEditStop drains.
+  //
+  // Call load() directly only for reloads the user just asked for and is waiting
+  // on (filter change, archive toggle), where re-rendering is the point.
+  requestReload() {
+    if (this._reloadBlocked()) {
+      this._pendingRefetch = true
+      return
+    }
+    this.debouncedLoad({ preserveView: true })
+  }
+
+  // Keep editing-aware reloads pending while an operation is between its local
+  // edit flush and its server response. The counter makes overlapping requests
+  // release independently without allowing an early reload between them.
+  beginReloadHold() {
+    this._reloadHoldCount += 1
+  }
+
+  endReloadHold() {
+    if (this._reloadHoldCount > 0) this._reloadHoldCount -= 1
+    this._drainPendingReload()
+  }
+
+  // Runs a reload that was deferred, and only that: `creative-sync:release`
+  // announces that a save settled, which is not by itself a reason to refetch.
+  _drainPendingReload() {
+    if (this._reloadBlocked()) return
+    const branches = this._pendingBranches
+    this._pendingBranches = new Map()
+    if (!this._pendingRefetch) {
+      branches.forEach((retry, row) => {
+        if (this.element.contains(row)) retry(row)
+      })
+      return
+    }
+    this._pendingRefetch = false
+    this.debouncedLoad({ preserveView: true })
+  }
+}

@@ -15,6 +15,7 @@ import {
 import { MOVE_STATUSES, executeMoveCommand } from './move_command';
 import { branchShownElsewhere, refreshMovedBranchProgress, refreshMovedRowsProgress } from '../row_progress';
 import { expandBranchWithChildren } from '../branch_expansion';
+import { creativeTreeController } from '../tree_controller_lookup';
 import { restoreTreeEmptyState } from '../../modules/creative_tree_empty_state';
 import { listIsFiltered } from '../tree_reload_events';
 import { dispatchCreativeTreeUpdated } from '../tree_renderer';
@@ -54,13 +55,23 @@ function joinsUnloadedBranch(direction, targetRow, targetContainer) {
 // The whole list is refetched only when the branch cannot be read.
 export function reloadBranch(row) {
   const container = getChildrenContainer(row);
+  const controller = creativeTreeController();
+  const defer = () => controller?.deferBranchReload(row, reloadBranch);
+  if (defer()) return Promise.resolve(false);
+
+  // Discard a response that raced an edit. The controller will retry it.
+  let deferred = false;
+  const isCurrent = () => {
+    deferred = defer();
+    return !deferred;
+  };
   const readable = Boolean(container?.dataset.loadUrl);
   if (readable) container.dataset.loaded = 'false';
-  const reading = readable && expandBranchWithChildren(row, container);
+  const reading = readable && expandBranchWithChildren(row, container, { isCurrent });
   // The read is under way, so an expansion that notices the branch must not start its own.
   if (readable) container.dataset.loaded = 'true';
   return Promise.resolve(reading).then((shown) => {
-    if (!shown) document.dispatchEvent(new CustomEvent('creative-sync:refetch'));
+    if (!shown && !deferred) document.dispatchEvent(new CustomEvent('creative-sync:refetch'));
     return shown;
   });
 }

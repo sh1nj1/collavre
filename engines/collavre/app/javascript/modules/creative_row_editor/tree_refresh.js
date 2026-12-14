@@ -1,3 +1,4 @@
+import { creativeTreeController } from '../../creatives/tree_controller_lookup';
 import creativesApi from '../../lib/api/creatives';
 import { renderCreativeTree, dispatchCreativeTreeUpdated } from '../../creatives/tree_renderer';
 import { rowRefreshGuard } from '../queued_creative_row';
@@ -83,26 +84,17 @@ export function hasNextTree(tree) {
   return index !== -1 && !!trees[index + 1];
 }
 
+export { creativeTreeController };
+
 // Root-level equivalent of refreshChildren(parentTree): the server is the only
 // place that knows what the root tree looks like now, so ask the tree controller
 // to refetch it. Returns false when the controller is not reachable, leaving the
 // caller's DOM as-is.
 //
-// Looks `window.Stimulus` up on each call rather than using a module-level
-// `application`, which is captured at import time and so is undefined whenever
-// this module is loaded before the host app starts Stimulus. The archive handler
-// resolves its controller the same way.
-//
 // requestReload(), not load(): a reload replaces the whole container, so it
 // detaches whichever row the editor is currently sitting on together with the
 // unsaved draft in it. The controller knows whether a row is being edited and
 // holds the refetch until it is not.
-export function creativeTreeController() {
-  const container = document.getElementById('creatives');
-  if (!container) return null;
-  return window.Stimulus?.getControllerForElementAndIdentifier?.(container, 'creatives--tree') || null;
-}
-
 export function reloadCreativeTree() {
   const controller = creativeTreeController();
   if (typeof controller?.requestReload !== 'function') return false;

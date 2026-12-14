@@ -1113,6 +1113,29 @@ describe('CreativesTreeController requestReload', () => {
     jest.restoreAllMocks()
   })
 
+  test('retries each connected branch once after editing and pending saves settle', async () => {
+    const { application, controller, container, load } = await installConnected()
+    const row = document.createElement('div')
+    row.className = 'creative-tree'
+    container.appendChild(row)
+    const retry = jest.fn()
+    expect(controller.deferBranchReload(row, retry)).toBe(false)
+    document.dispatchEvent(new CustomEvent('creative-editing:start'))
+    expect(controller.deferBranchReload(row, retry)).toBe(true)
+    controller.deferBranchReload(row, retry)
+    controller.deferBranchReload(document.createElement('div'), retry)
+    row.dataset.saveState = 'pending'
+    document.dispatchEvent(new CustomEvent('creative-editing:stop'))
+    expect(retry).not.toHaveBeenCalled()
+    delete row.dataset.saveState
+    document.dispatchEvent(new CustomEvent('creative-sync:release'))
+    expect(retry).toHaveBeenCalledTimes(1)
+    expect(retry).toHaveBeenCalledWith(row)
+    jest.advanceTimersByTime(300)
+    expect(load).not.toHaveBeenCalled()
+    application.stop()
+  })
+
   test('reloads when no editor is open', async () => {
     const { application, controller, load } = await installConnected()
 
