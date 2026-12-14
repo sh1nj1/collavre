@@ -58,6 +58,30 @@ describe('PopupMenuController', () => {
     jest.restoreAllMocks()
   })
 
+  test('keeps the menu open when a model selection ends outside, then closes on an outside click', () => {
+    const input = document.createElement('input')
+    input.name = 'user[llm_model]'
+    menu.appendChild(input)
+    controller.show()
+
+    input.dispatchEvent(new MouseEvent('pointerdown', { bubbles: true }))
+    container.dispatchEvent(new MouseEvent('pointerup', { bubbles: true }))
+    // The browser targets the common ancestor of the press and release.
+    container.dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 1 }))
+    expect(controller.isOpen()).toBe(true)
+
+    container.dispatchEvent(new MouseEvent('pointerdown', { bubbles: true }))
+    container.dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 1 }))
+    expect(controller.isOpen()).toBe(false)
+  })
+
+  test('an outside keyboard click still closes after an inside press with no click', () => {
+    controller.show()
+    menu.dispatchEvent(new MouseEvent('pointerdown', { bubbles: true }))
+    container.click()
+    expect(controller.isOpen()).toBe(false)
+  })
+
   test('uses fixed positioning to avoid creating scrollbars', async () => {
     jest.spyOn(button, 'getBoundingClientRect').mockReturnValue({
       top: 40, bottom: 60, left: 20, right: 80, width: 60, height: 20
