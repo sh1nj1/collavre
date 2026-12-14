@@ -27,17 +27,6 @@ class TasksControllerTest < ActionDispatch::IntegrationTest
     )
   end
 
-  test "quota reroute requires feedback and rejects a running turn" do
-    @task.update!(creative: @creative)
-    sign_in_as(users(:two), password: "password")
-    post reroute_quota_task_path(@task)
-    assert_response :forbidden
-
-    sign_in_as(@user, password: "password")
-    post reroute_quota_task_path(@task)
-    assert_response :conflict
-  end
-
   test "quota recheck requires feedback permission and a suspended quota task" do
     previous_adapter = ActiveJob::Base.queue_adapter
     ActiveJob::Base.queue_adapter = :test

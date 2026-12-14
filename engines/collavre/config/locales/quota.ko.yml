@@ -3,10 +3,6 @@ ko:
     quota:
       suspend_rejected: "이 실행에서는 해당 작업을 일시중지할 수 없습니다."
       exhausted: "세션 한도 자동 재시도를 중단했습니다. 에이전트 구독 상태를 확인한 뒤 재개해 주세요."
-      reroute: "다른 에이전트로 재배정"
-      routing: "재배정 중…"
-      routed: "재배정 요청 완료"
-      unavailable: "재배정할 수 없습니다"
       recheck: "지금 다시 확인"
       checking: "확인 중…"
       cooldown: "잠시 후 다시 시도"

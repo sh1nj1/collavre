@@ -11,6 +11,9 @@ module Collavre
           payload.dig("chat", "mentioned_user").blank?
       end
 
+      # The agent that took the request over, once #call returns :accepted.
+      attr_reader :agent
+
       def initialize(task)
         @task = task
       end
@@ -66,6 +69,7 @@ module Collavre
           )
           raise ActiveRecord::Rollback if agents.empty?
 
+          @agent = agent
           :accepted
         end || :conflict
       rescue ActiveJob::EnqueueError

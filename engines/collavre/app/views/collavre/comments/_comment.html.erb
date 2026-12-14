@@ -118,11 +118,6 @@
     <button type="button" class="quota-recheck" data-controller="quota-recheck" data-action="click->quota-recheck#check"
             data-task-id="<%= suspended_turn.id %>" data-checking="<%= t('collavre.quota.checking') %>"
             data-failed="<%= t('collavre.quota.failed') %>" data-cooldown="<%= t('collavre.quota.cooldown') %>"><%= t('collavre.quota.recheck') %></button>
-    <% if Collavre::Quota::Reroute.supported?(suspended_turn) %>
-      <button type="button" class="quota-recheck" data-controller="quota-recheck" data-action="click->quota-recheck#check"
-              data-task-id="<%= suspended_turn.id %>" data-reroute="<%= t('collavre.quota.routed') %>"
-              data-checking="<%= t('collavre.quota.routing') %>" data-failed="<%= t('collavre.quota.unavailable') %>"><%= t('collavre.quota.reroute') %></button>
-    <% end %>
   <% end %>
   <%= render_extension_slot(:comment_content_extensions, comment: comment, streaming: local_assigns.fetch(:streaming, false)) %>
   <% unless local_assigns.fetch(:streaming, false) %>

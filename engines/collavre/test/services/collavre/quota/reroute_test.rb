@@ -35,6 +35,27 @@ module Collavre
         assert Recovery.blocked?(@task.agent.reload)
       end
 
+      test "a quota suspension hands the request over without a click" do
+        task = running_turn
+        assert_enqueued_with(job: AiAgentJob, args: ->(args) { args.first == @alternative.id }) do
+          Recovery.suspend!(task, ExceededError.new)
+        end
+        assert task.reload.cancelled?
+        notices = @creative.comments.where(user_id: nil).pluck(:content)
+        assert_includes notices, I18n.t("collavre.orchestration.suspension.rerouted",
+                                        agent: task.agent.display_name, successor: @alternative.display_name)
+        assert_equal 1, notices.count { |content| content.start_with?("⏸️") }
+      end
+
+      test "a failed handover leaves the suspension announced and scheduled" do
+        task = running_turn
+        Reroute.stub(:new, ->(*) { raise "judge down" }) do
+          assert_enqueued_with(job: ResumeSuspendedTasksJob) { Recovery.suspend!(task, ExceededError.new) }
+        end
+        assert task.reload.suspended?
+        assert_equal 2, @creative.comments.where(user_id: nil).count { |notice| notice.content.start_with?("⏸️") }
+      end
+
       test "no eligible alternative keeps the reservation" do
         @alternative.update!(quota_blocked_until: 1.hour.from_now)
         deadline = @task.resume_not_before
@@ -92,6 +113,14 @@ module Collavre
       test "private triggers are never replayed" do
         @comment.update_column(:private, true)
         assert_equal :conflict, @reroute.call
+      end
+
+      private
+
+      def running_turn
+        comment = @creative.comments.create!(user: users(:one), content: "Please translate", skip_dispatch: true)
+        Task.create!(name: "Turn", status: "running", agent: users(:ai_bot), creative: @creative, topic_id: comment.topic_id,
+                     trigger_event_name: "comment_created", trigger_event_payload: comment.dispatch_payload)
       end
     end
   end

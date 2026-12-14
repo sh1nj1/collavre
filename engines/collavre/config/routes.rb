@@ -71,9 +71,10 @@ Collavre::Engine.routes.draw do
   resources :creative_imports, only: [ :create ]
   resources :tasks, only: [] do
     get :active_statuses, on: :collection
-    post :cancel, on: :member
-    post :recheck_quota, on: :member
-    post :reroute_quota, on: :member
+    member do
+      post :cancel
+      post :recheck_quota
+    end
   end
   resources :creatives do
     resources :crons, only: %i[update destroy], param: :key
