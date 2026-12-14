@@ -139,14 +139,89 @@ module Collavre
     end
 
     test "pins policy-protected requests to the validated address" do
+      stub_request(:get, ENDPOINT).to_return(status: 200)
+      with_pinned_client([ "8.8.8.8" ]) do |client, connections|
+        assert_predicate client.get(ENDPOINT), :success?
+        assert_equal "api.example.test", connections.first.address
+        assert_equal [ "8.8.8.8" ], connections.map(&:ipaddr)
+      end
+    end
+
+    ADDRESSES = %w[2001:4860:4860::8888 8.8.8.8].freeze
+
+    test "tries validated addresses in order and sends the POST once" do
+      stub_request(:post, ENDPOINT).to_return(status: 201)
+      with_pinned_client(ADDRESSES, Errno::EHOSTUNREACH) do |client, connections|
+        assert_equal 201, client.post(ENDPOINT, body: "hello").code
+        assert_equal ADDRESSES, connections.map(&:ipaddr)
+        assert_equal "api.example.test", connections.last.address
+        assert_not connections.last.started?
+        assert_requested :post, ENDPOINT, body: "hello", times: 1
+      end
+    end
+
+    test "keeps the response limit after an open timeout" do
+      stub_request(:get, ENDPOINT).to_return(body: "large")
+      with_pinned_client(ADDRESSES, Net::OpenTimeout, max_response_bytes: 2) do |client, connections|
+        assert_raises(HttpClient::ResponseTooLarge) { client.get(ENDPOINT) }
+        assert_equal ADDRESSES, connections.map(&:ipaddr)
+        assert_not connections.last.started?
+      end
+    end
+
+    test "wraps the last connection failure" do
+      with_pinned_client(ADDRESSES, SocketError, Errno::ECONNREFUSED) do |client, connections|
+        error = assert_raises(HttpClient::ConnectionError) { client.get(ENDPOINT) }
+        assert_instance_of Errno::ECONNREFUSED, error.cause
+        assert_equal ADDRESSES, connections.map(&:ipaddr)
+      end
+    end
+
+    test "does not retry TLS errors" do
+      with_pinned_client(ADDRESSES, OpenSSL::SSL::SSLError) do |client, connections|
+        error = assert_raises(HttpClient::ConnectionError) { client.get(ENDPOINT) }
+        assert_instance_of OpenSSL::SSL::SSLError, error.cause
+        assert_equal 1, connections.size
+      end
+    end
+
+    test "never replays a request after a read timeout or reset" do
+      stub_request(:post, ENDPOINT).to_raise(Net::ReadTimeout).then.to_raise(Errno::ECONNRESET)
+      [ Net::ReadTimeout, Errno::ECONNRESET ].each do |failure|
+        with_pinned_client(ADDRESSES) do |client, connections|
+          error = assert_raises(HttpClient::ConnectionError) { client.post(ENDPOINT) }
+          assert_instance_of failure, error.cause
+          assert_equal 1, connections.size
+          assert_not connections.first.started?
+        end
+      end
+    end
+
+    test "the overall deadline stops connection attempts" do
+      with_pinned_client(ADDRESSES, -> { sleep 1 }, request_timeout: 0.05) do |client, connections|
+        error = assert_raises(HttpClient::ConnectionError) { client.get(ENDPOINT) }
+        assert_instance_of Timeout::Error, error.cause
+        assert_equal 1, connections.size
+      end
+    end
+
+    private
+
+    def with_pinned_client(addresses, *failures, **options)
       policy = Minitest::Mock.new
-      policy.expect(:resolve!, [ "8.8.8.8" ], [ URI(ENDPOINT) ])
-      client = HttpClient.new(endpoint_policy: policy)
-
-      http = client.send(:build_connection, URI(ENDPOINT))
-
-      assert_equal "api.example.test", http.address
-      assert_equal "8.8.8.8", http.ipaddr
+      policy.expect(:resolve!, addresses, [ URI(ENDPOINT) ])
+      client = HttpClient.new(endpoint_policy: policy, **options)
+      connections = []
+      constructor = Net::HTTP.method(:new)
+      factory = lambda do |host, port, proxy|
+        assert_nil proxy
+        http = constructor.call(host, port, proxy)
+        connections << http
+        failure = failures.shift
+        http.define_singleton_method(:start) { failure.is_a?(Proc) ? failure.call : raise(failure) } if failure
+        http
+      end
+      Net::HTTP.stub(:new, factory) { yield client, connections }
       policy.verify
     end
   end
