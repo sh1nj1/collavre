@@ -25,7 +25,8 @@ class Collavre::Tools::AiAgentCreateServiceTest < ActiveSupport::TestCase
     assert Collavre::ToolApprovalPolicy.required?("ai_agent_create", agent: @alice)
     assert_includes Collavre::Kollavy::TOOLS, "ai_agent_create"
     assert_includes @kollavy.tools, "ai_agent_create"
-    assert_includes @kollavy.system_prompt, "ai_agent_create"
+    assert_includes @kollavy.system_prompt, "call `ai_agent_create` immediately in this turn"
+    assert_includes @kollavy.system_prompt, "Only report success after the tool returns"
   end
 
   test "registers an agent owned by the conversation's owner and shares it there" do
