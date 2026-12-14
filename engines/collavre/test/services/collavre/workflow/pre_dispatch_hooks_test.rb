@@ -235,6 +235,45 @@ module Collavre
         assert_not PreRoutingHooks.new(trigger).blocked?
       end
 
+      test "agent topic messages judge once across self-route validation and dispatch" do
+        entry = rule("block")
+        save(entry, entry.data["workflow_rule"].merge("when" => { "judge" => judge_config }))
+        CreativeShare.create!(creative: @target, user: @agent, permission: :feedback, shared_by: users(:one))
+        destination = @target.topics.create!(name: "Destination", user: users(:one))
+        calls = 0
+        judge = ->(*, **) { calls += 1; Struct.new(:pass?).new(true) }
+
+        Current.set(user: @agent, agent_turn: { user: nil, task: @task }) do
+          Judge.stub(:new, judge) do
+            Tools::TopicMessageCreateService.new.call(topic_id: destination.id, content: "Please deploy")
+          end
+        end
+
+        assert_equal 1, calls
+        assert_equal 1, ActivityLog.where(activity: "routing_decision", comment_id: destination.comments.first.id).count
+      end
+
+      test "selection reuses negative answers only for unchanged inputs in the same request" do
+        entry = rule("block")
+        payload = entry.data["workflow_rule"].merge("when" => { "judge" => judge_config })
+        save(entry, payload)
+        judgments = {}
+        answer = Struct.new(:pass?)
+        Judge.stub(:new, answer.new(false)) do
+          assert_not PreRoutingHooks.new(trigger, judgments: judgments).blocked?
+        end
+
+        Judge.stub(:new, answer.new(true)) do
+          assert_not PreRoutingHooks.new(trigger, judgments: judgments).blocked?
+          assert PreRoutingHooks.new(trigger).blocked?
+          edited = trigger
+          edited["comment"]["content"] = "Changed"
+          assert PreRoutingHooks.new(edited, judgments: judgments).blocked?
+          save(entry, payload.deep_merge("when" => { "judge" => { "pass_if" => { "risky" => "NO" } } }))
+          assert PreRoutingHooks.new(trigger, judgments: judgments).blocked?
+        end
+      end
+
       test "a routing judge runs once and the selected agent renders context at delivery" do
         entry = rule("context", { "content" => "Hello {{ agent.name }}" })
         save(entry, entry.data["workflow_rule"].merge("when" => { "judge" => judge_config }))

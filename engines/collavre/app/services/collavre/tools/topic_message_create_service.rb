@@ -46,9 +46,12 @@ module Tools
       principal = workspace_user(user)
       envelope = agent_envelope if user.ai_user?
 
-      comment = create_comment(topic, content, user, principal, envelope)
+      judgments = {}
+      comment = create_comment(topic, content, user, principal) do |saved|
+        prepare_selection(saved, principal, envelope, judgments)
+      end
       if user.ai_user?
-        selection = prepare_selection(comment, principal, envelope)
+        selection = prepare_selection(comment, principal, envelope, judgments)
         reject_selected_self_route!(selection.agents, user, principal)
         dispatch_agent_message(comment, user, principal, selection, envelope)
       end
@@ -58,7 +61,7 @@ module Tools
 
     private
 
-    def create_comment(topic, content, user, principal, envelope)
+    def create_comment(topic, content, user, principal)
       Comment.transaction do
         topic.lock!
         TopicAuthorizer.authorize_feedback!(topic, user: user)
@@ -74,8 +77,8 @@ module Tools
         )
         prepare_comment!(comment)
         comment.save!
-        selection = prepare_selection(comment, principal, envelope) if user.ai_user?
-        reject_selected_self_route!(selection&.agents, user, principal)
+        # Only a principal-less self-route needs to roll back the comment.
+        reject_selected_self_route!(yield(comment).agents, user, principal) if user.ai_user? && principal.nil?
 
         comment
       end
@@ -108,10 +111,10 @@ module Tools
       raise ArgumentError, I18n.t("collavre.tools.topic_message_create.errors.current_topic")
     end
 
-    def prepare_selection(comment, principal, envelope)
+    def prepare_selection(comment, principal, envelope, judgments)
       Orchestration::AgentOrchestrator.prepare_selection(
         "comment_created", dispatch_payload(comment, principal, envelope),
-        candidate_overrides: candidate_overrides(comment.user, principal)
+        candidate_overrides: candidate_overrides(comment.user, principal), routing_judgments: judgments
       )
     end
 

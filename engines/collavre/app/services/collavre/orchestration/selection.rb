@@ -6,15 +6,16 @@ module Collavre
     class Selection
       attr_reader :pre_routing, :agents, :workflow_rule, :workflow_snapshot
 
-      def initialize(context, policy_resolver:, records: nil, candidate_overrides: {})
+      def initialize(context, policy_resolver:, records: nil, candidate_overrides: {}, routing_judgments: {})
         @context = context
         @policy_resolver = policy_resolver
         @records = records
         @candidate_overrides = candidate_overrides
+        @routing_judgments = routing_judgments
       end
 
       def call
-        @pre_routing = Workflow::PreRoutingHooks.new(@context)
+        @pre_routing = Workflow::PreRoutingHooks.new(@context, judgments: @routing_judgments)
         @agents = []
         return self if pre_routing.blocked?
 

@@ -11,7 +11,8 @@ module Collavre
 
       attr_reader :resolver
 
-      def initialize(trigger)
+      def initialize(trigger, judgments: {})
+        @judgments = judgments
         @trigger = trigger
         @matches = {}
       end
@@ -23,10 +24,10 @@ module Collavre
         @block = resolver.rules.find do |rule|
           next unless rule.event_name == EVENT && authorized?(rule)
 
-          matched = Conditions.new({}, context).match?(rule.conditions, rule_id: rule.creative_id,
-            anchor_id: resolver.anchor_for(rule.creative_id))
+          key = self.class.fingerprint(rule, resolver, context)
+          matched = matches_rule?(rule, key)
           # Liquid can refer to the task, available only at delivery.
-          @matches[self.class.fingerprint(rule, resolver, context)] = matched unless rule.conditions.key?("liquid")
+          @matches[key] = matched unless rule.conditions.key?("liquid")
           matched && rule.handler_type == "block"
         end
         @block.present?
@@ -69,6 +70,17 @@ module Collavre
       end
 
       private
+
+      # Recheck cheap conditions and authorization on each selection. Only
+      # the model answer is shared within one topic message creation.
+      def matches_rule?(rule, key)
+        conditions = Conditions.new({}, context) do |config|
+          @judgments.fetch(key) do
+            @judgments[key] = Judge.new(config, context, rule_id: rule.creative_id).pass?
+          end
+        end
+        conditions.match?(rule.conditions, rule_id: rule.creative_id, anchor_id: resolver.anchor_for(rule.creative_id))
+      end
 
       def context
         @context ||= {

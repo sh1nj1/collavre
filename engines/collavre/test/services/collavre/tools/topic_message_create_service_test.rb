@@ -368,7 +368,7 @@ module Collavre
           name: "Repinned Destination", user: @owner, primary_agent: former
         )
         Current.user = coordinator
-        Current.agent_turn = { user: @owner, task: running_task(coordinator, @topic) }
+        Current.agent_turn = { user: nil, task: running_task(coordinator, @topic) }
         selections = [ selection_for(former), selection_for(current) ]
         selected = nil
         prepare = lambda do |*_args, **_options|
