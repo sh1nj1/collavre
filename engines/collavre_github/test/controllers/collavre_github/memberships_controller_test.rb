@@ -15,9 +15,16 @@ module CollavreGithub
       sign_in_as(@user)
     end
 
+    test "admins see membership immediately after GitHub settings" do
+      sign_in_as(@owner)
+      get creatives_path(id: @child.id)
+      assert_select "#creative-overflow-menu [data-click-target-id-value='github-integration-btn'] + a[href=?]", @path, count: 1
+    end
+
     test "overflow opens inherited memberships without the admin wizard" do
       get creatives_path(id: @child.id)
-      assert_select "#creative-overflow-menu a[href=?]", @path
+      assert_select "#creative-overflow-menu [data-click-target-id-value$='-integration-btn']", count: 0
+      assert_select "#creative-overflow-menu .creative-overflow-divider + a[href=?]", @path, count: 1
       @account.destroy!
       get @path
       assert_select "form[action='/auth/github'] input[name=membership_creative_id][value=?]", @child.id.to_s
