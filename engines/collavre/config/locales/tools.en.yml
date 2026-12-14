@@ -1,6 +1,7 @@
 en:
   collavre:
     tools:
+      invalid_argument: "Missing or invalid tool argument: %{name}"
       creative_type_fields:
         errors:
           type_under_review: creative_type and rule cannot be changed where ai_write_policy=review applies; ask a human admin to make this change in the UI.

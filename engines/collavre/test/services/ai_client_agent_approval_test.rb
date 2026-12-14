@@ -14,6 +14,31 @@ class AiClientAgentApprovalTest < ActiveSupport::TestCase
     @call = RubyLLM::ToolCall.new(id: "c-1", name: "creative_update_service", arguments: {})
   end
 
+  test "invalid create calls return errors to the model before approval or execution" do
+    name = "creative_create_service"
+    @agent.update!(tools: [ name, "meta_tool" ], agent_conf: { "approval" => { "tools" => [ name ] } }.to_yaml)
+    chat = RubyLLM.context { |config| config.openai_api_key = "test" }.chat(model: "gpt-4.1")
+    chat.with_tools(*::Tools::MetaToolService.ruby_llm_tools([ name, "meta_tool" ]))
+    @client.send(:install_tool_boundary, chat)
+    inner = { action: "call", tool_name: name, arguments: { description: "Title", rule: { on: "child_added" } } }
+    calls = [
+      RubyLLM::ToolCall.new(id: "direct", name: name, arguments: {}),
+      RubyLLM::ToolCall.new(id: "nested", name: "meta_tool",
+        arguments: { action: "run", tool_name: "meta_tool", arguments: inner })
+    ]
+    chat.add_message(role: :assistant, content: nil, tool_calls: calls.index_by(&:id))
+    assert_no_difference("Creative.count") { chat.run_tools }
+    results = chat.messages.select { |message| message.role == :tool }
+    assert_equal calls.map(&:id), results.map(&:tool_call_id)
+    assert_includes results.first.content.to_s, "description"
+    assert_includes results.last.content.to_s, "workflow_rule"
+
+    corrected = RubyLLM::ToolCall.new(id: "corrected", name: name, arguments: { description: "Title", rule: {} })
+    chat.add_message(role: :assistant, content: nil, tool_calls: { corrected.id => corrected })
+    error = assert_raises(Collavre::ApprovalPendingError) { chat.run_tools }
+    assert_equal corrected, error.tool_call
+  end
+
   def check
     @client.send(:check_tool_approval!, @call)
   end

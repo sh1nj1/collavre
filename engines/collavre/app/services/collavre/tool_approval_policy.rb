@@ -9,21 +9,28 @@ module Collavre
     # Check every executable wrapper without changing the call persisted for
     # approval and conversation replay. Discovery never executes its target.
     def self.required_for_call?(tool_call, agent: nil)
-      called_tool_names(tool_call.name, tool_call.arguments).any? { |name| required?(name, agent: agent) }
+      calls(tool_call.name, tool_call.arguments).any? { |name, _| required?(name, agent: agent) }
     end
 
     # A tool that acts on the creative owner's account (it declares
     # creative_owner_approval?) can only be approved by that owner — never by
     # the calling agent's owner, who decides for a screening-flagged turn.
     def self.creative_owner_only?(tool_name, arguments = nil)
-      called_tool_names(tool_name, arguments).any? { |name| system_tool_declares?(name, :creative_owner_approval?) }
+      calls(tool_name, arguments).any? { |name, _| system_tool_declares?(name, :creative_owner_approval?) }
+    end
+
+    def self.argument_error(tool_call)
+      name, arguments = calls(tool_call.name, tool_call.arguments).last
+      return unless name == "creative_create_service"
+
+      Tools::CreativeCreateService.new.approval_error(arguments)
     end
 
     # The named tool followed by every tool its meta_tool wrappers would run.
-    def self.called_tool_names(name, arguments)
-      names = []
+    def self.calls(name, arguments)
+      chain = []
       loop do
-        names << name
+        chain << [ name, arguments ]
         break unless name == "meta_tool" && arguments.is_a?(Hash)
 
         args = arguments.stringify_keys
@@ -31,9 +38,9 @@ module Collavre
 
         name, arguments = args["tool_name"], args["arguments"]
       end
-      names
+      chain
     end
-    private_class_method :called_tool_names
+    private_class_method :calls
 
     def self.required?(tool_name, agent: nil)
       McpTool.find_by(name: tool_name)&.requires_approval? ||

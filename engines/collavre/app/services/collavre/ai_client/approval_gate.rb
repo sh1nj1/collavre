@@ -3,6 +3,16 @@
 module Collavre
   class AiClient
     module ApprovalGate
+      # RubyLLM ignores before_tool_call return values. Unwind just this call
+      # so the model receives a normal tool result without running the tool.
+      module ValidationResult
+        private
+
+        def execute_tool_with_callbacks(tool_call)
+          catch(:invalid_tool_arguments) { super }
+        end
+      end
+
       private
 
       def prepare_gate_conversation(contents, tools)
@@ -14,6 +24,7 @@ module Collavre
       end
 
       def install_tool_boundary(chat)
+        chat.extend(ValidationResult)
         chat.before_tool_call do |tool_call|
           # Cancellation ahead of the approval gate: a turn that already
           # reached a terminal status or its deadline must end, not park

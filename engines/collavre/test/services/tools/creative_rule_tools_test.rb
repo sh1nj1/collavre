@@ -24,6 +24,29 @@ module Collavre
         ActiveJob::Base.queue_adapter = @original_adapter
       end
 
+      test "empty settings are omitted only for ordinary creates, including split blocks" do
+        result = CreativeCreateService.new.call(parent_id: @container.id, description: "Title\nA\nB\nC\nD\nE", rule: {})
+        assert result[:success], result.inspect
+        assert_predicate Creative.find(result[:id]).children, :any?
+        assert_equal "project", create(creative_type: "Project", rule: {})[:creative_type]
+        assert_equal "Invalid rule", create(creative_type: "workflow_rule", rule: {})[:error]
+      end
+
+      test "approval validates create arguments and rule settings without writing" do
+        service = CreativeCreateService.new
+        args = { description: "Title" }
+        workflow = args.merge(creative_type: " Workflow_Rule ")
+        assert_no_difference -> { Creative.count } do
+          assert_nil service.approval_error(workflow)
+          assert_nil service.approval_error(workflow.merge(rule: @payload))
+          assert_equal "Invalid rule", service.approval_error(workflow.merge(rule: {}))[:error]
+          assert_includes service.approval_error(args.merge(parent_id: "bad"))[:error], "parent_id"
+          assert_includes service.approval_error(args.merge(progress: 1.1))[:error], "progress"
+          assert_includes service.approval_error(args.merge(unknown: 1))[:error], "unknown"
+          assert_includes service.approval_error(description: "#{'x' * 101}\nA\nB\nC\nD\nE")[:error], "title"
+        end
+      end
+
       test "creates a workflow rule with settings in one call" do
         result = create(creative_type: "workflow_rule", rule: {
           on: "comment_created", handler: { type: "human" }, when: { body_contains: [ "deploy" ] },

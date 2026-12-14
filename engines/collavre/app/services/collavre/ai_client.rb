@@ -307,6 +307,9 @@ module Collavre
 
       return unless flagged || ToolApprovalPolicy.required_for_call?(tool_call, agent: task&.agent)
 
+      error = ToolApprovalPolicy.argument_error(tool_call)
+      throw :invalid_tool_arguments, error if error
+
       # Requires approval - raise error to halt execution
       raise ApprovalPendingError.new(
         "Tool '#{tool_name}' requires approval before execution",
