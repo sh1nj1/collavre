@@ -250,6 +250,19 @@ module Collavre
         end
       end
 
+      test "an A2A handoff reuses the ask judgment when delivery adds comment metadata" do
+        entry = rule("ask")
+        save(entry, entry.data["workflow_rule"].merge("when" => { "judge" => judge_config }))
+        payload = trigger
+        routing = PreRoutingHooks.new(payload)
+        Judge.stub(:new, Struct.new(:pass?).new(true)) { assert_not routing.blocked? }
+        payload[PreRoutingHooks::KEY] = routing.receipt
+
+        Judge.stub(:new, ->(*) { flunk "must reuse the A2A judgment" }) do
+          assert PreDispatchHooks.new(task: @task, agent: @agent, context: payload, creative: @target).call.ask?
+        end
+      end
+
       test "a changed trigger or forged receipt cannot bypass delivery checks" do
         block = rule("block")
         save(block, block.data["workflow_rule"].merge("when" => { "body_contains" => [ "changed" ] }))

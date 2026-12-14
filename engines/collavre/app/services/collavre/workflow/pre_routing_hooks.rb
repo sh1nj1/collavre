@@ -60,9 +60,12 @@ module Collavre
       end
 
       def self.fingerprint(rule, resolver, context)
+        # A2A routing omits delivery metadata such as from_ai. Bind the
+        # judgment to the comment, its scope and the inputs used by Conditions.
+        comment = context["comment"]&.slice("id", "creative_id", "topic_id", "user_id", "content")
         HookAuthorization.digest([ rule.creative_id, resolver.anchor_for(rule.creative_id),
           resolver.snapshot_for(rule.creative_id), context.dig("creative", "id"),
-          context["topic"], context["comment"] ])
+          context["topic"], comment ])
       end
 
       private
