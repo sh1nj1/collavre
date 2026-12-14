@@ -6,7 +6,8 @@ module CollavreGithub
     belongs_to :github_repository_link, class_name: "CollavreGithub::RepositoryLink"
 
     def self.links_for(creative)
-      ids = [ creative.id ] + creative.ancestors.pluck(:id)
+      origin = creative.effective_origin
+      ids = [ origin.id ] + origin.ancestors.pluck(:id)
       RepositoryLink.where(creative_id: ids).where.not(repository_id: nil)
     end
 

@@ -25,6 +25,19 @@ module CollavreGithub
       assert_no_membership
     end
 
+    test "shared links show repositories from the origin hierarchy only" do
+      folder = create_creative(@user)
+      shell = Collavre::Creative.create!(user: @user, parent: folder, origin: @child)
+      RepositoryLink.create!(creative: folder, github_account: @account,
+        repository_full_name: "other/placement", repository_id: 456)
+      path = "/github/creatives/#{shell.id}/memberships"
+      get creatives_path(id: shell.id)
+      assert_select "#creative-overflow-menu a[href=?]", path
+      get path
+      assert_select "main.container section strong", count: 1, text: "acme/repo"
+      assert_select "section details", count: 0
+    end
+
     test "join once with personal credentials and leave without changing the webhook owner" do
       original = @link.attributes
       stub_github_repository("acme/repo", id: 123)
