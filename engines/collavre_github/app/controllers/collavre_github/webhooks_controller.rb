@@ -418,10 +418,7 @@ module CollavreGithub
     end
 
     def create_system_comment_for(link, event, payload)
-      creative = link.creative&.effective_origin
-      return unless creative
-
-      comment = creative.comments.create!(user: nil, content: format_github_event(event, payload), private: false)
+      comment = link.create_event_comment!(format_github_event(event, payload))
       PrWorkflowEvent.dispatch(event, payload, comment: comment, link: link, delivery_guid: delivery_guid)
     end
 

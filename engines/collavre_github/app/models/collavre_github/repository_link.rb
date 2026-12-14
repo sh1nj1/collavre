@@ -81,6 +81,17 @@ module CollavreGithub
       candidates.order(:id).first
     end
 
+    # The event comment on the linked creative carries the same registered-owner
+    # scope as a PR channel injection, for its own dispatch and for the
+    # workflow event raised from it.
+    def create_event_comment!(content)
+      target = creative&.effective_origin
+      target&.comments&.create!(
+        user: nil, content: content, private: false,
+        routing_owner_ids: RepositoryMembership.routing_owner_ids(target, repository_full_name)
+      )
+    end
+
     def self.connect!(link:, creative:, account:, identity:)
       transaction do
         link&.lock!

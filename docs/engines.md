@@ -104,7 +104,9 @@ New accounts enable agent access and new links enable owner delegation by
 default. Existing settings are preserved. Transferring a link resets delegation.
 When both settings are on for the connector, PR events can reach only agents
 created by registered members of enabled links in scope. This includes GitHub
-Bot comments and reviews under the Channel identity. Member credential settings
+Bot comments and reviews under the Channel identity, and the event comments
+posted on the linked Creative with the workflow events raised from them
+(`github_pr_opened`, `github_pr_closed`, `github_pr_merged`). Member credential settings
 do not affect candidate selection. Empty membership means display only.
 With either setting off, ordinary routing remains in place and bot discussions
 are display only. Credential grants still check the actual lender separately.

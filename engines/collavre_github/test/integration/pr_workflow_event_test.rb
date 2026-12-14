@@ -89,6 +89,31 @@ module CollavreGithub
       end
     end
 
+    test "a repository-level workflow event routes within the registered owners" do
+      opened = create_workflow_rule(parent: @workflow, event: "github_pr_opened", handler: { "type" => "none" })
+      closed = create_workflow_rule(parent: @workflow, event: "github_pr_closed", handler: { "type" => "none" })
+      @link.update!(owner_delegation_enabled: true)
+      @link.github_account.update!(agent_access_enabled: true)
+
+      deliver("opened")
+      RepositoryMembership.create!(github_account: @link.github_account, github_repository_link: @link)
+      deliver("closed")
+
+      scope = ->(rule) { Collavre::Workflow::Execution.find_by!(rule_id: rule.id).context.dig("comment", "routing_owner_ids") }
+      assert_equal [], scope.call(opened)
+      assert_equal [ users(:one).id ], scope.call(closed)
+    end
+
+    test "a repository-level workflow event keeps ordinary routing while a setting is off" do
+      rule = create_workflow_rule(parent: @workflow, event: "github_pr_opened", handler: { "type" => "none" })
+      @link.update!(owner_delegation_enabled: false)
+
+      deliver("opened")
+
+      execution = Collavre::Workflow::Execution.find_by!(rule_id: rule.id)
+      assert_nil execution.context.dig("comment", "routing_owner_ids")
+    end
+
     test "a monitored PR's workflow event routes within the registered owners" do
       deck_rules = create_rule_container
       deck = create_workflow_creative(description: "Deck", parent: @creative, data: { "context_ids" => [ deck_rules.id ] })
