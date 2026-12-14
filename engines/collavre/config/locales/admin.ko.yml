@@ -25,7 +25,7 @@ ko:
       jev_routing_high_confidence: "응답자 없음 확신도 기준"
       jev_routing_high_confidence_hint: "Jev가 응답자 없음을 선택하고 확신도가 이 값을 초과하면 응답하지 않습니다."
       jev_routing_action_threshold: "응답 필요성 최소 확률"
-      jev_routing_action_threshold_hint: "이 값 미만이면 응답하지 않습니다. 이 값 이상이면 응답자 없음 확신도 기준을 초과한 경우를 제외하고 후보별 확률로 배정합니다."
+      jev_routing_action_threshold_hint: "이 값 미만이면 응답하지 않습니다. 단, 사람이 쓴 메시지는 Jev가 응답자 없음을 고른 경우에만 응답하지 않습니다. 이 값 이상이면 응답자 없음 확신도 기준을 초과한 경우를 제외하고 후보별 확률로 배정합니다."
       jev_routing_timeout_ms: "판정 제한 시간 (ms)"
       jev_routing_timeout_ms_hint: "Jev가 이 시간 안에 응답하지 않거나 실패하면 휴리스틱 bid로 대체합니다."
       jev_routing_invalid_confidences: "각 기준값은 0보다 크고 1 이하여야 합니다."
