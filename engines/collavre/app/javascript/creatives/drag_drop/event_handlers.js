@@ -22,6 +22,7 @@ import {
   getLastDragOverRow,
   hasDraggedState,
 } from './state';
+import { attachCreativeDragPreview } from './drag_preview';
 import * as dragState from './state';
 import { createMoveContext, applyMove, revertMove } from './operations';
 import * as moveOperations from './operations';
@@ -354,27 +355,6 @@ function notifyInvalidDrop() {
   alertDialog(INVALID_DROP_MESSAGE);
 }
 
-import { attachBundleDragImage } from '../../lib/dnd/bundle_image.js';
-
-function getCreativeText(tree) {
-  const content = tree.querySelector('.creative-content, .creative-title-content');
-  if (!content) return '';
-
-  // Stop at the first line without cloning large images, tables or child rows.
-  const walker = document.createTreeWalker(content, NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_TEXT);
-  let text = '';
-  for (let node = walker.nextNode(); node; node = walker.nextNode()) {
-    if (node.nodeType === Node.TEXT_NODE) {
-      text += node.data;
-      if (text.trimStart().includes('\n') || text.trimStart().length > 40) break;
-      continue;
-    }
-    if (node.matches('br, table, creative-tree-row')) break;
-    if (text.trim() && node.matches('p, div, h1, h2, h3, h4, h5, h6, li, pre, blockquote')) break;
-  }
-  return text.trim().split('\n', 1)[0].trimEnd();
-}
-
 export function handleDragStart(event) {
   const tree = event.target.closest(DRAGGABLE_SELECTOR);
   if (!tree || !startsRowDrag(tree, event)) return;
@@ -396,9 +376,7 @@ export function handleDragStart(event) {
   });
   event.dataTransfer.effectAllowed = 'copyMove';
 
-  if (event.dataTransfer.setDragImage) {
-    attachBundleDragImage(event, selectedCreativeIds.length, getCreativeText(tree));
-  }
+  attachCreativeDragPreview(event, tree, selectedCreativeIds.length);
 
   const state = getDraggedState();
   writeDragData(event.dataTransfer, {
