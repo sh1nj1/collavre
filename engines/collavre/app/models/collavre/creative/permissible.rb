@@ -78,11 +78,14 @@ module Collavre
         end
       end
 
-      def find_ai_agent(required_permission = :write, capability: nil, excluding: nil)
+      # created_by narrows the candidates to agents those users created, so the
+      # nearest in-scope agent is found rather than the nearest agent overall.
+      def find_ai_agent(required_permission = :write, capability: nil, excluding: nil, created_by: nil)
         base_creative = effective_origin(Set.new)
         ancestor_ids = [ base_creative.id ] + base_creative.ancestors.pluck(:id)
         all_shared_users(required_permission)
           .select { |share| share.user&.ai_user? && share.user_id != excluding && (!capability || share.user.supports?(capability)) }
+          .select { |share| created_by.nil? || created_by.include?(share.user.created_by_id) }
           .min_by { |share| [ ancestor_ids.index(share.creative_id), share.id ] }&.user
       end
 

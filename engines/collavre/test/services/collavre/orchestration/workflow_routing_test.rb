@@ -97,6 +97,31 @@ module Collavre
         assert warnings.any? { |line| line.include?("workflow_no_eligible_responder rule_id=#{rule.id}") }
       end
 
+      test "an auto rule's fallback skips agents outside the channel owner scope" do
+        User.where.not(llm_vendor: nil).update_all(routing_expression: nil)
+        @other.update!(creator: @user)
+        auto_rule(event: "github_pr_merged")
+        @context.merge!("event_name" => "github_pr_merged", "comment" => { "routing_owner_ids" => [ @user.id ] })
+
+        assert_equal [ @other ], match
+
+        @context["comment"]["routing_owner_ids"] = [ users(:two).id ]
+        assert_empty match
+      end
+
+      test "an auto rule's fallback prefers an in-scope feedback agent to an out-of-scope write agent" do
+        User.where.not(llm_vendor: nil).update_all(routing_expression: nil)
+        @other.update!(creator: @user)
+        CreativeShare.find_by!(creative: @creative, user: @agent).update!(permission: "write")
+        auto_rule(event: "github_pr_merged")
+        @context["event_name"] = "github_pr_merged"
+
+        assert_equal [ @agent ], match
+
+        @context["comment"] = { "routing_owner_ids" => [ @user.id ] }
+        assert_equal [ @other ], match
+      end
+
       test "auto rule ignores agents named by later rules" do
         auto_rule(sequence: 1)
         agent_rule(sequence: 2)

@@ -77,8 +77,11 @@ module Collavre
       def fallback_agent(creative)
         return unless creative
 
-        agent = creative.find_ai_agent(:write, capability: :chat)
-        agent || (creative.find_ai_agent(:feedback, capability: :chat) unless @context.key?("parent"))
+        # Scoped while choosing, not after: the nearest agent may belong to an
+        # owner outside the channel's scope while an in-scope one sits behind it.
+        owners = @context.dig("comment", "routing_owner_ids")
+        agent = creative.find_ai_agent(:write, capability: :chat, created_by: owners)
+        agent || (creative.find_ai_agent(:feedback, capability: :chat, created_by: owners) unless @context.key?("parent"))
       end
 
       def workflow_agents(rule)
