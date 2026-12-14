@@ -1303,6 +1303,47 @@ describe('FormController - Review Quote Chips', () => {
       expect(controller.textareaTarget.value).toBe('')
     })
 
+    test('a failed inbox reply keeps its alarm, and picks the latest one only when none is left', async () => {
+      const list = document.createElement('div')
+      list.id = 'comments-list'
+      container.appendChild(list)
+      const addAlarm = (id) => list.insertAdjacentHTML('beforeend',
+        `<div class="comment-item" id="comment_${id}" data-comment-id="${id}"><div class="comment-content">Alarm ${id}</div></div>`)
+      const failSend = async () => {
+        fetchMock.mockResolvedValueOnce({ ok: false, status: 409, json: async () => ({ errors: ['Failed'] }) })
+        controller.textareaTarget.value = 'Answer'
+        controller.handleSend(new Event('click'))
+        await settle()
+        document.querySelector('dialog button').click()
+        await settle()
+        return fetchMock.mock.calls.at(-1)[1].body.get('inbox_alarm_id')
+      }
+      controller._isInbox = true
+      controller.currentTopicId = controller._systemTopicId = 10
+      controller._updateInboxReplyMode()
+
+      // Nothing was shown, then a notification arrives live: the failure shows it.
+      addAlarm(78)
+      expect(await failSend()).toBe('')
+      expect(controller.quoteIndicatorTextTarget.textContent).toBe('Alarm 78')
+
+      // A newer notification does not replace the one the reply was written for.
+      addAlarm(79)
+      expect(await failSend()).toBe('78')
+      expect(controller.quoteIndicatorTextTarget.textContent).toBe('Alarm 78')
+
+      // Once that notification is gone, the latest one becomes the target.
+      document.getElementById('comment_78').remove()
+      expect(await failSend()).toBe('78')
+      expect(controller.quoteIndicatorTextTarget.textContent).toBe('Alarm 79')
+      expect(await failSend()).toBe('79')
+
+      // Outside the System topic a failure leaves the reply target alone.
+      controller.currentTopicId = 11
+      await failSend()
+      expect(controller._inboxAlarmId).toBe('79')
+    })
+
     test('a send after the permission reset does not bring the dropped feedback back', async () => {
       quoteSlide(controller, 11, 'Slide two')
       controller.textareaTarget.value = 'Shorten the title'

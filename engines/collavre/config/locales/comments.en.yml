@@ -193,7 +193,7 @@ en:
       inbox_view_original: View original
       inbox_view_chat: View chat
       inbox_reply_sent: Sent
-      inbox_reply_failed: Could not send the reply. Check the latest notification and your chat permissions, then try again.
+      inbox_reply_failed: Could not send the reply. Check the notification shown above the message box and your chat permissions, then try again.
       inbox_reply_button: Reply
       replace_button: Replace
       move_no_selection: Select at least one message to move.
