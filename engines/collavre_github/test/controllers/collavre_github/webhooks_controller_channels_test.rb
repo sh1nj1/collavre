@@ -333,6 +333,48 @@ module CollavreGithub
       assert_response :ok
     end
 
+    test "a failed duplicate detach rolls back only its link and allows healthy workflows before retry" do
+      broken_class = Class.new(GithubPrChannel) do
+        def detach!
+          raise "detach failed"
+        end
+      end
+      CollavreGithub.const_set(:BrokenCloseChannel, broken_class)
+      duplicate = broken_class.create!(topic: @creative.topics.create!(user: @user, name: "Broken"), config: @channel.config)
+      creative = Collavre::Creative.create!(user: @user, description: "Independent")
+      @link.dup.update!(creative: creative)
+      topic = creative.topics.create!(user: @user, name: "Healthy")
+      healthy = GithubPrChannel.create!(topic: topic, config: @channel.config)
+      payload = {
+        action: "closed",
+        pull_request: { number: 99, merged: false, html_url: "https://github.com/owner/repo/pull/99" },
+        repository: { id: 123, full_name: @link.repository_full_name }
+      }.to_json
+      headers = {
+        "Content-Type" => "application/json",
+        "X-GitHub-Event" => "pull_request",
+        "X-GitHub-Delivery" => "partial-close",
+        "X-Hub-Signature-256" => "sha256=" + OpenSSL::HMAC.hexdigest("SHA256", @link.webhook_secret, payload)
+      }
+
+      error = assert_raises(RuntimeError) { post "/github/webhooks", params: payload, headers: headers }
+      assert_equal "detach failed", error.message
+      assert_predicate @channel.reload, :active?
+      assert_empty @topic.comments
+      assert_predicate healthy.reload, :detached?
+      assert_equal 1, topic.comments.count
+      assert_nil healthy.pending_workflow_comment("partial-close")
+
+      duplicate.destroy!
+      post "/github/webhooks", params: payload, headers: headers
+      assert_response :ok
+      assert_predicate @channel.reload, :detached?
+      assert_equal 1, @topic.comments.count
+      assert_equal 1, topic.comments.count
+    ensure
+      CollavreGithub.send(:remove_const, :BrokenCloseChannel) if CollavreGithub.const_defined?(:BrokenCloseChannel)
+    end
+
     test "a competing close commits before the waiting delivery acquires the link lock" do
       other = @creative.topics.create!(user: @user, name: "Duplicate")
       duplicate = GithubPrChannel.create!(topic: other, config: @channel.config)

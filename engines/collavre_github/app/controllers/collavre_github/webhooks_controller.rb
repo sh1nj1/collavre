@@ -339,8 +339,12 @@ module CollavreGithub
         next unless channel_in_repo_scope?(channel, linked_creative_ids, repository_id: repository_id)
         channels << channel
       end
-      PrMonitorScope.dispatch(channels, event: event, payload: payload, delivery: delivery_guid)
-      PrWorkflowEvent.dispatch_pending(event, payload, links: links, delivery_guid: delivery_guid)
+      begin
+        PrMonitorScope.dispatch(channels, event: event, payload: payload, delivery: delivery_guid)
+      ensure
+        # Other links may have committed their closing comments even when one failed.
+        PrWorkflowEvent.dispatch_pending(event, payload, links: links, delivery_guid: delivery_guid)
+      end
     end
 
     # A channel is in-scope iff its topic's creative — or any ancestor — is

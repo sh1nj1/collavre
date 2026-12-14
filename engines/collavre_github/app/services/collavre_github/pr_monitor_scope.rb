@@ -37,13 +37,23 @@ module CollavreGithub
     end
 
     def self.dispatch(channels, event:, payload:, delivery:)
-      channels.group_by { |channel| for_channel(channel).creative_id }.each do |id, group|
-        if event == "pull_request" && payload["action"] == "closed"
-          close_group(id, group, payload, delivery)
-        else
-          group.any? { |channel| deliver(channel, event, payload, delivery) }
-        end
+      groups = channels.group_by { |channel| for_channel(channel).creative_id }
+      return close_groups(groups, payload, delivery) if event == "pull_request" && payload["action"] == "closed"
+
+      groups.each_value do |group|
+        group.any? { |channel| deliver(channel, event, payload, delivery) }
       end
+    end
+
+    def self.close_groups(groups, payload, delivery)
+      failure = nil
+      groups.each do |id, group|
+        close_group(id, group, payload, delivery)
+      rescue => e
+        Rails.logger.error("[CollavreGithub] creative #{id} PR close failed: #{e.class}: #{e.message}")
+        failure ||= e
+      end
+      raise failure if failure
     end
 
     def self.deliver(channel, event, payload, delivery)
@@ -72,7 +82,7 @@ module CollavreGithub
         end
       end
     end
-    private_class_method :deliver, :close_group
+    private_class_method :deliver, :close_groups, :close_group
 
     def monitored_elsewhere?
       first = matching_channels.active.not_dismissed.order(:id)
