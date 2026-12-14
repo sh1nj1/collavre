@@ -108,6 +108,9 @@ ko:
       collavre_source_list:
         summary: Collavre 소스 디렉터리와 파일을 탐색합니다.
         details: 경로가 없으면 읽을 수 있는 최상위 경로(앱 코드, 엔진, 로케일, 라우트)를 보여줍니다. 디렉터리 경로를 지정하면 그 안의 항목을 보여줍니다.
+      ai_agent_create:
+        summary: 대화 중인 사용자를 위해 새 AI 에이전트를 등록합니다.
+        details: 이름만 있으면 되며 아이디와 LLM은 자동으로 정해집니다. 에이전트는 현재 대화 크리에이티브의 소유자에게 속하고, 항상 사용자 승인을 기다립니다.
       collavre_source_read:
         summary: Collavre 소스 파일을 줄 번호와 함께 읽습니다.
         details: 한 번에 최대 400줄을 반환하며, start_line과 end_line으로 이어서 읽습니다.

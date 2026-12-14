@@ -9,6 +9,8 @@ class ToolCategoryAlignmentTest < ApplicationSystemTestCase
       [ 375, 1200 ].each do |width|
         resize_window_to(width, 900)
         visit path
+        # The new-agent form keeps tools inside its collapsed advanced settings.
+        find("details.agent-advanced-settings > summary").click if path == collavre.new_ai_users_path
         category = first(".tool-category")
         within(category) do
           assert_selector ".tool-category-disclosure[aria-expanded='false']"

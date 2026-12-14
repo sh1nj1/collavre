@@ -27,10 +27,18 @@ export default class extends Controller {
     this.onModelInput = () => this.updateRunOptions()
     // A picked suggestion sets the value without an input event.
     for (const type of MODEL_EVENTS) this.modelTarget.addEventListener(type, this.onModelInput)
+    // A required field inside the collapsed advanced settings cannot be focused,
+    // so the browser would block the submit without showing why. Open it instead.
+    this.onInvalid = (event) => {
+      const section = event.target.closest("details")
+      if (section) section.open = true
+    }
+    this.element.addEventListener("invalid", this.onInvalid, true)
     this.update()
   }
 
   disconnect() {
+    this.element.removeEventListener("invalid", this.onInvalid, true)
     for (const type of MODEL_EVENTS) this.modelTarget.removeEventListener(type, this.onModelInput)
   }
 

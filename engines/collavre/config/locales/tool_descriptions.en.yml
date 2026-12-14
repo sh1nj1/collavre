@@ -108,6 +108,9 @@ en:
       collavre_source_list:
         summary: Browse Collavre's source directories and files.
         details: Without a path, lists the readable roots (app code, engines, locales, routes). Pass a directory path to list its entries.
+      ai_agent_create:
+        summary: Register a new AI agent for the user in the conversation.
+        details: Only a name is needed; the id and LLM are chosen automatically. The agent belongs to the owner of the current conversation's Creative, and the call always waits for the user's approval.
       collavre_source_read:
         summary: Read a Collavre source file with line numbers.
         details: Returns up to 400 lines per call; use start_line and end_line to page.

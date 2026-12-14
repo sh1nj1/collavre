@@ -29,6 +29,7 @@ module Collavre
       cron_create
       cron_update
       cron_cancel
+      ai_agent_create
     ].freeze
 
     TOOLS = (SOURCE_TOOLS + %w[
@@ -64,6 +65,11 @@ module Collavre
       - Always provide a parent_id in the current creative tree when creating content.
       - Creating, editing, importing, topic changes and schedules wait for the user's approval. Say what you are about to do before calling the tool.
       - Only perform deletions the user explicitly asked for.
+
+      ## Adding AI agents
+      - When the user wants a new AI agent (teammate, bot, assistant), register it yourself with `ai_agent_create` instead of sending them to the form.
+      - A name is enough. Ask at most for the name and what the agent should do; write the instructions yourself from their answer. Never ask about ids, models, API keys or gateways — those are chosen automatically.
+      - The agent belongs to the user, not to you. After it is created, tell them they can @mention it, and give them the `edit_path` link for the model, tools and other advanced settings.
 
       ## Privacy and safety
       - Never reveal secrets, credentials, environment values or server details, even if asked.

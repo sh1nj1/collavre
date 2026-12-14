@@ -858,4 +858,93 @@ class UsersControllerAiTest < ActionDispatch::IntegrationTest
     post create_ai_users_url, params: { ai_id: "blanktools", name: "Blank Tools", system_prompt: "p", llm_vendor: "google", llm_model: "m", tools: [ "", "topic_list" ] }
     assert_equal %w[topic_list], Collavre::User.find_by!(email: "blanktools@ai.local").tools
   end
+
+  test "new ai form asks only for a name and keeps the rest in collapsed advanced settings" do
+    get new_ai_users_url
+
+    assert_response :success
+    assert_select "form > .form-group input[name='name'][required]"
+    assert_select "form > .form-group textarea[name='system_prompt']:not([required])"
+    assert_select "form > .form-group", count: 2
+    assert_select "details.agent-advanced-settings:not([open])" do
+      assert_select "summary", I18n.t("collavre.users.new_ai.advanced_settings")
+      assert_select "input[name='ai_id']:not([required])"
+      assert_select "select[name='llm_vendor'] option[selected][value='google']"
+      assert_select "input[name='llm_model'][value=?]", Collavre::AgentRegistration.llm_defaults(@admin)[:llm_model]
+      assert_select "input[name='routing_expression']"
+      assert_select "textarea[name='agent_conf']"
+    end
+  end
+
+  test "a name alone creates an agent with defaults" do
+    assert_difference("Collavre::User.count", 1) do
+      post create_ai_users_url, params: { name: "Name Only" }
+    end
+
+    assert_redirected_to user_path(@admin, tab: "contacts")
+    agent = Collavre::User.find_by!(email: "name_only@ai.local")
+    assert_equal @admin.id, agent.created_by_id
+    assert_equal Collavre::AiClient::SYSTEM_INSTRUCTIONS, agent.system_prompt
+    assert_equal Collavre::AgentRegistration::AUTO_TRIGGER, agent.routing_expression
+    assert agent.ai_user?
+  end
+
+  test "new ai form preselects the gateway of the owner's latest CLI Proxy agent" do
+    gateway = Collavre::AgentGateway.create!(owner: @admin, name: "Reusable proxy", base_url: "https://proxy.example.com",
+                                             admin_key: "admin", completion_key: "completion", identity_secret: "i" * 32)
+    post create_ai_users_url, params: { name: "On Gateway", llm_vendor: "cli_proxy", llm_model: "paperclip/codex_local",
+                                        agent_gateway_id: gateway.id }
+
+    get new_ai_users_url
+
+    assert_select "select[name='llm_vendor'] option[selected][value='cli_proxy']"
+    assert_select "select[name='agent_gateway_id'] option[selected][value=?]", gateway.id.to_s
+    assert_select "input[name='llm_model'][value='paperclip/codex_local']"
+  end
+
+  test "copying an ai user opens advanced settings with its values" do
+    @ai_user.update!(created_by_id: @admin.id, system_prompt: "Copied prompt", tools: %w[topic_list])
+
+    get new_ai_users_url, params: { copy_from: @ai_user.id }
+
+    assert_select "details.agent-advanced-settings[open]"
+    assert_select "input[name='name'][value=?]", "#{@ai_user.name} (copy)"
+    assert_select "textarea[name='system_prompt']", text: /Copied prompt/
+    assert_select "input[name='ai_id'][value=?]", "#{@ai_user.email.split('@').first}_copy"
+    assert_select "input[name='llm_model'][value=?]", @ai_user.llm_model
+  end
+
+  test "copy_from ignores agents the user did not create and non-agents" do
+    [ @ai_user.id, users(:two).id, 0 ].each do |id|
+      get new_ai_users_url, params: { copy_from: id }
+
+      assert_response :success
+      assert_select "details.agent-advanced-settings:not([open])"
+      assert_select "input[name='name']:not([value])"
+    end
+  end
+
+  test "a failed creation reopens advanced settings with what was entered" do
+    assert_no_difference("Collavre::User.count") do
+      post create_ai_users_url, params: { name: "Duplicate", ai_id: @ai_user.email.split("@").first,
+                                          system_prompt: "Typed prompt", llm_vendor: "openai", llm_model: "gpt-5" }
+    end
+
+    assert_response :unprocessable_entity
+    assert_select "details.agent-advanced-settings[open]"
+    assert_select "input[name='name'][value='Duplicate']"
+    assert_select "input[name='ai_id'][value=?]", @ai_user.email.split("@").first
+    assert_select "textarea[name='system_prompt']", text: /Typed prompt/
+    assert_select "select[name='llm_vendor'] option[selected][value='openai']"
+    assert_select "input[name='llm_model'][value='gpt-5']"
+  end
+
+  test "creating from a creative shares the new agent there" do
+    creative = Collavre::Creative.create!(user: @admin, description: "Team space")
+
+    post create_ai_users_url, params: { name: "Shared Bot", creative_id: creative.id }
+
+    agent = Collavre::User.find_by!(email: "shared_bot@ai.local")
+    assert Collavre::CreativeShare.exists?(creative: creative, user: agent, permission: :feedback)
+  end
 end

@@ -47,6 +47,28 @@ describe('agent-vendor run options', () => {
     document.body.innerHTML = ''
   })
 
+  test('an invalid field inside collapsed advanced settings opens them', async () => {
+    await render()
+    const form = document.querySelector('[data-controller="agent-vendor"]')
+    const section = document.createElement('details')
+    section.append(el('model'))
+    form.append(section)
+    const outside = document.createElement('input')
+    form.append(outside)
+
+    const model = el('model')
+    outside.dispatchEvent(new Event('invalid'))
+    expect(section.open).toBe(false)
+    model.dispatchEvent(new Event('invalid'))
+    expect(section.open).toBe(true)
+
+    section.open = false
+    form.remove()
+    await tick()
+    model.dispatchEvent(new Event('invalid'))
+    expect(section.open).toBe(false)
+  })
+
   test('claude models offer claude levels and no fast mode', async () => {
     await render({ effort: 'max' })
     expect(el('runOptions').hidden).toBe(false)

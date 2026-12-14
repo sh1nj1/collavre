@@ -10,11 +10,9 @@ module Collavre
     end
 
     def new_ai
-      @available_tools = load_available_tools
-      @llm_models = Collavre::LlmModel.suggestions
-      @agent_gateways = chat_capable_agent_gateways(Current.user)
-
+      load_new_ai_form
       @setup_gateway = @agent_gateways.find { |gateway| gateway.reverse? && gateway.id.to_s == params[:agent_gateway_id].to_s }
+      @llm_defaults = Collavre::AgentRegistration.llm_defaults(Current.user, gateway: @setup_gateway)
 
       if params[:copy_from].present?
         source = Collavre::User.find_by(id: params[:copy_from])
@@ -26,25 +24,18 @@ module Collavre
     end
 
     def create_ai
-      @user = Collavre::User.new(new_ai_user_attributes)
-      @user.agent_conf = params[:agent_conf] if @user.respond_to?(:agent_conf=) && params[:agent_conf].present?
-
-      saved = Collavre::User.transaction do
-        next false unless @user.save
-
-        remember_llm_model(@user)
-        Collavre::Contact.ensure(user: Current.user, contact_user: @user)
-        share_ai_agent_to_creative(@user, params[:creative_id])
-        true
-      end
+      registration = Collavre::AgentRegistration.new(
+        owner: Current.user, attributes: new_ai_attributes, creative_id: params[:creative_id]
+      )
+      saved = registration.call
+      @user = registration.agent
 
       if saved
-        complete_ai_creation
+        redirect_to current_user_contacts_path, notice: I18n.t("collavre.users.create_ai.success")
       else
         flash.now[:alert] = @user.errors.full_messages.to_sentence
-        @available_tools = load_available_tools
-        @llm_models = Collavre::LlmModel.suggestions
-        @agent_gateways = chat_capable_agent_gateways(Current.user)
+        load_new_ai_form
+        @llm_defaults = Collavre::AgentRegistration.llm_defaults(Current.user)
         render :new_ai, status: :unprocessable_entity
       end
     end
@@ -96,38 +87,17 @@ module Collavre
 
     private
 
-    def complete_ai_creation
-      owner = Current.user
-      ActiveRecord.after_all_transactions_commit do
-        ActiveSupport::Notifications.instrument(OnboardingNotices::AI_AGENT_CREATED, user: owner, agent: @user)
-      end
-      redirect_to current_user_contacts_path, notice: I18n.t("collavre.users.create_ai.success")
+    def load_new_ai_form
+      @available_tools = load_available_tools
+      @llm_models = Collavre::LlmModel.suggestions
+      @agent_gateways = chat_capable_agent_gateways(Current.user)
     end
 
-    def new_ai_user_attributes
-      {
-        name: params[:name],
-        email: "#{params[:ai_id].to_s.strip.downcase}@ai.local",
-        password: SecureRandom.hex(36),
-        system_prompt: params[:system_prompt],
-        tools: Array(params[:tools]).compact_blank,
-        searchable: ActiveModel::Type::Boolean.new.cast(params.fetch(:searchable, false)),
-        email_verified_at: Time.current,
-        created_by_id: Current.user.id,
-        routing_expression: params[:routing_expression]
-      }.merge(new_ai_llm_attributes)
-    end
-
-    def new_ai_llm_attributes
-      {
-        llm_vendor: params[:llm_vendor].presence || "google",
-        llm_model: params[:llm_model],
-        llm_api_key: params[:llm_api_key],
-        gateway_url: params[:gateway_url],
-        agent_gateway: selected_agent_gateway,
-        reasoning_effort: params[:reasoning_effort],
-        codex_fast_mode: ActiveModel::Type::Boolean.new.cast(params[:codex_fast_mode]) || false
-      }
+    # Only a name is required; AgentRegistration fills in whatever is left blank.
+    def new_ai_attributes
+      params.permit(:name, :ai_id, :system_prompt, :routing_expression, :llm_vendor, :llm_model, :llm_api_key,
+                    :gateway_url, :searchable, :agent_conf, :reasoning_effort, :codex_fast_mode, tools: [])
+            .to_h.merge(agent_gateway: selected_agent_gateway)
     end
 
     def current_user_contacts_path
@@ -258,21 +228,6 @@ module Collavre
       unless allowed
         fallback = user_path(Current.user, tab: "contacts")
         redirect_back fallback_location: fallback, alert: I18n.t("collavre.users.destroy.not_authorized")
-      end
-    end
-
-    def share_ai_agent_to_creative(user, creative_id)
-      return if creative_id.blank?
-
-      creative = Collavre::Creative.find_by(id: creative_id)
-      return unless creative&.has_permission?(Current.user, :admin)
-
-      Collavre::CreativeShare.find_or_create_by!(
-        creative: creative,
-        user: user
-      ) do |share|
-        share.shared_by = Current.user
-        share.permission = :feedback
       end
     end
   end

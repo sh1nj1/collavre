@@ -23,6 +23,12 @@ en:
         title: Add AI User
         id_label: ID
         name_label: Name
+        name_placeholder: "e.g. Code Reviewer"
+        role_label: Role (optional)
+        role_placeholder: "e.g. Review our team's pull requests and point out improvements briefly."
+        role_help: Describe what this agent should do and how. Leave it blank for a general-purpose assistant.
+        advanced_settings: Advanced settings (ID, trigger, model, tools)
+        id_help: Leave blank to generate it from the name.
         system_prompt_label: System Prompt
         vendor_label: LLM Vendor
         vendor_help: Select the AI provider for this agent
