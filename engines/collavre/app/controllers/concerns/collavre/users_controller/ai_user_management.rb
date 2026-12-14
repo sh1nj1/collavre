@@ -156,14 +156,19 @@ module Collavre
 
       editable = load_available_tools.pluck(:name).to_set
       return ai_params.delete(:tools) if editable.empty?
-      hidden = Collavre::McpToolRegistry.permission_hidden_names(Array(@user.tools), Current.user)
+      hidden = Collavre::McpToolRegistry.permission_hidden_names(Array(@user.tools), Current.user) - editable.to_a
       submitted = Array(ai_params[:tools]).compact_blank.select { |name| editable.include?(name) }
       ai_params[:tools] = submitted | hidden
     end
 
     def load_available_tools
       system_names = Collavre::McpToolRegistry.system_names
-      Collavre::McpService.available_tools(Current.user).map do |tool|
+      tools = Collavre::McpService.available_tools(Current.user)
+      return [] if tools.empty?
+
+      # Editors can grant agent creation even though humans cannot invoke it.
+      assignable = tools + [ Collavre::Tools::AiAgentCreateService.tool_metadata ]
+      assignable.uniq { |tool| tool[:name] }.map do |tool|
         text = Collavre::ToolDescription.for(tool[:name], tool[:description])
         {
           name: tool[:name],

@@ -4,13 +4,8 @@ module Collavre
 require "sorbet-runtime"
 require "rails_mcp_engine"
 module Tools
-  # Lets Kollavy register an AI agent for the person it is talking to.
-  #
-  # The agent is never Kollavy's: it belongs to the owner of the conversation's
-  # creative — the same person who approves the call — exactly as if they had
-  # submitted the "Add AI agent" form themselves. The owner comes from the
-  # server-owned turn, never from a tool argument, and the call always waits
-  # for approval, so a prompt-injected Kollavy cannot plant agents on its own.
+  # Only the creative's human owner can approve registration. Resolve that
+  # owner from the calling agent's server-side task, never from tool arguments.
   class AiAgentCreateService
     extend T::Sig
     extend ToolMeta
@@ -32,7 +27,7 @@ module Tools
       edit_path, where the user can change the model, tools and other advanced
       settings.
 
-      Always waits for the user's approval.
+      Always waits for the creative owner's approval.
     DESC
 
     tool_param :name, description: "Display name of the agent, e.g. \"Code Reviewer\"."
@@ -40,11 +35,7 @@ module Tools
     tool_param :trigger, description: "When the agent answers: \"auto\" (every new message where it participates, default) or \"mention\" (only when @mentioned).", required: false
 
     def self.user_permitted?(user)
-      Collavre::Kollavy::Identity.agent?(user)
-    end
-
-    def self.allowed_user_emails
-      [ Collavre::Kollavy::EMAIL ]
+      user&.ai_user? && AgentToolPermission.allowed?(tool_metadata[:name], agent: user)
     end
 
     def self.requires_approval?

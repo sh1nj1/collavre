@@ -44,9 +44,9 @@ class UsersControllerAiTest < ActionDispatch::IntegrationTest
         [ new_ai_users_url, edit_ai_user_url(@ai_user) ].each do |url|
           get url
           assert_response :success
-          assert_select ".tools-selection details summary", text: label, count: 1
-          assert_select "fieldset.tool-category" do
-            buttons = css_select("button[type='button'][aria-expanded='false'][data-action='tool-category#expand']")
+          assert_select "#tool_category_body_custom details summary", text: label, count: 1
+          assert_select "fieldset[data-tool-category-key=custom]", count: 1 do |groups|
+            buttons = groups.first.css("button[type='button'][aria-expanded='false'][data-action='tool-category#expand']")
             assert_equal 1, buttons.size
             assert_equal I18n.t("collavre.tool_categories.custom", locale: locale), buttons.first["aria-label"]
             assert_select ".tool-category-heading > button:first-child + input.tool-category-toggle + strong",
@@ -746,6 +746,18 @@ class UsersControllerAiTest < ActionDispatch::IntegrationTest
 
     assert_response :unprocessable_entity
     assert_select "input[type='hidden'][name='return_to'][value=?]", users_path
+  end
+
+  test "editors can grant and revoke agent creation without being able to invoke it" do
+    refute Collavre::McpToolRegistry.user_permitted?("ai_agent_create", @admin)
+    get edit_ai_user_url(@ai_user)
+    assert_select "input[name='user[tools][]'][value='ai_agent_create']", count: 1
+
+    patch update_ai_user_url(@ai_user), params: { user: { tools: %w[ai_agent_create] } }
+    assert_equal %w[ai_agent_create], @ai_user.reload.tools
+
+    patch update_ai_user_url(@ai_user), params: { user: { tools: [ "" ] } }
+    assert_empty @ai_user.reload.tools
   end
 
   test "update_ai keeps tools the editor cannot see and ignores ones they could not pick" do

@@ -15,10 +15,9 @@ class Collavre::Tools::AiAgentCreateServiceTest < ActiveSupport::TestCase
 
   teardown { Collavre::Current.reset }
 
-  test "is Kollavy's alone and always waits for approval" do
+  test "is granted to Kollavy by default and always waits for approval" do
     tool = Collavre::Tools::AiAgentCreateService
 
-    assert_equal [ Collavre::Kollavy::EMAIL ], tool.allowed_user_emails
     assert tool.user_permitted?(@kollavy)
     refute tool.user_permitted?(@alice)
     assert tool.requires_approval?
@@ -48,6 +47,30 @@ class Collavre::Tools::AiAgentCreateServiceTest < ActiveSupport::TestCase
     assert_equal "/users/#{agent.id}/edit_ai", result[:edit_path]
   end
 
+  test "an explicitly granted agent can register for the creative owner until revoked" do
+    agent = users(:ai_bot)
+    task = Collavre::Task.create!(agent: agent, creative: @inbox, name: "Bob asks")
+    Collavre::Current.user = agent
+    Collavre::Current.agent_turn = { task: task, user: @bob }
+    unavailable = I18n.t("collavre.mcp_tools.unavailable")
+    agent.update!(tools: [])
+    assert_equal unavailable, @tool.call(name: "Denied")[:error]
+
+    agent.update!(tools: %w[ai_agent_create])
+    assert Collavre::McpToolAccess.allowed?("ai_agent_create")
+    assert Collavre::ToolApprovalPolicy.required?("ai_agent_create", agent: agent)
+    result = @tool.call(name: "Reviewer")
+    created = Collavre::User.find(result.fetch(:id))
+    assert_equal @alice.id, created.created_by_id
+    assert_empty created.tools
+
+    Collavre::User.find(agent.id).update!(tools: [])
+    assert_no_difference "Collavre::User.count" do
+      refute Collavre::McpToolAccess.allowed?("ai_agent_create")
+      assert_equal unavailable, @tool.call(name: "Revoked")[:error]
+    end
+  end
+
   test "mention trigger answers only when mentioned" do
     result = @tool.call(name: "Quiet", trigger: "mention")
 
@@ -70,7 +93,7 @@ class Collavre::Tools::AiAgentCreateServiceTest < ActiveSupport::TestCase
     end
   end
 
-  test "refuses any caller other than Kollavy" do
+  test "refuses human and anonymous callers" do
     [ @alice, nil ].each do |user|
       Collavre::Current.user = user
       assert_no_difference "Collavre::User.count" do
@@ -79,7 +102,7 @@ class Collavre::Tools::AiAgentCreateServiceTest < ActiveSupport::TestCase
     end
   end
 
-  test "fails closed without a turn that belongs to Kollavy" do
+  test "fails closed without a turn that belongs to the caller" do
     owner_required = I18n.t("collavre.kollavy.agent_owner_required")
     other_agent = Collavre::User.create!(email: "other@ai.local", name: "Other", password: "password-123", llm_vendor: "google")
     turns = [

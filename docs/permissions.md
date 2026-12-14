@@ -335,12 +335,11 @@ and configured context creatives follow the same boundary. Parentless creation
 is rejected; users should open another creative's chat to work in that tree.
 Source-code tools remain available independently of creative data.
 
-`ai_agent_create` lets Kollavy register an AI agent, but never one of its own.
-The new agent is owned by the owner of the task's creative (the approver of the
-call), taken from the server-owned task and never from a tool argument, and the
-tool declares `requires_approval?` so it waits for approval regardless of
-Kollavy's `agent_conf`. It is refused for any other caller, without a Kollavy
-task, and when the creative's owner is itself an agent. The agent goes through
+`ai_agent_create` is assigned to Kollavy by default. Editors can grant or
+revoke it in an agent's tool settings. Execution checks the persisted grant
+and requires a task belonging to the calling agent. Only the creative's human
+owner can approve the call, regardless of the agent's `agent_conf`. The server
+derives ownership from the task's creative. The agent goes through
 `AgentRegistration`, the same path as the "Add AI agent" form: no tools, the
 owner's default LLM, and a `feedback` share on the conversation's creative.
 
