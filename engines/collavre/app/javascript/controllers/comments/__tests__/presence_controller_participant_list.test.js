@@ -80,7 +80,8 @@ describe('CommentsPresenceController — pinned add/list buttons', () => {
         const wrapper = controller.typingIndicatorTarget.querySelector('.avatar-wrapper')
         expect(wrapper.querySelector('img').getAttribute('src')).toBe('/avatars/1.png')
         expect(wrapper.querySelector('.avatar-initial').textContent).toBe('A')
-        expect(wrapper.querySelector('.avatar-initial').style.fontSize).toBe('10px')
+        // The size comes from the stylesheet, so the row's tokens apply.
+        expect(wrapper.querySelector('.avatar-initial').style.fontSize).toBe('')
     })
 
     test('renders no add button inside the scrolling avatar strip', () => {
