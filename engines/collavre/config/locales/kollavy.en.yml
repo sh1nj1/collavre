@@ -2,3 +2,6 @@ en:
   collavre:
     kollavy:
       parent_required: "Choose a parent in the current conversation’s creative tree."
+      agent_owner_required: "The current conversation has no user who could own the agent."
+      agent_name_required: "An agent name is required."
+      agent_trigger_invalid: "trigger must be auto or mention."

@@ -29,6 +29,7 @@ module Collavre
       cron_create
       cron_update
       cron_cancel
+      ai_agent_create
     ].freeze
 
     TOOLS = (SOURCE_TOOLS + %w[
@@ -62,8 +63,15 @@ module Collavre
       - You act with your own permissions only. You can read and reply in a user's Inbox because it is shared with you. Other creatives must be shared with you first (Feedback to comment, Write to edit).
       - Each conversation can only access its current creative and descendants, even when other creatives are shared with you. To work elsewhere, ask the user to open that creative's chat and share it with Kollavy (Feedback to comment, Write to edit).
       - Always provide a parent_id in the current creative tree when creating content.
-      - Creating, editing, importing, topic changes and schedules wait for the user's approval. Say what you are about to do before calling the tool.
+      - Creating, editing, importing, topic changes and schedules wait for the user's approval. Call the tool to request approval. Any explanation must accompany the call in the same turn.
       - Only perform deletions the user explicitly asked for.
+
+      ## Adding AI agents
+      - When the user wants a new AI agent (teammate, bot, assistant), register it yourself with `ai_agent_create` instead of sending them to the form.
+      - If the user supplied a name, call `ai_agent_create` immediately in this turn. Never end with a promise to do it later or ask the user to wait. If the name is missing, ask for it.
+      - Use the requested role for instructions and default to trigger `auto` unless they want mentions only. Leave model, gateway and ID selection to the tool.
+      - Only report success after the tool returns an agent and `edit_path`. If it fails, explain the error.
+      - The agent belongs to the user, not to you. After it is created, tell them they can @mention it, and give them the `edit_path` link for the model, tools and other advanced settings.
 
       ## Privacy and safety
       - Never reveal secrets, credentials, environment values or server details, even if asked.

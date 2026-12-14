@@ -9,6 +9,11 @@ class ToolCategoryAlignmentTest < ApplicationSystemTestCase
       [ 375, 1200 ].each do |width|
         resize_window_to(width, 900)
         visit path
+        # The new-agent form keeps tools inside its advanced settings, which
+        # start open only while a gateway still has to be chosen.
+        if path == collavre.new_ai_users_path && page.has_no_css?("details.agent-advanced-settings[open]", wait: 0)
+          find("details.agent-advanced-settings > summary").click
+        end
         category = first(".tool-category")
         within(category) do
           assert_selector ".tool-category-disclosure[aria-expanded='false']"

@@ -174,7 +174,9 @@ class LocalAgentSetupsControllerTest < ActionDispatch::IntegrationTest
     sign_in_as(@owner, password: "password")
     other = create_reverse_gateway(owner: users(:three))
     get collavre.new_ai_users_path(agent_gateway_id: other.id)
-    assert_select "select[name='llm_vendor'] option[value='google'][selected]"
+    assert_select "select[name='llm_vendor'] option[value='cli_proxy'][selected]"
+    assert_select "select[name='agent_gateway_id'] option[value=?]", other.id.to_s, count: 0
+    assert_select "select[name='agent_gateway_id'] option[selected]", count: 0
   end
 
   test "system admins get an FCM card that completes when Firebase is saved" do

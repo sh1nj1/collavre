@@ -126,6 +126,7 @@ en:
       approve_already_executed: This comment action has already been executed.
       approve_task_not_pending: This turn was stopped or has already resumed, so the tool was not run.
       approve_task_superseded: This approval was superseded by a newer tool call, so the tool was not run.
+      approve_creative_owner_required: Only the owner of this creative can approve this tool call, so the tool was not run.
       approve_execution_failed: 'Comment action failed: %{message}'
       approve_success: Action approved.
       approve_error: Unable to approve the action.

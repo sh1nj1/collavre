@@ -160,6 +160,16 @@
   gap: var(--space-2);
 }
 
+.agent-advanced-settings {
+  margin: 0 0 var(--space-4);
+}
+
+.agent-advanced-settings > summary {
+  cursor: pointer;
+  color: var(--text-muted);
+  margin-bottom: var(--space-3);
+}
+
 .tools-selection .tool-category {
   margin: 0 0 var(--space-3);
   padding: var(--space-3) var(--space-4);
@@ -193,4 +203,19 @@
   visibility: visible;
   margin: 0;
   padding: 0;
+}
+
+.agent-conf-help > summary {
+  cursor: pointer;
+  margin-bottom: var(--space-2);
+}
+
+.agent-conf-help dl {
+  margin: 0;
+  padding-inline-start: 2ch;
+  overflow-wrap: anywhere;
+}
+
+.agent-conf-help dd {
+  margin: 0 0 var(--space-2);
 }

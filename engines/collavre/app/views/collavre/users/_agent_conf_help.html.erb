@@ -1,0 +1,10 @@
+<details class="agent-conf-help form-text text-muted">
+  <summary><%= t("collavre.users.edit_ai.agent_conf_help.summary") %></summary>
+  <code>context:</code>
+  <dl>
+    <% t("collavre.users.edit_ai.agent_conf_help.context").each do |key, description| %>
+      <dt><code><%= key %></code></dt>
+      <dd><%= description %></dd>
+    <% end %>
+  </dl>
+</details>

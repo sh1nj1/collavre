@@ -22,6 +22,12 @@ ko:
         title: AI 에이전트 추가
         id_label: 아이디
         name_label: 이름
+        name_placeholder: "예: 코드 리뷰어"
+        role_label: 역할 (선택)
+        role_placeholder: "예: 우리 팀 PR을 리뷰하고 개선점을 짧게 알려 주세요."
+        role_help: 이 에이전트가 무엇을 어떻게 해야 하는지 적어 주세요. 비워 두면 범용 어시스턴트로 동작합니다.
+        advanced_settings: 고급 설정 (아이디, 트리거, 모델, 도구)
+        id_help: 비워 두면 이름으로 자동 생성됩니다.
         system_prompt_label: 시스템 프롬프트
         vendor_label: LLM 벤더
         vendor_help: 이 에이전트에 사용할 AI 제공업체를 선택하세요
@@ -71,7 +77,17 @@ ko:
         clear_api_key_label: 저장된 API 키 삭제
         clear_api_key_help: 저장 후 시스템 기본 키 또는 키가 필요 없는 게이트웨이를 사용합니다.
         agent_conf_label: "에이전트 설정 (YAML)"
-        agent_conf_help: "에이전트 동작을 위한 YAML 설정. chat_history: 최대 이전 메시지 수 (기본 50), chat_history_size: 최대 총 문자 수 (기본 100000), context.creative_children_level: 크리에이티브 컨텍스트에 포함할 자식 깊이 (기본 nil → 사용자 설정 따름, 0=자식 없음, 1=직접 자식, 2=손자까지), context.referenced_creative_size: 채팅에 링크된 크리에이티브를 본문째 넣을 최대 문자 수 (기본 4000, 초과 시 참조 카드만 전달), context.referenced_creative_total_size: 한 턴에 링크된 크리에이티브 전체 최대 문자 수 (기본 12000), context.creative_context_size: 현재 크리에이티브 하위 트리의 최대 문자 수 (기본 100000, 초과 시 깊은 단계부터 생략), context.context_creatives_total_size: Context Creative 전체 최대 문자 수 (기본 50000), context.max_prompt_chars: 프롬프트 전체 상한 (기본 500000, 초과 시 오래된 히스토리와 기타 컨텍스트부터 제외)."
+        agent_conf_help:
+          summary: "YAML 설정 항목과 기본값"
+          context:
+            chat_history: "이전 메시지 최대 개수 (기본 50개)"
+            chat_history_size: "이전 메시지의 전체 글자 수 제한 (기본 100000자)"
+            creative_children_level: "포함할 자식 깊이 (기본 nil은 사용자 설정 따름, 0은 자식 제외, 1은 직접 자식, 2는 손자까지)"
+            referenced_creative_size: "링크된 크리에이티브 하나의 본문 길이 제한 (기본 4000자). 초과하면 참조 카드만 전달합니다."
+            referenced_creative_total_size: "한 턴에 링크된 모든 크리에이티브의 전체 길이 제한 (기본 12000자)"
+            creative_context_size: "현재 크리에이티브 하위 트리의 길이 제한 (기본 100000자). 초과하면 깊은 단계부터 생략합니다."
+            context_creatives_total_size: "Context Creative 전체 길이 제한 (기본 50000자)"
+            max_prompt_chars: "전체 프롬프트 길이 제한 (기본 500000자). 초과하면 오래된 대화와 기타 컨텍스트부터 제외합니다."
       update_ai:
         success: AI 에이전트가 수정되었습니다.
       sessions:

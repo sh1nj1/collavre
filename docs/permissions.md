@@ -335,6 +335,17 @@ and configured context creatives follow the same boundary. Parentless creation
 is rejected; users should open another creative's chat to work in that tree.
 Source-code tools remain available independently of creative data.
 
+`ai_agent_create` is assigned to Kollavy by default. Editors can grant or
+revoke it in an agent's tool settings. Execution checks the persisted grant
+and requires a task belonging to the calling agent. Only the creative's human
+owner can approve the call, regardless of the agent's `agent_conf`: the tool
+declares `creative_owner_approval?`, so the approval request goes to that owner
+even on a screening-flagged turn (which otherwise asks the agent's owner), and
+execution refuses an approval decided by anyone else. The server
+derives ownership from the task's creative. The agent goes through
+`AgentRegistration`, the same path as the "Add AI agent" form: no tools, the
+owner's default LLM, and a `feedback` share on the conversation's creative.
+
 Rollback-only review draft capture retains the original agent turn for scoped
 authorization while suspending normal turn history. Capture does not widen
 permissions, and its temporary authorization context is restored on failure.

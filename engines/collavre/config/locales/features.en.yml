@@ -30,6 +30,7 @@ en:
               body: "Kollavy can help create and organize Creatives, manage topics, and set schedules. Open the target Creative’s chat and share it with Kollavy: comment permission to reply, write permission to edit. Each conversation is limited to that Creative and its descendants. Changes wait for your approval."
           tips:
             - "Example: @Kollavy: How do I connect another Creative as context?"
+            - "Need a new AI agent? Just give a name and a role, e.g. @Kollavy: Create a “Code Reviewer” agent that reviews our pull requests. Once you approve, it is registered as your agent."
             - "Kollavy is added to Inbox during setup. If its access was removed, share the Creative with it again before asking."
         mention_agent:
           title: "Mention teammates & agents"
