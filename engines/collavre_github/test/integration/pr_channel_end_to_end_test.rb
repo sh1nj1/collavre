@@ -38,13 +38,29 @@ module CollavreGithub
       assert_equal "PR #321", @channel.reload.latest_label
     end
 
-    test "unregistered commenter's webhook comment is shown without orchestration dispatch" do
+    test "unregistered commenter's webhook comment routes as Channel" do
       dispatched_events = post_comment_webhook(github_uid: 1)
 
       assert_response :ok
-      assert_not_includes dispatched_events, "comment_created",
-        "An unregistered GitHub author must not reach the AI"
+      assert_includes dispatched_events, "comment_created"
+      assert_equal Collavre::Channel.bot_user, Collavre::Comment.where(topic_id: @topic.id).last.user
       assert_equal "PR #321", @channel.reload.latest_label
+    end
+
+    test "a polled bot review enters normal routing once without a registered owner" do
+      review = { "id" => 77, "user" => { "id" => 42, "type" => "Bot", "login" => "codex[bot]" },
+                 "body" => "Please fix the fallback", "state" => "commented" }
+      payloads = []
+      capture = ->(event, payload, **) { payloads << payload[:comment] if event == "comment_created"; [] }
+      Collavre::SystemEvents::Dispatcher.stub(:dispatch, capture) do
+        2.times do
+          @channel.deliver_event!(event: "pull_request_review", payload: { "action" => "submitted", "review" => review })
+        end
+      end
+
+      assert_equal 1, payloads.size
+      assert_not payloads.sole[:always_route]
+      assert_equal Collavre::Channel.bot_user, Collavre::Comment.where(topic_id: @topic.id).sole.user
     end
 
     test "redelivered pull_request.closed webhook only injects one closing comment" do
