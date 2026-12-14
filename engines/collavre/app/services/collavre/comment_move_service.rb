@@ -106,7 +106,11 @@ module Collavre
     # existing-comment move cannot write a stale topic_id after that sweep.
     def lock_move_topics(comments, destination_topic_id)
       topic_ids = (comments.map(&:topic_id) + [ destination_topic_id ]).compact.uniq.sort
-      Topic.where(id: topic_ids).order(:id).lock.index_by(&:id)
+      # Rehoming updates child topics after writing the anchor. Lock them up
+      # front with the other topics, since delegated replies already hold the
+      # child topic lock when they revise the anchor.
+      topics = Topic.unscoped
+      topics.where(id: topic_ids).or(topics.where(anchor_comment_id: comments.map(&:id))).order(:id).lock.index_by(&:id)
     end
 
     def validate_destination_topic!(locked_topics, topic_id, target_origin)

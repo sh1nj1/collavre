@@ -44,8 +44,11 @@ module Collavre
       def handle(response_content, task:, agent_run_options: nil)
         return false unless eligible?
 
-        quoted_comment = @original_comment.quoted_comment
+        record_revision(@original_comment.quoted_comment, response_content, task, agent_run_options)
+      end
 
+      # The caller verifies ownership and scope for either review path.
+      def record_revision(quoted_comment, response_content, task, agent_run_options)
         quoted_comment.with_lock do
           save_versions(quoted_comment, response_content, agent_run_options)
         end

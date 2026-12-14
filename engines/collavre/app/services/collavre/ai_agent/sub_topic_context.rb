@@ -9,7 +9,7 @@ module Collavre
     class SubTopicContext
       MESSAGE_LIMIT = 12_000
 
-      def self.prepend_to(text, comment)
+      def self.prepend_to(text, comment, agent = nil)
         topic = comment&.topic
         return text unless topic&.sub_topic?
 
@@ -18,7 +18,10 @@ module Collavre
         )
         return text unless anchor
 
-        "#{new(topic, anchor).text}\n\n#{text}"
+        context = new(topic, anchor).text
+        marker = SubTopicRevision.marker(comment, anchor, agent)
+        context << "\n" << I18n.t("collavre.ai_agent.sub_topic.revise", marker: marker) if marker
+        "#{context}\n\n#{text}"
       end
 
       def initialize(topic, anchor)
