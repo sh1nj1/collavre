@@ -51,6 +51,15 @@ function joinsUnloadedBranch(direction, targetRow, targetContainer) {
   return direction === 'child' && targetRow.hasAttribute('has-children') && targetContainer?.dataset.loaded !== 'true';
 }
 
+// Counts every change a move makes to the rows on screen, and every move the
+// server answers. A branch read that started before the latest one may hold
+// rows that have since moved again.
+let moveGeneration = 0;
+
+function noteMove() {
+  moveGeneration += 1;
+}
+
 // Redraws one branch from the server and leaves every row outside it alone.
 // The whole list is refetched only when the branch cannot be read.
 export function reloadBranch(row) {
@@ -59,11 +68,14 @@ export function reloadBranch(row) {
   const defer = () => controller?.deferBranchReload(row, reloadBranch);
   if (defer()) return Promise.resolve(false);
 
-  // Discard a response that raced an edit. The controller will retry it.
-  let deferred = false;
+  // Discard a response that raced an edit (the controller will retry it) or
+  // another move (read again below).
+  const generation = moveGeneration;
+  let discarded = null;
   const isCurrent = () => {
-    deferred = defer();
-    return !deferred;
+    if (defer()) discarded = 'deferred';
+    else if (generation !== moveGeneration) discarded = 'outdated';
+    return !discarded;
   };
   const readable = Boolean(container?.dataset.loadUrl);
   if (readable) container.dataset.loaded = 'false';
@@ -71,7 +83,8 @@ export function reloadBranch(row) {
   // The read is under way, so an expansion that notices the branch must not start its own.
   if (readable) container.dataset.loaded = 'true';
   return Promise.resolve(reading).then((shown) => {
-    if (!shown && !deferred) document.dispatchEvent(new CustomEvent('creative-sync:refetch'));
+    if (discarded === 'outdated') return document.contains(row) ? reloadBranch(row) : false;
+    if (!shown && !discarded) document.dispatchEvent(new CustomEvent('creative-sync:refetch'));
     return shown;
   });
 }
@@ -87,6 +100,7 @@ export function applyMove({
   let newParentId;
   let newLevel;
   let targetContainer = direction === 'child' ? getChildrenContainer(targetRow) : null;
+  noteMove();
   moveContext.rendered = leavesTreeRendered(direction, moveContext);
   moveContext.unloadedBranch = joinsUnloadedBranch(direction, targetRow, targetContainer);
 
@@ -124,7 +138,16 @@ function rowIn(tree, id) {
   return id ? tree.querySelector(`creative-tree-row[creative-id="${id}"]`) : null;
 }
 
+// The shared inline editor, and a save still on its way, live inside the row
+// they belong to. Taking that row out of the list would take the draft with it.
+const EDIT_SELECTOR = '#inline-edit-form-element, .creative-tree[data-save-state]';
+
+function holdsEdit(row) {
+  return [row, getChildrenContainer(row)].some((node) => node?.querySelector(EDIT_SELECTOR));
+}
+
 function removeBlock(tree, row) {
+  noteMove();
   const parentId = row.getAttribute('parent-id');
   getChildrenContainer(row)?.remove();
   row.remove();
@@ -168,8 +191,10 @@ function selectionIsNested(rows, targetRow) {
 }
 
 // Changes the rows on screen to match a move that landed. Returns false when
-// they cannot say where the rows went.
+// they cannot say where the rows went, or when a row that has to leave the
+// list holds the editor: the list's own reload waits for the edit to finish.
 function drawMove(tree, rows, destination, someNeverDrawn) {
+  if ((!destination || someNeverDrawn) && rows.some(holdsEdit)) return false;
   if (!destination) {
     // The rows left the part of the tree this list shows.
     rows.forEach((row) => removeBlock(tree, row));
@@ -249,6 +274,7 @@ export function revertMove(context, attemptedParentId) {
     targetContainerCreated,
   } = context;
 
+  noteMove();
   if (originalNextSibling) {
     originalParentContainer.insertBefore(draggedRow, originalNextSibling);
     if (draggedChildren) originalParentContainer.insertBefore(draggedChildren, originalNextSibling);
@@ -326,6 +352,8 @@ export function runMoveWithDomRecovery({
       // A move the list keeps as rendered gets no refetch, so the progress of
       // the branches it left and joined is brought up to date here.
       else if (moveContext?.rendered) {
+        // The server now holds this move, so a read that left before it is out of date.
+        noteMove();
         refreshMovedBranchProgress(moveContext.originalParentId, attemptedParentId);
         if (moveContext.unloadedBranch) reloadBranch(moveContext.targetRow);
       }

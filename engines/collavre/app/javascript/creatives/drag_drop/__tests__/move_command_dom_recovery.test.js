@@ -172,6 +172,45 @@ test('defers an unsafe branch read before fetching and again before rendering', 
   }
 })
 
+// A second move can land while the first one's branch is still being read. The
+// answer on its way may still list a row that has since left, so it is thrown
+// away and the branch is read again.
+test('a branch read that another move overtook is read again', async () => {
+  const { draggedRow, targetRow } = mountTree()
+  unloadedTarget(targetRow)
+  const refetch = refetchListener()
+  const answers = []
+  expandBranchWithChildren.mockImplementationOnce((_row, _container, { isCurrent }) => (
+    new Promise((resolve) => answers.push(() => resolve(isCurrent())))
+  ))
+
+  const reading = reloadBranch(targetRow)
+  const draggedState = { row: draggedRow, parentId: '1', level: 2, isRoot: false }
+  applyMove({ direction: 'up', targetRow, draggedState, draggedChildren: null, moveContext: createMoveContext(draggedState, targetRow, null) })
+  answers[0]()
+
+  await expect(reading).resolves.toBe(true)
+  expect(expandBranchWithChildren).toHaveBeenCalledTimes(2)
+  expect(refetch).not.toHaveBeenCalled()
+})
+
+test('an overtaken read of a branch that has left the list is dropped', async () => {
+  const { draggedRow, targetRow } = mountTree()
+  unloadedTarget(targetRow)
+  const refetch = refetchListener()
+  expandBranchWithChildren.mockImplementationOnce((_row, _container, { isCurrent }) => {
+    const draggedState = { row: draggedRow, parentId: '1', level: 2, isRoot: false }
+    applyMove({ direction: 'down', targetRow, draggedState, draggedChildren: null, moveContext: createMoveContext(draggedState, targetRow, null) })
+    targetRow.remove()
+    return Promise.resolve(isCurrent())
+  })
+
+  await expect(reloadBranch(targetRow)).resolves.toBe(false)
+
+  expect(expandBranchWithChildren).toHaveBeenCalledTimes(1)
+  expect(refetch).not.toHaveBeenCalled()
+})
+
 // Only the branch the row joined is read from the server; every row outside it
 // stays as it is.
 test('a drop into a branch that was never loaded reads that branch once it lands', async () => {
@@ -615,6 +654,36 @@ test('a row that was never drawn moving outside the list changes nothing', () =>
 
   expect(topLevelRowIds()).toEqual(['3', '9'])
   expect(refreshMovedRowsProgress).toHaveBeenCalledWith({ fromParentIds: [], toParentId: undefined, ancestorIds: ['3'] })
+})
+
+// Taking a row out of the list takes the editor inside it, and its unsaved
+// draft, out too. The list's own reload waits for the edit, so it gets the move.
+test.each([
+  ['the open editor', (row) => row.insertAdjacentHTML('beforeend', '<form id="inline-edit-form-element"></form>')],
+  ['a save on its way', (row) => { row.querySelector('.creative-tree').dataset.saveState = 'saving' }],
+  ['the open editor on a child', (row) => row.insertAdjacentHTML(
+    'afterend', '<div class="creative-children" id="creative-children-3"><form id="inline-edit-form-element"></form></div>'
+  )],
+])('a row holding %s is not removed from the list', (_name, arrange) => {
+  const tree = mountList(['3', '9'])
+  arrange(tree.querySelector('creative-tree-row[creative-id="3"]'))
+  unloadedTarget(tree.querySelector('creative-tree-row[creative-id="9"]'))
+
+  expect(renderCommittedMove('3', '99', 'child')).toBe(false)
+  expect(renderCommittedMove(['3', '77'], '9', 'child')).toBe(false)
+
+  expect(topLevelRowIds()).toEqual(['3', '9'])
+  expect(expandBranchWithChildren).not.toHaveBeenCalled()
+})
+
+test('a row holding the open editor still moves to a place on screen', () => {
+  const tree = mountList(['3', '9'])
+  tree.querySelector('creative-tree-row[creative-id="3"]').insertAdjacentHTML('beforeend', '<form id="inline-edit-form-element"></form>')
+
+  expect(renderCommittedMove('3', '9', 'down')).toBe(true)
+
+  expect(topLevelRowIds()).toEqual(['9', '3'])
+  expect(document.getElementById('inline-edit-form-element')).not.toBeNull()
 })
 
 test('a multi-row move that includes the open creative is left to the server', () => {
