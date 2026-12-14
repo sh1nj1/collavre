@@ -40,10 +40,12 @@ module Collavre
         end
       end
 
-      [ false, true ].each do |with_parent|
-        test "both selections and dispatch share one #{with_parent ? 'child' : 'root'} envelope" do
+      [ false, true ].product([ false, true ]).each do |with_parent, with_principal|
+        kind = with_parent ? "child" : "root"
+        test "selection and dispatch share one #{kind} envelope #{with_principal ? 'with' : 'without'} a principal" do
           source_rule("agent", agent_ids: [ @worker.id ])
           parent = with_parent ? carry_parent : nil
+          Current.agent_turn = { user: with_principal ? @owner : nil, task: Current.agent_turn&.dig(:task) }
           envelopes = []
           prepare = Orchestration::AgentOrchestrator.method(:prepare_selection)
           observer = lambda do |event, payload, **options|
@@ -55,9 +57,11 @@ module Collavre
             capture_agent_jobs { post_message }
           end
 
-          assert_equal 2, envelopes.size
+          # Only principal-less calls need a pre-commit selection to guard against self-routing.
+          expected_selections = with_principal ? 1 : 2
+          assert_equal expected_selections, envelopes.size
           envelope = SystemEvents::Envelope.in(jobs.first.last)
-          assert_equal [ envelope, envelope ], envelopes
+          assert_equal [ envelope ] * expected_selections, envelopes
           assert_equal "comment_created", envelope.name
           assert_equal "a2a", envelope.source
           assert_equal parent ? parent.correlation_id : envelope.id, envelope.correlation_id
