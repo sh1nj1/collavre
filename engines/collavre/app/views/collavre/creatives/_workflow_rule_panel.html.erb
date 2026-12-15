@@ -83,10 +83,17 @@
         <label class="workflow-rule-row"><span><%= t("#{panel}.liquid") %></span><textarea data-field="when.liquid" rows="2" spellcheck="false"></textarea></label>
         <label class="workflow-rule-row" data-role="hook-only"><span><%= t("#{panel}.judge") %></span><textarea data-field="when.judge" rows="3" spellcheck="false"></textarea></label>
       </fieldset>
-      <label class="workflow-rule-row" data-role="routing-option"><span><%= t("#{panel}.topic_name") %></span>
+      <label class="workflow-rule-row" data-role="routing-option"><span><%= t("#{panel}.topic_target") %></span>
+        <select data-field="topic_target">
+          <% %w[main event named].each do |option| %>
+            <option value="<%= option %>"><%= t("#{panel}.topic_targets.#{option}") %></option>
+          <% end %>
+        </select>
+      </label>
+      <label class="workflow-rule-row" data-role="topic-name-row"><span><%= t("#{panel}.topic_name") %></span>
         <input type="text" data-field="topic_name" maxlength="255" placeholder="<%= t("#{panel}.topic_name_placeholder") %>">
       </label>
-      <label class="workflow-rule-choice" data-role="routing-option"><input type="checkbox" data-field="topic_seed"><%= t("#{panel}.topic_seed") %></label>
+      <label class="workflow-rule-choice" data-role="topic-name-row"><input type="checkbox" data-field="topic_seed"><%= t("#{panel}.topic_seed") %></label>
       <fieldset class="workflow-rule-group" data-role="routing-option">
         <legend><%= t("#{panel}.run") %></legend>
         <label class="workflow-rule-choice"><input type="checkbox" data-field="run.until_done"><%= t("#{panel}.until_done") %></label>

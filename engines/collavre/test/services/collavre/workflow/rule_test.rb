@@ -10,7 +10,7 @@ module Collavre
         assert Rule.from(creative_with(payload)).hook?
         [ { "on" => "comment_created" }, { "handler" => { "type" => "none" } },
           { "emits" => "comment_created" }, { "emits" => "bad..name" }, { "transition" => "always" },
-          { "run" => {} }, { "when" => { "author_agent" => true } } ].each do |overrides|
+          { "run" => {} }, { "topic_source" => "event" }, { "when" => { "author_agent" => true } } ].each do |overrides|
           assert_nil Rule.parse(creative_with(payload.merge(overrides))).first
         end
         subscriber = { "on" => "repo.ready", "handler" => { "type" => "human" } }
@@ -214,12 +214,14 @@ module Collavre
         end
       end
 
-      test "run, topic_seed and scope settings are validated" do
+      test "run, topic_seed, topic_source and scope settings are validated" do
         valid = [
           { "run" => { "mode" => "until_done", "max" => 1000, "cooldown" => 0 } },
           { "run" => { "mode" => "once" } },
           { "run" => {} },
           { "topic_seed" => "branch_main" },
+          { "topic_source" => "event" },
+          { "topic_source" => "event", "topic_name" => " " },
           { "when" => { "scope" => "direct" } },
           { "when" => { "scope" => "subtree" } }
         ]
@@ -233,6 +235,10 @@ module Collavre
           { "run" => { "cooldown" => 3601 } },
           { "topic_seed" => "copy_all" },
           { "topic_seed" => nil },
+          { "topic_source" => "main" },
+          { "topic_source" => nil },
+          { "topic_source" => "event", "topic_name" => "QA" },
+          { "topic_source" => "event", "topic_seed" => "branch_main" },
           { "when" => { "scope" => "children" } }
         ]
 

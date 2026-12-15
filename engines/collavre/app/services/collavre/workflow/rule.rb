@@ -14,11 +14,12 @@ module Collavre
       # Liquid templates over the event context, bounded before and after rendering.
       DIRECTIVE_LIMITS = { "reason" => 500, "content" => 4000 }.freeze
       # Options that shape a routed execution and mean nothing to a hook.
-      ROUTING_OPTIONS = %w[emits topic_name topic_seed run].freeze
+      ROUTING_OPTIONS = %w[emits topic_name topic_seed topic_source run].freeze
       TOOL_NAME = /\A[a-z][a-z0-9_]{0,63}\z/
       MAX_TOOL_ARGUMENTS = 20
       RUN_MODES = %w[once until_done].freeze
       TOPIC_SEEDS = %w[branch_main].freeze
+      TOPIC_SOURCES = %w[event].freeze
       # Same bounds as `/keep --max --cooldown`.
       RUN_LIMITS = { "max" => 1..1000, "cooldown" => 0..3600 }.freeze
       CONDITION_TYPES = {
@@ -115,6 +116,7 @@ module Collavre
           parse_emits
           parse_topic_name
           parse_topic_seed
+          parse_topic_source
           parse_run
           parse_hook_compatibility
         end
@@ -144,7 +146,7 @@ module Collavre
         def validate_emitter
           return add_fatal(:invalid_emitter) unless SystemEvents::Vocabulary.custom?(@emits)
           return add_fatal(:invalid_structure) if payload.key?("transition") && payload["transition"] != "false_to_true"
-          return add_fatal(:invalid_structure) if payload.slice("topic_name", "topic_seed", "run").any? || @agent_ids.any?
+          return add_fatal(:invalid_structure) if payload.slice("topic_name", "topic_seed", "topic_source", "run").any? || @agent_ids.any?
 
           add_fatal(:invalid_structure) if payload.fetch("when", {}).keys.difference(%w[source liquid]).any?
         end
@@ -164,6 +166,15 @@ module Collavre
           return unless payload.key?("topic_seed")
 
           add_fatal(:invalid_structure) unless TOPIC_SEEDS.include?(payload["topic_seed"])
+        end
+
+        # topic_source: event runs in the topic the event came from, which
+        # already exists, so it takes no name and no seed.
+        def parse_topic_source
+          return unless payload.key?("topic_source")
+
+          named = payload.key?("topic_seed") || payload["topic_name"].to_s.strip.present?
+          add_fatal(:invalid_structure) if named || !TOPIC_SOURCES.include?(payload["topic_source"])
         end
 
         # run: { mode: once|until_done, max:, cooldown: } within RUN_LIMITS.

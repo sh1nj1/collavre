@@ -80,7 +80,12 @@ ko:
           tool_name: "도구"
           tool_arguments: "도구 인자 (JSON, {{ match }}, {{ topic.id }} 같은 Liquid 사용 가능)"
           invalid_json: "올바른 JSON을 입력하세요."
-          topic_name: "실행 토픽"
+          topic_target: "실행 토픽"
+          topic_targets:
+            main: "Main"
+            event: "이벤트 발생 토픽"
+            named: "이름 지정"
+          topic_name: "토픽 이름"
           topic_name_placeholder: "Main"
           topic_seed: "새 토픽을 Main에서 분기"
           run: "반복"

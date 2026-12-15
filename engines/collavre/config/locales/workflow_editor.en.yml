@@ -80,7 +80,12 @@ en:
           tool_name: "Tool"
           tool_arguments: "Tool arguments (JSON; Liquid such as {{ match }} or {{ topic.id }})"
           invalid_json: "Enter valid JSON."
-          topic_name: "Execution topic"
+          topic_target: "Execution topic"
+          topic_targets:
+            main: "Main"
+            event: "Topic the event came from"
+            named: "Named topic"
+          topic_name: "Topic name"
           topic_name_placeholder: "Main"
           topic_seed: "Branch the new topic from Main"
           run: "Repeat"

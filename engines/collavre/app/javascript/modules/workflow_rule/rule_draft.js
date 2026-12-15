@@ -39,7 +39,7 @@ export const PR_URL_PATTERN = 'https://github\\.com/[\\w.-]+/[\\w.-]+/pull/\\d+'
 export const SECRET_PATTERN =
   '(?:sk-[A-Za-z0-9_-]{20,}|gh[pousr]_[A-Za-z0-9]{36,}|AKIA[0-9A-Z]{16}|-----BEGIN [A-Z ]*PRIVATE KEY-----)'
 // Options that only shape a routed execution; hook rules drop them.
-const ROUTING_OPTIONS = ['emits', 'topic_name', 'topic_seed', 'run']
+const ROUTING_OPTIONS = ['emits', 'topic_name', 'topic_seed', 'topic_source', 'run']
 
 // Starting points offered when a creative becomes a rule.
 export function templateRule(key, labels = {}) {
@@ -159,6 +159,22 @@ export function setEvent(rule, event) {
   return rule
 }
 
+// Where a routed rule runs: Main, the topic its event came from, or a named
+// topic. A stored name (even blank) means named, so the choice survives until
+// a name is typed.
+export function topicTarget(rule) {
+  if (rule.topic_source === 'event') return 'event'
+  return typeof rule.topic_name === 'string' ? 'named' : 'main'
+}
+
+// Only a named topic takes a name and a seed.
+export function setTopicTarget(rule, target) {
+  setPath(rule, 'topic_source', target === 'event' ? 'event' : undefined)
+  if (target !== 'named') ['topic_name', 'topic_seed'].forEach(key => setPath(rule, key, undefined))
+  else if (typeof rule.topic_name !== 'string') rule.topic_name = ''
+  return rule
+}
+
 const blankToUndefined = value => (value.trim() === '' ? undefined : value)
 const integerOrUndefined = value => (value.trim() === '' ? undefined : Number(value))
 // Throws SyntaxError on invalid JSON or a non-object; the panel reports it.
@@ -197,6 +213,7 @@ const SETTERS = {
   transition: (rule, checked) => setPath(rule, 'transition', checked ? 'false_to_true' : undefined),
   'handler.type': setHandlerType,
   'handler.action': setHandlerType,
+  topic_target: setTopicTarget,
   topic_seed: (rule, checked) => setPath(rule, 'topic_seed', checked ? 'branch_main' : undefined),
   'run.until_done': (rule, checked) => setPath(rule, 'run.mode', checked ? 'until_done' : undefined)
 }

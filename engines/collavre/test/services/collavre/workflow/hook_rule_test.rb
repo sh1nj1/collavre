@@ -47,7 +47,7 @@ module Collavre
 
       test "a hook rule cannot set routing options" do
         { "emits" => "comment_created", "topic_name" => "Main", "topic_seed" => "branch_main",
-          "run" => { "mode" => "once" } }.each do |key, value|
+          "topic_source" => "event", "run" => { "mode" => "once" } }.each do |key, value|
           rule, errors = Rule.parse(creative_with(tool_payload(key => value)))
 
           assert_nil rule, key
