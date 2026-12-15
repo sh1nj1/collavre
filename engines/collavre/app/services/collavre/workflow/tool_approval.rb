@@ -3,6 +3,14 @@
 module Collavre
   module Workflow
     module ToolApproval
+      def self.valid_arguments?(arguments)
+        return false unless arguments.keys.difference(%w[question approver_user_id]).empty?
+        return false unless arguments["question"].is_a?(String) && arguments["question"].present?
+
+        id = arguments["approver_user_id"]
+        id.nil? || (id.is_a?(Integer) && id.positive?) || (id.is_a?(String) && id.present?)
+      end
+
       def self.request!(task, arguments, generation)
         AgentToolPermission.authorize_call!("approval_request", agent: task.agent)
         question = arguments.fetch("question")
