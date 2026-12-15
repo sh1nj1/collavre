@@ -9,7 +9,7 @@ import {
   creativeSaveSnapshotIsEmpty, resetCreativeSaveState,
 } from '../creative_save_state';
 import { setSaveStatus } from './editing_presence';
-import { syncMarkdownToForm } from './markdown_mode';
+import { seedRuleDescription, syncMarkdownToForm } from './markdown_mode';
 import { readProgressValue, progressValueChanged, suspendProgressInputs } from './progress_input';
 import { waitForUploads } from './upload_state';
 import { refreshRow, refreshChildren } from './tree_refresh';
@@ -20,6 +20,8 @@ import { adoptCreatedTree } from './row_creation';
 // use.
 
 function captureDirectSnapshot(session) {
+  // A type change can still be canceled before the save starts.
+  if (session.typeEditor.value === 'workflow_rule') seedRuleDescription(session, session.typeEditor.input.value);
   if (session.markdownMode) syncMarkdownToForm(session);
 
   const persistProgress = progressValueChanged(session), progress = persistProgress ? readProgressValue(session) : progressBaselineValueFrom(session.originalProgress);

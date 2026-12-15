@@ -37,12 +37,31 @@ export class WorkflowRulePanel {
     if (String(id) !== this.id) this.open(String(id))
   }
 
+  // Show the choices immediately, but wait for the server's permission check
+  // before allowing any settings to be applied.
+  previewTemplates() {
+    if (!this.root) return
+    this.hide()
+    this.previewing = true
+    this.root.hidden = false
+    this.role('templates').hidden = false
+    this.role('templates').inert = true
+    this.role('controls').hidden = true
+    this.messages()
+    this.status(this.labels.loading)
+  }
+
+  cancelPreview() {
+    if (this.previewing) this.hide()
+  }
+
   hide() {
     if (!this.root) return
     this.tools.reset()
     this.request?.abort()
     this.id = null
     this.record = null
+    this.previewing = false
     this.root.hidden = true
   }
 
@@ -54,7 +73,7 @@ export class WorkflowRulePanel {
     const request = this.request = new AbortController()
     Object.assign(this, { id, record: null })
     this.root.hidden = false
-    this.role('templates').hidden = true
+    this.role('templates').hidden = !this.previewing
     this.role('controls').hidden = true
     this.messages()
     this.status(this.labels.loading)
@@ -82,6 +101,8 @@ export class WorkflowRulePanel {
 
   // A rule without settings yet starts from a template.
   render() {
+    this.previewing = false
+    this.role('templates').inert = false
     const choosing = this.record.rule == null && this.canManage
     this.role('templates').hidden = !choosing
     this.role('controls').hidden = choosing

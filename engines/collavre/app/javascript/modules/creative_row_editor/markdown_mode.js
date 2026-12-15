@@ -54,6 +54,25 @@ export function markRichMarkdown(session, markdown) {
   if (session.markdownEditorInput) session.markdownEditorInput.value = 'rich';
 }
 
+// A rule needs a saved creative before its settings can be edited.
+export function seedRuleDescription(session, title) {
+  if (session.originIdInput?.value) return;
+  if (session.markdownMode) {
+    if (session.markdownTextarea.value.trim()) return;
+    session.markdownTextarea.value = title;
+    syncMarkdownToForm(session);
+    if (session.markdownPreview) session.markdownPreview.textContent = title;
+    session.isDirty = true;
+    return;
+  }
+  if (!isHtmlEmpty(session.descriptionInput.value)) return;
+  const html = renderMarkdown(title);
+  session.lexicalEditor.load(html, `workflow-rule-${Date.now()}`);
+  session.descriptionInput.value = html;
+  markRichMarkdown(session, title);
+  session.isDirty = true;
+}
+
 export function onLexicalChange(session, payload) {
   // Ignore Lexical changes when the textarea is active or the row is a locked slide
   if (session.markdownMode || session.slideLocked) return;

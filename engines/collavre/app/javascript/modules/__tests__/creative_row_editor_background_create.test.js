@@ -119,7 +119,7 @@ describe('Enter on a new creative saves it in the background', () => {
     form.dataset.discardFailedDraftMessage = 'Discard it?'
     const typeRoot = document.createElement('div')
     typeRoot.dataset.creativeTypeEditor = ''
-    typeRoot.dataset.options = JSON.stringify([{ name: 'General', value: '' }, { name: 'Workflow', value: 'workflow' }])
+    typeRoot.dataset.options = JSON.stringify([{ name: 'General', value: '' }, { name: 'Workflow', value: 'workflow' }, { name: '⚡ 워크플로 규칙', value: 'workflow_rule' }])
     typeRoot.dataset.addLabel = 'Add %{name}'
     typeRoot.innerHTML = '<input id="type" role="combobox"><input type="hidden" name="creative[creative_type]" disabled><div class="common-popup" style="display:none"><ul></ul></div><button type="button">Cancel</button><span role="alert"></span><a hidden>Rules</a>'
     form.appendChild(typeRoot)
@@ -2021,6 +2021,41 @@ describe('Enter on a new creative saves it in the background', () => {
 
     expect(event.detail.resume).toHaveBeenCalledTimes(1)
     expect(attachmentDeletes()).toEqual(['/attachments/blob-4'])
+  })
+
+  test('canceling an unsent rule on a blank row leaves nothing to save', async () => {
+    renderEmptyState().querySelector('.new-root-creative-btn').click()
+    await flush()
+    const input = document.getElementById('type')
+    input.focus()
+    input.value = '워크플로 규칙'
+    input.dispatchEvent(new Event('input'))
+    input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }))
+    document.querySelector('[data-creative-type-editor] button').click()
+    document.getElementById('inline-close').click()
+    await flush()
+    expect(saveMock).not.toHaveBeenCalled()
+  })
+
+  test('selecting a workflow rule on a blank row posts its localized description immediately', async () => {
+    let submitted
+    saveMock.mockImplementationOnce((_url, method, form) => {
+      submitted = new FormData(form)
+      return Promise.resolve(created(78))
+    })
+    renderEmptyState().querySelector('.new-root-creative-btn').click()
+    await flush()
+    const input = document.getElementById('type')
+    input.focus()
+    input.value = '워크플로 규칙'
+    input.dispatchEvent(new Event('input'))
+    input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }))
+    await flush()
+    expect(saveMock).toHaveBeenCalledTimes(1)
+    expect(saveMock.mock.calls[0][1]).toBe('POST')
+    expect(submitted.get('creative[creative_type]')).toBe('workflow_rule')
+    expect(submitted.get('creative[description]')).toContain('⚡ 워크플로 규칙')
+    expect(submitted.get('creative[markdown_source]')).toBe('⚡ 워크플로 규칙')
   })
 
   test('a new row with only a type chosen is created before a held frame swap goes ahead', async () => {
