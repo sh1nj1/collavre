@@ -127,11 +127,15 @@ export class ToolEditor {
     this.validate()
   }
 
+  invalidDraft() {
+    return this.invalid || !/^[a-z][a-z0-9_]{0,63}$/.test(this.handler.name) || (this.approval && !validApproval(this.handler.arguments))
+  }
+
   validate() {
     clearTimeout(this.timer)
     this.request?.abort()
     const { question } = this.handler.arguments
-    const bad = this.invalid || !/^[a-z][a-z0-9_]{0,63}$/.test(this.handler.name) || (this.approval && !validApproval(this.handler.arguments))
+    const bad = this.invalidDraft()
     this.field('rule').textContent = bad ? '' : yaml.dump(this.panel.draft)
     this.field('error').textContent = bad ? this.panel.labels.invalid_args : ''
     const cached = this.approval && !bad && this.sample?.question === question
