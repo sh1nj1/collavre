@@ -123,6 +123,7 @@ module Collavre
 
     def run_attempt(task, generation, channel)
       if Workflow::RoutedTool.handles?(task)
+        AiAgentService.new(task).authorize_routed_tool!
         return true unless Workflow::FixedAnchor.validate!(task)
         Workflow::RoutedTool.call(task)
       else

@@ -454,11 +454,24 @@ module Collavre
           { result: [] }
         end
         ::Tools::MetaToolService.stub(:new, -> { service }) do
-          AiAgentService.stub(:new, ->(*) { flunk }) { WorkflowOutboxJob.perform_now(row.id, row.reload.claim_token) }
+          WorkflowOutboxJob.perform_now(row.id, row.reload.claim_token)
         end
         assert_equal [ [ @agent, { action: "run", tool_name: "topic_list", arguments: { "creative_id" => @creative.id } } ] ], calls
         assert row.task.done?
         assert_equal "completed_no_anchor", row.task.workflow_result
+      end
+
+      test "delivery time asks pause a tool before it can run" do
+        @agent.update!(created_by_id: @owner.id)
+        configure("handler" => { "type" => "tool", "name" => "topic_list" })
+        gate = create_workflow_rule(parent: @workflow, event: "pre_routing", sequence: 2, handler: { "type" => "ask" })
+        gate.update!(data: HookAuthorization.stamp(gate.data, @owner))
+        execution = execute
+        row = execution.admissions.first!
+        Recovery.execution(execution)
+        RoutedTool.stub(:call, ->(*) { flunk }) { WorkflowOutboxJob.perform_now(row.id, row.reload.claim_token) }
+        assert row.task.pending_approval?
+        assert_equal "pre_dispatch_hook", row.task.pending_tool_call["kind"]
       end
 
       private
