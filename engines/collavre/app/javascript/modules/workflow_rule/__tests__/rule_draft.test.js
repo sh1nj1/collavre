@@ -201,8 +201,8 @@ test('applyField reads hook fields and rejects JSON that is not an object', () =
 test('each event offers only the handler types it allows', () => {
   expect(handlerTypesFor('post_response')).toEqual(['tool'])
   expect(handlerTypesFor('pre_routing')).toEqual(['context', 'ask', 'block'])
-  expect(handlerTypesFor('comment_created')).toEqual(['agent', 'human', 'none'])
-  expect(handlerTypesFor(undefined)).toEqual(['agent', 'human', 'none'])
+  expect(handlerTypesFor('comment_created')).toEqual(['agent', 'human', 'none', 'tool'])
+  expect(handlerTypesFor(undefined)).toEqual(['agent', 'human', 'none', 'tool'])
 })
 
 test('pre_routing templates block secrets and add context', () => {
@@ -290,4 +290,19 @@ test('Codex Cloud Review emits once per transition and supports editing', () => 
   expect(rule.transition).toBeUndefined()
   setEvent(rule, 'post_response')
   expect(rule.emits).toBeUndefined()
+})
+
+test('routed tools retain their arguments and agent selection independently of hooks', () => {
+  const rule = { on: 'github.mergeable', handler: { type: 'agent', agent_ids: [3] }, run: { mode: 'until_done' } }
+  setHandlerType(rule, 'tool')
+  expect(rule.run).toBeUndefined()
+  applyField(rule, 'handler.name', 'example')
+  applyField(rule, 'handler.arguments', '{"value":"{{ match }}"}')
+  toggleAgent(rule, 4, true)
+  expect(rule.handler).toEqual({ type: 'tool', name: 'example', arguments: { value: '{{ match }}' }, agent_ids: [3, 4] })
+  toggleAgent(rule, null, true)
+  expect(rule.handler.agent_ids).toEqual([])
+  expect(rule.handler.type).toBe('tool')
+  setEvent(rule, 'post_response')
+  expect(rule.handler).toEqual({ type: 'tool', name: '', arguments: {} })
 })

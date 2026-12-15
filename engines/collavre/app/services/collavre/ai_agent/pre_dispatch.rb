@@ -11,6 +11,14 @@ module Collavre
       CONTEXT_ACTION_TYPE = "pre_dispatch_context"
       JUDGED_ACTION_TYPE = "pre_dispatch_judged"
 
+      def authorize_routed_tool!
+        @creative = find_creative
+        run_pre_dispatch_hooks!
+        Comment.uncached { rejudge_pre_dispatch_hooks! }
+      rescue ApprovalPendingError => e
+        handle_approval_pending(e)
+      end
+
       # Memoized: the first call decides the turn. A turn resuming from an
       # owner's answer to an ask takes that answer first (PreDispatchApproval):
       # a denial ends it, an approval of unchanged content lets it through

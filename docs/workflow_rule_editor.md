@@ -17,7 +17,7 @@ Saved rules route immediately; there is no shadow or opt-in mode.
    add context to every turn, blank) that fill in and save the panel.
 3. Basic settings are **When** (the event) and **Who**: Auto (empty `agent_ids`,
    ordinary routing picks the responder) or one or more agents. **Advanced**
-   holds the handler type (agents, a person through the Inbox, or nobody), the
+   holds the handler type (agents, a tool, a person through the Inbox, or nobody), the
    scope for `child_added` (directly under the linked item or anywhere in its
    subtree) and `creative_completed` (the linked item itself or anything in its
    subtree), conditions (sources, whether the author is an agent, body phrases,
@@ -128,6 +128,18 @@ and a pinned primary agent bypass this arbitration. Fresh judgments are recorded
 as `routing_decision` activity entries, including the judged
 `required_capability` and `required_runtime` and, when the pick was corrected,
 the reason `pick_lacks_capability` or `pick_lacks_runtime`.
+
+## Routed tools
+
+A routed event can select agents through the usual Auto or explicit agent
+settings and run a tool once per admitted agent. The tool receives Liquid
+arguments from the event snapshot. A body pattern supplies its first match
+as `{{ match }}`. Each agent needs the tool grant and access to the target.
+The rule saver must still administer both the rule and the target creative.
+A changed rule needs a fresh save. The normal pre-dispatch block and ask
+checks apply. Tools requiring separate execution approval cannot run
+unattended. A successful call without a reply has no anchor for a child
+event. Tool rules cannot use repeat until done.
 
 ## Hook rules
 

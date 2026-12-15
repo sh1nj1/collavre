@@ -88,19 +88,7 @@ module Collavre
       should_release = true
 
       begin
-        service = AiAgentService.new(task)
-        return if is_claude_channel_agent && !hand_to_channel!(service, task, attempt_generation)
-
-        return unless Workflow::FixedAnchor.validate!(task)
-        service.call
-
-        # Claude Channel agents delegate via MCP; no immediate response expected
-        if is_claude_channel_agent
-          # Hold agent capacity until reply / cancel / stuck-recovery releases it.
-          should_release = false
-        else
-          transition_running_task!(task, attempt_generation, status: "done")
-        end
+        should_release = run_attempt(task, attempt_generation, is_claude_channel_agent)
       rescue ApprovalPendingError
         # Task status already set to pending_approval by AiAgentService
         # Don't release resources yet - task will resume
@@ -132,6 +120,22 @@ module Collavre
     end
 
     private
+
+    def run_attempt(task, generation, channel)
+      if Workflow::RoutedTool.handles?(task)
+        AiAgentService.new(task).authorize_routed_tool!
+        return true unless Workflow::FixedAnchor.validate!(task)
+        Workflow::RoutedTool.call(task, generation)
+      else
+        service = AiAgentService.new(task)
+        return true if channel && !hand_to_channel!(service, task, generation)
+        return true unless Workflow::FixedAnchor.validate!(task)
+        service.call
+        return false if channel # Hold capacity until the channel replies or cancels.
+      end
+      transition_running_task!(task, generation, status: "done")
+      true
+    end
 
     # A retired job id, or a redelivered one whose earlier run already owns a
     # task (RedeliveredExecution recovers that task itself).

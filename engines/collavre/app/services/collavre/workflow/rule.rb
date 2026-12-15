@@ -68,7 +68,7 @@ module Collavre
       private_class_method :creative_id_for_log
 
       def responder?
-        handler_type == "agent"
+        handler_type == "agent" || (handler_type == "tool" && !hook?)
       end
 
       def hook?
@@ -120,7 +120,7 @@ module Collavre
         end
 
         # Hook events take hook handlers and nothing that shapes a routed
-        # execution; routed events never take a hook handler. A judge asks a
+        # execution. Tools also work as routed responders. A judge asks a
         # model, so it only runs where the caller is already asynchronous.
         def parse_hook_compatibility
           return if fatal?
@@ -150,9 +150,10 @@ module Collavre
         end
 
         # pre_routing takes only directives and directives only pre_routing;
-        # every other hook event takes its own handlers, routed events none.
+        # other hooks restrict handlers by event. Tools can also be routed.
         def hook_handler_mismatch
           allowed = HOOK_HANDLER_TYPES.fetch(@event_name, [])
+          return if allowed.empty? && @handler_type == "tool"
           hook_handler = HOOK_HANDLER_TYPES.values.flatten.include?(@handler_type)
           return if allowed.include?(@handler_type) || (allowed.empty? && !hook_handler)
 
@@ -176,7 +177,10 @@ module Collavre
           add_fatal(:invalid_structure) unless RUN_LIMITS.all? { |key, range| !run.key?(key) || (run[key].is_a?(Integer) && range.cover?(run[key])) }
           # A rule settles on its first reply, so an until_done loop would emit
           # its next step before the loop finishes.
-          add_fatal(:until_done_emits) if run["mode"] == "until_done" && payload.key?("emits")
+          return unless run["mode"] == "until_done"
+
+          add_fatal(:until_done_emits) if payload.key?("emits")
+          add_fatal(:until_done_tool) if @handler_type == "tool"
         end
 
         def parse_topic_name

@@ -441,10 +441,57 @@ module Collavre
         assert_nil Continuation.chain_for("workflow" => { "execution_id" => -1 })
       end
 
+      test "routed tool renders once as the admitted agent without a provider" do
+        configure("when" => { "body_pattern" => "[A-Za-z]+" }, "handler" => { "type" => "tool", "name" => "topic_list",
+          "arguments" => { "creative_id" => "{{ creative.id }}", "label" => "{{ match }}" } })
+        execution = execute
+        row = execution.admissions.first!
+        Recovery.execution(execution)
+        calls = []
+        service = Object.new
+        service.define_singleton_method(:call) do |**args|
+          calls << [ Current.user, args ]
+          { result: [] }
+        end
+        ::Tools::MetaToolService.stub(:new, -> { service }) do
+          WorkflowOutboxJob.perform_now(row.id, row.reload.claim_token)
+        end
+        assert_equal [ [ @agent, { action: "run", tool_name: "topic_list", arguments: { "creative_id" => @creative.id, "label" => "Article" } } ] ], calls
+        assert row.task.done?
+        assert_equal "completed_no_anchor", row.task.workflow_result
+        generation = Orchestration::ExecutionFence.generation(row.task)
+        assert_raises(CancelledError) { RoutedTool.verify_attempt!(row.task, generation) }
+        assert_raises(TaskSuspendedError) { RoutedTool.verify_attempt!(row.task, "stale") }
+      end
+
+      test "routed tools require current admin authorization for the admitted rule" do
+        configure("handler" => { "type" => "tool", "name" => "topic_list" })
+        execution = execute
+        assert_nil Safety.new(execution).reason
+        @rule.update!(data: @rule.data.except(HookAuthorization::KEY))
+        assert_equal "permission_revoked", Safety.new(execution).reason
+        configure("handler" => { "arguments" => { "creative_id" => 42 } })
+        assert_equal "permission_revoked", Safety.new(execution).reason
+      end
+
+      test "delivery time asks pause a tool before it can run" do
+        @agent.update!(created_by_id: @owner.id)
+        configure("handler" => { "type" => "tool", "name" => "topic_list" })
+        gate = create_workflow_rule(parent: @workflow, event: "pre_routing", sequence: 2, handler: { "type" => "ask" })
+        gate.update!(data: HookAuthorization.stamp(gate.data, @owner))
+        execution = execute
+        row = execution.admissions.first!
+        Recovery.execution(execution)
+        RoutedTool.stub(:call, ->(*) { flunk }) { WorkflowOutboxJob.perform_now(row.id, row.reload.claim_token) }
+        assert row.task.pending_approval?
+        assert_equal "pre_dispatch_hook", row.task.pending_tool_call["kind"]
+      end
+
       private
 
       def configure(attributes)
-        @rule.update!(data: @rule.data.deep_merge("workflow_rule" => attributes))
+        data = @rule.data.deep_merge("workflow_rule" => attributes)
+        @rule.update!(data: HookAuthorization.stamp(data, @owner))
       end
 
       def new_event!
