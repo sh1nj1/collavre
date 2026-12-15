@@ -419,8 +419,11 @@ export default class extends Controller {
       // user is scrolled back looking at badges) must not suppress that, so force
       // the scroll for the local user's first typing frame.
       const isSelf = String(id) === String(this.currentUserId)
-      this.typingUsers[id] = name
-      this.renderTypingIndicator({ newItem: isNewTyper, force: isNewTyper && isSelf })
+      // Refresh the timeout on every ping without restarting the avatar ripple.
+      if (isNewTyper || this.typingUsers[id] !== name) {
+        this.typingUsers[id] = name
+        this.renderTypingIndicator({ newItem: isNewTyper, force: isNewTyper && isSelf })
+      }
       clearTimeout(this.typingTimers[id])
       this.typingTimers[id] = setTimeout(() => {
         delete this.typingUsers[id]

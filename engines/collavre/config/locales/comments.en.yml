@@ -309,6 +309,7 @@ en:
         delete: Delete this version
         delete_confirm: Are you sure you want to delete this version?
         select: Select
+      human_typing: Typing
       agent_working: Working
       agent_waiting: Waiting
       stop_agent: Stop
