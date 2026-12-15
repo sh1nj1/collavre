@@ -263,6 +263,8 @@ module CollavreGithub
       context = executions.last.context
       assert_equal "github.mergeable", context["event_name"]
       assert_equal "workflow", context.dig("event", "source")
+      assert_equal [ "Update", "**Details**", "dev", "main", false ],
+        context["pr"].values_at("title", "description", "author", "base", "draft")
       assert_equal 42, context.dig("pr", "number")
       assert_equal "unknown", context.dig("pr", "ci")
       assert_equal false, context.dig("pr", "conflict")
@@ -351,7 +353,8 @@ module CollavreGithub
 
     def stub_pr(mergeable:, head: "sha1", state: "open")
       stub_request(:get, "#{@api}/pulls/42")
-        .to_return(json(state: state, mergeable: mergeable, base: { repo: { id: 123 } }, head: { sha: head }))
+        .to_return(json(state: state, mergeable: mergeable, base: { repo: { id: 123 }, ref: "main" }, head: { sha: head },
+          title: "Update", body: "**Details**", user: { login: "dev" }, draft: false))
     end
 
     def stub_checks(sha, runs: [], statuses: [])
