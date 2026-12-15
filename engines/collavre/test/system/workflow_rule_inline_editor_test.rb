@@ -73,6 +73,30 @@ class WorkflowRuleInlineEditorTest < ApplicationSystemTestCase
     end
   end
 
+  test "a routed tool previews a question and saves synchronized YAML" do
+    rule = create_workflow_rule(parent: @document, event: "github.mergeable",
+      handler: { "type" => "agent", "agent_ids" => [] })
+    open_editor(rule)
+    within "[data-workflow-rule-panel]" do
+      find("summary", text: I18n.t("collavre.workflow.editor.panel.advanced")).click
+      find("[data-field='handler.type']").find("option[value=tool]").select_option
+      assert_selector "[data-tool=save]:disabled"
+      find("[data-tool=question]").set("Merge #")
+      find("[data-variable='pr.number']").click
+      find("[data-tool=preview] summary").click
+      assert_selector "[data-tool=sample]", text: "Merge #128"
+      find("[data-tool=yaml]").click
+      find("[data-tool=arguments]").set("question: [")
+      assert_selector "[data-tool=save]:disabled"
+      find("[data-tool=arguments]").set('question: "Approve {{ pr.title }}?"')
+      find("[data-tool=form]").click
+      assert_selector "[data-tool=sample]", text: "Approve Improve the rule editor?"
+      find("[data-tool=save]").click
+      assert_text I18n.t("collavre.workflow.editor.panel.saved")
+    end
+    assert_equal "Approve {{ pr.title }}?", rule.reload.data.dig("workflow_rule", "handler", "arguments", "question")
+  end
+
   private
 
   def open_editor(creative)
