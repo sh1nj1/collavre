@@ -562,11 +562,9 @@ export default class extends Controller {
 
   updateRenderedParticipantPresence(presentIds) {
     const menus = Array.from(this.participantsTarget.querySelectorAll('.comment-user-menu'))
-    if (menus.length !== this.participantsData.length) return false
-
     const usersById = new Map(this.participantsData.map(user => [String(user.id), user]))
     const orderedUsers = menus.map(menu => usersById.get(menu.dataset.commentUserMenuUserIdValue))
-    if (orderedUsers.some(user => !user)) return false
+    if (menus.length !== this.participantsData.length || orderedUsers.includes(undefined)) return false
 
     this.participantsData = orderedUsers
     menus.forEach((menu, index) => {
