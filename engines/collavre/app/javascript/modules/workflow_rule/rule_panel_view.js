@@ -102,7 +102,7 @@ function toggleRows(root, rule, handlerType) {
   toggle('scope-row', !SCOPED_EVENTS.includes(rule.on))
   toggle('comment-condition', COMMENTLESS_EVENTS.includes(rule.on))
   toggle('who-row', hook || !['agent', 'tool'].includes(handlerType))
-  toggle('tool-row', handlerType !== 'tool')
+  toggle('tool-row', !hook || handlerType !== 'tool')
   toggle('hook-only', !hook || handlerType === 'emit')
   toggle('emit-row', handlerType !== 'emit')
   toggle('custom-row', !String(rule.on).includes('.'))

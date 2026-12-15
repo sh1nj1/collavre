@@ -1,3 +1,4 @@
+import { ToolEditor } from './tool_editor'
 // Rule settings panel under the inline editor's rich text. The rich text stays
 // the rule's instruction (saved with the creative); this panel saves
 // `data.workflow_rule` through PATCH /creatives/:id/workflow_rule on each change.
@@ -12,6 +13,7 @@ export class WorkflowRulePanel {
     this.root = form?.querySelector('[data-workflow-rule-panel]')
     if (!this.root) return
     this.labels = JSON.parse(this.root.dataset.labels || '{}')
+    this.tools = new ToolEditor(this)
     this.queue = new Map()
     // Latest snapshot per rule until its save settles, so a rule reopened
     // meanwhile shows it instead of the settings stored before the save.
@@ -37,6 +39,7 @@ export class WorkflowRulePanel {
 
   hide() {
     if (!this.root) return
+    this.tools.reset()
     this.request?.abort()
     this.id = null
     this.record = null
@@ -46,6 +49,7 @@ export class WorkflowRulePanel {
   dispose() { this.hide() }
 
   async open(id) {
+    this.tools.reset()
     this.request?.abort()
     const request = this.request = new AbortController()
     Object.assign(this, { id, record: null })
@@ -83,6 +87,7 @@ export class WorkflowRulePanel {
     this.role('controls').hidden = choosing
     this.role('controls').disabled = !this.canManage
     renderRule(this.root, this.draft, this.record, this.labels)
+    this.tools.render()
     if (!this.canManage) this.status(this.labels.read_only)
   }
 
@@ -96,6 +101,7 @@ export class WorkflowRulePanel {
 
   change(input) {
     if (!this.canManage) return
+    if (input.dataset.tool) return
     if (['custom_event', 'emits'].includes(input.dataset.field) && !input.reportValidity()) return
     if (input.dataset.agent !== undefined) {
       toggleAgent(this.draft, input.dataset.agent === '' ? null : Number(input.dataset.agent), input.checked)
@@ -110,7 +116,7 @@ export class WorkflowRulePanel {
       }
     }
     renderRule(this.root, this.draft, this.record, this.labels)
-    this.save()
+    if (!this.tools.render()) this.save()
   }
 
   // One request at a time. Each change queues a snapshot of its rule (the

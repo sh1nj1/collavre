@@ -61,6 +61,7 @@
           <% end %>
         </select>
       </label>
+      <%= render "collavre/creatives/workflow_tool", panel: panel %>
       <label class="workflow-rule-row" data-role="scope-row"><span><%= t("#{panel}.scope") %></span>
         <select data-field="when.scope">
           <% %w[direct subtree].each do |scope| %>
@@ -87,7 +88,7 @@
         <input type="text" data-field="topic_name" maxlength="255" placeholder="<%= t("#{panel}.topic_name_placeholder") %>">
       </label>
       <label class="workflow-rule-choice" data-role="routing-option"><input type="checkbox" data-field="topic_seed"><%= t("#{panel}.topic_seed") %></label>
-      <fieldset class="workflow-rule-group" data-role="routing-option">
+      <fieldset class="workflow-rule-group" data-role="routing-option" data-run-options>
         <legend><%= t("#{panel}.run") %></legend>
         <label class="workflow-rule-choice"><input type="checkbox" data-field="run.until_done"><%= t("#{panel}.until_done") %></label>
         <label class="workflow-rule-row"><span><%= t("#{panel}.max") %></span><input type="number" data-field="run.max" min="1" max="1000" step="1"></label>
