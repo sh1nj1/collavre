@@ -61,7 +61,9 @@ module Collavre
     scope :active, -> { where(active: true) }
     scope :health_probe_targets, -> do
       assigned_gateway_ids = User.with_llm_vendors([ "cli_proxy" ]).select(:agent_gateway_id)
-      active.where(id: assigned_gateway_ids)
+      # A live tunnel can report runtime before the owner assigns an agent.
+      connected = tunnel_credentialed.where(arel_table[:tunnel_last_seen_at].gt(GatewayTunnel::CONNECTED_WINDOW.ago))
+      active.merge(where(id: assigned_gateway_ids).or(connected))
     end
 
     def chat_capable?

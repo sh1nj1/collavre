@@ -1,7 +1,7 @@
 # frozen_string_literal: true
 
 module Collavre
-  # Fans the periodic readiness probe out, one job per assigned gateway, so a
+  # Fans the periodic readiness probe out, one job per eligible gateway, so a
   # single unreachable host cannot spend the sweep interval and leave the
   # gateways behind it in the loop unprobed.
   class GatewayHealthSweepJob < ApplicationJob

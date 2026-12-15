@@ -4,7 +4,7 @@ module Collavre
   class GatewayHealthProbeJob < ApplicationJob
     CONCURRENCY_DURATION = 1.day
     # Isolated from the default pool: a probe blocks on an unreachable host for
-    # seconds at a time, and there is one per assigned gateway every minute.
+    # seconds at a time, and there is one per eligible gateway every minute.
     queue_as :gateway_health
 
     # Claim the semaphore when the probe is enqueued, not when it starts. A
