@@ -119,6 +119,16 @@ async function switchToMarkdown(session) {
 }
 
 function handleMarkdownTextareaKeyDown(session, event) {
+  if (event.key === 'ArrowUp' || event.key === 'ArrowDown') {
+    if (event.defaultPrevented || event.isComposing || event.shiftKey || event.altKey || event.ctrlKey || event.metaKey) return;
+    const { selectionStart, selectionEnd, value } = session.markdownTextarea;
+    const up = event.key === 'ArrowUp';
+    if (selectionStart !== selectionEnd || selectionStart !== (up ? 0 : value.length)) return;
+
+    event.preventDefault();
+    session.move(up ? -1 : 1);
+    return;
+  }
   if (event.key === 'Escape') {
     event.preventDefault();
     session.closeByUser();

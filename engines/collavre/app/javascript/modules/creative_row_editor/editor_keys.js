@@ -1,3 +1,5 @@
+import { focusDescription } from './slide_lock';
+
 // Keyboard shortcuts of the rich editor, and the page-level Enter that adds a
 // creative when no editor or control has focus.
 
@@ -50,7 +52,7 @@ export function handleEditorKeyDown(session, event, editorInstance) {
   event.preventDefault();
   // Don't call requestSave() here - move() handles async saving via queueSaveIfDirty
   session.move(direction);
-  requestAnimationFrame(() => session.lexicalEditor.focus());
+  requestAnimationFrame(() => focusDescription(session));
 }
 
 const INTERACTIVE_SELECTOR = 'input, textarea, select, button, a, [contenteditable="true"], [data-lexical-editor-root]';

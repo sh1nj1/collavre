@@ -389,6 +389,44 @@ describe('bindMarkdownControls', () => {
     expect(session.scheduleSave).toHaveBeenCalled()
   })
 
+  test.each([
+    ['ArrowUp', 'a\nb', 0, -1],
+    ['ArrowDown', 'a\nb', 3, 1],
+    ['ArrowUp', '', 0, -1],
+    ['ArrowDown', '', 0, 1],
+  ])('%s at the boundary of %j moves one row', (key, value, offset, direction) => {
+    const session = buildSession({ markdownMode: true, move: jest.fn() })
+    bindMarkdownControls(session)
+    session.markdownTextarea.value = value
+    session.markdownTextarea.setSelectionRange(offset, offset)
+    const event = new KeyboardEvent('keydown', { key, cancelable: true })
+    session.markdownTextarea.dispatchEvent(event)
+    expect(event.defaultPrevented).toBe(true)
+    expect(session.move).toHaveBeenCalledTimes(1)
+    expect(session.move).toHaveBeenCalledWith(direction)
+  })
+
+  test.each([
+    ['ArrowUp', 2, 2, {}],
+    ['ArrowDown', 1, 1, {}],
+    ['ArrowUp', 0, 3, {}],
+    ['ArrowDown', 0, 3, {}],
+    ['ArrowDown', 3, 3, { isComposing: true }],
+    ['ArrowUp', 0, 0, { shiftKey: true }],
+    ['ArrowDown', 3, 3, { altKey: true }],
+    ['ArrowUp', 0, 0, { ctrlKey: true }],
+    ['ArrowDown', 3, 3, { metaKey: true }],
+  ])('keeps %s at %i..%i with %j in the textarea', (key, start, end, options) => {
+    const session = buildSession({ markdownMode: true, move: jest.fn() })
+    bindMarkdownControls(session)
+    session.markdownTextarea.value = 'a\nb'
+    session.markdownTextarea.setSelectionRange(start, end)
+    const event = new KeyboardEvent('keydown', { key, cancelable: true, ...options })
+    session.markdownTextarea.dispatchEvent(event)
+    expect(event.defaultPrevented).toBe(false)
+    expect(session.move).not.toHaveBeenCalled()
+  })
+
   test('Escape in the textarea closes the editor', () => {
     const session = buildSession()
     bindMarkdownControls(session)
