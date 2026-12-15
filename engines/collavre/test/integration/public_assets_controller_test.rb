@@ -26,6 +26,18 @@ module Collavre
       perform_enqueued_jobs { CreativeShare.create!(creative: creative, user: nil, permission: :read) }
     end
 
+    test "serves the percent-encoded URL generated for a non-ASCII filename" do
+      @creative.files.attach(io: StringIO.new("korean"), filename: "한글 파일.txt", content_type: "text/plain")
+      blob = @creative.files.last.blob
+      blob.upload(StringIO.new("korean")) unless blob.service.exist?(blob.key)
+      publish(@creative)
+
+      get Collavre::PublicAssetsHelper.public_asset_path(blob)
+
+      assert_response :success
+      assert_equal "korean", response.body
+    end
+
     test "serves a publicly shared blob without auth and caches it publicly" do
       publish(@creative)
 
