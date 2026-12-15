@@ -59,7 +59,14 @@ module Collavre
       end
 
       def rule_reason
-        "permission_revoked" unless Resolver.new(@context).reachable_rule?(@execution.rule_id)
+        return "permission_revoked" unless Resolver.new(@context).reachable_rule?(@execution.rule_id)
+        return unless @execution.handler == "tool"
+
+        rule = Creative.find_by(id: @execution.rule_id)
+        current = rule&.data&.dig("workflow_rule")
+        return "permission_revoked" unless current && current.merge("instruction" => rule.description) == @execution.rule_snapshot
+
+        "permission_revoked" unless HookAuthorization.new(rule).permits?(Creative.find_by(id: @chain.creative_id))
       end
     end
   end

@@ -461,6 +461,16 @@ module Collavre
         assert_equal "completed_no_anchor", row.task.workflow_result
       end
 
+      test "routed tools require current admin authorization for the admitted rule" do
+        configure("handler" => { "type" => "tool", "name" => "topic_list" })
+        execution = execute
+        assert_nil Safety.new(execution).reason
+        @rule.update!(data: @rule.data.except(HookAuthorization::KEY))
+        assert_equal "permission_revoked", Safety.new(execution).reason
+        configure("handler" => { "arguments" => { "creative_id" => 42 } })
+        assert_equal "permission_revoked", Safety.new(execution).reason
+      end
+
       test "delivery time asks pause a tool before it can run" do
         @agent.update!(created_by_id: @owner.id)
         configure("handler" => { "type" => "tool", "name" => "topic_list" })
@@ -477,7 +487,8 @@ module Collavre
       private
 
       def configure(attributes)
-        @rule.update!(data: @rule.data.deep_merge("workflow_rule" => attributes))
+        data = @rule.data.deep_merge("workflow_rule" => attributes)
+        @rule.update!(data: HookAuthorization.stamp(data, @owner))
       end
 
       def new_event!
