@@ -125,6 +125,16 @@
     background: transparent;
     cursor: pointer;
     font-size: 1.1em;
+    border-radius: 6px;
+}
+
+.comment-reaction-picker-emoji.reacted {
+    background: color-mix(in srgb, var(--color-secondary-active) 15%, var(--color-secondary-background));
+}
+
+.add-reaction-btn[aria-expanded="true"] .grayscale-emoji {
+    filter: grayscale(0%);
+    opacity: 1;
 }
 
 .comment-topic-link {
