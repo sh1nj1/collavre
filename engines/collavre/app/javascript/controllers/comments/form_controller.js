@@ -59,8 +59,6 @@ export default class extends Controller {
 
     this.handleSubmit = this.handleSubmit.bind(this)
     this.handleSend = this.handleSend.bind(this)
-    this.handlePointerSend = this.handlePointerSend.bind(this)
-    this.handleTouchSend = this.handleTouchSend.bind(this)
     this.handleCancel = this.handleCancel.bind(this)
     this.handleSearch = this.handleSearch.bind(this)
     this.handleVoiceToggle = this.handleVoiceToggle.bind(this)
@@ -75,8 +73,6 @@ export default class extends Controller {
 
     this.formTarget.addEventListener('submit', this.handleSubmit)
     this.submitTarget.addEventListener('click', this.handleSend)
-    this.submitTarget.addEventListener('pointerup', this.handlePointerSend)
-    this.submitTarget.addEventListener('touchend', this.handleTouchSend, { passive: false })
     this.cancelTarget?.addEventListener('click', this.handleCancel)
     this.searchButtonTarget?.addEventListener('click', this.handleSearch)
     this.voiceButtonTarget?.addEventListener('click', this.handleVoiceToggle)
@@ -158,8 +154,6 @@ export default class extends Controller {
     this._drafts.disconnect()
     this.formTarget.removeEventListener('submit', this.handleSubmit)
     this.submitTarget.removeEventListener('click', this.handleSend)
-    this.submitTarget.removeEventListener('pointerup', this.handlePointerSend)
-    this.submitTarget.removeEventListener('touchend', this.handleTouchSend)
     this.cancelTarget?.removeEventListener('click', this.handleCancel)
     this.searchButtonTarget?.removeEventListener('click', this.handleSearch)
     this.voiceButtonTarget?.removeEventListener('click', this.handleVoiceToggle)
@@ -615,17 +609,6 @@ export default class extends Controller {
   _clearMessageSelection() {
     const listCtrl = this.listController
     if (listCtrl?.selection?.size > 0) listCtrl.clearSelection()
-  }
-
-  handlePointerSend(event) {
-    if (event.pointerType !== 'mouse') {
-      this.handleSend(event)
-    }
-  }
-
-  handleTouchSend(event) {
-    event.preventDefault()
-    this.handleSend(event)
   }
 
   handleCancel(event) {
