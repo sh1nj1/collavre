@@ -16,7 +16,7 @@ module Collavre
     #
     # Eligibility checks:
     # - All agents need feedback permission on the creative to respond
-    # - Agents must have current online evidence to be selected
+    # - Agents must be online unless a human mention can wait for a quota reset
     # - searchable only affects discoverability, not response permission
     #
     class Matcher
@@ -223,7 +223,7 @@ module Collavre
         # Dropping the ineligible ones still leaves this exclusive — an empty
         # result blocks rather than falling through, so an unroutable mention
         # cannot turn into an ambient event answered by someone else entirely.
-        agents.select { |agent| routable?(agent) }
+        agents.select { |agent| routable?(agent, allow_quota_wait: human_mention?) }
       end
 
       # The mentioned users, in mention order — empty when nobody was mentioned
@@ -303,11 +303,20 @@ module Collavre
         matched_topic&.session_id.present? && matched_topic.primary_agent_id == agent.id
       end
 
-      def routable?(agent)
+      # Loop turns also populate mentioned_users to pin a saved agent.
+      def human_mention?
+        @context["event_name"] == "comment_created" && @context.dig("sender", "is_ai") == false &&
+          @context.dig("comment", "keep_loop_generation").blank? && !RuleTurnAdmission.turn?(@context)
+      end
+
+      def routable?(agent, allow_quota_wait: false)
         return false unless has_creative_permission?(agent) && eligible_in_inbox?(agent)
 
         live_ids = live_claude_agent_ids if agent.claude_channel_agent?
         return true if agent.agent_online?(live_claude_agent_ids: live_ids)
+
+        # Scheduler parks this turn through Quota::PendingDispatch.
+        return true if allow_quota_wait && !agent.quota_retry_exhausted? && agent.quota_blocked_until&.future?
 
         Rails.logger.debug { "[Matcher] Skipping offline agent #{agent.id}" }
         false
