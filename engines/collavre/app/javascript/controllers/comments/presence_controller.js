@@ -562,13 +562,13 @@ export default class extends Controller {
 
   updateRenderedParticipantPresence(presentIds) {
     const menus = Array.from(this.participantsTarget.querySelectorAll('.comment-user-menu'))
-    const matchesParticipants = menus.length === this.participantsData.length && menus.every((menu, index) => (
-      menu.dataset.commentUserMenuUserIdValue === String(this.participantsData[index].id)
-    ))
-    if (!matchesParticipants) return false
+    const usersById = new Map(this.participantsData.map(user => [String(user.id), user]))
+    const orderedUsers = menus.map(menu => usersById.get(menu.dataset.commentUserMenuUserIdValue))
+    if (menus.length !== this.participantsData.length || orderedUsers.includes(undefined)) return false
 
+    this.participantsData = orderedUsers
     menus.forEach((menu, index) => {
-      const state = this.participantHealthState(this.participantsData[index], presentIds)
+      const state = this.participantHealthState(orderedUsers[index], presentIds)
       menu.querySelector('.comment-presence-avatar')?.classList.toggle('inactive', !state.online)
       const status = menu.querySelector('.comment-user-popup-status')
       const statusLabel = menu.querySelector('[data-comment-user-menu-target="statusLabel"]')

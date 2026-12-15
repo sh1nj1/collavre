@@ -225,21 +225,40 @@ describe('CommentsPresenceController — gateway-backed agent liveness', () => {
         expect(controller.participantsTarget.innerHTML).toBe('')
     })
 
-    test('the periodic refresh preserves the rendered menus', async () => {
+    test('a reordered refresh preserves menu order and updates each user by id', async () => {
         controller.participantsData = [HUMAN, AGENT]
         controller.renderParticipants([])
-        const menuBefore = controller.participantsTarget.querySelector('[data-comment-user-menu-user-id-value="2"]')
+        const menus = controller.participantsTarget.children
+        const [humanMenu, agentMenu] = menus
+        controller.currentPresentIds = [HUMAN.id]
 
-        global.fetch = jest.fn(() => Promise.resolve({
+        global.fetch.mockResolvedValueOnce({
             ok: true,
-            json: () => Promise.resolve({
-                users: [HUMAN, { ...AGENT, agent_online: false }], can_share: false, can_comment: true
+            json: async () => ({
+                users: [{ ...AGENT, agent_online: false }, HUMAN], can_share: false, can_comment: true
             })
-        }))
+        })
         await controller.loadParticipants('42', { preserveMenus: true })
 
-        expect(controller.participantsTarget.querySelector('[data-comment-user-menu-user-id-value="2"]'))
-            .toBe(menuBefore)
-        expect(isMenuOnline(2)).toBe(false)
+        expect(menus[0]).toBe(humanMenu)
+        expect(menus[1]).toBe(agentMenu)
+        expect(controller.participantsData.map(user => user.id)).toEqual([HUMAN.id, AGENT.id])
+        expect(isMenuOnline(HUMAN.id)).toBe(true)
+        expect(isMenuOnline(AGENT.id)).toBe(false)
+    })
+
+    test.each([
+        ['added', [HUMAN], [HUMAN, AGENT]],
+        ['removed', [HUMAN, AGENT], [HUMAN]],
+        ['replaced', [HUMAN], [AGENT]]
+    ])('refreshes the list when a participant is %s', (_, before, after) => {
+        controller.participantsData = before
+        controller.renderParticipants([])
+        controller.participantsData = after
+        controller.renderParticipants([], { preserveMenus: true })
+
+        const ids = Array.from(controller.participantsTarget.children,
+            menu => menu.dataset.commentUserMenuUserIdValue)
+        expect(ids).toEqual(after.map(user => String(user.id)))
     })
 })
