@@ -42,6 +42,13 @@ module Collavre
         refute tool.hook?
       end
 
+      test "a routed tool cannot start a reply-driven loop" do
+        payload = tool_payload("on" => "comment_created", "run" => { "mode" => "until_done" })
+        rule, errors = Rule.parse(creative_with(payload))
+        assert_nil rule
+        assert_includes errors, Rule.error(:until_done_tool)
+      end
+
       test "a hook rule cannot set routing options" do
         { "emits" => "comment_created", "topic_name" => "Main", "topic_seed" => "branch_main",
           "run" => { "mode" => "once" } }.each do |key, value|

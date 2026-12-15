@@ -40,6 +40,7 @@ en:
           unknown_condition: "Unknown workflow condition: %{condition}."
           invalid_liquid: "This workflow rule has invalid Liquid syntax."
           topic_name_too_long: "Execution topic name must be %{count} characters or fewer."
+          until_done_tool: "Tool handlers can only run once. Disable repeat until done."
           until_done_emits: "A rule that runs until done cannot emit a next step; remove emits or use run once."
           invalid_structure: "This workflow rule has malformed data."
           missing_tool: "Enter the name of the tool to run (lowercase letters, digits and underscores)."
