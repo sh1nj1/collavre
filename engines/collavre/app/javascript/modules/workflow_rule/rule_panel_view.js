@@ -101,7 +101,7 @@ function toggleRows(root, rule, handlerType) {
   const hook = HOOK_EVENTS.includes(rule.on)
   toggle('scope-row', !SCOPED_EVENTS.includes(rule.on))
   toggle('comment-condition', COMMENTLESS_EVENTS.includes(rule.on))
-  toggle('who-row', handlerType !== 'agent')
+  toggle('who-row', hook || !['agent', 'tool'].includes(handlerType))
   toggle('tool-row', handlerType !== 'tool')
   toggle('hook-only', !hook || handlerType === 'emit')
   toggle('emit-row', handlerType !== 'emit')
