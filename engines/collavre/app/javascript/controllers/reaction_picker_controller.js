@@ -5,6 +5,7 @@ export default class extends Controller {
         this.open = this.open.bind(this)
         window.addEventListener('reaction-picker:open', this.open)
         this.currentController = null
+        this.currentTarget = null
     }
 
     disconnect() {
@@ -13,7 +14,18 @@ export default class extends Controller {
 
     open(event) {
         const { controller, target } = event.detail
+
+        // The trigger is a toggle: a second click on the same button closes the picker.
+        if (!this.element.hidden && this.currentTarget === target) {
+            this.close()
+            return
+        }
+
+        this.setExpanded(false)
         this.currentController = controller
+        this.currentTarget = target
+        this.setExpanded(true)
+        this.markReacted()
 
         // Position the picker
         // We need to capture the rect NOW before any layout shifts, 
@@ -31,7 +43,9 @@ export default class extends Controller {
 
     close() {
         this.element.hidden = true
+        this.setExpanded(false)
         this.currentController = null
+        this.currentTarget = null
     }
 
     select(event) {
@@ -40,23 +54,37 @@ export default class extends Controller {
         const emoji = event.currentTarget.dataset.emoji
 
         if (this.currentController && emoji) {
-            this.currentController.submitReaction(emoji, false)
+            // Picking an emoji the user already reacted with removes that reaction.
+            this.currentController.submitReaction(emoji, this.hasReacted(emoji))
         }
 
         this.close()
+    }
+
+    setExpanded(expanded) {
+        this.currentTarget?.setAttribute('aria-expanded', String(expanded))
+    }
+
+    hasReacted(emoji) {
+        return Array.from(this.currentController.element.querySelectorAll('.comment-reaction[data-reacted="true"]'))
+            .some((button) => button.dataset.emoji === emoji)
+    }
+
+    // Highlight the emojis the current user already reacted with on this message.
+    markReacted() {
+        this.element.querySelectorAll('[data-emoji]').forEach((button) => {
+            const reacted = this.hasReacted(button.dataset.emoji)
+            button.classList.toggle('reacted', reacted)
+            button.setAttribute('aria-pressed', String(reacted))
+        })
     }
 
     handleClickOutside(event) {
         if (this.element.hidden) return
         if (this.element.contains(event.target)) return
 
-        // Check if the click was on the trigger button (optional, but good UX to toggle)
-        // Actually, if we click outside, we just close.
-        // Note: The event might be the open click itself? No, 'click@window' usually fires after.
-        // We should ensure we don't close immediately if the event is the one that opened it.
-        // Stimulus action 'click@window' might catch the trigger click if bubbling.
-        // Usually we stopPropagation on the trigger, or checking if event.target is part of the detail.
-
+        // The trigger button stops propagation of its own click, so any click
+        // reaching here is outside both the picker and the trigger.
         this.close()
     }
 

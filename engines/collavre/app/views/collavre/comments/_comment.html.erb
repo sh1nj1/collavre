@@ -86,7 +86,7 @@
           <span class="agent-stop-icon">&#x25A0;</span> <%= t('collavre.comments.stop_blocking_agent') %>
         </button>
       <% end %>
-      <button class="add-reaction-btn" type="button" data-action="click->comment#triggerReactionPicker" title="<%= t('collavre.comments.add_reaction') %>">
+      <button class="add-reaction-btn" type="button" data-action="click->comment#triggerReactionPicker" aria-haspopup="true" aria-expanded="false" title="<%= t('collavre.comments.add_reaction') %>">
         <span class="grayscale-emoji">☺</span>
       </button>
 
