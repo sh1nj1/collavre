@@ -84,8 +84,9 @@ export class ToolEditor {
     this.field('fields').hidden = raw
     this.field('arguments').hidden = !raw
     this.field('preview').hidden = !this.approval
-    this.field('form').disabled = !this.approval || !raw
-    this.field('yaml').disabled = raw
+    this.field('form').disabled = !this.approval
+    this.field('form').setAttribute('aria-pressed', String(!raw))
+    this.field('yaml').setAttribute('aria-pressed', String(raw))
   }
 
   click(target) {
@@ -93,7 +94,7 @@ export class ToolEditor {
     const key = target.dataset.tool
     if (key === 'save' && !target.disabled) return this.panel.save()
     if (key === 'form' || key === 'yaml') {
-      if (this.invalid) return
+      if (this.invalid || this.raw === (key === 'yaml')) return
       this.mode(key === 'yaml')
       this.sync()
     }

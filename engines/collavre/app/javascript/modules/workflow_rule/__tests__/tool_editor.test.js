@@ -36,7 +36,14 @@ test('form, cursor insertion, YAML, preview and save preserve agents and reject 
   field('question').setSelectionRange(3, 3)
   field('approver').value = '3'
   document.querySelector('[data-variable]').click()
+  expect(field('form').getAttribute('aria-pressed')).toBe('true')
+  expect(field('form').disabled).toBe(false)
   field('yaml').click()
+  expect(field('yaml').getAttribute('aria-pressed')).toBe('true')
+  expect(field('form').getAttribute('aria-pressed')).toBe('false')
+  field('arguments').value += '\n'
+  field('yaml').click()
+  expect(field('arguments').value.endsWith('\n\n')).toBe(true)
   expect(parseArguments(field('arguments').value)).toEqual({ question: 'PR {{ pr.title }}?', approver_user_id: 3 })
   field('arguments').value = 'question: ['
   editor.edit(field('arguments'))
