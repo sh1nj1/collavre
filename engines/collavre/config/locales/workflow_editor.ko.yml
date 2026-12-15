@@ -58,6 +58,7 @@ ko:
           handler: "처리 주체"
           custom_event: "이벤트 이름"
           emits: "발행할 이벤트"
+          transition_key: "값이 바뀌면 조건 상태 초기화 (Liquid, 선택)"
           transition: "조건이 충족되는 순간에만 발행"
           handlers:
             emit: "이벤트 발행"

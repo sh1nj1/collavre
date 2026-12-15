@@ -31,6 +31,7 @@ function panelHtml(labels = LABELS) {
       <select data-field="on"></select>
       <input data-field="custom_event" pattern=".+[.].+" data-role="custom-row">
       <input data-field="emits" data-role="emit-row">
+      <input data-field="transition_key" data-role="transition-key-row">
       <input data-field="transition" type="checkbox" data-role="emit-row">
       <div data-role="who-row"><div data-role="agents"></div></div>
       <p data-role="pre-dispatch-row"></p>
@@ -657,10 +658,17 @@ test('edits the checked event and switches to a custom subscription', async () =
     on: 'github_pr_checked', handler: { type: 'emit' }, emits: 'github.mergeable', transition: 'false_to_true'
   } }))
   expect(field('transition').checked).toBe(true)
+  expect(field('transition_key').hidden).toBe(false)
+  csrfFetch.mockResolvedValue(respond(record()))
+  change(field('transition_key'), '{{ pr.head }}')
+  await flush()
+  expect(lastBody().transition_key).toBe('{{ pr.head }}')
+  expect(field('transition_key').value).toBe('{{ pr.head }}')
   expect(field('emits').value).toBe('github.mergeable')
   csrfFetch.mockResolvedValue(respond(record()))
   change(field('on'), 'custom')
   await flush()
+  expect(field('transition_key').hidden).toBe(true)
   expect(field('custom_event').hidden).toBe(false)
   change(field('custom_event'), 'comment_created')
   expect(lastBody().on).toBe('github.mergeable')

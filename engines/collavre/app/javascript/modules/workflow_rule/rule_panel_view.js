@@ -105,6 +105,7 @@ function toggleRows(root, rule, handlerType) {
   toggle('tool-row', !hook || handlerType !== 'tool')
   toggle('hook-only', !hook || handlerType === 'emit')
   toggle('emit-row', handlerType !== 'emit')
+  toggle('transition-key-row', handlerType !== 'emit' || rule.transition !== 'false_to_true')
   toggle('custom-row', !String(rule.on).includes('.'))
   toggle('routing-option', hook)
   toggle('topic-name-row', hook || topicTarget(rule) !== 'named')
@@ -123,6 +124,7 @@ function fillFields(root, rule) {
   field('handler.type').value = handlerType
   if (field('emits')) field('emits').value = stringOr(rule.emits)
   if (field('transition')) field('transition').checked = rule.transition === 'false_to_true'
+  if (field('transition_key')) field('transition_key').value = stringOr(rule.transition_key)
   if (field('custom_event')) field('custom_event').value = stringOr(rule.on)
   field('when.scope').value = when.scope || 'subtree'
   field('when.author_agent').value = authorValue(when.author_agent)

@@ -18,6 +18,20 @@ module Collavre
         assert_nil Rule.parse(creative_with(subscriber.merge("transition" => "false_to_true"))).first
       end
 
+      test "only rising edge emitters accept a nonempty bounded Liquid transition key" do
+        payload = { "on" => "github_pr_checked", "handler" => { "type" => "emit" }, "emits" => "repo.ready",
+                    "transition_key" => "{{ pr.head }}" }
+        assert_nil Rule.parse(creative_with(payload)).first
+        assert_nil Rule.parse(creative_with({ "on" => "repo.ready", "handler" => { "type" => "human" }, "transition_key" => "x" })).first
+        payload["transition"] = "false_to_true"
+        rule = Rule.from(creative_with(payload))
+        assert_equal "{{ pr.head }}", rule.transition_key
+        assert_predicate rule.transition_key, :frozen?
+        [ nil, 42, " ", "x" * 501, "{{ broken" ].each do |key|
+          assert_nil Rule.parse(creative_with(payload.merge("transition_key" => key))).first
+        end
+      end
+
       test "parses a workflow rule into an immutable value" do
         creative = creative_with({
           "on" => "comment_created",

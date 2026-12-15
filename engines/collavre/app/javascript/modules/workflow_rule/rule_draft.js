@@ -144,6 +144,7 @@ export function setEvent(rule, event) {
   if (rule.on === 'github_pr_checked') {
     delete rule.emits
     delete rule.transition
+    delete rule.transition_key
   }
   if (rule.on !== event) setPath(rule, 'when.source', undefined)
   rule.on = event
@@ -200,6 +201,7 @@ const lines = value => {
 
 const VALUE_READERS = {
   emits: value => value.trim(),
+  transition_key: blankToUndefined,
   'when.scope': value => value,
   'when.author_agent': value => ({ yes: true, no: false })[value],
   'when.body_contains': lines,
@@ -219,7 +221,10 @@ const VALUE_READERS = {
 const SETTERS = {
   on: (rule, event) => setEvent(rule, event === 'custom' ? 'github.mergeable' : event),
   custom_event: (rule, value) => { rule.on = value.trim() },
-  transition: (rule, checked) => setPath(rule, 'transition', checked ? 'false_to_true' : undefined),
+  transition: (rule, checked) => {
+    setPath(rule, 'transition', checked ? 'false_to_true' : undefined)
+    if (!checked) delete rule.transition_key
+  },
   'handler.type': setHandlerType,
   'handler.action': setHandlerType,
   topic_target: setTopicTarget,
