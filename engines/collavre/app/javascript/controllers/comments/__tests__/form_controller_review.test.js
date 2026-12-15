@@ -1108,6 +1108,24 @@ describe('FormController - Review Quote Chips', () => {
 
     const settle = () => new Promise((resolve) => setTimeout(resolve, 0))
 
+    test.each(['touch', 'pen', 'mouse'])('one %s tap adds feedback without sending the review', async (pointerType) => {
+      quoteSlide(controller, 11, 'Slide two')
+      controller.textareaTarget.value = 'Too long'
+      const button = controller.submitTarget
+      button.dispatchEvent(Object.assign(new Event('pointerup'), { pointerType }))
+      if (pointerType === 'touch') button.dispatchEvent(new Event('touchend', { cancelable: true }))
+      expect(controller._reviewStore.hasActive).toBe(true)
+
+      button.click()
+      expect(getQuotes(controller)[0].feedback).toBe('Too long')
+      expect(fetchMock).not.toHaveBeenCalled()
+
+      button.click()
+      expect(fetchMock).toHaveBeenCalledTimes(1)
+      expect(fetchMock.mock.calls[0][1].body.get('comment[review_type]')).not.toBeNull()
+      await settle()
+    })
+
     test('an edit goes out as typed and the slide quote comes back after it', async () => {
       const resumed = jest.fn()
       controller.element.addEventListener('comments--form:review-resumed', resumed)
