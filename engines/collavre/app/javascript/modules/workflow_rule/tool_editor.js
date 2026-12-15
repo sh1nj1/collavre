@@ -54,6 +54,7 @@ export class ToolEditor {
   reset() {
     clearTimeout(this.timer)
     this.request?.abort()
+    this.sample = null
     this.handler = null
   }
 
@@ -133,9 +134,10 @@ export class ToolEditor {
     const bad = this.invalid || !/^[a-z][a-z0-9_]{0,63}$/.test(this.handler.name) || (this.approval && !validApproval(this.handler.arguments))
     this.field('rule').textContent = bad ? '' : yaml.dump(this.panel.draft)
     this.field('error').textContent = bad ? this.panel.labels.invalid_args : ''
-    this.field('sample').textContent = ''
-    this.field('save').disabled = bad || this.approval
-    if (!bad && this.approval) this.timer = setTimeout(() => this.preview(question), 250)
+    const cached = this.approval && !bad && this.sample?.question === question
+    this.field('sample').textContent = cached ? this.sample.text : ''
+    this.field('save').disabled = bad || (this.approval && !cached)
+    if (!bad && this.approval && !cached) this.timer = setTimeout(() => this.preview(question), 250)
   }
 
   async preview(question) {
@@ -150,6 +152,7 @@ export class ToolEditor {
       const result = await response.json()
       if (request.signal.aborted) return
       if (!response.ok) throw new Error()
+      this.sample = { question, text: result.preview }
       this.field('sample').textContent = result.preview
       this.field('save').disabled = false
     } catch {

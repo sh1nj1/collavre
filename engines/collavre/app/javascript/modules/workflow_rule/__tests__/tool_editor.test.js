@@ -51,7 +51,13 @@ test('form, cursor insertion, YAML, preview and save preserve agents and reject 
   fetch.mockResolvedValue({ ok: true, json: async () => ({ preview: 'Merge 128?' }) })
   await jest.advanceTimersByTimeAsync(300)
   expect(field('sample').textContent).toBe('Merge 128?')
+  panel.draft.topic_name = 'New topic'
+  editor.render()
+  expect(field('sample').textContent).toBe('Merge 128?')
+  expect(field('rule').textContent).toContain('New topic')
   field('save').click()
+  await jest.advanceTimersByTimeAsync(300)
+  expect(fetch).toHaveBeenCalledTimes(1)
   expect(panel.save).toHaveBeenCalledTimes(1)
   fetch.mockResolvedValue({ ok: false, json: async () => ({}) })
   await editor.preview('{%')
