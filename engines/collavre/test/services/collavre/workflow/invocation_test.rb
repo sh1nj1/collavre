@@ -512,6 +512,7 @@ module Collavre
             original_comment: invocation(execution)).build[:messages]
           prompt = messages.find { |item| item[:kind] == :trigger }[:parts].first[:text]
           [ gate.content, decision, "checked", @rule.description ].each { |value| assert_includes prompt, value }
+          assert_equal 1, prompt.scan(gate.content).size
         end
       end
 
