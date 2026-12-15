@@ -1,7 +1,8 @@
 # Disposable CI runner only. Exercise the installed app with no developer PATH.
 $ErrorActionPreference = 'Stop'
 $installer = Get-Item "$PSScriptRoot/../src-tauri/target/release/bundle/nsis/*-setup.exe"
-$install = "$env:LOCALAPPDATA/Collavre Test"
+$install = Join-Path $env:LOCALAPPDATA 'Collavre Test'
+if (Test-Path $install) { throw 'Expected empty install location' }
 $data = "$env:APPDATA/net.collavre.desktop/Collavre"
 if (Test-Path $data) { throw 'Expected clean user profile' }
 $env:PATH = "$env:SystemRoot\System32;$env:SystemRoot"
@@ -22,7 +23,11 @@ foreach ($attempt in 1..2) {
         } until ($ready)
         if (!(Test-Path "$data/.seeded")) { throw 'Seed failed' }
         $hash = (Get-FileHash "$data/credentials/secret_key_base").Hash
-        if ($attempt -eq 1) { $original = $hash }
+        if ($attempt -eq 1) {
+            $original = $hash
+            Set-Content "$data/storage/reinstall-test.txt" 'preserved'
+        }
+        elseif ((Get-Content "$data/storage/reinstall-test.txt") -ne 'preserved') { throw 'Lost storage' }
         elseif ($original -ne $hash) { throw 'Reinstall lost the encryption key' }
     } finally {
         if (!$app.HasExited) {

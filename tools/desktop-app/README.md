@@ -252,6 +252,29 @@ only in the protected release environment or the release operator's keychain;
 they are never committed. The GitHub CLI must already be authenticated with
 permission to push `main`, tags, and releases.
 
+## Windows x64 installer (experimental)
+
+Build from a clean checkout at a short path in PowerShell 7.4 or newer. Use a
+clean x64 RubyInstaller 3.4.13 with Devkit and Bundler 2.6.2, x64 Node 24.11+
+and stable Rust MSVC with Visual Studio C++ Build Tools and the Windows SDK.
+The build copies the Ruby distribution, so use a dedicated build environment.
+
+```powershell
+pwsh -File tools/desktop-app/scripts/build-windows.ps1
+```
+
+The unsigned NSIS installer under `src-tauri/target/release/bundle/nsis`
+installs per user. The embedded bootstrapper needs network access if WebView2
+is absent. Ruby, gems, SQLite and Node ship with the app. Provider CLIs and
+their logins remain optional external dependencies. Windows uses Credential
+Manager for proxy keys. Data lives under `%APPDATA%\net.collavre.desktop\Collavre`.
+
+On a disposable Windows profile, run `pwsh -File tools/desktop-app/scripts/test-windows.ps1`
+to exercise installation, startup, shutdown and reinstallation with a minimal
+PATH. Also check setup, creating a Creative and reopening it after restart.
+Keep the identifier stable and bump the desktop version for a new release so
+the pre-migration backup runs. Windows updates require rerunning the installer.
+
 ## Known follow-ups (out of v1 scope)
 
 - **libvips bundling** — the fiddliest native dep; if it slips, disable image
@@ -259,7 +282,6 @@ permission to push `main`, tags, and releases.
 - **OAuth** — client secrets can't ship in a distributed binary; desktop v1 uses
   password auth (PKCE/loopback OAuth later).
 - **Auto-update** — deferred.
-- **Windows / Linux** — deferred (the Rust shell and Rails env are already
-  cross-platform; packaging scripts are macOS-only for now).
+- **Linux** — deferred.
 - **Relocatable Ruby** — the vendored Ruby is happiest when the app lives at a
   stable path (`/Applications/Collavre Desktop.app`).

@@ -164,11 +164,11 @@ ko:
         password_placeholder: 비밀번호를 입력하세요
         password_confirmation_label: 비밀번호 확인
         password_confirmation_placeholder: 비밀번호를 다시 입력하세요
-        hint: 이 계정은 이 Mac에만 생성되며, 생성 후 바로 로그인됩니다.
-        notice: 비밀번호는 이 Mac에만 보관합니다. AI provider로 전송하거나 기존 CLI 계정에 접근하는 데 사용하지 않습니다.
+        hint: 이 계정은 이 컴퓨터에만 생성되며, 생성 후 바로 로그인됩니다.
+        notice: 비밀번호는 이 컴퓨터에만 보관합니다. AI provider로 전송하거나 기존 CLI 계정에 접근하는 데 사용하지 않습니다.
         continue: 관리자 계정 만들기
-        existing: 이 Mac에 관리자 계정이 이미 있습니다. 로그인하여 설정을 계속하세요.
-        already_created: 이 Mac에 관리자 계정이 이미 있습니다.
+        existing: 이 컴퓨터에 관리자 계정이 이미 있습니다. 로그인하여 설정을 계속하세요.
+        already_created: 이 컴퓨터에 관리자 계정이 이미 있습니다.
       install:
         kicker: 명시적 동의
         title: 로컬 프록시 설치 및 등록
@@ -176,7 +176,7 @@ ko:
         items:
           installation:
             title: 설치
-            body: 이 Mac에서 cli-openai-proxy를 단일 로컬 서비스로 설치합니다.
+            body: 이 컴퓨터에서 cli-openai-proxy를 단일 로컬 서비스로 설치합니다.
           keys:
             title: 보안 키
             body: 관리자 키 하나와 API 키 하나를 생성하고 로컬 Gateway에만 보관합니다.
@@ -184,7 +184,7 @@ ko:
             title: 등록
             body: 해당 Gateway를 Collavre 관리자 계정에 자동 등록합니다.
         consent: 계속하면 단일 로컬 CLI Proxy 서비스를 설치하고 설정한다는 점을 이해했습니다.
-        hint: 프록시 자격 증명은 macOS 키체인에 생성합니다. 기존 Claude Code·Codex 자격 증명은 읽거나 변경하지 않습니다.
+        hint: 프록시 자격 증명은 macOS 키체인 또는 Windows 자격 증명 관리자에 생성합니다. 기존 Claude Code·Codex 자격 증명은 읽거나 변경하지 않습니다.
         continue: 설치하고 계속하기
         unavailable: 이 작업은 Collavre Desktop에서만 사용할 수 있습니다.
         failed: 로컬 프록시를 설치하지 못했습니다. Gateway는 등록되지 않았습니다. 데스크탑 로그를 확인한 후 다시 시도하세요.

@@ -1,7 +1,5 @@
 name: Windows desktop
 on:
-  push:
-    branches: [feat/windows-desktop]
   workflow_dispatch:
 
 permissions:

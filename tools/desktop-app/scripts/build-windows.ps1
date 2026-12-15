@@ -1,3 +1,4 @@
+#Requires -Version 7.4
 # Run from a fresh checkout on Windows x64 with RubyInstaller + Devkit.
 $ErrorActionPreference = 'Stop'
 $PSNativeCommandUseErrorActionPreference = $true
@@ -9,6 +10,9 @@ $vendor = "$stage/tools/desktop-app/vendor"
 $ruby = ruby -rrbconfig -e 'puts RbConfig::CONFIG["prefix"]'
 if ((ruby -e 'puts RUBY_PLATFORM') -ne 'x64-mingw-ucrt') { throw 'Expected x64 RubyInstaller' }
 
+if ((node -p 'process.arch') -ne 'x64') { throw 'Expected x64 Node' }
+if (!(rustc -vV | Select-String '^host: x86_64-pc-windows-msvc$')) { throw 'Expected x64 MSVC Rust' }
+
 $env:BUNDLE_WITHOUT = 'development:test:production'
 $env:BUNDLE_WITH = 'desktop'
 $env:BUNDLE_PATH = "$vendor/bundle"
@@ -17,11 +21,11 @@ bundle install --jobs 4
 npm ci
 $env:RAILS_ENV = 'desktop'
 $env:SECRET_KEY_BASE_DUMMY = '1'
-bundle exec rails assets:precompile
+bundle exec ruby bin/rails assets:precompile
 
 # Export only tracked sources and explicitly generated runtime assets.
 git archive --format=tar -o "$desktop/staging/source.tar" HEAD
-tar -xf "$desktop/staging/source.tar" -C $stage --exclude=test/fixtures
+tar --exclude=test/fixtures -xf "$desktop/staging/source.tar" -C $stage
 foreach ($dir in @('public/assets','app/assets/builds')) {
     New-Item -ItemType Directory -Force "$stage/$dir" | Out-Null
     Copy-Item "$dir/*" "$stage/$dir" -Recurse -Force
