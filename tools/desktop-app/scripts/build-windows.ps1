@@ -15,7 +15,8 @@ if (!(rustc -vV | Select-String '^host: x86_64-pc-windows-msvc$')) { throw 'Expe
 
 $env:BUNDLE_WITHOUT = 'development:test:production'
 $env:BUNDLE_WITH = 'desktop'
-$env:BUNDLE_PATH = "$vendor/bundle"
+# Keep the bundle outside app staging so failed native gem builds can resume.
+$env:BUNDLE_PATH = "$desktop/staging/windows-bundle"
 $env:BUNDLE_FROZEN = 'true'
 bundle install --jobs 4
 npm ci
@@ -24,6 +25,8 @@ $env:SECRET_KEY_BASE_DUMMY = '1'
 bundle exec ruby bin/rails assets:precompile
 
 # Export only tracked sources and explicitly generated runtime assets.
+New-Item -ItemType Directory -Force $vendor | Out-Null
+Copy-Item $env:BUNDLE_PATH "$vendor/bundle" -Recurse
 git archive --format=tar -o "$desktop/staging/source.tar" HEAD
 tar --exclude=test/fixtures -xf "$desktop/staging/source.tar" -C $stage
 foreach ($dir in @('public/assets','app/assets/builds')) {

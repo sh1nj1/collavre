@@ -23,6 +23,7 @@ jobs:
       - uses: Swatinem/rust-cache@v2
         with:
           workspaces: tools/desktop-app/src-tauri
+      - run: ridk exec pacman -S --needed --noconfirm mingw-w64-ucrt-x86_64-openssl
       - run: tools/desktop-app/scripts/build-windows.ps1
       - uses: actions/upload-artifact@v7
         with:

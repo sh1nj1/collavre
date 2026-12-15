@@ -260,6 +260,8 @@ and stable Rust MSVC with Visual Studio C++ Build Tools and the Windows SDK.
 The build copies the Ruby distribution, so use a dedicated build environment.
 
 ```powershell
+# The locked openssl gem compiles against the UCRT headers.
+ridk exec pacman -S --needed --noconfirm mingw-w64-ucrt-x86_64-openssl
 pwsh -File tools/desktop-app/scripts/build-windows.ps1
 ```
 
