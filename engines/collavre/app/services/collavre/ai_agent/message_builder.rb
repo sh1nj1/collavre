@@ -324,6 +324,8 @@ module Collavre
 
       def trigger_payload_text
         text = @context.dig("comment", "content") || @context.except(SystemEvents::Envelope::KEY).to_json
+        decision = @context["workflow_decision"]
+        text = [ text, { approval_request: decision }.to_json ].join("\n") if decision
         Workflow::SourceMessage.prepend_to(text, @context, @agent)
       end
 
