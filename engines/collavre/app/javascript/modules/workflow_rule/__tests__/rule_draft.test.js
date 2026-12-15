@@ -1,6 +1,6 @@
 import {
   copyRule, ruleArray, templateRule, setPath, toggleAgent, setHandlerType, setEvent, applyField, setSources,
-  HOOK_EVENTS, PR_URL_PATTERN, SECRET_PATTERN, handlerTypesFor
+  HOOK_EVENTS, PR_URL_PATTERN, SECRET_PATTERN, handlerTypesFor, topicTarget, setTopicTarget
 } from '../rule_draft'
 
 test('copyRule deep-copies objects and treats anything else as empty', () => {
@@ -101,6 +101,20 @@ test('github_pr_checked drops the scope along with the comment conditions', () =
     on: 'github_pr_checked', handler: { type: 'emit' }, when: { liquid: 'y' },
     emits: 'github.mergeable', transition: 'false_to_true'
   })
+})
+
+test('the execution topic is Main, the event topic or a named topic', () => {
+  const rule = {}
+  expect(topicTarget(rule)).toBe('main')
+  expect(setTopicTarget(rule, 'named')).toEqual({ topic_name: '' })
+  expect(topicTarget(rule)).toBe('named')
+  Object.assign(rule, { topic_name: 'QA', topic_seed: 'branch_main' })
+  expect(setTopicTarget(rule, 'named')).toEqual({ topic_name: 'QA', topic_seed: 'branch_main' })
+  applyField(rule, 'topic_target', 'event')
+  expect(rule).toEqual({ topic_source: 'event' })
+  expect(topicTarget(rule)).toBe('event')
+  expect(setTopicTarget(rule, 'main')).toEqual({})
+  expect(topicTarget({ topic_name: 1 })).toBe('main')
 })
 
 test('applyField reads each control into the payload', () => {

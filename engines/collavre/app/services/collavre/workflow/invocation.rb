@@ -17,7 +17,7 @@ module Collavre
       end
 
       def topic
-        @topic ||= begin
+        @topic ||= event_topic || begin
           name = @execution.rule_snapshot["topic_name"]&.strip.presence || Creative::MAIN_TOPIC_NAME
           return if name == Creative::HISTORY_TOPIC_NAME
           creative.topics.find_by(name: name) || create_topic(name)
@@ -52,6 +52,15 @@ module Collavre
         end
       end
       private
+
+      # topic_source: event runs in the topic the event came from. An event
+      # without a topic this creative can run in falls back to Main.
+      def event_topic
+        return unless @execution.rule_snapshot["topic_source"] == "event"
+
+        topic = creative.topics.find_by(id: @execution.context.dig("topic", "id"))
+        topic if self.class.usable_topic?(topic, creative.id)
+      end
 
       # topic_seed: branch_main seeds a new topic with the Main conversation,
       # as Drop Trigger does. Main itself cannot be branched into.

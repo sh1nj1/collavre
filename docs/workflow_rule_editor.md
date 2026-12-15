@@ -21,8 +21,9 @@ Saved rules route immediately; there is no shadow or opt-in mode.
    scope for `child_added` (directly under the linked item or anywhere in its
    subtree) and `creative_completed` (the linked item itself or anything in its
    subtree), conditions (sources, whether the author is an agent, body phrases,
-   Liquid), the execution topic name (blank uses Main) with the option to branch
-   the new topic from Main (`topic_seed`), and run settings: repeat until done
+   Liquid), the execution topic (Main, the topic the event came from, or a named
+   topic with the option to branch a new one from Main, `topic_seed`), and run
+   settings: repeat until done
    with max runs and interval. All configured conditions must match; source and
    body phrase lists each match any item. Liquid has no `agent` binding.
 4. Each change saves immediately through `PATCH /creatives/:rule_id/workflow_rule`.
@@ -134,7 +135,7 @@ the reason `pick_lacks_capability` or `pick_lacks_runtime`.
 Hook events run handlers directly. Only PR check hooks accept `emits`.
 Agent turn hooks run before routing or after a reply.
 They allow only their own handler types, and the routing options `emits`,
-`topic_name`, `topic_seed` and `run` are rejected on them (the panel hides
+`topic_name`, `topic_seed`, `topic_source` and `run` are rejected on them (the panel hides
 those fields and the Handled by row):
 
 | Event | Runs | Allowed handlers |
@@ -301,7 +302,15 @@ in the event creative's execution topic. `topic_name` is an optional string in
 to the database column limit, or 255 characters when the adapter reports no limit.
 This application limit is enforced when saving rules (including on SQLite).
 Existing topics are reused, and missing topics are created. Archived, History, session, and inbox
-System topics cannot be destinations. The instruction uses the triggering message's
+System topics cannot be destinations.
+
+`topic_source: "event"` runs the rule in the topic the event came from instead,
+so one rule follows each event to its own topic: a `github.mergeable` rule posts
+in the topic whose PR monitor emitted it. It cannot be combined with a
+`topic_name` or `topic_seed`. An event without a topic, or whose topic is a
+History, session or inbox System topic, runs in Main.
+
+The instruction uses the triggering message's
 author, preserves workspace attribution, and never reparses mentions or runs the
 workflow matcher again. Multiple admitted agents receive a single message with
 all their `@Name:` prefixes; scheduler-rejected agents are excluded. Mention metadata
