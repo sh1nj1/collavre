@@ -57,7 +57,7 @@ module Collavre
         inline_picture_source(entry)
       else
         blob = blob_for(entry)
-        "/public-assets/blobs/#{blob.signed_id}/#{blob.filename.sanitized}"
+        Collavre::PublicAssetsHelper.public_asset_path(blob)
       end
     end
 

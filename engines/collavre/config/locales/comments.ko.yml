@@ -306,6 +306,7 @@ ko:
         delete: 이 버전 삭제
         delete_confirm: 이 버전을 삭제하시겠습니까?
         select: 선택
+      human_typing: 입력 중
       agent_working: 작업 중
       agent_waiting: 대기 중
       stop_agent: 중지

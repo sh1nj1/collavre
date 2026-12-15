@@ -47,8 +47,9 @@ function panelHtml(labels = LABELS) {
       <label data-role="comment-condition"><input type="text" data-field="when.body_pattern"></label>
       <textarea data-field="when.liquid"></textarea>
       <label data-role="hook-only"><textarea data-field="when.judge"></textarea></label>
-      <label data-role="routing-option"><input type="text" data-field="topic_name"></label>
-      <input type="checkbox" data-field="topic_seed">
+      <label data-role="routing-option"><select data-field="topic_target"><option value="main"></option><option value="event"></option><option value="named"></option></select></label>
+      <label data-role="topic-name-row"><input type="text" data-field="topic_name"></label>
+      <label data-role="topic-name-row"><input type="checkbox" data-field="topic_seed"></label>
       <input type="checkbox" data-field="run.until_done">
       <input type="number" data-field="run.max">
       <input type="number" data-field="run.cooldown">
@@ -513,6 +514,34 @@ test('a routed rule hides the hook-only fields and clears stale hook values', as
   expect(field('handler.name').value).toBe('')
   expect(field('handler.arguments').value).toBe('')
   expect(field('when.judge').value).toBe('')
+})
+
+test('the execution topic choice shows the name fields only for a named topic', async () => {
+  await openRule()
+  expect(field('topic_target').value).toBe('main')
+  expect(hidden('topic-name-row')).toEqual([true, true])
+
+  csrfFetch.mockResolvedValue(respond(record()))
+  change(field('topic_target'), 'named')
+  await flush()
+  expect(hidden('topic-name-row')).toEqual([false, false])
+  expect(lastBody().topic_name).toBe('')
+  change(field('topic_name'), 'QA')
+  change(field('topic_seed'), true)
+  await flush()
+  expect(field('topic_target').value).toBe('named')
+  expect(lastBody()).toMatchObject({ topic_name: 'QA', topic_seed: 'branch_main' })
+
+  change(field('topic_target'), 'event')
+  await flush()
+  expect(hidden('topic-name-row')).toEqual([true, true])
+  expect(field('topic_name').value).toBe('')
+  expect(lastBody()).toEqual({ on: 'comment_created', handler: { type: 'agent', agent_ids: [] }, topic_source: 'event' })
+
+  change(field('on'), 'post_response')
+  await flush()
+  expect(lastBody().topic_source).toBeUndefined()
+  expect(hidden('topic-name-row')).toEqual([true, true])
 })
 
 test('non-syntax errors while applying a field are not swallowed', async () => {

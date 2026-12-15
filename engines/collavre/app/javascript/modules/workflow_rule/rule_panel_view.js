@@ -1,5 +1,5 @@
 // Renders a workflow rule payload into the server-rendered panel controls.
-import { ruleArray, HOOK_EVENTS, SCOPED_EVENTS, COMMENTLESS_EVENTS, DECISION_HANDLERS, handlerTypesFor } from './rule_draft'
+import { ruleArray, HOOK_EVENTS, SCOPED_EVENTS, COMMENTLESS_EVENTS, DECISION_HANDLERS, handlerTypesFor, topicTarget } from './rule_draft'
 
 const isObject = value => value !== null && typeof value === 'object' && !Array.isArray(value)
 const labelFor = (labels, key) => (typeof labels?.[key] === 'string' ? labels[key] : String(key))
@@ -107,6 +107,7 @@ function toggleRows(root, rule, handlerType) {
   toggle('emit-row', handlerType !== 'emit')
   toggle('custom-row', !String(rule.on).includes('.'))
   toggle('routing-option', hook)
+  toggle('topic-name-row', hook || topicTarget(rule) !== 'named')
   toggle('handler-row', hook)
   toggle('pre-dispatch-row', rule.on !== 'pre_routing')
   toggle('reason-row', !['block', 'ask'].includes(handlerType))
@@ -127,6 +128,7 @@ function fillFields(root, rule) {
   field('when.author_agent').value = authorValue(when.author_agent)
   field('when.body_contains').value = ruleArray(when.body_contains).join('\n')
   field('when.liquid').value = stringOr(when.liquid)
+  field('topic_target').value = topicTarget(rule)
   field('topic_name').value = stringOr(rule.topic_name)
   field('topic_seed').checked = rule.topic_seed === 'branch_main'
   field('run.until_done').checked = run.mode === 'until_done'

@@ -55,8 +55,14 @@ class WorkflowRuleInlineEditorTest < ApplicationSystemTestCase
       assert_checked_field I18n.t("collavre.workflow.editor.panel.auto")
       select I18n.t("collavre.workflow.editor.panel.events.child_added"), from: I18n.t("collavre.workflow.editor.panel.when")
       assert_text I18n.t("collavre.workflow.editor.panel.saved")
+      find("summary", text: I18n.t("collavre.workflow.editor.panel.advanced")).click
+      assert_no_selector "[data-field='topic_name']", visible: true
+      select I18n.t("collavre.workflow.editor.panel.topic_targets.event"), from: I18n.t("collavre.workflow.editor.panel.topic_target")
+      assert_no_selector "[data-field='topic_name']", visible: true
     end
     assert_equal "child_added", rule.reload.data.dig("workflow_rule", "on")
+    Timeout.timeout(Capybara.default_max_wait_time) { sleep 0.05 until rule.reload.data.dig("workflow_rule", "topic_source") }
+    assert_equal "event", rule.data.dig("workflow_rule", "topic_source")
   end
 
   test "a post_response tool rule shows its tool fields and hides routing options" do

@@ -56,6 +56,19 @@ module Collavre
       assert_equal "<p>p.png</p>", @creative.reload.description
     end
 
+    test "attachment nodes link non-ASCII filenames through an ASCII-only URL" do
+      blob = ActiveStorage::Blob.create_and_upload!(io: StringIO.new("png"), filename: "한글 사진.png", content_type: "image/png")
+
+      @creative.embed_attachment_blob!(blob)
+
+      src = Nokogiri::HTML.fragment(@creative.reload.description).at_css("img")
+      assert_equal Collavre::PublicAssetsHelper.public_asset_path(blob), src["src"]
+      assert_predicate src["src"], :ascii_only?
+      assert_equal "한글 사진.png", src["alt"]
+      assert_includes @creative.files.map { |file| file.blob.id }, blob.id
+      assert @creative.remove_attachment!(blob.signed_id)
+    end
+
     test "creative can attach files" do
       @creative.files.attach(
         io: StringIO.new("hello"),

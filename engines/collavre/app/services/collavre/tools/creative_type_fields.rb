@@ -27,7 +27,8 @@ module Collavre
         "normal routing pick the responder. Routed events also accept {type: 'tool', agent_ids: [user ids], name: 'tool_name', arguments: {param: 'Liquid template'}} once per selected agent with the first {{ match }}. post_response takes only {type: 'tool', name: 'tool_name', " \
         "arguments: {param: 'Liquid template'}}; the tool runs as the replying agent, once per body_pattern " \
         "match ({{ match }}); it runs only while the saver is admin of both the rule and the replying " \
-        "Creative, and any edit needs that admin to save it again; topic_name, topic_seed, run and emits do not apply. " \
+        "Creative, and any edit needs that admin to save it again; topic_name, topic_seed, topic_source, run and emits " \
+        "do not apply. " \
         "pre_routing takes only {type: 'block'|'ask', reason: 'Liquid template'} or {type: 'context', " \
         "content: 'Liquid template (required)'}: block stops the turn, ask waits for approval, context adds text " \
         "for the agent; reason is up to 500 characters, content up to 4000; the same saver rules apply. " \
@@ -36,6 +37,8 @@ module Collavre
         "judge (post_response and pre_routing only): {questions: {name: {type: 'choice', instructions:, options: {A:, B:}}}, " \
         "pass_if: {name: 'A'}}}. " \
         "topic_name (optional): execution topic name. topic_seed (optional): 'branch_main' to branch it from Main. " \
+        "topic_source (optional, instead of topic_name and topic_seed): 'event' to run in the topic the event came " \
+        "from, or Main when the event has none. " \
         "run (optional): {mode: 'once'|'until_done', max: 1-1000, cooldown: 0-3600 seconds}. " \
         "emits (optional): event emitted after the rule settles (not with run.mode until_done). " \
         "Example: {on: 'child_added', handler: {type: 'agent', agent_ids: [12]}, run: {mode: 'until_done', max: 10}}. " \

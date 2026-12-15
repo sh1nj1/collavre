@@ -85,7 +85,7 @@ module Collavre
       # path MUST match what extract_signed_ids_from_description scans and what
       # the sanitizer allows.
       def attachment_node_html(blob)
-        url = "/public-assets/blobs/#{blob.signed_id}/#{blob.filename.sanitized}"
+        url = Collavre::PublicAssetsHelper.public_asset_path(blob)
         name = ERB::Util.html_escape(blob.filename.to_s)
         if blob.content_type.to_s.start_with?("image/")
           %(<img src="#{url}" alt="#{name}">)

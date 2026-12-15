@@ -30,6 +30,19 @@ module Collavre
       assert_match %r{\A/public-assets/blobs/[^/]+/x\.txt\z}, url
     end
 
+    test "percent-encodes non-ASCII and space characters in the filename segment" do
+      ENV.delete("PUBLIC_ASSETS_HOST")
+      blob = ActiveStorage::Blob.create_and_upload!(
+        io: StringIO.new("x"), filename: "한글 보고서.png", content_type: "image/png"
+      )
+
+      url = public_asset_url(blob)
+
+      assert_predicate url, :ascii_only?
+      assert_equal "/public-assets/blobs/#{blob.signed_id}/#{ERB::Util.url_encode('한글 보고서.png')}", url
+      assert_equal url, PublicAssetsHelper.public_asset_path(blob)
+    end
+
     test "attachment access URL keeps the CDN URL for public blobs" do
       perform_enqueued_jobs { CreativeShare.create!(creative: @creative, user: nil, permission: :read) }
 

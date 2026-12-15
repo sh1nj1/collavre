@@ -169,6 +169,30 @@ module Collavre
         end
       end
 
+      test "topic_source event runs in the topic the event came from without creating one" do
+        configure("topic_source" => "event")
+        assert_no_difference "Topic.count" do
+          assert_equal @source_topic.id, invocation(execute).topic_id
+        end
+
+        configure("on" => "github.mergeable")
+        context = { "creative" => { "id" => @creative.id }, "topic" => { "id" => @source_topic.id },
+                    "pr" => { "html_url" => "https://github.com/org/repo/pull/42", "head" => "abc123", "ci" => "success", "mergeable" => true } }
+        parent = SystemEvents::Envelope.root("github_pr_checked", source: "github_poll")
+        outcome = SystemEvents::Dispatcher.dispatch_with_outcome("github.mergeable", context, source: "workflow", parent: parent)
+        assert_equal @source_topic.id, invocation(Execution.find(outcome.workflow_execution_id)).topic_id
+      end
+
+      test "topic_source event falls back to Main when the event topic cannot run a rule" do
+        other = create_workflow_creative(description: "Elsewhere").topics.create!(name: "Elsewhere input", user: @owner)
+        row = Execution.new(rule_snapshot: { "topic_source" => "event" }, chain: Chain.new(creative_id: @creative.id))
+        session = @creative.topics.create!(name: "Session", user: @owner, session_id: "external-session")
+        [ { "topic" => { "id" => session.id } }, { "topic" => { "id" => other.id } }, {} ].each do |context|
+          row.context = context
+          assert_equal "Main", Invocation.new(row).topic.name
+        end
+      end
+
       test "retry reuses the message and freezes rule text" do
         execution = execute
         original = invocation(execution)
