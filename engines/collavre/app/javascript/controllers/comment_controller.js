@@ -214,11 +214,6 @@ export default class extends Controller {
     this.submitReaction(emoji, reacted)
   }
 
-  hasReacted(emoji) {
-    return Array.from(this.element.querySelectorAll('.comment-reaction[data-reacted="true"]'))
-      .some((button) => button.dataset.emoji === emoji)
-  }
-
   async submitReaction(emoji, reacted) {
     const creativeId = this.element.dataset.creativeId
     const commentId = this.element.dataset.commentId

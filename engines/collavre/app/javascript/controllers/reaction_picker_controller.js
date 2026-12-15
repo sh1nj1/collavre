@@ -55,7 +55,7 @@ export default class extends Controller {
 
         if (this.currentController && emoji) {
             // Picking an emoji the user already reacted with removes that reaction.
-            this.currentController.submitReaction(emoji, this.currentController.hasReacted(emoji))
+            this.currentController.submitReaction(emoji, this.hasReacted(emoji))
         }
 
         this.close()
@@ -65,10 +65,15 @@ export default class extends Controller {
         this.currentTarget?.setAttribute('aria-expanded', String(expanded))
     }
 
+    hasReacted(emoji) {
+        return Array.from(this.currentController.element.querySelectorAll('.comment-reaction[data-reacted="true"]'))
+            .some((button) => button.dataset.emoji === emoji)
+    }
+
     // Highlight the emojis the current user already reacted with on this message.
     markReacted() {
         this.element.querySelectorAll('[data-emoji]').forEach((button) => {
-            const reacted = this.currentController.hasReacted(button.dataset.emoji)
+            const reacted = this.hasReacted(button.dataset.emoji)
             button.classList.toggle('reacted', reacted)
             button.setAttribute('aria-pressed', String(reacted))
         })
