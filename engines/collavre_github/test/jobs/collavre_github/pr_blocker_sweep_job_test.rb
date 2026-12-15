@@ -271,6 +271,48 @@ module CollavreGithub
       assert_empty topic_comments
     end
 
+    test "a keyed rule fires on a changed head and on subsequent rising edges" do
+      install_rules("pr.mergeable", transition_key: "{{ pr.number }}:{{ pr.head }}")
+      stub_request(:get, %r{#{@api}/issues/42/reactions}).to_return(json([]))
+      executions = Collavre::Workflow::Execution.where(rule_id: @subscriber.id)
+      stub_checks("sha2")
+      [ [ "sha1", true, 1 ], [ "sha1", true, 1 ], [ "sha2", true, 2 ], [ "sha2", true, 2 ],
+        [ "sha1", false, 2 ], [ "sha1", true, 3 ] ].each do |head, ready, count|
+        stub_pr(mergeable: ready, head: head)
+        PrBlockerMonitor.new(@channel).call
+        assert_equal count, executions.count
+        assert_equal({ "key" => "42:#{head}", "matched" => ready }, @channel.reload.config.dig("pr_rule_matches", @emitter.id.to_s))
+      end
+    end
+
+    test "failed and blank key evaluations preserve the last match and skip dispatch" do
+      install_rules("true", transition_key: "{% if pr.mergeable %}{{ pr.missing }}{% endif %}")
+      stub_request(:get, %r{#{@api}/issues/42/reactions}).to_return(json([]))
+      previous = { @emitter.id.to_s => { "key" => "sha1", "matched" => false } }
+      @channel.update!(config: @channel.config.merge("pr_rule_matches" => previous))
+      assert_no_difference -> { Collavre::Workflow::Execution.where(rule_id: @subscriber.id).count } do
+        [ true, false ].each do |ready|
+          stub_pr(mergeable: ready)
+          PrBlockerMonitor.new(@channel).call
+          assert_equal previous, @channel.reload.config["pr_rule_matches"]
+        end
+      end
+    end
+
+    test "removing a key preserves the last result across head changes" do
+      install_rules("true")
+      stub_request(:get, %r{#{@api}/issues/42/reactions}).to_return(json([]))
+      previous = { @emitter.id.to_s => { "key" => "old", "matched" => true } }
+      @channel.update!(config: @channel.config.merge("pr_rule_matches" => previous))
+      assert_no_difference -> { Collavre::Workflow::Execution.where(rule_id: @subscriber.id).count } do
+        PrBlockerMonitor.new(@channel).call
+        stub_pr(mergeable: true, head: "sha2")
+        stub_checks("sha2")
+        PrBlockerMonitor.new(@channel).call
+      end
+      assert_equal true, @channel.reload.config.dig("pr_rule_matches", @emitter.id.to_s)
+    end
+
     test "checked rules see historical comments, review decisions and CI" do
       install_rules('pr.last_comment.author == "codex" and pr.last_comment.body contains "clean"')
       stub_checks("sha1", runs: [ { status: "completed", conclusion: "success" } ])
@@ -318,12 +360,13 @@ module CollavreGithub
 
     private
 
-    def install_rules(expression, transition: true, handler: "none")
+    def install_rules(expression, transition: true, transition_key: nil, handler: "none")
       user = users(:one)
       container = Collavre::Creative.create!(description: "Workflow", user: user)
       emitter = { "on" => "github_pr_checked", "handler" => { "type" => "emit" },
                   "when" => { "liquid" => expression }, "transition" => "false_to_true", "emits" => "github.mergeable" }
       subscriber = { "on" => "github.mergeable", "handler" => { "type" => handler } }
+      emitter["transition_key"] = transition_key if transition_key
       emitter.delete("transition") unless transition
       @emitter, @subscriber = [ emitter, subscriber ].map do |payload|
         data = Collavre::Workflow::HookAuthorization.stamp({ "kind" => "workflow_rule", "workflow_rule" => payload }, user)

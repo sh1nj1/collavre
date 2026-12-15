@@ -58,6 +58,7 @@ en:
           handler: "Handled by"
           custom_event: "Event name"
           emits: "Event to emit"
+          transition_key: "Reset when this value changes (Liquid, optional)"
           transition: "Only when conditions become true"
           handlers:
             emit: "Emit event"

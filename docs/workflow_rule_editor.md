@@ -211,6 +211,14 @@ results are suppressed until a false result for that rule on the monitored PR
 channel. Incomplete API reads and Liquid errors preserve the previous result.
 Omit the transition to publish on every matching poll.
 
+With `transition: false_to_true`, optionally set `transition_key: "{{ pr.head }}"`
+to treat a changed HEAD as a fresh evaluation. A matching new HEAD fires once,
+even if the previous HEAD also matched. Only the last key and result are kept.
+Adding a key starts fresh. Removing it retains the last condition result.
+The Liquid template accepts up to 500 characters. Missing variables, blank
+output, rendering errors or output over 1024 bytes skip the poll for this rule
+and preserve its state.
+
 ### pre_routing
 
 The migration renames `pre_dispatch` to `pre_routing` and refreshes only valid

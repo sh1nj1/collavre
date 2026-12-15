@@ -22,7 +22,7 @@ module Collavre
         "'post_response' (after an agent reply; every matching rule runs, nothing is routed) or " \
         "'pre_routing' (before agent selection; every matching rule runs, the strictest wins). " \
         "For 'github_pr_checked' use handler: {type: 'emit'}, emits: 'github.mergeable', transition: 'false_to_true', " \
-        "when: {liquid: 'pr.ci == \"success\"'}. Routed events use " \
+        "when: {liquid: 'pr.ci == \"success\"'}. Optionally set transition_key: '{{ pr.head }}' to reset on HEAD changes. Routed events use " \
         "handler (required): {type: 'agent'|'human'|'none', agent_ids: [user ids]}; agent with no agent_ids lets " \
         "normal routing pick the responder. Routed events also accept {type: 'tool', agent_ids: [user ids], name: 'tool_name', arguments: {param: 'Liquid template'}} once per selected agent with the first {{ match }}. post_response takes only {type: 'tool', name: 'tool_name', " \
         "arguments: {param: 'Liquid template'}}; the tool runs as the replying agent, once per body_pattern " \

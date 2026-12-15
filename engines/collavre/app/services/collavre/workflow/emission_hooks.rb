@@ -24,14 +24,41 @@ module Collavre
           key = rule.creative_id.to_s
           conditions = Conditions.new(rule.conditions, context, rule_id: rule.creative_id)
           matched = conditions.match?
-          state[key] = conditions.liquid_error ? previous[key] : matched if rule.transition
-          next unless matched && !(rule.transition && previous[key])
+          if rule.transition
+            current = transition_state(rule, context, matched) unless conditions.liquid_error
+            if current.nil?
+              state[key] = previous[key] if previous.key?(key)
+              next
+            end
+            state[key] = current
+            next if already_matched?(previous[key], current)
+          end
+          next unless matched
 
           SystemEvents::Dispatcher.dispatch(rule.emits, context, parent: @envelope, source: "workflow")
         end
       end
 
       private
+
+      def transition_state(rule, context, matched)
+        return matched unless rule.transition_key
+
+        template = Liquid::Template.parse(rule.transition_key, error_mode: :strict)
+        template.resource_limits.render_length_limit = 1024
+        template.resource_limits.render_score_limit = 10_000
+        value = template.render!(context.except("agent", :agent).deep_dup, strict_variables: true, strict_filters: true)
+        { "key" => value, "matched" => matched } if value.present?
+      rescue StandardError => e
+        Rails.logger.error("[Workflow::EmissionHooks] Liquid error=#{e.class.name} rule_id=#{rule.creative_id}")
+        nil
+      end
+
+      def already_matched?(previous, current)
+        return previous == current if current.is_a?(Hash)
+
+        previous.is_a?(Hash) ? previous["matched"] : previous
+      end
 
       # Resolve again after the remote read in case the rule was unlinked.
       def emitters

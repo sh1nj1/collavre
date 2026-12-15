@@ -2,7 +2,7 @@
 
 module Collavre
   module Workflow
-    class Rule < Data.define(:creative_id, :event_name, :conditions, :handler_type, :agent_ids, :emits, :tool, :directive, :transition)
+    class Rule < Data.define(:creative_id, :event_name, :conditions, :handler_type, :agent_ids, :emits, :tool, :directive, :transition, :transition_key)
       TOPIC_NAME_MAX_LENGTH = 255
       # pre_routing directives: stop the turn, ask before it, or add context.
       DIRECTIVE_TYPES = %w[block ask context].freeze
@@ -32,7 +32,7 @@ module Collavre
         "judge" => ->(value) { Judge.valid?(value) }
       }.freeze
 
-      def initialize(tool: nil, directive: nil, transition: nil, **attributes) = super
+      def initialize(tool: nil, directive: nil, transition: nil, transition_key: nil, **attributes) = super
 
       def self.parse(creative, diagnostics: [], validate_liquid: false)
         rule, errors = Parser.new(creative, diagnostics).parse
@@ -134,7 +134,7 @@ module Collavre
             add_fatal(mismatch)
           elsif @handler_type == "emit"
             validate_emitter
-          elsif payload.key?("transition")
+          elsif payload.key?("transition") || payload.key?("transition_key")
             add_fatal(:invalid_structure)
           elsif hook_event && ROUTING_OPTIONS.any? { |key| payload.key?(key) }
             add_fatal(:hook_routing_options)
@@ -145,10 +145,19 @@ module Collavre
 
         def validate_emitter
           return add_fatal(:invalid_emitter) unless SystemEvents::Vocabulary.custom?(@emits)
-          return add_fatal(:invalid_structure) if payload.key?("transition") && payload["transition"] != "false_to_true"
+          return add_fatal(:invalid_structure) unless valid_transition?
           return add_fatal(:invalid_structure) if payload.slice("topic_name", "topic_seed", "topic_source", "run").any? || @agent_ids.any?
 
           add_fatal(:invalid_structure) if payload.fetch("when", {}).keys.difference(%w[source liquid]).any?
+        end
+
+        def valid_transition?
+          return !payload.key?("transition_key") unless payload.key?("transition")
+          return false unless payload["transition"] == "false_to_true"
+          return true unless payload.key?("transition_key")
+
+          key = payload["transition_key"]
+          key.is_a?(String) && key.present? && key.length <= 500 && Conditions.valid_liquid_template?(key)
         end
 
         # pre_routing takes only directives and directives only pre_routing;
@@ -310,7 +319,9 @@ module Collavre
             agent_ids: immutable_copy(@agent_ids),
             emits: @emits,
             tool: @tool,
-            transition: immutable_copy(payload["transition"]), directive: @directive
+            directive: @directive,
+            transition: immutable_copy(payload["transition"]),
+            transition_key: immutable_copy(payload["transition_key"])
           )
         end
 

@@ -298,7 +298,10 @@ test('Codex Cloud Review emits once per transition and supports editing', () => 
   expect(blank).toEqual({ on: 'github_pr_checked', handler: { type: 'emit' },
     emits: 'github.mergeable', transition: 'false_to_true' })
   expect(rule).toMatchObject(blank)
+  applyField(rule, 'transition_key', '{{ pr.head }}')
+  expect(rule.transition_key).toBe('{{ pr.head }}')
   applyField(rule, 'transition', false)
+  expect(rule.transition_key).toBeUndefined()
   applyField(rule, 'emits', ' repo.ready ')
   expect(rule.emits).toBe('repo.ready')
   expect(rule.transition).toBeUndefined()

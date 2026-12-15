@@ -28,6 +28,10 @@
     <label class="workflow-rule-row" data-role="emit-row">
       <input type="checkbox" data-field="transition"><span><%= t("#{panel}.transition") %></span>
     </label>
+    <label class="workflow-rule-row" data-role="transition-key-row">
+      <span><%= t("#{panel}.transition_key") %></span>
+      <input type="text" data-field="transition_key" maxlength="500" placeholder="{{ pr.head }}" spellcheck="false">
+    </label>
     <div class="workflow-rule-row" data-role="who-row">
       <span><%= t("#{panel}.who") %></span>
       <div class="workflow-rule-agents" data-role="agents"></div>
