@@ -150,6 +150,16 @@ module Collavre
       end
     end
 
+    test "an owner decision does not bypass screening of rendered event text" do
+      @comment.update_columns(user_id: @owner.id)
+      @context["workflow_decision"] = { "decided_by" => @owner.id, "decision" => "approved",
+        "question" => "Merge external PR title?" }
+      screener = fake_screener(0.99)
+      broadcasts = with_screeners([ screener ]) { capture_broadcasts { dispatch } }
+      assert_includes screener.calls.first, "external PR title"
+      assert_empty broadcasts
+    end
+
     test "the owner's own turn is not screened" do
       @comment.update_columns(user_id: @owner.id)
       screener = fake_screener(0.99)
