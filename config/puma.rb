@@ -38,7 +38,10 @@ plugin :tmp_restart
 # traffic set SOLID_QUEUE_IN_PUMA=false, so they never claim from the shared
 # queue. Read through EnvFlag: a bare ENV[] check treats "false" as enabled.
 require_relative "../lib/env_flag"
-plugin :solid_queue if EnvFlag.enabled?("SOLID_QUEUE_IN_PUMA")
+if EnvFlag.enabled?("SOLID_QUEUE_IN_PUMA")
+  plugin :solid_queue
+  solid_queue_mode :async if Gem.win_platform?
+end
 
 # Specify the PID file. Defaults to tmp/pids/server.pid in development.
 # In other environments, only set the PID file if requested.

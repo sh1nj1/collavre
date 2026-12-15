@@ -26,6 +26,13 @@ use serde::{Deserialize, Serialize};
 use sha2::Sha256;
 use tauri::{Manager, RunEvent, WebviewUrl, WebviewWindowBuilder};
 
+#[cfg(windows)]
+mod win;
+const PROXY_PLATFORM: &str = if cfg!(windows) {
+    "win32-x64"
+} else {
+    "darwin-arm64"
+};
 const DEFAULT_PORT: u16 = 45173;
 const DESKTOP_USER_AGENT: &str = concat!("CollavreDesktop/", env!("CARGO_PKG_VERSION"));
 
@@ -129,6 +136,9 @@ fn desktop_port(port: Option<&str>) -> u16 {
 /// the development checkout in that case.
 fn packaged_resource_dir() -> Option<PathBuf> {
     let executable_dir = std::env::current_exe().ok()?.parent()?.to_path_buf();
+    #[cfg(windows)]
+    let resources = executable_dir;
+    #[cfg(not(windows))]
     let resources = executable_dir.parent()?.join("Resources");
     resources.join("app").is_dir().then_some(resources)
 }
@@ -205,7 +215,7 @@ fn parse_bundled_proxy_manifest(manifest: &str) -> Result<BundledProxyManifest, 
         "The bundled cli-openai-proxy manifest is invalid. Reinstall Collavre Desktop.".to_string()
     })?;
     if manifest.package != "cli-openai-proxy"
-        || manifest.platform != "darwin-arm64"
+        || manifest.platform != PROXY_PLATFORM
         || manifest.version.is_empty()
         || !manifest.integrity.starts_with("sha512-")
     {
@@ -428,7 +438,9 @@ fn keychain_proxy_credentials() -> Result<ProxyCredentials, String> {
     Ok(credentials)
 }
 
-#[cfg(not(target_os = "macos"))]
+#[cfg(windows)]
+use win::keychain_proxy_credentials;
+#[cfg(not(any(windows, target_os = "macos")))]
 fn keychain_proxy_credentials() -> Result<ProxyCredentials, String> {
     Err("Desktop proxy installation is currently supported on macOS only.".to_string())
 }
@@ -495,12 +507,18 @@ fn reap_orphan_sidecar(data: &Path) {
 }
 
 fn spawn_sidecar(root: &Path, data: &Path, port: u16, secret: &str) -> Child {
+    #[cfg(not(windows))]
     let launcher = root.join("bin/desktop-server");
+    #[cfg(windows)]
+    let launcher = root.join("tools/desktop-app/scripts/windows-server.rb");
     // Honor a caller-supplied bind host (open mode = 0.0.0.0 for LAN/Tailscale);
     // default to loopback. COLLAVRE_ALLOWED_HOSTS rides along via the inherited
     // env, so open mode set on the shell reaches the sidecar intact.
     let bind_host = std::env::var("COLLAVRE_BIND_HOST").unwrap_or_else(|_| "127.0.0.1".into());
+    #[cfg(not(windows))]
     let mut cmd = Command::new("bash");
+    #[cfg(windows)]
+    let mut cmd = win::ruby_command(root);
     cmd.arg(&launcher)
         .current_dir(root)
         .env("PORT", port.to_string())
@@ -570,7 +588,11 @@ fn spawn_proxy(
     credentials: &ProxyCredentials,
 ) -> Result<Child, String> {
     let root = proxy_root(app);
-    let node = root.join("node/bin/node");
+    let node = root.join(if cfg!(windows) {
+        "node/bin/node.exe"
+    } else {
+        "node/bin/node"
+    });
     let entrypoint = root.join("node_modules/cli-openai-proxy/dist/server/standalone.js");
     if !node.is_file() || !entrypoint.is_file() {
         return Err(
@@ -586,6 +608,8 @@ fn spawn_proxy(
     let log_dir = data.join("log");
     fs::create_dir_all(&log_dir).ok();
     let mut command = Command::new(node);
+    #[cfg(windows)]
+    win::hide_console(&mut command);
     command.arg(entrypoint).current_dir(&state);
     configure_desktop_proxy_environment(&mut command, config, credentials, &state);
 
@@ -888,10 +912,11 @@ fn executable_on_path(binary: &str) -> bool {
 
 #[cfg(not(unix))]
 fn executable_on_path(binary: &str) -> bool {
-    desktop_cli_search_paths()
-        .into_iter()
-        .map(|directory| directory.join(binary))
-        .any(|candidate| candidate.is_file())
+    desktop_cli_search_paths().into_iter().any(|dir| {
+        ["exe", "cmd", "bat"]
+            .iter()
+            .any(|ext| dir.join(binary).with_extension(ext).is_file())
+    })
 }
 
 // Finder launches do not reliably inherit shell PATH additions. Check the
@@ -1294,7 +1319,9 @@ fn proxy_child_owns_listener(child: &mut Child, port: u16) -> bool {
 
 /// Desktop releases are supported only on macOS. Other targets fail closed so
 /// an accidental cross-platform package cannot trust an unauthenticated port.
-#[cfg(not(target_os = "macos"))]
+#[cfg(windows)]
+use win::proxy_child_owns_listener;
+#[cfg(not(any(windows, target_os = "macos")))]
 fn proxy_child_owns_listener(_child: &mut Child, _port: u16) -> bool {
     false
 }
@@ -1619,7 +1646,7 @@ mod tests {
     #[test]
     fn bundled_proxy_manifest_accepts_only_the_expected_package_and_platform() {
         let manifest = parse_bundled_proxy_manifest(
-            r#"{"package":"cli-openai-proxy","version":"0.1.0","integrity":"sha512-test","platform":"darwin-arm64"}"#,
+            &r#"{"package":"cli-openai-proxy","version":"0.1.0","integrity":"sha512-test","platform":"darwin-arm64"}"#.replace("darwin-arm64", super::PROXY_PLATFORM),
         )
         .expect("valid manifest");
         assert_eq!(manifest.version, "0.1.0");
@@ -2249,6 +2276,8 @@ fn shutdown_sidecars(app: &tauri::AppHandle) {
 }
 
 pub fn run() {
+    #[cfg(windows)]
+    let _job = win::desktop_job().expect("create desktop process job");
     let sidecar_secret = generate_sidecar_secret().expect("generate Rails sidecar secret");
     let builder = tauri::Builder::default();
     #[cfg(target_os = "macos")]
@@ -2339,7 +2368,7 @@ pub fn run() {
                 let healthy = wait_until_authenticated_sidecar(
                     &handle.state::<Sidecar>(),
                     port,
-                    Duration::from_secs(120),
+                    Duration::from_secs(if cfg!(windows) { 300 } else { 120 }),
                 );
                 let first_run_complete = proxy_config
                     .and_then(|config| {
