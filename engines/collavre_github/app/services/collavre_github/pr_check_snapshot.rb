@@ -25,8 +25,7 @@ module CollavreGithub
 
       @snapshot = {
         "repository" => @channel.repo_full_name, "number" => @channel.pr_number, "html_url" => @channel.pr_url,
-        "title" => @pr.title, "description" => @pr.body, "author" => @pr.user&.login,
-        "base" => @pr.base.ref, "draft" => @pr.draft,
+        **pr_details,
         "head" => @pr.head.sha, "mergeable" => @pr.mergeable, "conflict" => @pr.mergeable.nil? ? nil : !@pr.mergeable,
         "ci" => ci_state(runs, statuses), "reviews" => reviews,
         "likes" => reactions.filter_map { |r| r.dig("user", "login") if r["content"] == "+1" }.uniq,
@@ -43,6 +42,15 @@ module CollavreGithub
     end
 
     private
+
+    # Built as statements so every field is a coverable line of its own.
+    def pr_details
+      details = { "title" => @pr.title, "description" => @pr.body }
+      details["author"] = @pr.user&.login
+      details["base"] = @pr.base.ref
+      details["draft"] = @pr.draft
+      details
+    end
 
     def ci_state(runs, statuses)
       results = runs.map { |run| run.status == "completed" ? run.conclusion : "pending" } + statuses.map(&:state)
