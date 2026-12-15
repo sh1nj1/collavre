@@ -30,7 +30,12 @@ foreach ($attempt in 1..2) {
             throw 'Expected the bundled Ruby child to serve the app'
         }
         $page = Invoke-WebRequest http://127.0.0.1:45173/desktop/setup -TimeoutSec 30
-        if ($page.Content -notmatch 'id="desktop-setup-title"') { throw 'Setup page unavailable' }
+        if ($page.Content -notmatch '<h1 id="desktop-setup-title">([^<]+)</h1>') { throw 'Setup page unavailable' }
+        # A direct HTTP response alone cannot prove the shell authenticated Rails
+        # and navigated away from the splash. Inspect the visible WebView heading.
+        $heading = [System.Net.WebUtility]::HtmlDecode($Matches[1])
+        & "$env:SystemRoot/System32/WindowsPowerShell/v1.0/powershell.exe" -NoProfile -NonInteractive -File "$PSScriptRoot/check-setup-window.ps1" -AppId $app.Id -Heading $heading
+        if ($LASTEXITCODE) { throw 'WebView did not display the first-run page' }
         if (!(Test-Path "$data/.seeded")) { throw 'Seed failed' }
         $hash = (Get-FileHash "$data/credentials/secret_key_base").Hash
         if ($attempt -eq 1) {

@@ -2109,6 +2109,15 @@ mod tests {
     }
 
     #[test]
+    fn job_failure_records_the_os_error_before_rails_starts() {
+        let data = env::temp_dir().join(format!("collavre-job-error-{}", process::id()));
+        super::log_job_error(&data, &std::io::Error::other("job permission denied"));
+        let log = fs::read_to_string(data.join("log/desktop-boot.log")).unwrap();
+        fs::remove_dir_all(data).unwrap();
+        assert!(log.contains("job permission denied"));
+    }
+
+    #[test]
     fn windows_cli_locations_include_node_for_npm_shims() {
         let home = PathBuf::from("Test User");
         let roaming = home.join("AppData").join("Roaming");
@@ -2316,9 +2325,17 @@ fn shutdown_sidecars(app: &tauri::AppHandle) {
     let _ = fs::remove_file(proxy_pidfile_path(&data_dir(app)));
 }
 
+#[cfg(any(windows, test))]
+fn log_job_error(data: &Path, error: &std::io::Error) {
+    let dir = data.join("log");
+    let _ = fs::create_dir_all(&dir);
+    let _ = fs::write(
+        dir.join("desktop-boot.log"),
+        format!("Failed to initialize the Windows desktop job: {error}\n"),
+    );
+}
+
 pub fn run() {
-    #[cfg(windows)]
-    let _job = win::desktop_job().expect("create desktop process job");
     let sidecar_secret = generate_sidecar_secret().expect("generate Rails sidecar secret");
     let builder = tauri::Builder::default();
     #[cfg(target_os = "macos")]
@@ -2344,6 +2361,14 @@ pub fn run() {
             let root = app_root(&handle);
             let data = data_dir(&handle);
             std::fs::create_dir_all(&data).ok();
+            #[cfg(windows)]
+            {
+                let job = win::desktop_job().map_err(|error| {
+                    log_job_error(&data, &error);
+                    error
+                })?;
+                app.manage(job);
+            }
 
             // Load persisted open-mode settings from the data dir's config.json
             // into the env before anything reads it. A Finder-launched .app has
