@@ -471,6 +471,24 @@ describe('CommentsPresenceController typing-row horizontal scroll', () => {
     expect(scrollLeftValue).toBe(0)
   })
 
+  test('repeat typing refreshes expiry without restarting the ripple', () => {
+    jest.useFakeTimers()
+    try {
+      const ping = { typing: { id: 5, name: 'Alice', topic_id: '11' } }
+      controller.handlePresenceMessage(ping)
+      const entry = controller.typingIndicatorTarget.querySelector('[data-state="typing"]')
+      expect(entry).not.toBeNull()
+      jest.advanceTimersByTime(2000)
+      controller.handlePresenceMessage(ping)
+      jest.advanceTimersByTime(2999)
+      expect(controller.typingIndicatorTarget.contains(entry)).toBe(true)
+      jest.advanceTimersByTime(1)
+      expect(controller.typingIndicatorTarget.contains(entry)).toBe(false)
+    } finally {
+      jest.useRealTimers()
+    }
+  })
+
   test('does not re-scroll on repeat typing pings from the same user (not a new item)', () => {
     setGeometry({ clientWidth: 100, scrollWidth: 300, scrollLeft: 200 })
     controller.handlePresenceMessage({ typing: { id: 5, name: 'Alice', topic_id: '11' } })
@@ -746,7 +764,7 @@ describe('CommentsPresenceController typing-row horizontal scroll', () => {
     })
     const entry = () => controller.typingIndicatorTarget.lastChild
     beforeEach(() => {
-      Object.assign(controller.typingIndicatorTarget.dataset, { workingText: 'Working', waitingText: 'Waiting' })
+      Object.assign(controller.typingIndicatorTarget.dataset, { typingText: 'Typing', workingText: 'Working', waitingText: 'Waiting' })
     })
 
     test('pending approval uses a static ring alongside a human and a streaming agent', () => {
@@ -760,7 +778,7 @@ describe('CommentsPresenceController typing-row horizontal scroll', () => {
         agent_status: { ...agentStatus('streaming').agent_status, id: 10, name: 'Bot', task_id: 56 },
       })
       const [human, waiting, working] = controller.typingIndicatorTarget.querySelectorAll('.typing-entry')
-      expect(human.dataset.state).toBeUndefined()
+      expect(human.dataset.state).toBe('typing')
       expect(human.querySelector('.avatar-initial').textContent).toBe('H')
       expect(waiting.dataset.state).toBe('waiting')
       expect(waiting.getAttribute('aria-label')).toBe('Agent — Waiting')
@@ -850,7 +868,8 @@ describe('CommentsPresenceController typing-row horizontal scroll', () => {
       controller.typingUsers['7'] = 'Human'
       controller.renderTypingIndicator()
 
-      expect(entry().textContent).toBe('Human ...')
+      expect(entry().lastChild.textContent).toBe('Human')
+      expect(entry().getAttribute('aria-label')).toBe('Human — Typing')
     })
   })
 

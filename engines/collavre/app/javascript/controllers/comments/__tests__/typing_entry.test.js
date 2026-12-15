@@ -1,20 +1,23 @@
 import { buildTypingEntry } from '../typing_entry'
 
-const labels = { workingText: 'Working', waitingText: 'Waiting' }
+const labels = { typingText: 'Typing', workingText: 'Working', waitingText: 'Waiting' }
 
 describe('buildTypingEntry', () => {
-  test('a human without participant data is just a text label', () => {
+  test('a human without participant data shows a typing ripple around an initial', () => {
     const entry = buildTypingEntry({ name: 'Ada', isAgent: false, labels })
 
     expect(entry.className).toBe('typing-entry')
-    expect(entry.dataset.state).toBeUndefined()
-    expect(entry.querySelector('.avatar-wrapper')).toBeNull()
-    expect(entry.textContent).toBe('Ada ...')
+    expect(entry.dataset.state).toBe('typing')
+    expect(entry.getAttribute('aria-label')).toBe('Ada — Typing')
+    expect(entry.querySelector('.avatar-initial').textContent).toBe('A')
+    expect(entry.lastChild.textContent).toBe('Ada')
   })
 
   test('a human with an uploaded avatar shows the image without an initial', () => {
     const entry = buildTypingEntry({ name: 'Ada', user: { avatar_url: '/a.png' }, isAgent: false, labels })
 
+    expect(entry.dataset.state).toBe('typing')
+    expect(entry.lastChild.textContent).toBe('Ada')
     expect(entry.querySelector('img').getAttribute('src')).toBe('/a.png')
     expect(entry.querySelector('.avatar-initial')).toBeNull()
     expect(entry.querySelector('.avatar-wrapper').getAttribute('aria-hidden')).toBe('true')

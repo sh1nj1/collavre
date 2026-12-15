@@ -402,6 +402,26 @@ export default class extends Controller {
     }
   }
 
+  refreshTypingUser(id, name) {
+    clearTimeout(this.typingTimers[id])
+    this.typingTimers[id] = setTimeout(() => this.removeTypingUser(id), TYPING_TIMEOUT)
+
+    // Repeated pings extend the timeout without restarting the avatar ripple.
+    const newItem = !(id in this.typingUsers)
+    if (!newItem && this.typingUsers[id] === name) return
+
+    this.typingUsers[id] = name
+    // Force scrolling only on the local user's first typing frame.
+    this.renderTypingIndicator({ newItem, force: newItem && String(id) === String(this.currentUserId) })
+  }
+
+  removeTypingUser(id) {
+    clearTimeout(this.typingTimers[id])
+    delete this.typingTimers[id]
+    delete this.typingUsers[id]
+    this.renderTypingIndicator()
+  }
+
   handlePresenceMessage(data) {
     if (data.ids) {
       this.currentPresentIds = data.ids.map((id) => parseInt(id, 10))
@@ -413,31 +433,13 @@ export default class extends Controller {
       const { id, name, topic_id: topicId } = data.typing
       if (!this.isSelectedTopic(topicId)) return
 
-      const isNewTyper = !(id in this.typingUsers)
-      // The user always wants to see their OWN typing indicator the moment it
-      // appears — they just started typing. Stick-to-end (which pauses while the
-      // user is scrolled back looking at badges) must not suppress that, so force
-      // the scroll for the local user's first typing frame.
-      const isSelf = String(id) === String(this.currentUserId)
-      this.typingUsers[id] = name
-      this.renderTypingIndicator({ newItem: isNewTyper, force: isNewTyper && isSelf })
-      clearTimeout(this.typingTimers[id])
-      this.typingTimers[id] = setTimeout(() => {
-        delete this.typingUsers[id]
-        delete this.typingTimers[id]
-        this.renderTypingIndicator()
-      }, TYPING_TIMEOUT)
+      this.refreshTypingUser(id, name)
     }
     if (data.stop_typing) {
       const { id, topic_id: topicId } = data.stop_typing
       if (!this.isSelectedTopic(topicId)) return
 
-      delete this.typingUsers[id]
-      if (this.typingTimers[id]) {
-        clearTimeout(this.typingTimers[id])
-        delete this.typingTimers[id]
-      }
-      this.renderTypingIndicator()
+      this.removeTypingUser(id)
     }
     if (data.shares_changed) {
       const shareChange = data.shares_changed

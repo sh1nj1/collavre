@@ -140,16 +140,16 @@
     outline-offset: 1px;
 }
 
-#typing-indicator [data-state="working"] .avatar-wrapper {
+#typing-indicator :is([data-state="typing"], [data-state="working"]) .avatar-wrapper {
     outline-color: var(--color-brand);
 }
 
 @media (prefers-reduced-motion: no-preference) {
-    #typing-indicator [data-state="working"] .avatar-wrapper {
+    #typing-indicator :is([data-state="typing"], [data-state="working"]) .avatar-wrapper {
         outline-offset: 0;
     }
 
-    #typing-indicator [data-state="working"] .avatar-wrapper::after {
+    #typing-indicator :is([data-state="typing"], [data-state="working"]) .avatar-wrapper::after {
         content: "";
         position: absolute;
         inset: 0;
