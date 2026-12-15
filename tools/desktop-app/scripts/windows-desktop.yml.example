@@ -1,0 +1,34 @@
+name: Windows desktop
+on:
+  push:
+    branches: [feat/windows-desktop]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  installer:
+    runs-on: windows-2025
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: '3.4.13'
+          bundler: '2.6.2'
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: tools/desktop-app/src-tauri
+      - run: tools/desktop-app/scripts/build-windows.ps1
+      - uses: actions/upload-artifact@v7
+        with:
+          name: Collavre-Windows-x64
+          path: tools/desktop-app/src-tauri/target/release/bundle/nsis/*-setup.exe
+          if-no-files-found: error
+      - run: tools/desktop-app/scripts/test-windows.ps1

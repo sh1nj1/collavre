@@ -1,0 +1,35 @@
+# Disposable CI runner only. Exercise the installed app with no developer PATH.
+$ErrorActionPreference = 'Stop'
+$installer = Get-Item "$PSScriptRoot/../src-tauri/target/release/bundle/nsis/*-setup.exe"
+$install = "$env:LOCALAPPDATA/Collavre Test"
+$data = "$env:APPDATA/net.collavre.desktop/Collavre"
+if (Test-Path $data) { throw 'Expected clean user profile' }
+$env:PATH = "$env:SystemRoot\System32;$env:SystemRoot"
+foreach ($attempt in 1..2) {
+    $setup = Start-Process $installer.FullName -ArgumentList "/S /D=$install" -Wait -PassThru
+    if ($setup.ExitCode) { throw "Installer exited with $($setup.ExitCode)" }
+    $app = Start-Process "$install/collavre-desktop.exe" -PassThru
+    try {
+        $deadline = (Get-Date).AddMinutes(5)
+        do {
+            Start-Sleep 2
+            if ($app.HasExited -or (Get-Date) -gt $deadline) {
+                Get-Content "$data/log/desktop-boot.log" -Tail 50
+                throw 'Desktop startup failed'
+            }
+            try { $ready = (Invoke-WebRequest http://127.0.0.1:45173/up -TimeoutSec 3).StatusCode -eq 200 }
+            catch { $ready = $false }
+        } until ($ready)
+        if (!(Test-Path "$data/.seeded")) { throw 'Seed failed' }
+        $hash = (Get-FileHash "$data/credentials/secret_key_base").Hash
+        if ($attempt -eq 1) { $original = $hash }
+        elseif ($original -ne $hash) { throw 'Reinstall lost the encryption key' }
+    } finally {
+        if (!$app.HasExited) {
+            if (!$app.CloseMainWindow() -or !$app.WaitForExit(15000)) { throw 'Quit failed' }
+        }
+    }
+    if (Get-NetTCPConnection -LocalPort 45173 -State Listen -ErrorAction SilentlyContinue) {
+        throw 'Orphaned server'
+    }
+}
