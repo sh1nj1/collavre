@@ -83,7 +83,7 @@
 }
 
 .scroll-prev-msg-btn,
-.agent-stop-btn {
+:is(.agent-stop-btn, .comment-stop-btn) {
     box-sizing: border-box;
     height: var(--space-px-5);
     display: inline-flex;
@@ -192,7 +192,8 @@
     filter: grayscale(1);
 }
 
-.agent-stop-btn {
+:is(.agent-stop-btn, .comment-stop-btn) {
+    font-style: normal;
     background: var(--surface-btn);
     border: 1px solid var(--border-color);
     border-radius: var(--radius-2);
@@ -207,11 +208,11 @@
     line-height: 1;
 }
 
-.agent-stop-btn .agent-stop-icon {
+:is(.agent-stop-btn, .comment-stop-btn) .agent-stop-icon {
     font-size: var(--text-00);
 }
 
-.agent-stop-btn:hover {
+:is(.agent-stop-btn, .comment-stop-btn):hover {
     background: var(--color-danger);
     color: var(--text-on-btn);
 }
