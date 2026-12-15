@@ -75,12 +75,11 @@ gateway and turns the answer into the online dot next to that agent's avatar.
 
 `Collavre::GatewayHealthSweepJob` runs every minute
 (`config/recurring.yml`) and enqueues one `Collavre::GatewayHealthProbeJob` per
-**active gateway assigned to a CLI proxy agent**. Unassigned gateway rows are
-configuration, not a reason for the server to make a perpetual outbound
-request. Fanned out rather than looped in one job so a single unreachable host
-cannot spend the whole interval and leave the gateways behind it in the loop
-unprobed. The probe re-checks the same assignment scope when it starts, so a
-gateway unassigned after the sweep does not make a stale outbound request.
+**active gateway with a CLI proxy agent or a connected reverse tunnel**.
+A live tunnel can report its runtime before the owner assigns an agent.
+Unassigned direct gateways never trigger outbound requests. Each job checks
+eligibility again before probing, so a disconnected, unassigned tunnel is
+skipped even if it was connected during the sweep.
 
 Both jobs run on their own `gateway_health` queue (`config/queue.yml`), not on
 `default`. A probe blocks on an unreachable host for up to
@@ -89,11 +88,11 @@ the shared pool a handful of dead gateways would hold every default thread and
 stall mailers, broadcasts and notifications behind them.
 
 The dedicated worker defaults to 12 threads and can be sized with
-`GATEWAY_HEALTH_THREADS`. Capacity must drain the assigned active-gateway count
+`GATEWAY_HEALTH_THREADS`. Capacity must drain the eligible-gateway count
 within `AgentGateway::HEALTH_TTL`; otherwise a healthy gateway waiting at the
 tail can look stale. Size conservatively for the legacy-fallback worst case (22 seconds):
-`ceil(assigned active gateways * 22 / 180)`. The default therefore supports at
-least 96 assigned active gateways inside the three-minute TTL, with scheduling
+`ceil(eligible gateways * 22 / 180)`. The default therefore supports at
+least 96 eligible gateways inside the three-minute TTL, with scheduling
 margin. Each thread may use a database connection, so the default pool formula
 includes this setting; an explicit `DB_POOL` override must include it too.
 
@@ -191,8 +190,8 @@ from `AgentGateway#connection_state`:
 | `unknown` | No fresh verdict either way |
 | `inactive` | The gateway is switched off |
 
-`unknown` exists because the sweep only probes gateways with an assigned
-`cli_proxy` agent: a gateway nobody probes has not failed. Agent liveness keeps
+Some gateways are outside the sweep. Their status remains `unknown` until
+a probe provides evidence. Agent liveness keeps
 using `health_reachable?`, where no evidence still means not dispatchable.
 
 An offline beacon carries `health_error` and the age of the verdict as its

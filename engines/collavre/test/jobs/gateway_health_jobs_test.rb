@@ -36,6 +36,40 @@ class Collavre::GatewayHealthJobsTest < ActiveSupport::TestCase
     assert_not_includes probed, inactive.id
   end
 
+  test "a connected reverse gateway reports Windows runtime before its first agent is assigned" do
+    @gateway.update!(connection_mode: :reverse)
+    @gateway.update_columns(tunnel_credential_digest: "digest", tunnel_last_seen_at: Time.current)
+    assert_predicate @gateway, :tunnel_connected?
+    body = {
+      "status" => "ok", "engines" => { "mode" => "host", "items" => {} },
+      "runtime" => { "os" => { "family" => "windows", "arch" => "x64" } }
+    }
+
+    assert_enqueued_with(job: Collavre::GatewayHealthProbeJob, args: [ @gateway.id ]) do
+      Collavre::GatewayHealthSweepJob.perform_now
+    end
+    Collavre::CliProxy::Client.stub(:new, FakeClient.new(body)) do
+      Collavre::GatewayHealthProbeJob.perform_now(@gateway.id)
+    end
+    assert_equal "windows", @gateway.reload.runtime_manifest.dig("os", "family")
+    assert_predicate @gateway.runtime_reported_at, :present?
+  end
+
+  test "unassigned reverse gateways must still be connected and active when probed" do
+    @gateway.update!(connection_mode: :reverse)
+    @gateway.update_columns(tunnel_credential_digest: "digest", tunnel_last_seen_at: Time.current)
+    targets = Collavre::AgentGateway.health_probe_targets
+    @gateway.update_columns(active: false)
+    assert_not targets.exists?(@gateway.id)
+    @gateway.update_columns(active: true, tunnel_credential_digest: nil)
+    assert_not targets.exists?(@gateway.id)
+    @gateway.update_columns(tunnel_credential_digest: "digest")
+    travel_to @gateway.tunnel_last_seen_at + Collavre::GatewayTunnel::CONNECTED_WINDOW, with_usec: true do
+      Collavre::GatewayHealthProbeJob.perform_now(@gateway.id)
+      assert_nil @gateway.reload.health_checked_at
+    end
+  end
+
   test "the target relation loads whole gateway rows without distinct" do
     assign_gateway
     assign_gateway
