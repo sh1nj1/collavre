@@ -88,6 +88,12 @@ module Collavre
       should_release = true
 
       begin
+        if Workflow::RoutedTool.handles?(task)
+          return unless Workflow::FixedAnchor.validate!(task)
+          Workflow::RoutedTool.call(task)
+          return transition_running_task!(task, attempt_generation, status: "done")
+        end
+
         service = AiAgentService.new(task)
         return if is_claude_channel_agent && !hand_to_channel!(service, task, attempt_generation)
 

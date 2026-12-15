@@ -33,16 +33,13 @@ module Collavre
         refute rule.hook?
       end
 
-      test "a hook event takes only a tool handler, and a tool handler only a hook event" do
-        [
-          { "on" => "post_response", "handler" => { "type" => "agent" } },
-          { "on" => "comment_created", "handler" => { "type" => "tool", "name" => "pr_monitor" } }
-        ].each do |payload|
-          rule, errors = Rule.parse(creative_with(payload))
-
-          assert_nil rule
-          assert_equal [ Rule.error(:hook_handler_mismatch) ], errors
-        end
+      test "post_response requires a tool while routed tools use agent selection" do
+        rule, errors = Rule.parse(creative_with("on" => "post_response", "handler" => { "type" => "agent" }))
+        assert_nil rule
+        assert_equal [ Rule.error(:hook_handler_mismatch) ], errors
+        tool = Rule.from(creative_with(tool_payload("on" => "comment_created")))
+        assert tool.auto?
+        refute tool.hook?
       end
 
       test "a hook rule cannot set routing options" do

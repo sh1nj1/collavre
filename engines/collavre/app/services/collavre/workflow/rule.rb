@@ -68,7 +68,7 @@ module Collavre
       private_class_method :creative_id_for_log
 
       def responder?
-        handler_type == "agent"
+        handler_type == "agent" || (handler_type == "tool" && !hook?)
       end
 
       def hook?
@@ -153,6 +153,7 @@ module Collavre
         # every other hook event takes its own handlers, routed events none.
         def hook_handler_mismatch
           allowed = HOOK_HANDLER_TYPES.fetch(@event_name, [])
+          return if allowed.empty? && @handler_type == "tool"
           hook_handler = HOOK_HANDLER_TYPES.values.flatten.include?(@handler_type)
           return if allowed.include?(@handler_type) || (allowed.empty? && !hook_handler)
 

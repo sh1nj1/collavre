@@ -27,6 +27,7 @@ module Collavre
         return nil unless done?
         return "login_required" if trigger_event_payload&.key?("engine_login")
         return "task_failed" if ended_undelivered?
+        return "completed_no_anchor" if task_actions.exists?(status: "done", action_type: "workflow_tool_completed")
         association(:reply_comment).reset
         return "empty_reply" if unsuccessful_loop_response?
         reply = reply_comment

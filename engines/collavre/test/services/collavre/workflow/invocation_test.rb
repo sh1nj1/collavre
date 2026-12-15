@@ -441,6 +441,26 @@ module Collavre
         assert_nil Continuation.chain_for("workflow" => { "execution_id" => -1 })
       end
 
+      test "routed tool renders once as the admitted agent without a provider" do
+        configure("handler" => { "type" => "tool", "name" => "topic_list",
+          "arguments" => { "creative_id" => "{{ creative.id }}" } })
+        execution = execute
+        row = execution.admissions.first!
+        Recovery.execution(execution)
+        calls = []
+        service = Object.new
+        service.define_singleton_method(:call) do |**args|
+          calls << [ Current.user, args ]
+          { result: [] }
+        end
+        ::Tools::MetaToolService.stub(:new, -> { service }) do
+          AiAgentService.stub(:new, ->(*) { flunk }) { WorkflowOutboxJob.perform_now(row.id, row.reload.claim_token) }
+        end
+        assert_equal [ [ @agent, { action: "run", tool_name: "topic_list", arguments: { "creative_id" => @creative.id } } ] ], calls
+        assert row.task.done?
+        assert_equal "completed_no_anchor", row.task.workflow_result
+      end
+
       private
 
       def configure(attributes)

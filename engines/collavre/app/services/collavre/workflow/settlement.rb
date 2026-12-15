@@ -22,7 +22,7 @@ module Collavre
       private
 
       def settle_tasks
-        return unless @execution.handler == "agent"
+        return unless %w[agent tool].include?(@execution.handler)
         rows = @execution.admissions.order(:agent_id).to_a
         return if rows.empty?
         results = rows.map { |row| responder_result(row) }
