@@ -282,6 +282,7 @@ test('a linked row keeps its origin instead of adopting the workflow label', asy
 test.each(['source', 'rich'])('workflow rule selection fills only an empty %s description', async mode => {
   jest.useFakeTimers()
   const { tree } = appendMarkdownRow('42', 'before', mode)
+  const preview = document.getElementById('markdown-preview')
   openRow(tree)
   const textarea = document.getElementById('markdown-editor-textarea')
   if (mode === 'source') textarea.value = '  '
@@ -293,7 +294,11 @@ test.each(['source', 'rich'])('workflow rule selection fills only an empty %s de
   const data = new FormData(save.mock.calls[0][2])
   expect(data.get('creative[description]')).toContain('⚡ Workflow rule')
   expect(data.get('creative[markdown_source]')).toBe('⚡ Workflow rule')
-  if (mode === 'source') expect(textarea.value).toBe('⚡ Workflow rule')
+  if (mode === 'source') {
+    expect(textarea.value).toBe('⚡ Workflow rule')
+    expect(preview.textContent).toBe('⚡ Workflow rule')
+    expect(preview.childElementCount).toBe(0)
+  }
 })
 
 test.each(['source', 'rich'])('workflow rule preserves an existing %s instruction', async mode => {

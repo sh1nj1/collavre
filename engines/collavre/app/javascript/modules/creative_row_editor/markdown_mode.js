@@ -61,7 +61,7 @@ export function seedRuleDescription(session, title) {
     if (session.markdownTextarea.value.trim()) return;
     session.markdownTextarea.value = title;
     syncMarkdownToForm(session);
-    if (session.markdownPreview) session.markdownPreview.innerHTML = session.descriptionInput.value;
+    if (session.markdownPreview) session.markdownPreview.textContent = title;
     session.isDirty = true;
     return;
   }
