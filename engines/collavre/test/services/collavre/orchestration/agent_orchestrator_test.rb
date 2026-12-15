@@ -43,6 +43,54 @@ module Collavre
         assert_includes result, @ai_agent
       end
 
+      test "a human mention reserves the original comment until quota resets" do
+        previous_adapter = ActiveJob::Base.queue_adapter
+        ActiveJob::Base.queue_adapter = :test
+        @ai_agent.update!(quota_blocked_until: 1.hour.from_now, quota_retry_count: 1)
+        comment = @creative.comments.create!(user: @user, content: "@#{@ai_agent.name}: hello", skip_dispatch: true)
+
+        assert_difference -> { Task.suspended.where(agent: @ai_agent).count }, 1 do
+          assert_equal [ @ai_agent ], AgentOrchestrator.dispatch("comment_created", comment.dispatch_payload)
+        end
+
+        task = Task.suspended.where(agent: @ai_agent).order(:id).last
+        assert_equal "quota", task.suspend_reason
+        assert_equal @ai_agent.reload.quota_blocked_until, task.resume_not_before
+        assert_equal comment.id, task.trigger_event_payload.dig("comment", "id")
+        assert_equal 1, @ai_agent.quota_retry_count
+        assert_enqueued_with(job: ResumeSuspendedTasksJob, args: [ { task_id: task.id } ], at: task.resume_not_before)
+        assert_no_enqueued_jobs only: AiAgentJob
+        assert_equal :not_due, TaskResumer.resume!(task)
+      ensure
+        ActiveJob::Base.queue_adapter = previous_adapter
+      end
+
+      test "only direct human mentions can wait for a quota reset" do
+        @ai_agent.update!(quota_blocked_until: 1.hour.from_now, routing_expression: "true")
+        context = {
+          "creative" => { "id" => @creative.id },
+          "comment" => { "user_id" => @user.id },
+          "chat" => { "content" => "hello" }
+        }
+        assert_empty AgentOrchestrator.select("comment_created", context)
+
+        context["chat"]["content"] = "@#{@ai_agent.name}: hello"
+        context["comment"]["user_id"] = @ai_agent.id
+        assert_empty AgentOrchestrator.select("comment_created", context)
+
+        context["comment"]["user_id"] = @user.id
+        assert_empty AgentOrchestrator.select("other_event", context)
+        %w[keep_loop_generation rule_loop_turn].each do |key|
+          assert_empty AgentOrchestrator.select("comment_created", context.deep_merge("comment" => { key => 1 }))
+        end
+
+        @ai_agent.update!(quota_blocked_until: nil, quota_retry_exhausted: true)
+        assert_empty AgentOrchestrator.select("comment_created", context)
+
+        @ai_agent.update!(quota_retry_exhausted: false, endpoint_health_status: :offline)
+        assert_empty AgentOrchestrator.select("comment_created", context)
+      end
+
       test "does not dispatch when human is mentioned" do
         context = {
           "creative" => { "id" => @creative.id },

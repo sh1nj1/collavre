@@ -52,6 +52,11 @@ Repeated quota suspensions use this agent budget so the last probe remains
 available for manual retry. Success makes all quota waiters due immediately.
 If no suspended quota turn remains, there is no request to replay.
 
+During a quota block, a direct human @mention creates a suspended task for
+the original comment at the existing reset time. It consumes no extra probe.
+The user can stop it like any other suspended turn. Ambient routing, agent
+handoffs and loop pins still require an online agent.
+
 The agent block and task suspension commit together. TaskResumer owns the
 durable scheduled job, locks, task retry limit and recurring reconciliation.
 New requests received during a block become suspended task rows. The execution
