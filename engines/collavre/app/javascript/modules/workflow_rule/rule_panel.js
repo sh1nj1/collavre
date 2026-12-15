@@ -39,6 +39,7 @@ export class WorkflowRulePanel {
 
   hide() {
     if (!this.root) return
+    this.tools.reset()
     this.request?.abort()
     this.id = null
     this.record = null
@@ -48,6 +49,7 @@ export class WorkflowRulePanel {
   dispose() { this.hide() }
 
   async open(id) {
+    this.tools.reset()
     this.request?.abort()
     const request = this.request = new AbortController()
     Object.assign(this, { id, record: null })

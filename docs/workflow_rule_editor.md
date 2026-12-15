@@ -25,7 +25,10 @@ Saved rules route immediately; there is no shadow or opt-in mode.
    the new topic from Main (`topic_seed`), and run settings: repeat until done
    with max runs and interval. All configured conditions must match; source and
    body phrase lists each match any item. Liquid has no `agent` binding.
-4. Each change saves immediately through `PATCH /creatives/:rule_id/workflow_rule`.
+4. For routed tools, use **Save** after checking the form or YAML arguments.
+   Switch tabs to edit the same values. Variable buttons insert Liquid at the
+   cursor. The preview renders sample data without running a tool or saving.
+   Other settings save immediately through `PATCH /creatives/:rule_id/workflow_rule`.
    Parser errors are shown inline and nothing is saved; warnings are shown
    without blocking. Users without admin on the rule and its document see the
    settings read-only.

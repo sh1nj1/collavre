@@ -12,6 +12,13 @@ export function parseArguments(value) {
   return args
 }
 
+function validApproval(args) {
+  if (Object.keys(args).some(key => !['question', 'approver_user_id'].includes(key))) return false
+  if (typeof args.question !== 'string' || !args.question.trim()) return false
+  const id = args.approver_user_id
+  return id === undefined || (Number.isSafeInteger(id) && id > 0) || (typeof id === 'string' && !!id.trim())
+}
+
 export class ToolEditor {
   constructor(panel) {
     this.panel = panel
@@ -28,7 +35,10 @@ export class ToolEditor {
     const { draft, record } = this.panel
     const active = draft.handler?.type === 'tool' && !HOOK_EVENTS.includes(draft.on)
     this.root.hidden = !active
-    if (!active) return false
+    if (!active) {
+      this.reset()
+      return false
+    }
     this.panel.root.querySelector('[data-run-options]').hidden = true
     if (this.handler !== draft.handler) {
       this.handler = draft.handler
@@ -39,6 +49,12 @@ export class ToolEditor {
     }
     this.validate()
     return true
+  }
+
+  reset() {
+    clearTimeout(this.timer)
+    this.request?.abort()
+    this.handler = null
   }
 
   populate(record) {
@@ -57,7 +73,11 @@ export class ToolEditor {
     this.invalid = false
     this.field('arguments').value = yaml.dump(args)
     this.field('question').value = args.question || ''
-    this.field('approver').value = args.approver_user_id || ''
+    const approver = this.field('approver')
+    approver.value = args.approver_user_id || ''
+    if (args.approver_user_id && !approver.value) {
+      approver.add(new Option(args.approver_user_id, args.approver_user_id, false, true))
+    }
   }
 
   mode(raw) {
@@ -87,6 +107,7 @@ export class ToolEditor {
 
   edit(input) {
     if (!this.panel.canManage) return
+    this.panel.status?.('')
     const key = input.dataset.tool
     if (key === 'name') {
       this.handler.name = input.value
@@ -102,7 +123,7 @@ export class ToolEditor {
       const args = this.handler.arguments
       args.question = this.field('question').value
       const id = this.field('approver').value
-      if (id) args.approver_user_id = Number(id)
+      if (id) args.approver_user_id = /^\d+$/.test(id) ? Number(id) : id
       else delete args.approver_user_id
     }
     this.validate()
@@ -111,9 +132,8 @@ export class ToolEditor {
   validate() {
     clearTimeout(this.timer)
     this.request?.abort()
-    const { question, approver_user_id: id } = this.handler.arguments
-    const bad = this.invalid || (this.approval && (typeof question !== 'string' || !question.trim() ||
-      (id !== undefined && (!Number.isSafeInteger(id) || id <= 0))))
+    const { question } = this.handler.arguments
+    const bad = this.invalid || (this.approval && !validApproval(this.handler.arguments))
     this.field('rule').textContent = bad ? '' : yaml.dump(this.panel.draft)
     this.field('error').textContent = bad ? this.panel.labels.invalid_args : ''
     this.field('sample').textContent = ''
