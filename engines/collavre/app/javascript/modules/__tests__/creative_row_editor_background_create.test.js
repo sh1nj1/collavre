@@ -2023,6 +2023,20 @@ describe('Enter on a new creative saves it in the background', () => {
     expect(attachmentDeletes()).toEqual(['/attachments/blob-4'])
   })
 
+  test('canceling an unsent rule on a blank row leaves nothing to save', async () => {
+    renderEmptyState().querySelector('.new-root-creative-btn').click()
+    await flush()
+    const input = document.getElementById('type')
+    input.focus()
+    input.value = '워크플로 규칙'
+    input.dispatchEvent(new Event('input'))
+    input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }))
+    document.querySelector('[data-creative-type-editor] button').click()
+    document.getElementById('inline-close').click()
+    await flush()
+    expect(saveMock).not.toHaveBeenCalled()
+  })
+
   test('selecting a workflow rule on a blank row posts its localized description immediately', async () => {
     let submitted
     saveMock.mockImplementationOnce((_url, method, form) => {
