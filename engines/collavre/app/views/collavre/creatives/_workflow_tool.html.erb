@@ -1,6 +1,7 @@
 <div data-role="routed-tool" hidden>
   <label class="workflow-rule-row"><span><%= t("#{panel}.tool_name") %></span>
-    <select data-tool="name"></select>
+    <input type="text" data-tool="name" list="workflow-tool-names" maxlength="64" spellcheck="false">
+    <datalist id="workflow-tool-names"><option value="approval_request"></option></datalist>
   </label>
   <div class="workflow-rule-row"><span><%= t("#{panel}.args") %></span>
     <div class="workflow-rule-choices">

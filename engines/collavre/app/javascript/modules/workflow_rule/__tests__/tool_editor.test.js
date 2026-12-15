@@ -8,7 +8,7 @@ const { ToolEditor, parseArguments } = await import('../tool_editor')
 
 function setup() {
   document.body.innerHTML = `<fieldset data-run-options></fieldset><div id="editor">
-    <select data-tool="name"></select><select data-tool="approver"></select>
+    <input data-tool="name"><select data-tool="approver"></select>
     <textarea data-tool="question"></textarea><textarea data-tool="arguments"></textarea>
     <button data-variable="pr.title"></button>
     ${['form', 'yaml', 'fields', 'preview', 'sample', 'rule', 'error', 'save'].map(key =>
@@ -60,4 +60,23 @@ test('form, cursor insertion, YAML, preview and save preserve agents and reject 
 
 test.each(['[]', 'null', 'a: {}', 'a: 0.5', 'bad-key: false', 'a: &a [*a]'])('rejects %s', value => {
   expect(() => parseArguments(value)).toThrow()
+})
+
+test('custom tool names use YAML and renaming never discards invalid input', () => {
+  const { field, editor, panel } = setup()
+  const edit = (key, value) => {
+    field(key).value = value
+    editor.edit(field(key))
+  }
+  edit('name', 'bad name')
+  expect(field('save').disabled).toBe(true)
+  edit('name', 'pr_monitor')
+  expect(field('arguments').hidden).toBe(false)
+  edit('arguments', 'topic_id: 42')
+  expect(panel.draft.handler.arguments).toEqual({ topic_id: 42 })
+  expect(field('save').disabled).toBe(false)
+  edit('arguments', 'topic_id: [')
+  edit('name', 'approval_request')
+  expect(field('arguments').value).toBe('topic_id: [')
+  expect(field('save').disabled).toBe(true)
 })

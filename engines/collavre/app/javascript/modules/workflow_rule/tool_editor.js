@@ -58,8 +58,6 @@ export class ToolEditor {
   }
 
   populate(record) {
-    const names = new Set(['approval_request', this.handler.name])
-    this.field('name').replaceChildren(...[...names].map(name => new Option(name, name)))
     this.field('name').value = this.handler.name
     const options = new Map(record.approvers || [])
     const id = this.handler.arguments.approver_user_id
@@ -110,10 +108,9 @@ export class ToolEditor {
     this.panel.status?.('')
     const key = input.dataset.tool
     if (key === 'name') {
-      this.handler.name = input.value
-      this.handler.arguments = {}
-      this.mode(!this.approval)
-      this.sync()
+      this.handler.name = input.value.trim()
+      this.mode(!this.approval || this.invalid)
+      if (!this.invalid) this.sync()
     } else if (this.raw) {
       try {
         this.handler.arguments = parseArguments(input.value)
@@ -133,7 +130,7 @@ export class ToolEditor {
     clearTimeout(this.timer)
     this.request?.abort()
     const { question } = this.handler.arguments
-    const bad = this.invalid || (this.approval && !validApproval(this.handler.arguments))
+    const bad = this.invalid || !/^[a-z][a-z0-9_]{0,63}$/.test(this.handler.name) || (this.approval && !validApproval(this.handler.arguments))
     this.field('rule').textContent = bad ? '' : yaml.dump(this.panel.draft)
     this.field('error').textContent = bad ? this.panel.labels.invalid_args : ''
     this.field('sample').textContent = ''
