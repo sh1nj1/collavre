@@ -67,7 +67,9 @@ pub(super) fn keychain_proxy_credentials() -> Result<ProxyCredentials, String> {
     // CredReadW owns the returned blob until CredFree. Decode into owned strings.
     unsafe {
         if CredReadW(target.as_ptr(), CRED_TYPE_GENERIC, 0, &mut entry) != 0 {
-            let value = &*entry;
+            let value = entry
+                .as_ref()
+                .ok_or_else(|| io::Error::from(io::ErrorKind::InvalidData).to_string())?;
             let bytes = if value.CredentialBlob.is_null() {
                 &[]
             } else {
