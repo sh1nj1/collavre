@@ -128,7 +128,7 @@ fn desktop_port(port: Option<&str>) -> u16 {
         .unwrap_or(DEFAULT_PORT)
 }
 
-/// Locate the macOS application resource directory from its executable.
+/// Locate packaged resources beside the Windows executable or inside the macOS app.
 ///
 /// `PathResolver::resource_dir` is normally this directory, but can be absent
 /// when the app is launched directly from a copied `.app` during installation.
@@ -928,6 +928,14 @@ fn desktop_cli_search_paths() -> Vec<PathBuf> {
         .into_iter()
         .flat_map(|path| std::env::split_paths(&path).collect::<Vec<_>>())
         .collect::<Vec<_>>();
+    #[cfg(windows)]
+    {
+        let user = std::env::var_os("USERPROFILE").map(PathBuf::from);
+        let roaming = std::env::var_os("APPDATA").map(PathBuf::from);
+        let node = packaged_resource_dir().map(|root| root.join("app/proxy/node/bin"));
+        append_unique_paths(&mut paths, windows_cli_paths(user, roaming, node));
+    }
+    #[cfg(unix)]
     append_unique_paths(
         &mut paths,
         [
@@ -935,6 +943,7 @@ fn desktop_cli_search_paths() -> Vec<PathBuf> {
             PathBuf::from("/usr/local/bin"),
         ],
     );
+    #[cfg(unix)]
     if let Some(home) = std::env::var_os("HOME") {
         let home = PathBuf::from(home);
         append_unique_paths(
@@ -948,6 +957,23 @@ fn desktop_cli_search_paths() -> Vec<PathBuf> {
         append_unique_paths(&mut paths, nvm_bin_paths(&home));
     }
     paths
+}
+
+// npm CLI shims need a Node runtime even when no global Node is installed.
+#[cfg(any(windows, test))]
+fn windows_cli_paths(
+    user: Option<PathBuf>,
+    roaming: Option<PathBuf>,
+    node: Option<PathBuf>,
+) -> Vec<PathBuf> {
+    [
+        user.map(|home| home.join(".local").join("bin")),
+        roaming.map(|dir| dir.join("npm")),
+        node,
+    ]
+    .into_iter()
+    .flatten()
+    .collect()
 }
 
 /// Preserve the inherited PATH order: it selects the CLI and Node version a
@@ -1317,8 +1343,7 @@ fn proxy_child_owns_listener(child: &mut Child, port: u16) -> bool {
         .unwrap_or(false)
 }
 
-/// Desktop releases are supported only on macOS. Other targets fail closed so
-/// an accidental cross-platform package cannot trust an unauthenticated port.
+/// Unsupported platforms fail closed when checking listener ownership.
 #[cfg(windows)]
 use win::proxy_child_owns_listener;
 #[cfg(not(any(windows, target_os = "macos")))]
@@ -2084,6 +2109,22 @@ mod tests {
     }
 
     #[test]
+    fn windows_cli_locations_include_node_for_npm_shims() {
+        let home = PathBuf::from("Test User");
+        let roaming = home.join("AppData").join("Roaming");
+        let node = PathBuf::from("Collavre Desktop").join("node").join("bin");
+        assert_eq!(
+            super::windows_cli_paths(
+                Some(home.clone()),
+                Some(roaming.clone()),
+                Some(node.clone())
+            ),
+            vec![home.join(".local").join("bin"), roaming.join("npm"), node]
+        );
+        assert!(super::windows_cli_paths(None, None, None).is_empty());
+    }
+
+    #[test]
     fn fallback_paths_do_not_reorder_the_inherited_path() {
         let inherited = PathBuf::from("/custom/node/bin");
         let fallback = PathBuf::from("/opt/homebrew/bin");
@@ -2345,7 +2386,7 @@ pub fn run() {
 
             // Health-gate startup off the UI thread so the splash keeps animating.
             // On success, swap it for the live app; on timeout, surface a readable
-            // error in place. 120s covers a cold first-run Rails migration.
+            // error in place. Allow extra time for first-run migrations on Windows.
             std::thread::spawn(move || {
                 // A configured proxy means the user previously accepted its first
                 // run setup. Migrate its expected bundled version before restarting
