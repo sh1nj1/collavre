@@ -2,11 +2,19 @@
 
 module Collavre
   module PublicAssetsHelper
+    # Host-less /public-assets path for a blob. The filename segment is
+    # percent-encoded: `sanitized` keeps non-ASCII letters and spaces, and a raw
+    # non-ASCII request target is rejected by strict HTTP servers and clients.
+    # The route ignores the filename, so links stored before this still resolve.
+    def self.public_asset_path(blob)
+      "/public-assets/blobs/#{blob.signed_id}/#{ERB::Util.url_encode(blob.filename.sanitized)}"
+    end
+
     # Returns a URL for serving an ActiveStorage blob through the public-assets
     # proxy. When PUBLIC_ASSETS_HOST is set (e.g. CloudFront domain) the URL is
     # absolute; otherwise relative so the browser uses the current host.
     def public_asset_url(blob)
-      path = "/public-assets/blobs/#{blob.signed_id}/#{blob.filename.sanitized}"
+      path = PublicAssetsHelper.public_asset_path(blob)
       host = Collavre::IntegrationSettings.fetch(:public_assets_host)
       host ? "#{host.chomp('/')}#{path}" : path
     end
