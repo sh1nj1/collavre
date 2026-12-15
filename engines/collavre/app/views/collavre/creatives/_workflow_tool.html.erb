@@ -1,38 +1,40 @@
-<div data-role="routed-tool" hidden>
+<div class="workflow-rule-tool" data-role="routed-tool" hidden>
   <label class="workflow-rule-row"><span><%= t("#{panel}.tool_name") %></span>
     <input type="text" data-tool="name" list="workflow-tool-names" maxlength="64" spellcheck="false">
     <datalist id="workflow-tool-names"><option value="approval_request"></option></datalist>
   </label>
   <div class="workflow-rule-row"><span><%= t("#{panel}.args") %></span>
-    <div class="workflow-rule-choices">
-      <button type="button" data-tool="form"><%= t("#{panel}.form") %></button>
-      <button type="button" data-tool="yaml">YAML</button>
+    <div class="workflow-rule-segment" role="group" aria-label="<%= t("#{panel}.args") %>">
+      <button type="button" class="btn btn-sm" data-tool="form" aria-pressed="true"><%= t("#{panel}.form") %></button>
+      <button type="button" class="btn btn-sm" data-tool="yaml" aria-pressed="false">YAML</button>
     </div>
   </div>
   <div data-tool="fields">
-    <label class="workflow-rule-row"><span><%= t("#{panel}.question") %> * (question)</span>
+    <label class="workflow-rule-row"><span><%= t("#{panel}.question") %> <span class="workflow-rule-required" aria-hidden="true">*</span><code class="workflow-rule-key">question</code></span>
       <textarea data-tool="question" rows="6" aria-required="true"></textarea>
     </label>
     <label class="workflow-rule-row"><span><%= t("#{panel}.approver") %></span>
       <select data-tool="approver"></select>
     </label>
   </div>
-  <textarea data-tool="arguments" rows="6" aria-label="<%= t("#{panel}.args") %> YAML" spellcheck="false"></textarea>
+  <textarea class="workflow-rule-code" data-tool="arguments" rows="8" aria-label="<%= t("#{panel}.args") %> YAML" spellcheck="false"></textarea>
   <div class="workflow-rule-row"><span><%= t("#{panel}.insert") %></span>
     <div class="workflow-rule-choices">
       <% %w[number title author base ci html_url].each do |key| %>
-        <button type="button" data-variable="pr.<%= key %>">pr.<%= key %></button>
+        <button type="button" class="chip workflow-rule-variable" data-variable="pr.<%= key %>">pr.<%= key %></button>
       <% end %>
     </div>
   </div>
   <details class="workflow-rule-advanced" data-tool="preview">
     <summary><%= t("#{panel}.preview") %></summary>
-    <pre data-tool="sample"></pre>
+    <pre class="workflow-rule-code" data-tool="sample"></pre>
   </details>
   <details class="workflow-rule-advanced">
     <summary><%= t("#{panel}.rule_yaml") %></summary>
-    <pre data-tool="rule"></pre>
+    <pre class="workflow-rule-code" data-tool="rule"></pre>
   </details>
   <div class="workflow-rule-errors" role="alert" data-tool="error"></div>
-  <button type="button" data-tool="save"><%= t("#{panel}.save") %></button>
+  <div class="workflow-rule-actions">
+    <button type="button" class="btn btn-primary" data-tool="save"><%= t("#{panel}.save") %></button>
+  </div>
 </div>
