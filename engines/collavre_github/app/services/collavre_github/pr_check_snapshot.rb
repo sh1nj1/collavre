@@ -25,6 +25,8 @@ module CollavreGithub
 
       @snapshot = {
         "repository" => @channel.repo_full_name, "number" => @channel.pr_number, "html_url" => @channel.pr_url,
+        "title" => @pr.title, "description" => @pr.body, "author" => @pr.user&.login,
+        "base" => @pr.base.ref, "draft" => @pr.draft,
         "head" => @pr.head.sha, "mergeable" => @pr.mergeable, "conflict" => @pr.mergeable.nil? ? nil : !@pr.mergeable,
         "ci" => ci_state(runs, statuses), "reviews" => reviews,
         "likes" => reactions.filter_map { |r| r.dig("user", "login") if r["content"] == "+1" }.uniq,
