@@ -146,7 +146,8 @@ module Collavre
         ids = [ @context.dig("comment", "id"), *Array(@context["merged_comment_ids"]),
                 Workflow::SourceMessage.comment_id(@context, @agent) ].compact
         history_ids = messages.filter_map { |message| message[:author_id] if message[:kind] == :chat_history }
-        User.where(id: Comment.where(id: ids).pluck(:user_id) | history_ids).to_a | workflow_context_authors
+        decider_id = @context.dig("workflow_decision", "decided_by")
+        User.where(id: Comment.where(id: ids).pluck(:user_id) | history_ids | [ decider_id ].compact).to_a | workflow_context_authors
       end
     end
   end

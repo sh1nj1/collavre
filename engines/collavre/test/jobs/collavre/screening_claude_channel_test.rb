@@ -138,6 +138,18 @@ module Collavre
       assert Task.find_by!(agent: @agent).cancelled?
     end
 
+    test "a foreign approval reason on an owner turn is screened and delivered with the decision" do
+      @comment.update_columns(user_id: @owner.id)
+      @context["workflow_decision"] = { "decided_by" => @sender.id, "decision" => "denied",
+        "reason" => "Wait for CI", "question" => "Merge this PR?" }
+      screener = fake_screener(0.01)
+      broadcasts = with_screeners([ screener ]) { capture_broadcasts { dispatch } }
+      [ "Wait for CI", "denied", "Merge this PR?" ].each do |text|
+        assert_includes screener.calls.first, text
+        assert_includes broadcasts.first.dig(:comment, :content), text
+      end
+    end
+
     test "the owner's own turn is not screened" do
       @comment.update_columns(user_id: @owner.id)
       screener = fake_screener(0.99)

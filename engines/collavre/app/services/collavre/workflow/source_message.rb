@@ -4,6 +4,8 @@ module Collavre
   module Workflow
     module SourceMessage
       def self.prepend_to(text, context, agent)
+        decision = context["workflow_decision"]
+        text = [ text, { approval_request: decision }.to_json ].compact.join("\n") if decision
         execution, source = authorized_source(context, agent)
         return text unless source
         link = Collavre::Engine.routes.url_helpers.creative_path(source.creative_id, comment_id: source.id)

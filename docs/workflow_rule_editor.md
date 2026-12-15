@@ -141,6 +141,25 @@ checks apply. Tools requiring separate execution approval cannot run
 unattended. A successful call without a reply has no anchor for a child
 event. Tool rules cannot use repeat until done.
 
+### Asking for a decision
+
+```yaml
+on: github.mergeable
+handler:
+  type: tool
+  agent_ids: [42]
+  name: approval_request
+  arguments:
+    question: "Merge #{{ pr.number }} ({{ pr.title }}) into {{ pr.base }}?"
+```
+
+The agent needs the `approval_request` grant. The default approver is
+the human author of the invocation, normally the creative owner for PR
+events. You can supply an `approver_user_id` with read access. The task
+waits without starting a model conversation. Approval and denial both
+start a normal screened turn on that task with the question, decision,
+reason, and original instruction. A decision does not itself merge a PR.
+
 ## Hook rules
 
 Hook events run handlers directly. Only PR check hooks accept `emits`.

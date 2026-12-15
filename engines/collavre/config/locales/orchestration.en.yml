@@ -43,6 +43,7 @@ en:
           until_done_tool: "Tool handlers can only run once. Disable repeat until done."
           until_done_emits: "A rule that runs until done cannot emit a next step; remove emits or use run once."
           invalid_structure: "This workflow rule has malformed data."
+          invalid_tool_question: "Enter a question and optionally an approver user ID."
           missing_tool: "Enter the name of the tool to run (lowercase letters, digits and underscores)."
           invalid_emitter: "PR checks require an emit handler with a dotted event name such as github.mergeable. Only PR checks can use this handler."
           hook_handler_mismatch: "After-reply rules require a tool handler."

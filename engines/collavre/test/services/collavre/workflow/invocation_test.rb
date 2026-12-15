@@ -487,6 +487,35 @@ module Collavre
         assert_equal "pre_dispatch_hook", row.task.pending_tool_call["kind"]
       end
 
+      %w[approved denied].each do |decision|
+        test "approval tool waits without a model and resumes once when #{decision}" do
+          @agent.update!(tools: [ "approval_request" ])
+          configure("handler" => { "type" => "tool", "name" => "approval_request",
+            "arguments" => { "question" => "Proceed with {{ creative.id }}?" } })
+          execution = execute
+          row = execution.admissions.first!
+          Recovery.execution(execution)
+          WorkflowOutboxJob.perform_now(row.id, row.reload.claim_token)
+          task = row.task
+          assert task.pending_approval?
+          gate = task.creative.comments.where(user: @agent, topic_id: task.topic_id).last!
+          assert_equal "Proceed with #{@creative.id}?", gate.content
+          assert_equal @owner, gate.approver
+          id = task.pending_tool_call["tool_call_id"]
+          Comments::ApprovalGateDecision.new(gate, @owner).call(decision, reason: "checked")
+          seen = []
+          service = ->(resumed) { seen << resumed; Object.new.tap { |object| object.define_singleton_method(:call) { } } }
+          AiAgentService.stub(:new, service) { 2.times { ApprovalGateResumeJob.perform_now(task.id, id) } }
+          assert_equal [ task ], seen
+          assert_nil task.reload.pending_tool_call
+          messages = AiAgent::MessageBuilder.new(agent: @agent, context: task.trigger_event_payload,
+            original_comment: invocation(execution)).build[:messages]
+          prompt = messages.find { |item| item[:kind] == :trigger }[:parts].first[:text]
+          [ gate.content, decision, "checked", @rule.description ].each { |value| assert_includes prompt, value }
+          assert_equal 1, prompt.scan(gate.content).size
+        end
+      end
+
       private
 
       def configure(attributes)

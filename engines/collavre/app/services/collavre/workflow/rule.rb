@@ -242,6 +242,10 @@ module Collavre
           return add_fatal(:missing_tool) unless name.is_a?(String) && name.match?(TOOL_NAME)
           return add_fatal(:invalid_structure) unless valid_tool_arguments?(arguments)
 
+          if name == "approval_request" && !HOOK_EVENTS.include?(@event_name)
+            return add_fatal(:invalid_tool_question) unless ToolApproval.valid_arguments?(arguments)
+          end
+
           @tool = immutable_copy({ "name" => name, "arguments" => arguments })
         end
 
