@@ -113,6 +113,30 @@ test('does nothing without a panel in the form', () => {
   expect(() => new WorkflowRulePanel(undefined).sync(1, 'workflow_rule')).not.toThrow()
 })
 
+test('previews templates through creation and enables them only after a manageable rule loads', async () => {
+  panel.previewTemplates()
+  const templates = $('[data-role="templates"]')
+  expect(panel.root.hidden).toBe(false)
+  expect(templates.hidden).toBe(false)
+  expect(templates.inert).toBe(true)
+  $('[data-template="blank"]').click()
+  expect(csrfFetch).not.toHaveBeenCalled()
+  csrfFetch.mockResolvedValueOnce(respond(record({ rule: null })))
+  panel.sync(9, 'workflow_rule')
+  expect(templates.hidden).toBe(false)
+  await flush()
+  expect(templates.hidden).toBe(false)
+  expect(templates.inert).toBe(false)
+  panel.cancelPreview()
+  expect(panel.root.hidden).toBe(false)
+})
+
+test('a failed conversion dismisses the template preview', () => {
+  panel.previewTemplates()
+  panel.cancelPreview()
+  expect(panel.root.hidden).toBe(true)
+})
+
 test('shows only for saved rules and loads their settings once', async () => {
   panel.sync(9, 'project')
   panel.sync(undefined, 'workflow_rule')

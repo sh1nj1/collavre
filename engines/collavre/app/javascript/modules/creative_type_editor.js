@@ -26,10 +26,13 @@ export class CreativeTypeEditor {
         this.field.disabled = false
         this.restoreLabel()
         this.popup.hide()
+        if (item.value === 'workflow_rule') this.rulePanel.previewTemplates()
+        else this.rulePanel.hide()
         onChange()
       }
     })
     this.cancelButton.addEventListener('click', () => {
+      this.rulePanel.hide()
       this.field.value = this.baseline
       this.field.disabled = !isSaving()
       this.restoreLabel()
@@ -109,6 +112,7 @@ export class CreativeTypeEditor {
 
   async failed(response) {
     if (this.root) {
+      this.rulePanel.cancelPreview()
       const data = await response.clone().json().catch(() => ({}))
       this.error.textContent = data.error || data.errors?.join(' ') || this.root.dataset.saveFailed
     }

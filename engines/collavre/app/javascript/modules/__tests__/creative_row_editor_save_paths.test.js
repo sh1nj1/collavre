@@ -100,7 +100,7 @@ beforeEach(() => {
   const form = document.getElementById('inline-edit-form-element')
   const typeRoot = document.createElement('div')
   typeRoot.dataset.creativeTypeEditor = ''
-  typeRoot.dataset.options = JSON.stringify([{ name: 'General', value: '' }, { name: 'Workflow', value: 'workflow' }])
+  typeRoot.dataset.options = JSON.stringify([{ name: 'General', value: '' }, { name: 'Workflow', value: 'workflow' }, { name: '⚡ Workflow rule', value: 'workflow_rule' }])
   typeRoot.dataset.addLabel = 'Add %{name}'
   typeRoot.innerHTML = '<input id="type" role="combobox"><input type="hidden" name="creative[creative_type]" disabled><div class="common-popup" style="display:none"><ul></ul></div><button type="button">Cancel</button><span role="alert"></span><a hidden>Rules</a>'
   form.appendChild(typeRoot)
@@ -264,6 +264,47 @@ function selectType(name) {
   input.dispatchEvent(new Event('input'))
   input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }))
 }
+
+test('a linked row keeps its origin instead of adopting the workflow label', async () => {
+  jest.useFakeTimers()
+  const { tree } = appendMarkdownRow('42', 'before')
+  openRow(tree)
+  document.getElementById('inline-origin-id').value = '99'
+  document.getElementById('markdown-editor-textarea').value = ''
+  save.mockImplementation(() => response({ id: 42, creative_type: 'workflow_rule' }))
+  selectType('Workflow rule')
+  await flushPromises()
+  const data = new FormData(save.mock.calls[0][2])
+  expect(data.get('creative[origin_id]')).toBe('99')
+  expect(data.get('creative[markdown_source]')).toBe('')
+})
+
+test.each(['source', 'rich'])('workflow rule selection fills only an empty %s description', async mode => {
+  jest.useFakeTimers()
+  const { tree } = appendMarkdownRow('42', 'before', mode)
+  openRow(tree)
+  const textarea = document.getElementById('markdown-editor-textarea')
+  if (mode === 'source') textarea.value = '  '
+  else editorOptions.onChange({ html: '<p><br></p>', markdown: '' })
+  save.mockImplementation(() => response({ id: 42, creative_type: 'workflow_rule' }))
+  selectType('Workflow rule')
+  await flushPromises()
+  expect(save).toHaveBeenCalledTimes(1)
+  const data = new FormData(save.mock.calls[0][2])
+  expect(data.get('creative[description]')).toContain('⚡ Workflow rule')
+  expect(data.get('creative[markdown_source]')).toBe('⚡ Workflow rule')
+  if (mode === 'source') expect(textarea.value).toBe('⚡ Workflow rule')
+})
+
+test.each(['source', 'rich'])('workflow rule preserves an existing %s instruction', async mode => {
+  jest.useFakeTimers()
+  const { tree } = appendMarkdownRow('42', 'Keep this', mode)
+  openRow(tree)
+  save.mockImplementation(() => response({ id: 42, creative_type: 'workflow_rule' }))
+  selectType('Workflow rule')
+  await flushPromises()
+  expect(new FormData(save.mock.calls[0][2]).get('creative[markdown_source]')).toBe('Keep this')
+})
 
 test('failed type and body save prevents navigation until repaired', async () => {
   jest.useFakeTimers()
