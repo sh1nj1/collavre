@@ -27,6 +27,13 @@ module Collavre
         return nil unless done?
         return "login_required" if trigger_event_payload&.key?("engine_login")
         return "task_failed" if ended_undelivered?
+        return "completed_no_anchor" if task_actions.exists?(status: "done", action_type: "workflow_tool_completed")
+        workflow_reply_outcome(previous_reply_id)
+      end
+
+      private
+
+      def workflow_reply_outcome(previous_reply_id)
         association(:reply_comment).reset
         return "empty_reply" if unsuccessful_loop_response?
         reply = reply_comment
@@ -35,8 +42,6 @@ module Collavre
         return "completed_no_anchor" if task_actions.where(status: "done", action_type: "review_updated").exists?
         "empty_reply"
       end
-
-      private
 
       def authoritative_workflow_stop?
         TERMINAL.include?(status) && Workflow::Safety::STOP_REASONS.include?(workflow_stop_reason)

@@ -24,7 +24,7 @@ module Collavre
         "For 'github_pr_checked' use handler: {type: 'emit'}, emits: 'github.mergeable', transition: 'false_to_true', " \
         "when: {liquid: 'pr.ci == \"success\"'}. Routed events use " \
         "handler (required): {type: 'agent'|'human'|'none', agent_ids: [user ids]}; agent with no agent_ids lets " \
-        "normal routing pick the responder. post_response takes only {type: 'tool', name: 'tool_name', " \
+        "normal routing pick the responder. Routed events also accept {type: 'tool', agent_ids: [user ids], name: 'tool_name', arguments: {param: 'Liquid template'}} once per selected agent with the first {{ match }}. post_response takes only {type: 'tool', name: 'tool_name', " \
         "arguments: {param: 'Liquid template'}}; the tool runs as the replying agent, once per body_pattern " \
         "match ({{ match }}); it runs only while the saver is admin of both the rule and the replying " \
         "Creative, and any edit needs that admin to save it again; topic_name, topic_seed, topic_source, run and emits " \

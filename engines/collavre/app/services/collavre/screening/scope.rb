@@ -11,6 +11,10 @@ module Collavre
       def self.for(agent:, context:, principal:, authors: [])
         return :screen if SystemSetting.screening_owner_turns?
 
+        # A rendered approval question can include external event text even
+        # when the owner both triggered the workflow and answered it.
+        return :screen if context&.dig("workflow_decision", "question").present?
+
         # A carried-but-unverifiable principal (an AI-authored anchor) is not
         # the owner by default.
         return :screen if context&.key?("workspace_user_id") && principal.nil?

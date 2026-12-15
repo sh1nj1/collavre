@@ -46,7 +46,7 @@ module Collavre
       end
 
       def prepare_invocation(row)
-        return unless row.handler == "agent" && @selection.agents.any?
+        return unless %w[agent tool].include?(row.handler) && @selection.agents.any?
         @invocation = Invocation.new(row)
         return "scope_changed" unless Invocation.usable_topic?(@invocation.topic, row.chain.creative_id)
         "loop_busy" if @invocation.loop_busy?
@@ -79,7 +79,7 @@ module Collavre
         when "human"
           row.update!(owner_id: Safety.new(row).owner&.id)
           HumanHandoff.new(row).persist!
-        when "agent"
+        when "agent", "tool"
           return row.seal!(@selection.agents.empty? ? "no_eligible_agent" : "scheduler_rejected") if admitted.empty?
           invocation = @invocation.persist!(agents: admitted.pluck(:agent))
           return row.seal!(@invocation.loop_busy? ? "loop_busy" : "scope_changed") unless invocation

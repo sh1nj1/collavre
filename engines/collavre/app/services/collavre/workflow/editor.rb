@@ -27,6 +27,7 @@ module Collavre
             definition = SystemEvents::Vocabulary.fetch(name)
             { name: name, sources: definition.sources, hook: definition.hook }
           end,
+          approvers: User.mentionable_for(@rule).where(llm_vendor: [ nil, "" ]).order(:name, :id).pluck(:id, :name),
           agents: visible_agents.order(:name, :id).map { |agent| { id: agent.id, name: agent.name } }
         )
       end

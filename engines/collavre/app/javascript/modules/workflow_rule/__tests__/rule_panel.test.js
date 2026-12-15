@@ -599,7 +599,7 @@ test('a pre_routing rule offers block, ask and context with their fields and hid
 
 test('choosing pre_routing switches to context and server validation errors show inline', async () => {
   await openRule()
-  expect(offeredHandlers()).toEqual(['agent', 'human', 'none'])
+  expect(offeredHandlers()).toEqual(['agent', 'human', 'none', 'tool'])
   expect(hidden('pre-dispatch-row')).toEqual([true, true])
   expect(hidden('reason-row')).toEqual([true])
   expect(hidden('content-row')).toEqual([true])

@@ -77,7 +77,9 @@ module Collavre
 
       def self.running_attributes(task, execution_job_id)
         payload = Orchestration::ExecutionFence.stamp(task.trigger_event_payload, job_id: execution_job_id)
-        { status: "running", trigger_event_payload: payload }
+        attributes = { status: "running", trigger_event_payload: payload }
+        ToolApproval.consume!(task, attributes) if task.workflow? && task.pending_tool_call
+        attributes
       end
 
       def self.validate_start!(task)

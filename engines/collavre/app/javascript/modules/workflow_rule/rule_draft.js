@@ -26,7 +26,7 @@ function decisionHandler(type, handler) {
 // a turn is handed to its agent. Each allows only its own handler types.
 export const HOOK_HANDLERS = { github_pr_checked: ['emit'], post_response: ['tool'], pre_routing: ['context', 'ask', 'block'] }
 export const HOOK_EVENTS = Object.keys(HOOK_HANDLERS)
-export const ROUTED_HANDLERS = ['agent', 'human', 'none']
+export const ROUTED_HANDLERS = ['agent', 'human', 'none', 'tool']
 export const DECISION_HANDLERS = HOOK_HANDLERS.pre_routing
 export const handlerTypesFor = event => HOOK_HANDLERS[event] || ROUTED_HANDLERS
 // Events whose rules can narrow to the linked item (or its direct children).
@@ -108,14 +108,22 @@ export function toggleAgent(rule, id, checked) {
   const current = ruleArray(handler.agent_ids)
   let ids = []
   if (id !== null) ids = checked ? [...new Set([...current, id])] : current.filter(value => value !== id)
-  rule.handler = { ...handler, type: 'agent', agent_ids: ids }
+  if (handler.type === 'tool') handler.agent_ids = ids
+  else rule.handler = { ...handler, type: 'agent', agent_ids: ids }
   return rule
 }
 
 export function setHandlerType(rule, type) {
   const handler = isObject(rule.handler) ? rule.handler : {}
-  if (type === 'agent') rule.handler = { ...handler, type, agent_ids: ruleArray(handler.agent_ids) }
-  else if (type === 'tool') rule.handler = toolHandler(handler)
+  if (type === 'agent') rule.handler = { type, agent_ids: ruleArray(handler.agent_ids) }
+  else if (type === 'tool') {
+    rule.handler = toolHandler(handler)
+    if (rule.on && !HOOK_EVENTS.includes(rule.on)) {
+      rule.handler.agent_ids = ruleArray(handler.agent_ids)
+      rule.handler.name ||= 'approval_request'
+      delete rule.run
+    }
+  }
   else if (DECISION_HANDLERS.includes(type)) rule.handler = decisionHandler(type, handler)
   else rule.handler = { type }
   return rule
@@ -149,6 +157,7 @@ export function setEvent(rule, event) {
       rule.emits = 'github.mergeable'
       rule.transition = 'false_to_true'
     }
+    if (!wasHook && rule.handler?.type === 'tool') rule.handler = toolHandler({})
     const allowed = HOOK_HANDLERS[event]
     const current = isObject(rule.handler) ? rule.handler.type : undefined
     if (!allowed.includes(current)) setHandlerType(rule, allowed[0])

@@ -323,7 +323,7 @@ module Collavre
       end
 
       def trigger_payload_text
-        text = @context.dig("comment", "content") || @context.except(SystemEvents::Envelope::KEY).to_json
+        text = @context.dig("comment", "content") || @context.except(SystemEvents::Envelope::KEY, "workflow_decision").to_json
         Workflow::SourceMessage.prepend_to(text, @context, @agent)
       end
 

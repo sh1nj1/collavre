@@ -33,16 +33,32 @@ module Collavre
         refute rule.hook?
       end
 
-      test "a hook event takes only a tool handler, and a tool handler only a hook event" do
-        [
-          { "on" => "post_response", "handler" => { "type" => "agent" } },
-          { "on" => "comment_created", "handler" => { "type" => "tool", "name" => "pr_monitor" } }
-        ].each do |payload|
-          rule, errors = Rule.parse(creative_with(payload))
+      test "post_response requires a tool while routed tools use agent selection" do
+        rule, errors = Rule.parse(creative_with("on" => "post_response", "handler" => { "type" => "agent" }))
+        assert_nil rule
+        assert_equal [ Rule.error(:hook_handler_mismatch) ], errors
+        tool = Rule.from(creative_with(tool_payload("on" => "comment_created")))
+        assert tool.auto?
+        refute tool.hook?
+      end
 
+      test "routed approval requires a question and binds the task internally" do
+        [ {}, { "question" => " " }, { "question" => "ok", "task_id" => 99 },
+          { "question" => "ok", "approver_user_id" => -1 } ].each do |args|
+          handler = { "type" => "tool", "name" => "approval_request", "arguments" => args }
+          rule, errors = Rule.parse(creative_with("on" => "comment_created", "handler" => handler))
           assert_nil rule
-          assert_equal [ Rule.error(:hook_handler_mismatch) ], errors
+          assert_includes errors, Rule.error(:invalid_tool_question)
         end
+        assert ToolApproval.valid_arguments?("question" => "ok", "approver_user_id" => 42)
+        assert ToolApproval.valid_arguments?("question" => "ok", "approver_user_id" => "{{ comment.user_id }}")
+      end
+
+      test "a routed tool cannot start a reply-driven loop" do
+        payload = tool_payload("on" => "comment_created", "run" => { "mode" => "until_done" })
+        rule, errors = Rule.parse(creative_with(payload))
+        assert_nil rule
+        assert_includes errors, Rule.error(:until_done_tool)
       end
 
       test "a hook rule cannot set routing options" do

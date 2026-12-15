@@ -26,6 +26,10 @@ module Collavre
         matches.map { |match| invoke(name, match) }
       end
 
+      def call_once(&before_execute)
+        invoke(@rule.tool.fetch("name"), matches.fetch(0), &before_execute)
+      end
+
       private
 
       def matches
@@ -44,10 +48,13 @@ module Collavre
         arguments = render_arguments(name, match)
         return HookResult.skip(I18n.t("collavre.workflow.hooks.approval_required", tool: name)) if approval_required?(name, arguments)
 
+        yield(name, arguments) if block_given?
         response = execute(name, arguments)
         return HookResult.error(response[:error].to_s) if response[:error]
 
         HookResult.allow({ "tool" => name, "arguments" => arguments, "result" => response[:result] }.as_json)
+      rescue CancelledError, TaskSuspendedError, ApprovalPendingError
+        raise
       rescue StandardError => e
         Rails.logger.error("[Workflow::ToolHook] rule_id=#{@rule.creative_id} tool=#{name} error=#{e.class.name}: #{e.message}")
         HookResult.error(e.message)
@@ -67,9 +74,17 @@ module Collavre
         types = parameter_types(name)
         variables = @context.merge("match" => match.to_s)
         @rule.tool.fetch("arguments").to_h do |key, value|
-          value = Liquid::Template.parse(value).render(variables).strip if value.is_a?(String)
+          value = render_value(value, variables) if value.is_a?(String)
           [ key, cast(value, types[key]) ]
         end
+      end
+
+      def render_value(value, variables)
+        template = Liquid::Template.parse(value)
+        template.resource_limits.render_length_limit = 16_384
+        template.resource_limits.render_score_limit = 10_000
+        template.resource_limits.assign_score_limit = 65_536
+        template.render!(variables).strip
       end
 
       def cast(value, type)
