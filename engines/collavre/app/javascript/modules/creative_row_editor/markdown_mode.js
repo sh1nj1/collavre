@@ -118,7 +118,36 @@ async function switchToMarkdown(session) {
   session.scheduleSave();
 }
 
+const ARROW_DIRECTIONS = new Map([['ArrowUp', -1], ['ArrowDown', 1]]);
+
+function hasModifierKey(event) {
+  return event.shiftKey || event.altKey || event.ctrlKey || event.metaKey;
+}
+
+// A collapsed caret sitting on the edge the arrow points at: the very start
+// for ArrowUp, the very end for ArrowDown.
+function caretAtBoundary(textarea, direction) {
+  const { selectionStart, selectionEnd, value } = textarea;
+  const boundary = direction < 0 ? 0 : value.length;
+  return selectionStart === selectionEnd && selectionStart === boundary;
+}
+
+// ArrowUp/ArrowDown at the textarea's edge moves to the neighbouring creative,
+// as the rich editor does. Anywhere else the key stays with the textarea.
+function handleMarkdownArrowKey(session, event, direction) {
+  if (event.defaultPrevented || event.isComposing || hasModifierKey(event)) return;
+  if (!caretAtBoundary(session.markdownTextarea, direction)) return;
+
+  event.preventDefault();
+  session.move(direction);
+}
+
 function handleMarkdownTextareaKeyDown(session, event) {
+  const direction = ARROW_DIRECTIONS.get(event.key);
+  if (direction) {
+    handleMarkdownArrowKey(session, event, direction);
+    return;
+  }
   if (event.key === 'Escape') {
     event.preventDefault();
     session.closeByUser();

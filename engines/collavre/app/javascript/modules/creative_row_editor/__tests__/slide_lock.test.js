@@ -123,6 +123,20 @@ describe('focusDescription', () => {
     expect(() => focusDescription(buildSession({ slideLocked: true, slideNotice: null }))).not.toThrow()
   })
 
+  test('focuses Markdown and only resets the caret for focusAtStart', () => {
+    const textarea = el('textarea')
+    document.body.append(textarea)
+    textarea.value = 'abc'
+    const session = buildSession({ markdownTextarea: textarea })
+    focusDescription(session)
+    expect(document.activeElement).toBe(textarea)
+    expect(textarea.selectionStart).toBe(3)
+    focusDescription(session, 'focusAtStart')
+    expect(textarea.selectionEnd).toBe(0)
+    expect(session.lexicalEditor.focus).not.toHaveBeenCalled()
+    textarea.remove()
+  })
+
   test('delegates to the requested Lexical focus method', () => {
     const session = buildSession()
     focusDescription(session)

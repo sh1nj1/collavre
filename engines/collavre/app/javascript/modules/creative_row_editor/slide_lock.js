@@ -55,6 +55,11 @@ export function focusDescription(session, method = 'focus') {
     session.slideNotice?.focus();
     return;
   }
+  if (session.markdownMode && session.markdownTextarea) {
+    session.markdownTextarea.focus();
+    if (method === 'focusAtStart') session.markdownTextarea.setSelectionRange(0, 0);
+    return;
+  }
   const editor = session.lexicalEditor;
   (editor[method] ? editor[method] : editor.focus).call(editor);
 }
