@@ -39,6 +39,21 @@ foreach ($dir in @('bin','lib','share')) {
         Copy-Item "$ruby/$dir" "$vendor/ruby" -Recurse
     }
 }
+# Native gems such as cld3 need the Devkit runtime even on a clean machine.
+ridk exec ruby "$PSScriptRoot/bundle-windows-runtime.rb" "$vendor/ruby/bin"
+if ($LASTEXITCODE) { throw 'Failed to stage UCRT64 runtime' }
+$buildPath = $env:PATH
+$buildBundle = $env:BUNDLE_PATH
+Push-Location $stage
+try {
+    $env:PATH = "$vendor/ruby/bin;$env:SystemRoot\System32;$env:SystemRoot"
+    $env:BUNDLE_PATH = "$vendor/bundle"
+    & "$vendor/ruby/bin/ruby.exe" -rbundler/setup -rcld3 -e 'puts "Loaded cld3"'
+} finally {
+    $env:PATH = $buildPath
+    $env:BUNDLE_PATH = $buildBundle
+    Pop-Location
+}
 $proxy = "$stage/proxy"
 New-Item -ItemType Directory -Force "$proxy/node/bin" | Out-Null
 Copy-Item (Get-Command node.exe).Source "$proxy/node/bin"
