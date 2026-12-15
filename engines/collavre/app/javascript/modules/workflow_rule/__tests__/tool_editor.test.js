@@ -86,3 +86,22 @@ test('custom tool names use YAML and renaming never discards invalid input', () 
   expect(field('arguments').value).toBe('topic_id: [')
   expect(field('save').disabled).toBe(true)
 })
+
+test('keeps a YAML-only approver until reverting to default and cancels preview on handler change', async () => {
+  jest.useFakeTimers()
+  const { panel, editor, field } = setup()
+  field('yaml').click()
+  field('arguments').value = 'question: Merge?\napprover_user_id: 42'
+  editor.edit(field('arguments'))
+  field('form').click()
+  expect(field('approver').value).toBe('42')
+  field('approver').value = ''
+  field('approver').dispatchEvent(new Event('input', { bubbles: true }))
+  expect(panel.draft.handler.arguments).toEqual({ question: 'Merge?' })
+  setHandlerType(panel.draft, 'agent')
+  expect(editor.render()).toBe(false)
+  expect(editor.root.hidden).toBe(true)
+  expect(jest.getTimerCount()).toBe(0)
+  await jest.advanceTimersByTimeAsync(300)
+  expect(fetch).not.toHaveBeenCalled()
+})
