@@ -120,7 +120,7 @@ module Collavre
         end
 
         # Hook events take hook handlers and nothing that shapes a routed
-        # execution; routed events never take a hook handler. A judge asks a
+        # execution. Tools also work as routed responders. A judge asks a
         # model, so it only runs where the caller is already asynchronous.
         def parse_hook_compatibility
           return if fatal?
@@ -150,7 +150,7 @@ module Collavre
         end
 
         # pre_routing takes only directives and directives only pre_routing;
-        # every other hook event takes its own handlers, routed events none.
+        # other hooks restrict handlers by event. Tools can also be routed.
         def hook_handler_mismatch
           allowed = HOOK_HANDLER_TYPES.fetch(@event_name, [])
           return if allowed.empty? && @handler_type == "tool"
