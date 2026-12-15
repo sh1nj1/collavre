@@ -125,7 +125,7 @@ module Collavre
       if Workflow::RoutedTool.handles?(task)
         AiAgentService.new(task).authorize_routed_tool!
         return true unless Workflow::FixedAnchor.validate!(task)
-        Workflow::RoutedTool.call(task)
+        Workflow::RoutedTool.call(task, generation)
       else
         service = AiAgentService.new(task)
         return true if channel && !hand_to_channel!(service, task, generation)

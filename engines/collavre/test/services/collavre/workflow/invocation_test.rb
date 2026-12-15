@@ -442,8 +442,8 @@ module Collavre
       end
 
       test "routed tool renders once as the admitted agent without a provider" do
-        configure("handler" => { "type" => "tool", "name" => "topic_list",
-          "arguments" => { "creative_id" => "{{ creative.id }}" } })
+        configure("when" => { "body_pattern" => "[A-Za-z]+" }, "handler" => { "type" => "tool", "name" => "topic_list",
+          "arguments" => { "creative_id" => "{{ creative.id }}", "label" => "{{ match }}" } })
         execution = execute
         row = execution.admissions.first!
         Recovery.execution(execution)
@@ -456,9 +456,12 @@ module Collavre
         ::Tools::MetaToolService.stub(:new, -> { service }) do
           WorkflowOutboxJob.perform_now(row.id, row.reload.claim_token)
         end
-        assert_equal [ [ @agent, { action: "run", tool_name: "topic_list", arguments: { "creative_id" => @creative.id } } ] ], calls
+        assert_equal [ [ @agent, { action: "run", tool_name: "topic_list", arguments: { "creative_id" => @creative.id, "label" => "Article" } } ] ], calls
         assert row.task.done?
         assert_equal "completed_no_anchor", row.task.workflow_result
+        generation = Orchestration::ExecutionFence.generation(row.task)
+        assert_raises(CancelledError) { RoutedTool.verify_attempt!(row.task, generation) }
+        assert_raises(TaskSuspendedError) { RoutedTool.verify_attempt!(row.task, "stale") }
       end
 
       test "routed tools require current admin authorization for the admitted rule" do
