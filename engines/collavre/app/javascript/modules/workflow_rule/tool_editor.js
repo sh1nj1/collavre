@@ -1,0 +1,142 @@
+import yaml from 'js-yaml'
+import csrfFetch from '../../lib/api/csrf_fetch'
+import { HOOK_EVENTS } from './rule_draft'
+
+export function parseArguments(value) {
+  const args = yaml.load(value, { schema: yaml.JSON_SCHEMA })
+  if (!args || typeof args !== 'object' || Array.isArray(args)) throw new TypeError()
+  for (const [key, arg] of Object.entries(args)) {
+    if (!/^[a-z][a-z0-9_]{0,63}$/.test(key)) throw new TypeError()
+    if (!['boolean', 'string'].includes(typeof arg) && !Number.isSafeInteger(arg)) throw new TypeError()
+  }
+  return args
+}
+
+export class ToolEditor {
+  constructor(panel) {
+    this.panel = panel
+    this.root = panel.role('routed-tool')
+    this.root?.addEventListener('input', event => this.edit(event.target))
+    this.root?.addEventListener('click', event => this.click(event.target))
+  }
+
+  field(key) { return this.root.querySelector(`[data-tool="${key}"]`) }
+  get approval() { return this.handler.name === 'approval_request' }
+
+  render() {
+    if (!this.root) return false
+    const { draft, record } = this.panel
+    const active = draft.handler?.type === 'tool' && !HOOK_EVENTS.includes(draft.on)
+    this.root.hidden = !active
+    if (!active) return false
+    this.panel.root.querySelector('[data-run-options]').hidden = true
+    if (this.handler !== draft.handler) {
+      this.handler = draft.handler
+      this.handler.arguments ||= {}
+      this.populate(record)
+      this.mode(!this.approval)
+      this.sync()
+    }
+    this.validate()
+    return true
+  }
+
+  populate(record) {
+    const names = new Set(['approval_request', this.handler.name])
+    this.field('name').replaceChildren(...[...names].map(name => new Option(name, name)))
+    this.field('name').value = this.handler.name
+    const options = new Map(record.approvers || [])
+    const id = this.handler.arguments.approver_user_id
+    if (id && !options.has(id)) options.set(id, String(id))
+    this.field('approver').replaceChildren(new Option(this.panel.labels.default_approver, ''),
+      ...[...options].map(([value, label]) => new Option(label, value)))
+  }
+
+  sync() {
+    const args = this.handler.arguments
+    this.invalid = false
+    this.field('arguments').value = yaml.dump(args)
+    this.field('question').value = args.question || ''
+    this.field('approver').value = args.approver_user_id || ''
+  }
+
+  mode(raw) {
+    this.raw = raw
+    this.field('fields').hidden = raw
+    this.field('arguments').hidden = !raw
+    this.field('preview').hidden = !this.approval
+    this.field('form').disabled = !this.approval || !raw
+    this.field('yaml').disabled = raw
+  }
+
+  click(target) {
+    if (!this.panel.canManage) return
+    const key = target.dataset.tool
+    if (key === 'save' && !target.disabled) return this.panel.save()
+    if (key === 'form' || key === 'yaml') {
+      if (this.invalid) return
+      this.mode(key === 'yaml')
+      this.sync()
+    }
+    if (!target.dataset.variable) return
+    const input = this.field(this.raw ? 'arguments' : 'question')
+    input.setRangeText(`{{ ${target.dataset.variable} }}`, input.selectionStart, input.selectionEnd, 'end')
+    input.focus()
+    this.edit(input)
+  }
+
+  edit(input) {
+    if (!this.panel.canManage) return
+    const key = input.dataset.tool
+    if (key === 'name') {
+      this.handler.name = input.value
+      this.handler.arguments = {}
+      this.mode(!this.approval)
+      this.sync()
+    } else if (this.raw) {
+      try {
+        this.handler.arguments = parseArguments(input.value)
+        this.invalid = false
+      } catch { this.invalid = true }
+    } else {
+      const args = this.handler.arguments
+      args.question = this.field('question').value
+      const id = this.field('approver').value
+      if (id) args.approver_user_id = Number(id)
+      else delete args.approver_user_id
+    }
+    this.validate()
+  }
+
+  validate() {
+    clearTimeout(this.timer)
+    this.request?.abort()
+    const { question, approver_user_id: id } = this.handler.arguments
+    const bad = this.invalid || (this.approval && (typeof question !== 'string' || !question.trim() ||
+      (id !== undefined && (!Number.isSafeInteger(id) || id <= 0))))
+    this.field('rule').textContent = bad ? '' : yaml.dump(this.panel.draft)
+    this.field('error').textContent = bad ? this.panel.labels.invalid_args : ''
+    this.field('sample').textContent = ''
+    this.field('save').disabled = bad || this.approval
+    if (!bad && this.approval) this.timer = setTimeout(() => this.preview(question), 250)
+  }
+
+  async preview(question) {
+    const request = this.request = new AbortController()
+    const { record, labels } = this.panel
+    if (!this.panel.canManage || this.handler !== this.panel.draft.handler) return
+    try {
+      const response = await csrfFetch(this.panel.url(record.id ?? this.panel.id), {
+        method: 'PATCH', headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+        signal: request.signal, body: JSON.stringify({ preview_question: question })
+      })
+      const result = await response.json()
+      if (request.signal.aborted) return
+      if (!response.ok) throw new Error()
+      this.field('sample').textContent = result.preview
+      this.field('save').disabled = false
+    } catch {
+      if (!request.signal.aborted) this.field('error').textContent = labels.invalid_preview
+    }
+  }
+}

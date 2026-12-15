@@ -1,0 +1,63 @@
+/** @jest-environment jsdom */
+import { jest } from '@jest/globals'
+import { setHandlerType, toggleAgent } from '../rule_draft'
+
+const fetch = jest.fn()
+jest.unstable_mockModule('../../../lib/api/csrf_fetch', () => ({ default: fetch }))
+const { ToolEditor, parseArguments } = await import('../tool_editor')
+
+function setup() {
+  document.body.innerHTML = `<fieldset data-run-options></fieldset><div id="editor">
+    <select data-tool="name"></select><select data-tool="approver"></select>
+    <textarea data-tool="question"></textarea><textarea data-tool="arguments"></textarea>
+    <button data-variable="pr.title"></button>
+    ${['form', 'yaml', 'fields', 'preview', 'sample', 'rule', 'error', 'save'].map(key =>
+      `<button data-tool="${key}"></button>`).join('')}</div>`
+  const draft = { on: 'github.mergeable', handler: { type: 'agent', agent_ids: [9] }, run: { mode: 'until_done' } }
+  setHandlerType(draft, 'tool')
+  toggleAgent(draft, 10, true)
+  const panel = { root: document.body, role: () => document.querySelector('#editor'), draft,
+    canManage: true, record: { id: 5, approvers: [[3, 'Dev']] }, url: String, save: jest.fn(),
+    labels: { default_approver: 'Default', invalid_args: 'Invalid', invalid_preview: 'Bad Liquid' } }
+  const editor = new ToolEditor(panel)
+  expect(editor.render()).toBe(true)
+  return { panel, editor, field: key => editor.field(key) }
+}
+
+afterEach(() => { jest.useRealTimers(); fetch.mockReset() })
+
+test('form, cursor insertion, YAML, preview and save preserve agents and reject bad arguments', async () => {
+  jest.useFakeTimers()
+  const { panel, editor, field } = setup()
+  expect(panel.draft.handler.agent_ids).toEqual([9, 10])
+  expect(panel.draft.run).toBeUndefined()
+  expect(field('save').disabled).toBe(true)
+  field('question').value = 'PR ?'
+  field('question').setSelectionRange(3, 3)
+  field('approver').value = '3'
+  document.querySelector('[data-variable]').click()
+  field('yaml').click()
+  expect(parseArguments(field('arguments').value)).toEqual({ question: 'PR {{ pr.title }}?', approver_user_id: 3 })
+  field('arguments').value = 'question: ['
+  editor.edit(field('arguments'))
+  field('form').click()
+  expect(field('error').textContent).toBe('Invalid')
+  expect(field('save').disabled).toBe(true)
+  field('arguments').value = 'question: "Merge {{ pr.number }}?"'
+  editor.edit(field('arguments'))
+  field('form').click()
+  expect(field('question').value).toBe('Merge {{ pr.number }}?')
+  expect(field('rule').textContent).toContain('approval_request')
+  fetch.mockResolvedValue({ ok: true, json: async () => ({ preview: 'Merge 128?' }) })
+  await jest.advanceTimersByTimeAsync(300)
+  expect(field('sample').textContent).toBe('Merge 128?')
+  field('save').click()
+  expect(panel.save).toHaveBeenCalledTimes(1)
+  fetch.mockResolvedValue({ ok: false, json: async () => ({}) })
+  await editor.preview('{%')
+  expect(field('error').textContent).toBe('Bad Liquid')
+})
+
+test.each(['[]', 'null', 'a: {}', 'a: 0.5', 'bad-key: false', 'a: &a [*a]'])('rejects %s', value => {
+  expect(() => parseArguments(value)).toThrow()
+})

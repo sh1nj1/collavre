@@ -22,6 +22,16 @@ class CreativesControllerWorkflowTest < ActionDispatch::IntegrationTest
     ActiveJob::Base.queue_adapter = @original_adapter
   end
 
+  test "previews a Liquid question without changing the rule" do
+    before = @rule.data.deep_dup
+    patch rule_path(@rule), params: { preview_question: "{{ pr.number }} {{ pr.author | upcase }}" }, as: :json
+    assert_response :success
+    assert_equal "128 DEV", response.parsed_body["preview"]
+    patch rule_path(@rule), params: { preview_question: "{% if %}" }, as: :json
+    assert_response :unprocessable_entity
+    assert_equal before, @rule.reload.data
+  end
+
   test "the workflow panel endpoints are gone" do
     assert_raises(ActionController::RoutingError) { Rails.application.routes.recognize_path(workflow_path(@workflow)) }
     assert_raises(ActionController::RoutingError) do

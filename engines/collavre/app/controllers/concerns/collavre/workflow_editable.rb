@@ -22,10 +22,25 @@ module Collavre
       return workflow_error(:not_direct_rule) unless Workflow::RuleSettings.new(@creative, Current.user).editable?
       return unless workflow_access?(@creative.parent, :admin)
 
+      return preview_question if params.key?(:preview_question)
+
       save_workflow_rule(@creative)
     end
 
     private
+
+    def preview_question
+      template = Liquid::Template.parse(params[:preview_question].to_s, error_mode: :strict)
+      template.resource_limits.render_length_limit = 16_384
+      template.resource_limits.render_score_limit = 10_000
+      template.resource_limits.assign_score_limit = 65_536
+      sample = { "number" => 128, "title" => t("collavre.workflow.editor.panel.sample_title"),
+        "author" => "dev", "base" => "main", "ci" => "success", "draft" => false,
+        "html_url" => "https://github.com/example/app/pull/128" }
+      render json: { preview: template.render!({ "pr" => sample }).strip }
+    rescue Liquid::Error
+      render json: { error: t("collavre.workflow.editor.panel.invalid_preview") }, status: :unprocessable_entity
+    end
 
     def creative_edit_access?
       readable = Creatives::PermissionFilter.new(user: Current.user).readable_ids([ @creative.id ]).any?

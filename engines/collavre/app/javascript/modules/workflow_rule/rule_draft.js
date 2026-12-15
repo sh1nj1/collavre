@@ -120,6 +120,7 @@ export function setHandlerType(rule, type) {
     rule.handler = toolHandler(handler)
     if (rule.on && !HOOK_EVENTS.includes(rule.on)) {
       rule.handler.agent_ids = ruleArray(handler.agent_ids)
+      rule.handler.name ||= 'approval_request'
       delete rule.run
     }
   }
