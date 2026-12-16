@@ -164,11 +164,11 @@ en:
         password_placeholder: Choose a password
         password_confirmation_label: Confirm password
         password_confirmation_placeholder: Enter the password again
-        hint: This account is created only on this Mac and signs you in immediately.
-        notice: Your password stays on this Mac. The wizard does not send it to an AI provider or use it to access existing CLI accounts.
+        hint: This account is created only on this computer and signs you in immediately.
+        notice: Your password stays on this computer. The wizard does not send it to an AI provider or use it to access existing CLI accounts.
         continue: Create administrator account
-        existing: An administrator account already exists on this Mac. Sign in to continue setup.
-        already_created: An administrator account already exists on this Mac.
+        existing: An administrator account already exists on this computer. Sign in to continue setup.
+        already_created: An administrator account already exists on this computer.
       install:
         kicker: Explicit consent
         title: Install and register the local proxy
@@ -176,7 +176,7 @@ en:
         items:
           installation:
             title: Installation
-            body: Install cli-openai-proxy as a single local service for this Mac.
+            body: Install cli-openai-proxy as a single local service for this computer.
           keys:
             title: Secure keys
             body: Generate one administrator key and one API key, then retain them only for the local gateway.
@@ -184,7 +184,7 @@ en:
             title: Registration
             body: Register that gateway automatically with the Collavre administrator account.
         consent: I understand that continuing will install and configure one local CLI Proxy service.
-        hint: The proxy generates its credentials in macOS Keychain. Existing Claude Code and Codex credentials are not read or changed.
+        hint: The proxy generates its credentials in macOS Keychain or Windows Credential Manager. Existing Claude Code and Codex credentials are not read or changed.
         continue: Install and continue
         unavailable: This action is available only in Collavre Desktop.
         failed: The local proxy could not be installed. No gateway was registered; try again after reviewing the desktop log.
