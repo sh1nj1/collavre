@@ -281,6 +281,21 @@ module Collavre
         assert stale.channels.first.active?
       end
 
+      test "following a pull request uses the stored state, not a stale copy" do
+        created = open_pr
+        stale = Collavre::ChangeRequest.find(created[:number])
+        Collavre::ChangeRequest.find(created[:number]).transition_to!("merged")
+        assert_equal "open", stale.state
+        other = Collavre::Topic.create!(name: "Other", creative: @creative, user: @user)
+
+        channel = nil
+        assert_no_difference -> { @creative.comments.count } do
+          channel = Collavre::ChangeRequests::LocalProvider.new.send(:attach, other, stale)
+        end
+        assert_equal "merged", channel.pr_state
+        assert channel.detached?
+      end
+
       test "pr_state_set reports the stored previous state and pr_merge refuses a closed pull request" do
         created = open_pr
         record = Collavre::ChangeRequest.find(created[:number])

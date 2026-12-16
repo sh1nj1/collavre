@@ -136,7 +136,16 @@ module Collavre
         I18n.t("collavre.change_requests.errors.not_open", state: state)
       end
 
+      # The row lock is the one transition_to! takes, and taking it reloads the
+      # record: the chip is created from the state in the database and cannot
+      # be added between a merge or closure and the chips following it. Every
+      # attach of a local pull request goes through this lock, so two of them
+      # cannot race each other into ChannelAttacher's unique-violation path.
       def attach(topic, record)
+        record.with_lock { attach_locked(topic, record) }
+      end
+
+      def attach_locked(topic, record)
         lookup = -> { LocalPrChannel.find_by(topic_id: topic.id, repo_full_name: record.repository, pr_number: record.id) }
         channel, status = Collavre::ChannelAttacher.call(
           channel_class: LocalPrChannel,
