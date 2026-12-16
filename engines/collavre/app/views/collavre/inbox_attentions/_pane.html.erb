@@ -5,17 +5,39 @@
     <% Collavre::InboxAttentionsController::STATES.each do |state| %>
       <button type="button" class="attention-filter" data-state="<%= state %>" aria-pressed="<%= state == 'pending' %>"
               data-comments--attention-target="state" data-action="click->comments--attention#pickState">
-        <%= t("collavre.inbox_attention.state.#{state}") %>
+        <% if state == "done" %>
+          <span class="attention-full-label"><%= t("collavre.inbox_attention.state.#{state}") %></span>
+          <span class="attention-short-label"><%= t("collavre.inbox_attention.done_short") %></span>
+        <% else %>
+          <%= t("collavre.inbox_attention.state.#{state}") %>
+        <% end %>
         <% if state == "pending" %><span data-comments--attention-target="pendingCount"></span><% end %>
       </button>
     <% end %>
-    <select class="attention-kind" aria-label="<%= t('collavre.inbox_attention.kind_label') %>"
-            data-comments--attention-target="kind" data-action="change->comments--attention#load">
-      <option value=""><%= t('collavre.inbox_attention.kind.all') %></option>
-      <% Collavre::InboxAttention::KINDS.each do |kind| %>
-        <option value="<%= kind %>"><%= t("collavre.inbox_attention.kind.#{kind}") %></option>
-      <% end %>
-    </select>
+    <span class="attention-picker">
+      <select class="attention-kind" aria-label="<%= t('collavre.inbox_attention.kind_label') %>"
+              data-comments--attention-target="kind" data-action="change->comments--attention#load">
+        <option value=""><%= t('collavre.inbox_attention.kind.all') %></option>
+        <% Collavre::InboxAttention::KINDS.each do |kind| %>
+          <option value="<%= kind %>"><%= t("collavre.inbox_attention.kind.#{kind}") %></option>
+        <% end %>
+      </select>
+      <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none"
+           stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M3 4h18l-7 8v6l-4 2v-8z" />
+      </svg>
+    </span>
+    <span class="attention-picker">
+      <select class="attention-sort" aria-label="<%= t('collavre.inbox_attention.sort_label') %>"
+              data-comments--attention-target="sort" data-action="change->comments--attention#load">
+        <option value="oldest"><%= t('collavre.inbox_attention.sort.oldest') %></option>
+        <option value="newest"><%= t('collavre.inbox_attention.sort.newest') %></option>
+      </select>
+      <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none"
+           stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M7 20V4m-4 4 4-4 4 4m6-4v16m-4-4 4 4 4-4" />
+      </svg>
+    </span>
   </div>
   <turbo-frame id="inbox-attention-list" class="attention-list" target="_top"
                data-comments--attention-target="list"

@@ -32,6 +32,9 @@ const FIXTURE = `
         <button data-state="${state}" aria-pressed="${state === 'pending'}" ${T}="state"
                 data-action="click->comments--attention#pickState">${state}
           ${state === 'pending' ? `<span ${T}="pendingCount"></span>` : ''}</button>`).join('')}
+      <select ${T}="sort" data-action="change->comments--attention#load">
+        <option value="oldest">Oldest first</option><option value="newest">Newest first</option>
+      </select>
       <select ${T}="kind" data-action="change->comments--attention#load">
         <option value=""></option><option value="approval">Approval</option></select>
       <turbo-frame id="inbox-attention-list" ${T}="list"
@@ -158,6 +161,28 @@ describe('comments--attention', () => {
     expect(pane().hidden).toBe(true)
     expect(popup.classList.contains('attention-active')).toBe(false)
     expect(chip().getAttribute('aria-pressed')).toBe('false')
+  })
+
+  test('sort applies only to pending and survives state and kind changes', async () => {
+    await enterInbox()
+    chip().click()
+    const sort = target('sort')
+    sort.value = 'newest'
+    sort.dispatchEvent(new Event('change'))
+    expect(list().getAttribute('src')).toBe('/inbox_attentions?state=pending&sort=newest')
+    target('kind').value = 'approval'
+    target('kind').dispatchEvent(new Event('change'))
+    for (const state of ['snoozed', 'done']) {
+      q(`[data-state="${state}"]`).click()
+      expect(sort.hidden).toBe(true)
+      expect(list().getAttribute('src')).toBe(`/inbox_attentions?state=${state}&kind=approval`)
+    }
+    q('[data-state="pending"]').click()
+    expect(sort.hidden).toBe(false)
+    expect(list().getAttribute('src')).toBe('/inbox_attentions?state=pending&sort=newest&kind=approval')
+    sort.value = 'oldest'
+    sort.dispatchEvent(new Event('change'))
+    expect(list().getAttribute('src')).toBe('/inbox_attentions?state=pending&kind=approval')
   })
 
   test('filters combine state and kind and reload an unchanged list', async () => {

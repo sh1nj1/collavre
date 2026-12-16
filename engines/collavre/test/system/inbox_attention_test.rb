@@ -1,7 +1,7 @@
 require_relative "../application_system_test_case"
 
 class InboxAttentionTest < ApplicationSystemTestCase
-  test "the inbox opens on what needs attention and settles it in place" do
+  setup do
     user = User.create!(email: "attention-owner@example.com", password: SystemHelpers::PASSWORD,
                         name: "Attention owner", email_verified_at: Time.current, notifications_enabled: false)
     agent = User.create!(email: "attention-agent@example.com", password: SystemHelpers::PASSWORD,
@@ -10,12 +10,40 @@ class InboxAttentionTest < ApplicationSystemTestCase
     topic = creative.topics.create!(name: "Work", user: user)
     CreativeShare.create!(creative: creative, user: agent, permission: :write, shared_by: user)
     draft = topic.comments.create!(creative: creative, user: user, content: "Draft", skip_dispatch: true)
-    approval = notify(topic, agent, approver: user, content: "Deploy to production?",
+    @approval = notify(topic, agent, approver: user, content: "Deploy to production?",
       action: { action: "claude_channel_permission", kind: "approval_request", request_id: "attention-gate" }.to_json)
     notify(topic, agent, quoted_comment: draft, review_type: :question, content: "@#{user.name}: nine or three?")
     notify(topic, agent, content: "@#{user.name}: benchmark report is done")
 
     sign_in_via_ui(user)
+    @topic = topic
+    @user = user
+  end
+
+  test "mobile attention filters fit on one row with native selectors" do
+    page.driver.browser.execute_cdp("Emulation.setDeviceMetricsOverride",
+      width: 375, height: 812, deviceScaleFactor: 1, mobile: true)
+    visit collavre.creatives_path
+    ensure_csrf_meta
+    find(".mobile-only .inbox-menu-btn").click
+    assert_selector ".attention-picker svg", count: 2
+    assert_selector ".attention-short-label", text: "Done"
+    assert_no_selector ".attention-full-label"
+    assert page.evaluate_script(<<~JS)
+      (() => {
+        const row = document.querySelector(".attention-filters")
+        const controls = [...row.children]
+        return row.scrollWidth <= row.clientWidth &&
+          controls.every(el => el.offsetTop === controls[0].offsetTop)
+      })()
+    JS
+    find(".attention-filter[data-state='done']").click
+    assert_selector ".attention-picker svg", count: 1
+  ensure
+    page.driver.browser.execute_cdp("Emulation.clearDeviceMetricsOverride")
+  end
+
+  test "the inbox opens on what needs attention and settles it in place" do
     visit collavre.creatives_path
     ensure_csrf_meta
     find("#inbox-menu-btn").click
@@ -29,6 +57,7 @@ class InboxAttentionTest < ApplicationSystemTestCase
 
     assert_selector "#desktop-inbox-attention-badge", text: "2"
 
+    assert_no_selector ".attention-picker svg"
     find(".attention-item.kind-question .attention-snooze summary").click
     find(".attention-item.kind-question .attention-snooze-menu button", text: "Tomorrow morning").click
     assert_selector ".attention-pane .attention-item", count: 1
@@ -41,7 +70,7 @@ class InboxAttentionTest < ApplicationSystemTestCase
     find(".attention-item.kind-approval .approve-comment-btn").click
     assert_selector ".attention-pane .attention-item", count: 1
     assert_selector ".topic-attention .topic-unread-badge", text: "1"
-    assert approval.reload.action_executed_at.present?
+    assert @approval.reload.action_executed_at.present?
 
     find(".attention-filter[data-state='done']").click
     assert_selector ".attention-item.attention-done .attention-outcome", text: "Approved"
@@ -64,7 +93,7 @@ class InboxAttentionTest < ApplicationSystemTestCase
     assert_selector ".attention-empty", text: "Nothing needs your attention."
     assert_no_selector ".topic-attention .topic-unread-badge", visible: true
     assert_no_selector "#desktop-inbox-attention-badge", visible: true
-    assert topic.comments.exists?(user: user, content: "Go with nine")
+    assert @topic.comments.exists?(user: @user, content: "Go with nine")
 
     find("#comment-topics .topic-tag", text: "System").click
     assert_no_selector ".attention-pane", visible: true
