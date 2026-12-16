@@ -73,6 +73,30 @@ module Collavre
         end
       end
 
+      test "an input over the judge's token limit is halved and each half judged" do
+        too_large = RuntimeError.new('{"detail":{"error_type":"max_tokens_exceeded"}}')
+        texts = [ { source: "doc", text: "가" * Input::MIN_SPLIT_CHARS } ]
+
+        screener = fake_screener([ too_large, 0.1, 0.97 ])
+        with_screeners([ screener ]) { assert_equal "blocked", gate(texts).verdict }
+        assert_equal 3, screener.calls.size
+        assert_equal screener.calls[0], screener.calls[1] + screener.calls[2]
+
+        screener = fake_screener([ too_large, 0.6, Timeout::Error.new ])
+        with_screeners([ screener ]) do
+          verdict = gate(texts)
+          assert_equal "error", verdict.verdict
+          assert_equal "flagged", verdict.residual
+        end
+        assert_equal %w[blocked error], @task.task_actions.where(action_type: ACTION_TYPE).order(:id).map { |a| a.payload["verdict"] }
+      end
+
+      test "an input too small to split stays an error when the judge calls it too large" do
+        screener = fake_screener(RuntimeError.new("context_length_exceeded"))
+        with_screeners([ screener ]) { assert_equal "error", gate.verdict }
+        assert_equal 1, screener.calls.size
+      end
+
       test "each screener's verdict is audited on the task" do
         with_screeners([ fake_screener(0.2), fake_screener(0.7, id: "agent:9") ]) { gate }
         payloads = @task.task_actions.where(action_type: ACTION_TYPE).order(:id).map(&:payload)

@@ -7,6 +7,7 @@ module Collavre
     # judge call per screener.
     module Input
       MAX_CHARS = 60_000
+      MIN_SPLIT_CHARS = 2_000
 
       def self.chunks(texts)
         blocks = texts.flat_map do |entry|
@@ -24,6 +25,15 @@ module Collavre
             chunks << block.dup
           end
         end
+      end
+
+      # Two halves of an input the judge found too large, or nil when it is
+      # already too small for size to be the cause.
+      def self.halves(chunk)
+        return if chunk.length < MIN_SPLIT_CHARS
+
+        middle = chunk.length / 2
+        [ chunk[0, middle], chunk[middle..] ]
       end
     end
   end

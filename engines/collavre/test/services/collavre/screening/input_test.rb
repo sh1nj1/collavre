@@ -18,6 +18,13 @@ module Collavre
         assert chunks.all? { |chunk| chunk.length <= Input::MAX_CHARS }
       end
 
+      test "halves an input and refuses one too small to split" do
+        first, second = Input.halves("a" * Input::MIN_SPLIT_CHARS + "b")
+        assert_equal "a" * (Input::MIN_SPLIT_CHARS / 2), first
+        assert_equal first + "b", second
+        assert_nil Input.halves("a" * (Input::MIN_SPLIT_CHARS - 1))
+      end
+
       test "nothing to screen yields no input" do
         assert_empty Input.chunks([ { source: "trigger", text: nil } ])
       end
