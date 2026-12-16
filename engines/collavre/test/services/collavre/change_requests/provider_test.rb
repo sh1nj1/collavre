@@ -25,6 +25,9 @@ module Collavre
       test "an operation a provider leaves alone is unsupported" do
         error = assert_raises(Provider::Unsupported) { Bare.new.merge(topic: nil, ref: nil) }
         assert_equal "The bare provider does not support pr_merge.", error.message
+        I18n.with_locale(:ko) do
+          assert_equal "bare 제공자는 pr_merge을(를) 지원하지 않습니다.", Bare.new.unsupported_message(:merge)
+        end
       end
 
       test "a provider claims no URL or repository by default and must name itself" do

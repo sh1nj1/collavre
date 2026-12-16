@@ -32,3 +32,7 @@ en:
         commits: "Commits"
         diff: "Diff"
         no_diff: "No diff was uploaded for this pull request."
+      errors:
+        no_diff: "No diff was uploaded for this pull request."
+        not_open: "This pull request is not open (%{state})."
+        unsupported: "The %{provider} provider does not support pr_%{operation}."

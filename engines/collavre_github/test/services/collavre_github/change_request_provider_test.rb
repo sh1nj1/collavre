@@ -112,5 +112,13 @@ module CollavreGithub
       assert_equal "The github provider does not support pr_details.",
         ChangeRequestProvider.new.unsupported_message(:details)
     end
+
+    test "the command-line pointers are translated" do
+      I18n.with_locale(:ko) do
+        provider = ChangeRequestProvider.new
+        assert_includes provider.unsupported_message(:create), "`collavre gh pr create`로 연 뒤 pr_monitor"
+        assert_includes provider.unsupported_message(:merge), "`collavre gh pr merge --squash`를 사용"
+      end
+    end
   end
 end

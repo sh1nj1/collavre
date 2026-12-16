@@ -101,6 +101,59 @@ module Collavre
         assert_equal({ index: 1, message: "feat: add x" }, commits[:commits].first)
       end
 
+      test "pr_create lets the author or a writer refresh a pull request, not another contributor" do
+        created = open_pr
+        record = Collavre::ChangeRequest.find(created[:number])
+        contributor = outsider
+        Collavre::CreativeShare.create!(creative: @creative, user: contributor, permission: :feedback)
+
+        Collavre::Current.user = contributor
+        assert_raises(Collavre::Tools::PermissionDeniedError) { open_pr(title: "Hijacked", diff: "other diff") }
+        assert_equal "Add x", record.reload.title
+        assert_equal "diff --git a/x b/x\n+x", record.diff
+
+        Collavre::CreativeShare.find_by(creative: @creative, user: contributor).update!(permission: :write)
+        assert_equal "updated", open_pr(title: "Edited by a writer")[:status]
+        assert_equal "Edited by a writer", record.reload.title
+        assert_equal @user, record.author
+      end
+
+      test "pr_state_set to the state a merged pull request is already in keeps the merge record" do
+        created = open_pr
+        PrMergeService.new.call(topic_id: @topic.id, pr_url: created[:pr_url], merge_commit_sha: "abc123")
+        record = Collavre::ChangeRequest.find(created[:number])
+        merged_at = record.merged_at
+        writer = outsider
+        Collavre::CreativeShare.create!(creative: @creative, user: writer, permission: :write)
+        chip = record.channels.first
+        chip.update!(pr_state: "open")
+
+        Collavre::Current.user = writer
+        travel 1.hour do
+          result = PrStateSetService.new.call(topic_id: @topic.id, pr_url: created[:pr_url], state: "merged")
+          assert result[:ok]
+        end
+
+        record.reload
+        assert_equal "abc123", record.merge_commit_sha
+        assert_equal @user, record.merged_by
+        assert_equal merged_at, record.merged_at
+        assert_equal "merged", chip.reload.pr_state
+      end
+
+      test "pull request errors follow the caller's locale" do
+        url = open_pr(diff: nil)[:pr_url]
+        PrMergeService.new.call(topic_id: @topic.id, pr_url: url)
+
+        I18n.with_locale(:ko) do
+          assert_equal I18n.t("collavre.change_requests.errors.no_diff", locale: :ko),
+            PrDiffService.new.call(topic_id: @topic.id, pr_url: url)[:error]
+          merged_again = PrMergeService.new.call(topic_id: @topic.id, pr_url: url)[:error]
+          assert_includes merged_again, "열려 있지 않습니다"
+          assert_includes merged_again, I18n.t("collavre.channel.pr.badge.merged", locale: :ko)
+        end
+      end
+
       test "pr_diff says so when no diff was uploaded" do
         url = open_pr(diff: nil)[:pr_url]
         assert_match(/No diff/, PrDiffService.new.call(topic_id: @topic.id, pr_url: url)[:error])

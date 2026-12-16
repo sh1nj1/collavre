@@ -43,7 +43,7 @@ module Collavre
       end
 
       def unsupported_message(operation)
-        "The #{key} provider does not support pr_#{operation}."
+        I18n.t("collavre.change_requests.errors.unsupported", provider: key, operation: operation)
       end
     end
   end

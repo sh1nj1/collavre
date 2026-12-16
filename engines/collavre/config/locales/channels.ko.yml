@@ -32,3 +32,7 @@ ko:
         commits: "커밋"
         diff: "Diff"
         no_diff: "이 풀 리퀘스트에 업로드된 diff가 없습니다."
+      errors:
+        no_diff: "이 풀 리퀘스트에 업로드된 diff가 없습니다."
+        not_open: "이 풀 리퀘스트는 열려 있지 않습니다 (%{state})."
+        unsupported: "%{provider} 제공자는 pr_%{operation}을(를) 지원하지 않습니다."

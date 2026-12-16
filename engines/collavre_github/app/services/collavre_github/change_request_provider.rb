@@ -60,8 +60,7 @@ module CollavreGithub
       command = CLI_COMMANDS[operation]
       return super unless command
 
-      "GitHub pull requests are not #{operation == :create ? 'opened' : 'merged'} through this tool. " \
-        "Use `#{command}`#{', then register the pull request with pr_monitor' if operation == :create}."
+      I18n.t("collavre_github.change_requests.errors.use_cli_#{operation}", command: command)
     end
 
     private

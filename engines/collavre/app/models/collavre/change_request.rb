@@ -40,10 +40,14 @@ module Collavre
     end
 
     # The record is the source of truth for a local pull request, so every
-    # topic chip following it moves to the same state with it.
+    # topic chip following it moves to the same state with it. Asking for the
+    # state it is already in only brings stale chips back in line: who merged
+    # it, when, and the merge commit stay as first recorded.
     def transition_to!(new_state, merged_by: nil, merge_commit_sha: nil)
       transaction do
-        update!(state: new_state, **lifecycle_attributes(new_state, merged_by, merge_commit_sha))
+        unless new_state == state
+          update!(state: new_state, **lifecycle_attributes(new_state, merged_by, merge_commit_sha))
+        end
         sync_channels!
       end
     end

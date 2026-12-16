@@ -1,6 +1,10 @@
 ko:
   collavre_github:
     tool_category: "GitHub"
+    change_requests:
+      errors:
+        use_cli_create: "GitHub 풀 리퀘스트는 이 도구로 열지 않습니다. `%{command}`로 연 뒤 pr_monitor로 등록하세요."
+        use_cli_merge: "GitHub 풀 리퀘스트는 이 도구로 머지하지 않습니다. `%{command}`를 사용하세요."
     memberships:
       registered: "등록 사용자 (%{count})"
       empty: "아직 등록한 사용자가 없습니다."

@@ -31,7 +31,7 @@ module Collavre
         record, status = creative.with_lock do
           existing = ChangeRequest.open.find_by(creative: creative, repository: repository, head_branch: head)
           attrs = { base_branch: base, title: title, body: body, diff: diff, commits: Array(commits) }
-          next [ existing.tap { |pr| pr.update!(attrs) }, "updated" ] if existing
+          next [ refresh(existing, attrs), "updated" ] if existing
 
           [ ChangeRequest.create!(creative: creative, repository: repository, head_branch: head,
                                   author: Collavre::Current.user, **attrs), "created" ]
@@ -58,7 +58,7 @@ module Collavre
 
       def diff(topic:, ref:, max_length: nil)
         diff = find!(ref).diff
-        return { error: "No diff was uploaded for this pull request", diff: nil } if diff.blank?
+        return { error: I18n.t("collavre.change_requests.errors.no_diff"), diff: nil } if diff.blank?
 
         max_length ||= DIFF_MAX_LENGTH
         truncated = diff.length > max_length
@@ -76,7 +76,7 @@ module Collavre
       # happens there; this records that it did.
       def merge(topic:, ref:, merge_commit_sha: nil)
         record = find!(ref, :write)
-        return { ok: false, error: "Pull request is #{record.state}, not open" } unless record.open?
+        return { ok: false, error: not_open_error(record) } unless record.open?
 
         record.transition_to!("merged", merged_by: Collavre::Current.user, merge_commit_sha: merge_commit_sha)
         summary(record).merge(ok: true, merge_commit_sha: record.merge_commit_sha)
@@ -111,6 +111,21 @@ module Collavre
         record = ChangeRequest.find(ref.number)
         Collavre::Tools::TopicAuthorizer.authorize_creative!(record.creative, level)
         record
+      end
+
+      # Refreshing replaces what reviewers are reading, so it is the author's
+      # to do, or someone's who may write to the creative. Feedback permission
+      # is enough to open a pull request, not to rewrite another person's.
+      def refresh(record, attrs)
+        unless record.author == Collavre::Current.user
+          Collavre::Tools::TopicAuthorizer.authorize_creative!(record.creative, :write)
+        end
+        record.tap { |pr| pr.update!(attrs) }
+      end
+
+      def not_open_error(record)
+        state = I18n.t("collavre.channel.pr.badge.#{record.state}")
+        I18n.t("collavre.change_requests.errors.not_open", state: state)
       end
 
       def attach(topic, record)
