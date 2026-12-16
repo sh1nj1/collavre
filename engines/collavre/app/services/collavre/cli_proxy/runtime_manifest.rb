@@ -72,6 +72,7 @@ module Collavre
         {
           "family" => (value["family"] if OS_FAMILIES.include?(value["family"])),
           "version" => (value["version"] if value["version"].is_a?(String) && value["version"].match?(OS_VERSION)),
+          "subsystem" => ("wsl" if value["family"] == "linux" && value["subsystem"] == "wsl"),
           "arch" => (value["arch"] if OS_ARCHES.include?(value["arch"]))
         }.compact
       end

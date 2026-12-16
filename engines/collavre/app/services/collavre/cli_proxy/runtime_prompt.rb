@@ -36,7 +36,8 @@ module Collavre
       def fields
         [
           gateway_field,
-          field("os", os), field("cpus", @runtime["cpuCount"]), field("memory_gb", @runtime["memoryGb"]),
+          field("os", os), field("subsystem", @runtime.dig("os", "subsystem")),
+          field("cpus", @runtime["cpuCount"]), field("memory_gb", @runtime["memoryGb"]),
           field("gpus", gpus),
           field("engines", pairs(@runtime.fetch("engines", {}).compact)),
           field("tools", pairs(@runtime.fetch("tools", {}))),
