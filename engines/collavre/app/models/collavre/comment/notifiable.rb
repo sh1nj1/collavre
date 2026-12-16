@@ -184,6 +184,7 @@ module Collavre
 
       # Build the list of write-access recipients minus the comment author,
       # mentioned users, and users currently present on the creative.
+      # Seeing a question card does not answer it, so keep its human recipients.
       def notification_recipients(notification_content = content)
         base_creative = creative.effective_origin
         present_ids = CommentPresenceStore.list(base_creative.id)
@@ -194,7 +195,7 @@ module Collavre
         recipients.uniq!
         recipients.delete(user)
         recipients -= mentioned_users(notification_content).to_a
-        recipients.reject! { |recipient| present_ids.include?(recipient.id) }
+        recipients.reject! { |recipient| present_ids.include?(recipient.id) && (question_card.blank? || recipient.ai_user?) }
         recipients
       end
 
@@ -202,7 +203,7 @@ module Collavre
         return unless user
 
         notification_recipients(notification_content).each do |recipient|
-          create_inbox_comment(
+          notice = create_inbox_comment(
             recipient,
             "inbox.comment_added",
             {
@@ -212,6 +213,7 @@ module Collavre
             },
             delivery_key: notification_delivery_key(kind, "write", recipient)
           )
+          track_attention(notice, recipient, "question") if question_card.present?
         end
       end
 

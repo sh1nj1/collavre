@@ -3,7 +3,7 @@
 module Collavre
   class InboxAttention < ApplicationRecord
     # The server decides, when a notification is written, whether it needs the
-    # recipient's attention. Only explicit requests qualify: an approval, a
+    # recipient's attention. Only explicit requests qualify: an approval, a question card, a
     # message that quotes its subject and mentions the recipient (question or
     # review), a permission request, a workflow handoff. A plain mention, a
     # completion report, an added comment or a share stays an ordinary
@@ -14,6 +14,7 @@ module Collavre
       class_methods do
         # Kind of attention a mention of the recipient in +comment+ asks for.
         def mention_kind(comment)
+          return "question" if comment.question_card.present?
           return unless comment.quoted_comment_id
 
           comment.review_type_question? ? "question" : "review"

@@ -45,6 +45,29 @@ module Collavre
       assert_equal "review", InboxAttention.find_by!(source_comment: review).kind
     end
 
+    test "a question card needs attention even while present and closes on reply" do
+      card = QuestionCard.normalize(questions: [ { "question" => "When?" } ], title: nil)
+      source = CommentPresenceStore.stub(:list, [ @owner.id ]) do
+        deliver do
+          @topic.comments.create!(creative: @creative, user: @agent, content: QuestionCard.markdown(card),
+            question_card: card, skip_dispatch: true)
+        end
+      end
+
+      attention = InboxAttention.find_by!(source_comment: source, recipient: @owner)
+      assert_equal "question", attention.kind
+      assert_equal "pending", attention.state
+      @topic.comments.create!(creative: @creative, user: @owner, content: "Tomorrow", skip_dispatch: true)
+      assert attention.reload.done?
+    end
+
+    test "a question card mentioning its recipient needs attention only once" do
+      card = QuestionCard.normalize(questions: [ { "question" => "When?" } ], title: nil)
+      source = mention(question_card: card)
+
+      assert_equal [ "question" ], InboxAttention.where(source_comment: source, recipient: @owner).pluck(:kind)
+    end
+
     test "a plain mention stays an ordinary notification" do
       report = nil
       assert_no_difference -> { InboxAttention.count } do
