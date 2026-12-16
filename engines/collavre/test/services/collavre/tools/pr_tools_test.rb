@@ -269,6 +269,32 @@ module Collavre
         assert_equal "merged", chip.pr_state
       end
 
+      test "a state change compares against the stored state, not a stale copy" do
+        created = open_pr
+        stale = Collavre::ChangeRequest.find(created[:number])
+        Collavre::ChangeRequest.find(created[:number]).transition_to!("closed_without_merge")
+        assert_equal "open", stale.state
+
+        stale.transition_to!("open")
+        assert_equal "open", stale.reload.state
+        assert_nil stale.closed_at
+        assert stale.channels.first.active?
+      end
+
+      test "pr_state_set reports the stored previous state and pr_merge refuses a closed pull request" do
+        created = open_pr
+        record = Collavre::ChangeRequest.find(created[:number])
+        record.transition_to!("closed_without_merge")
+
+        refused = PrMergeService.new.call(topic_id: @topic.id, pr_url: created[:pr_url])
+        assert_equal false, refused[:ok]
+        assert_equal "closed_without_merge", record.reload.state
+
+        synced = PrStateSetService.new.call(topic_id: @topic.id, pr_url: created[:pr_url])
+        assert_equal "closed_without_merge", synced[:previous_state]
+        assert_equal "local", synced[:state_source]
+      end
+
       test "pr_state_set closes and reopens a local pull request" do
         created = open_pr
         record = Collavre::ChangeRequest.find(created[:number])

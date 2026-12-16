@@ -76,9 +76,14 @@ module Collavre
       # happens there; this records that it did.
       def merge(topic:, ref:, merge_commit_sha: nil)
         record = find!(ref, :write)
-        return { ok: false, error: not_open_error(record) } unless record.open?
+        merged = record.with_lock do
+          next false unless record.open?
 
-        record.transition_to!("merged", merged_by: Collavre::Current.user, merge_commit_sha: merge_commit_sha)
+          record.transition_to!("merged", merged_by: Collavre::Current.user, merge_commit_sha: merge_commit_sha)
+          true
+        end
+        return { ok: false, error: not_open_error(record) } unless merged
+
         summary(record).merge(ok: true, merge_commit_sha: record.merge_commit_sha)
       end
 
@@ -92,11 +97,14 @@ module Collavre
       # Without a state, the chips are brought back in line with the record.
       def set_state(topic:, ref:, state: nil)
         record = find!(ref, :write)
-        previous = record.state
-        if state
-          record.transition_to!(state, merged_by: (Collavre::Current.user if state == "merged"))
-        else
-          record.sync_channels!
+        previous = record.with_lock do
+          was = record.state
+          if state
+            record.transition_to!(state, merged_by: (Collavre::Current.user if state == "merged"))
+          else
+            record.sync_channels!
+          end
+          was
         end
         summary(record).merge(ok: true, previous_state: previous, state_source: state ? "explicit" : "local")
       end

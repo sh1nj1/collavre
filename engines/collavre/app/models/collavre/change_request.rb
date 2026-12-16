@@ -43,8 +43,13 @@ module Collavre
     # topic chip following it moves to the same state with it. Asking for the
     # state it is already in only brings stale chips back in line: who merged
     # it, when, and the merge commit stay as first recorded.
+    #
+    # The row is locked and reloaded first, so the comparison is against the
+    # state in the database rather than the one this instance was loaded with,
+    # and the lock is held until the chips have followed: two overlapping
+    # requests cannot leave the chips and the record disagreeing.
     def transition_to!(new_state, merged_by: nil, merge_commit_sha: nil)
-      transaction do
+      with_lock do
         unless new_state == state
           update!(state: new_state, **lifecycle_attributes(new_state, merged_by, merge_commit_sha))
         end
