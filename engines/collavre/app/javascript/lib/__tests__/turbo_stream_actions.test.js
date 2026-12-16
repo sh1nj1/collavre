@@ -93,6 +93,63 @@ test('remote destroyed streams deduplicate identical effective and origin IDs', 
   }))
 })
 
+function dispatchAttachment(id, parentId, sequence) {
+  dispatchCreativeTreeStream({
+    action: 'created',
+    creative: { id, parent_id: parentId, sequence, inline_editor_payload: { creative_type: 'attachment' } },
+  })
+}
+
+test('attachments insert once without reloading existing rows', () => {
+  const tree = renderEmptyTreeForParent(42)
+  tree.insertAdjacentHTML('beforeend', '<creative-tree-row creative-id="5" sequence="0"></creative-tree-row>')
+  const sibling = tree.lastElementChild
+  const refetch = jest.fn()
+  const workspace = jest.fn()
+  document.addEventListener('creative-sync:refetch', refetch)
+  document.addEventListener('workspace-tree:invalidate', workspace)
+  try {
+    dispatchAttachment(7, 42, 1)
+    dispatchAttachment(8, 42, 2)
+    dispatchAttachment(7, 42, 1)
+    expect([...tree.querySelectorAll('creative-tree-row')].map(row => row.getAttribute('creative-id'))).toEqual(['5', '7', '8'])
+    expect(sibling.isConnected).toBe(true)
+    expect(refetch).not.toHaveBeenCalled()
+    expect(workspace).toHaveBeenCalledWith(expect.objectContaining({ detail: { attachmentCreated: true } }))
+  } finally {
+    document.removeEventListener('creative-sync:refetch', refetch)
+    document.removeEventListener('workspace-tree:invalidate', workspace)
+  }
+})
+
+test('attachments leave unloaded branches closed until expanded', () => {
+  const tree = renderEmptyTreeForParent(42)
+  tree.innerHTML = '<creative-tree-row creative-id="5"></creative-tree-row><div id="creative-children-5" data-loaded="false"></div>'
+  dispatchAttachment(7, 5, 1)
+  expect(tree.firstElementChild.hasAttribute('expanded')).toBe(false)
+  expect(tree.lastElementChild.childElementCount).toBe(0)
+})
+
+test('attachments update only the loaded branch without expanding it', () => {
+  const tree = renderEmptyTreeForParent(42)
+  tree.innerHTML = '<creative-tree-row creative-id="5"></creative-tree-row><div id="creative-children-5" data-loaded="true" data-expanded="false" style="display:none"></div>'
+  const branch = tree.lastElementChild
+  dispatchAttachment(7, 5, 1)
+  expect(branch.querySelector('[creative-id="7"]')).not.toBeNull()
+  expect(branch.dataset.expanded).toBe('false')
+  expect(branch.style.display).toBe('none')
+  expect(tree.firstElementChild.hasAttribute('expanded')).toBe(false)
+})
+
+test('filtered lists recheck attachment membership', () => {
+  const tree = renderEmptyTreeForParent(42)
+  tree.setAttribute('data-creatives--tree-url-value', '/creatives?search=invoice')
+  const refetch = jest.fn()
+  document.addEventListener('creative-sync:refetch', refetch, { once: true })
+  dispatchAttachment(7, 42, 1)
+  expect(refetch).toHaveBeenCalledTimes(1)
+})
+
 test('remote creates with stale sibling positions request the persisted list order', () => {
   const container = renderEmptyTreeForParent(42)
   container.insertAdjacentHTML('beforeend', '<creative-tree-row creative-id="5" parent-id="42" sequence="0"></creative-tree-row>')
