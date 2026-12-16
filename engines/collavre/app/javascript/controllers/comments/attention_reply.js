@@ -12,10 +12,20 @@ function setTopicControlsDisabled(form, disabled) {
   form.searchButtonTarget.disabled = disabled
 }
 
+function canBorrowComposer(form) {
+  if (!form || form.sending || !form.canComment) return false
+  // Quoted feedback is excluded from topic drafts and would be lost on reset.
+  if (!form._reviewStore.holdsReview) return true
+
+  window.alert(form._getI18nText('inboxUnfinishedReview',
+    'Send or cancel your quoted message in the chat before replying.'))
+  return false
+}
+
 // target: { alarmId, topicId, label, placeholder }. Refused while a send is in
 // flight, because that send resets the composer when it settles.
 export function beginAttentionReply(form, target) {
-  if (!form || form.sending || !form.canComment) return false
+  if (!canBorrowComposer(form)) return false
 
   if (form._attentionReply?.alarmId === String(target.alarmId)) {
     form.focusTextarea({ explicit: true })

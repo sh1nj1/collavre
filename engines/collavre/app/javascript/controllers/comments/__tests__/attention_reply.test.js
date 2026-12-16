@@ -66,6 +66,24 @@ describe('answering a Needs attention row in the chat composer', () => {
     jest.restoreAllMocks()
   })
 
+  test.each(['review', 'question'])('keeps unfinished %s feedback in the topic composer', (type) => {
+    const alert = jest.spyOn(window, 'alert').mockImplementation(() => {})
+    popup.dataset.inboxUnfinishedReview = 'Finish your review first'
+    const store = form._reviewStore
+    store.add(90, 'Latest notice', { type })
+    store.saveTextarea('Earlier feedback')
+    form.textareaTarget.value = 'Still typing'
+
+    expect(beginAttentionReply(form, TARGET)).toBe(false)
+    expect(alert).toHaveBeenCalledWith('Finish your review first')
+    expect(store.activeQuote).toMatchObject({ commentId: 90, type, feedback: 'Earlier feedback' })
+    expect(form.textareaTarget.value).toBe('Still typing')
+    expect(form._attentionReply).toBeFalsy()
+
+    form.cancelQuote()
+    expect(beginAttentionReply(form, TARGET)).toBe(true)
+  })
+
   test('the composer names the notification and posts to it', () => {
     topicChange({ topicId: 11, isInbox: true, systemTopicId: 12, readOnly: true })
     expect(form.formTarget.style.display).toBe('none')
