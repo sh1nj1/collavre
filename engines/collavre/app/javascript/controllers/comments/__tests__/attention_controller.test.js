@@ -100,6 +100,7 @@ describe('comments--attention', () => {
   })
 
   afterEach(() => {
+    localStorage.clear()
     application.stop()
     document.body.innerHTML = ''
   })
@@ -194,6 +195,68 @@ describe('comments--attention', () => {
     await tick()
     expect(pane().hidden).toBe(true)
     expect(target('count').textContent).toBe('2')
+  })
+
+  const reopenInbox = (topicId) => {
+    fire('comments-popup:closed')
+    inboxClick(document.querySelector('.inbox-menu-btn'))
+    topicChange({ topicId, isInbox: true })
+    fire('comments-popup:opened')
+  }
+
+  test.each(['11', '12', ''])('restores attention over %s until a chat is chosen', (topicId) => {
+    topicChange({ topicId, isInbox: true })
+    chip().click()
+    reopenInbox(topicId)
+    expect(pane().hidden).toBe(false)
+    q('[data-id="11"]').click()
+    reopenInbox('11')
+    expect(pane().hidden).toBe(true)
+  })
+
+  test('restores attention after reconnecting and clears it on a second click', async () => {
+    topicChange({ topicId: '12', isInbox: true })
+    chip().click()
+    fire('comments-popup:closed')
+    popup.removeAttribute('data-controller')
+    await tick()
+    popup.dataset.controller = 'comments--attention'
+    await tick()
+    reopenInbox('12')
+    expect(pane().hidden).toBe(false)
+    chip().click()
+    reopenInbox('12')
+    expect(pane().hidden).toBe(true)
+  })
+
+  test('unavailable storage does not prevent restoring a chat', () => {
+    const read = jest.spyOn(Storage.prototype, 'getItem').mockImplementation(() => { throw new Error('blocked') })
+    reopenInbox('12')
+    read.mockRestore()
+    expect(pane().hidden).toBe(true)
+  })
+
+  test('a saved attention choice respects direct links and a changed preference', () => {
+    topicChange({ topicId: '12', isInbox: true })
+    chip().click()
+    fire('comments-popup:closed')
+    inboxClick(document.createElement('button'))
+    fire('comments-popup:opened')
+    expect(pane().hidden).toBe(true)
+    reopenInbox('11')
+    expect(pane().hidden).toBe(true)
+  })
+
+  test('toggling off attention restores the chat even with storage disabled', () => {
+    const storage = jest.spyOn(Storage.prototype, 'setItem').mockImplementation(() => { throw new Error('blocked') })
+    topicChange({ topicId: '12', isInbox: true })
+    chip().click()
+    reopenInbox('12')
+    expect(pane().hidden).toBe(false)
+    chip().click()
+    reopenInbox('12')
+    expect(pane().hidden).toBe(true)
+    storage.mockRestore()
   })
 
   test('selecting a topic after opening the inbox keeps the conversation visible', async () => {

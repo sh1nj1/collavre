@@ -1,3 +1,4 @@
+import AttentionSelection from "./attention_selection"
 import { Controller } from "@hotwired/stimulus"
 import { renderMarkdownInContainer } from "../../lib/utils/markdown"
 import csrfFetch from "../../lib/api/csrf_fetch"
@@ -17,6 +18,7 @@ export default class extends Controller {
     connect() {
         this.state = "pending"
         this.topicId = ""
+        this.selection = new AttentionSelection(this.inboxIdValue)
         this.onTopicChange = (event) => this.topicChanged(event.detail || {})
         this.onPopupOpened = () => this.popupOpened()
         this.onPopupClosed = () => this.popupClosed()
@@ -77,7 +79,8 @@ export default class extends Controller {
     popupOpened() {
         const enter = this.enterOnOpen
         this.enterOnOpen = false
-        if (!enter || !this.available || !this.inboxFallback) return
+        if (!enter || !this.available) return
+        if (!this.inboxFallback && !this.selection.matches(this.topicId)) return
 
         this.state = "pending"
         this.kindTarget.value = ""
@@ -94,24 +97,30 @@ export default class extends Controller {
     topicChipClicked(event) {
         const chip = event.target.closest("#comment-topics .topic-tag")
         if (!chip) return
+        if (this.available) this.selection.remember(null)
         if (!this.isOpen) return
 
         const sameTopic = String(chip.dataset.id ?? "") === this.topicId
         this.close({ resume: sameTopic })
         if (sameTopic) {
             event.stopPropagation()
-            if (this.inboxFallback) {
-                const topics = this.application.getControllerForElementAndIdentifier(this.element, "comments--topics")
-                topics?.selectTopic(this.topicId, { userInitiated: true })
-            }
+            if (this.inboxFallback) this.selectBackingTopic()
         }
     }
 
     // --- The pane
 
     toggle() {
-        if (this.isOpen) this.close({ resume: true })
-        else this.open()
+        this.selection.remember(this.isOpen ? null : this.topicId)
+        if (!this.isOpen) return this.open()
+
+        this.close({ resume: true })
+        if (this.inboxFallback) this.selectBackingTopic()
+    }
+
+    selectBackingTopic() {
+        const topics = this.application.getControllerForElementAndIdentifier(this.element, "comments--topics")
+        topics?.selectTopic(this.topicId, { userInitiated: true })
     }
 
     open() {
