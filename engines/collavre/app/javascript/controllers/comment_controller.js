@@ -1,3 +1,4 @@
+import { addCodeCopyButtons } from '../lib/utils/code_copy'
 import { Controller } from "@hotwired/stimulus"
 import { renderCommentMarkdown, renderMermaidDiagrams } from '../lib/utils/markdown'
 import { addTableDownloadButtons } from '../lib/utils/table_download'
@@ -133,6 +134,8 @@ export default class extends Controller {
       renderMermaidDiagrams(actionMarkdownElement)
       actionMarkdownElement.dataset.rendered = 'true'
     }
+
+    addCodeCopyButtons(this.element, '.comment-content pre > code, .comment-action-markdown pre > code')
 
     // Text selection quote support
     this._unwatchSelection = watchMessageSelection(this)

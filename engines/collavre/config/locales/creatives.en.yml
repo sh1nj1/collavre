@@ -2,6 +2,10 @@
 en:
   collavre:
     creatives:
+      code_copy:
+        copy: Copy code
+        copied: Code copied
+        failed: Could not copy code
       drag_drop:
         partial_failure: Some links were created. Retry only the missing links.
       tree_footer:

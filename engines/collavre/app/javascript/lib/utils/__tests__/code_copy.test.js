@@ -1,0 +1,67 @@
+import { jest } from '@jest/globals'
+import { addCodeCopyButtons } from '../code_copy'
+
+beforeEach(() => {
+  jest.useFakeTimers()
+  document.body.innerHTML = `
+    <template id="code-copy-template">
+      <button class="code-copy-button" aria-label="Copy code"
+        data-copied-label="Copied" data-failed-label="Failed"></button>
+    </template>
+    <code>inline</code>
+    <pre><code><span>if (a &lt; b)</span>\n  go()\n<span class="streaming-cursor">▍</span></code></pre>`
+  document.execCommand = jest.fn(() => true)
+})
+
+afterEach(() => {
+  delete document.execCommand
+  document.body.replaceChildren()
+  jest.useRealTimers()
+})
+
+test('copies only block source, preserving whitespace and leaving the row untouched', async () => {
+  const parentClick = jest.fn()
+  const pre = document.querySelector('pre')
+  pre.addEventListener('click', parentClick)
+  addCodeCopyButtons(document.body)
+  addCodeCopyButtons(document.body)
+  expect(document.querySelectorAll('button')).toHaveLength(1)
+  let copied
+  document.execCommand.mockImplementation(() => {
+    copied = document.activeElement.value
+    return true
+  })
+  const button = pre.querySelector('button')
+  button.click()
+  await Promise.resolve()
+  expect(parentClick).not.toHaveBeenCalled()
+  expect(document.execCommand).toHaveBeenCalledWith('copy')
+  expect(copied).toBe('if (a < b)\n  go()\n')
+  expect(pre.querySelector('.streaming-cursor')).toBeTruthy()
+  expect(button.title).toBe('Copied')
+  expect(button.dataset.state).toBe('copied')
+  jest.advanceTimersByTime(2000)
+  expect(button.dataset.state).toBeUndefined()
+  expect(button.getAttribute('aria-label')).toBe('Copy code')
+})
+
+test('shows a temporary failure state when copying is unavailable', async () => {
+  document.execCommand.mockReturnValue(false)
+  addCodeCopyButtons(document.body)
+  const button = document.querySelector('button')
+  button.click()
+  await Promise.resolve()
+  expect(button.dataset.state).toBe('failed')
+  expect(button.getAttribute('aria-label')).toBe('Failed')
+  jest.advanceTimersByTime(2000)
+  expect(button.title).toBe('Copy code')
+})
+
+test('skips editable code and pages without a template', () => {
+  const code = document.querySelector('pre code')
+  Object.defineProperty(code, 'isContentEditable', { value: true })
+  addCodeCopyButtons(document.body)
+  document.querySelector('template').remove()
+  addCodeCopyButtons(document.body)
+  expect(document.querySelector('button')).toBeNull()
+})

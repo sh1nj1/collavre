@@ -1,3 +1,4 @@
+import { addCodeCopyButtons } from '../lib/utils/code_copy'
 import { Controller } from "@hotwired/stimulus"
 import csrfFetch from "../lib/api/csrf_fetch"
 import { renderCommentMarkdown, renderMermaidDiagrams } from "../lib/utils/markdown"
@@ -133,6 +134,7 @@ export default class extends Controller {
     if (target) {
       target.innerHTML = renderCommentMarkdown(text)
       target.dataset.rendered = "true"
+      addCodeCopyButtons(target)
       renderMermaidDiagrams(target)
     }
   }
