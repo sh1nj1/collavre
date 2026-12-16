@@ -561,7 +561,9 @@ fn configure_desktop_proxy_environment(
         .env_remove("USER_WORKER_MODE")
         .env_remove("USER_WORKER_PROVISIONER_ENDPOINT")
         .env_remove("USER_API_KEYS")
-        .env_remove("USER_IDENTITY_HMAC_SECRET");
+        .env("USER_IDENTITY_HMAC_SECRET", &credentials.identity_secret)
+        .env("PROXY_ENVIRONMENT_MODE", "local")
+        .env("PROVISION_WORKSPACE_ROOT", state.join("workspaces"));
 }
 
 fn spawn_proxy(
@@ -592,10 +594,7 @@ fn spawn_proxy(
 
     // The proxy inherits HOME and receives an expanded executable-only PATH:
     // the user's already logged-in Claude/Codex CLIs own their authentication.
-    // Desktop runs one macOS user's shared gateway. cli-openai-proxy reserves
-    // signed identity routing for its isolated per-user worker mode, which is
-    // not available on macOS; passing that secret here prevents the standalone
-    // gateway from starting at all.
+    // The solo gateway verifies signed workspaces without Linux workers.
     // The proxy-only keys above are captured and removed by cli-openai-proxy
     // before it starts a CLI child.
     if let Ok(log) = File::create(log_dir.join("desktop-proxy.log")) {
@@ -1913,7 +1912,7 @@ mod tests {
     }
 
     #[test]
-    fn desktop_proxy_uses_shared_key_mode_without_worker_identity_environment() {
+    fn desktop_proxy_uses_local_cli_homes_and_signed_workspaces() {
         let config = ProxyConfig {
             port: 34_567,
             version: "0.1.0".to_string(),
@@ -1944,11 +1943,19 @@ mod tests {
             .get_envs()
             .any(|(key, value)| key == OsStr::new("PROVISION_SYNC")
                 && value == Some(OsStr::new("1"))));
+        for (key, expected) in [
+            ("USER_IDENTITY_HMAC_SECRET", "identity-secret"),
+            ("PROXY_ENVIRONMENT_MODE", "local"),
+            ("PROVISION_WORKSPACE_ROOT", "/tmp/proxy/workspaces"),
+        ] {
+            assert!(command.get_envs().any(|(name, value)| {
+                name == OsStr::new(key) && value == Some(OsStr::new(expected))
+            }));
+        }
         for key in [
             "USER_WORKER_MODE",
             "USER_WORKER_PROVISIONER_ENDPOINT",
             "USER_API_KEYS",
-            "USER_IDENTITY_HMAC_SECRET",
         ] {
             assert!(matches!(
                 command

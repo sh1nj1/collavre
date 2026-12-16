@@ -108,7 +108,7 @@ install, or the user's `node` binary at runtime.
 For a reproducible release build, supply the official archive and its checksum:
 
 ```bash
-CLI_OPENAI_PROXY_VERSION=0.1.0
+CLI_OPENAI_PROXY_VERSION=0.5.1
 NODE_RUNTIME_URL=https://nodejs.org/dist/v<node-version>/node-v<node-version>-darwin-arm64.tar.xz
 NODE_RUNTIME_SHA256=<official-node-sha256>
 tools/desktop-app/scripts/build-macos.sh
@@ -130,7 +130,7 @@ run otherwise.
 
 For a local DMG build, no Node runtime environment variables are required. The
 script downloads and verifies its pinned official Apple-Silicon Node archive
-(`v22.13.0`). Set `NODE_RUNTIME_DIR` only for a pre-verified expanded official
+(`v24.23.0`). Set `NODE_RUNTIME_DIR` only for a pre-verified expanded official
 archive, or set both `NODE_RUNTIME_URL` and `NODE_RUNTIME_SHA256` to use a
 different verified official archive.
 
@@ -146,6 +146,12 @@ Tauri exposes internal setup commands for the first-run wizard:
 The setup UI calls `desktop_proxy_complete_setup` only after explicit consent
 and a locally created or signed-in administrator account. On later launches, a
 registered proxy is restarted automatically and the normal Collavre home opens.
+Desktop sets `PROXY_ENVIRONMENT_MODE=local` and passes its Keychain identity
+secret to verify signed agent workspaces. Each agent runs under
+`proxy/workspaces/<agent-id>` in app data. Its provisioned skill uses
+`COLLAVRE_CONFIG_DIR` there for Collavre credentials. Install the matching
+skill before enabling local mode. These are child-process settings only.
+
 The proxy keeps the user's `HOME` and an executable-only PATH so existing
 Claude/Codex logins remain usable, but its own mutable provision state stays
 under the Collavre app-data directory. No existing provider credential or

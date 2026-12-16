@@ -4,7 +4,7 @@
 # package and it never uses a user's Node installation at runtime.
 #
 # Optional release inputs:
-#   CLI_OPENAI_PROXY_VERSION  Published, exact semver (defaults to 0.1.0)
+#   CLI_OPENAI_PROXY_VERSION  Published, exact semver (defaults to 0.5.1)
 #   NODE_RUNTIME_URL          Official darwin-arm64 Node .tar.xz URL
 #   NODE_RUNTIME_SHA256       SHA-256 for exactly that archive
 #
@@ -19,12 +19,12 @@ SCRIPT_DIR="$(cd -P "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 DESKTOP_DIR="$(cd -P "$SCRIPT_DIR/.." && pwd)"
 OUTPUT_DIR="$DESKTOP_DIR/vendor/proxy"
 PACKAGE_NAME="cli-openai-proxy"
-PACKAGE_VERSION="${CLI_OPENAI_PROXY_VERSION:-0.1.0}"
+PACKAGE_VERSION="${CLI_OPENAI_PROXY_VERSION:-0.5.1}"
 NODE_RUNTIME_DIR="${NODE_RUNTIME_DIR:-}"
 NODE_RUNTIME_URL="${NODE_RUNTIME_URL:-}"
 NODE_RUNTIME_SHA256="${NODE_RUNTIME_SHA256:-}"
-DEFAULT_NODE_RUNTIME_URL="https://nodejs.org/dist/v22.13.0/node-v22.13.0-darwin-arm64.tar.xz"
-DEFAULT_NODE_RUNTIME_SHA256="71b0893ef6a55295994f38002fada15c9a76a3cedeb36745fde0403741d183c6"
+DEFAULT_NODE_RUNTIME_URL="https://nodejs.org/dist/v24.23.0/node-v24.23.0-darwin-arm64.tar.xz"
+DEFAULT_NODE_RUNTIME_SHA256="4826b81554389e505b393282725544a0dbf3604701d6a1f3701810632200c017"
 
 fail() {
   echo "[bundle-proxy] $*" >&2
@@ -91,6 +91,8 @@ npm_bin="$stage/node/bin/npm"
 [[ "$("$node_bin" -p 'process.platform + ":" + process.arch')" == "darwin:arm64" ]] || \
   fail "the bundled Node runtime must be darwin:arm64"
 node_version="$("$node_bin" --version)"
+"$node_bin" -e 'const [major, minor] = process.versions.node.split(".").map(Number); process.exit(major > 24 || (major === 24 && minor >= 11) ? 0 : 1)' || \
+  fail "cli-openai-proxy requires Node >=24.11.0"
 export PATH="$stage/node/bin:$PATH"
 cd "$stage"
 
@@ -111,6 +113,9 @@ EOF
 # DMG contains the resolved dependency tree and has no first-run network install.
 "$npm_bin" install --package-lock-only --ignore-scripts
 "$npm_bin" install --omit=dev
+
+grep -q 'PROXY_ENVIRONMENT_MODE' "node_modules/$PACKAGE_NAME/dist/provision/workspace-context.js" || \
+  fail "the bundled proxy must support signed local workspaces"
 
 resolved_version="$("$node_bin" -p "require('./node_modules/$PACKAGE_NAME/package.json').version")"
 [[ "$resolved_version" == "$PACKAGE_VERSION" ]] || \
