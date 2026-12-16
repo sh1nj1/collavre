@@ -113,6 +113,8 @@ module Collavre
 
       elsewhere.comments.create!(creative: @creative, user: @owner, content: "Unrelated", skip_dispatch: true)
       @topic.comments.create!(creative: @creative, user: @agent, content: "Agent note", skip_dispatch: true)
+      @topic.comments.create!(creative: @creative, user: @owner, content: "Note to self", private: true,
+        skip_dispatch: true)
       attention = InboxAttention.find_by!(source_comment: question)
       assert_equal "pending", attention.reload.state
 
@@ -230,6 +232,17 @@ module Collavre
       perform_enqueued_jobs(only: CommentNotificationJob)
 
       assert_equal %w[done replied], InboxAttention.find_by!(source_comment: question).slice(:state, :resolved_via).values
+    end
+
+    test "a private note written before the notification leaves the attention pending" do
+      subject = @topic.comments.create!(creative: @creative, user: @owner, content: "Draft")
+      question = @topic.comments.create!(creative: @creative, user: @agent, quoted_comment: subject,
+        review_type: :question, content: "@#{@owner.name}: nine or three?", skip_dispatch: true)
+      @topic.comments.create!(creative: @creative, user: @owner, content: "Think", private: true, skip_dispatch: true)
+
+      perform_enqueued_jobs(only: CommentNotificationJob)
+
+      assert_equal "pending", InboxAttention.find_by!(source_comment: question).state
     end
 
     test "a decision that arrived before the notification settles the attention at once" do

@@ -18,8 +18,9 @@ module Collavre
 
         # The recipient wrote in the topic the request came from: questions,
         # reviews and handoffs raised there before this reply are answered.
+        # A private note is not an answer: the asker never sees it.
         def resolve_for_reply(reply)
-          return unless reply.user_id && reply.creative_id
+          return unless reply.user_id && reply.creative_id && !reply.private?
 
           unresolved
             .where(recipient_id: reply.user_id, kind: REPLY_KINDS)
@@ -60,7 +61,7 @@ module Collavre
       private
 
       def answered?
-        Comment.where(creative_id: source_creative_id, topic_id: source_topic_id, user_id: recipient_id)
+        Comment.where(creative_id: source_creative_id, topic_id: source_topic_id, user_id: recipient_id, private: false)
           .where("id > ?", source_comment_id).exists?
       end
     end
