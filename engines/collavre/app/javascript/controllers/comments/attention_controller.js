@@ -1,15 +1,18 @@
 import { Controller } from "@hotwired/stimulus"
 import { renderMarkdownInContainer } from "../../lib/utils/markdown"
 import csrfFetch from "../../lib/api/csrf_fetch"
+import { beginAttentionReply, endAttentionReply } from "./attention_reply"
 
 const BADGE_ID = "desktop-inbox-attention-badge"
+// While set, the chat composer is shown under the list to write a reply.
+const REPLYING = "attention-replying"
 
 // The "Needs attention" chip of the viewer's own inbox and the list behind it.
 // The chip is not a topic: selecting it covers the message list with the
 // attention pane and leaves the topic selection underneath untouched.
 export default class extends Controller {
-    static targets = [ "chip", "count", "pendingCount", "pane", "list", "state", "kind", "reply", "replyInput", "replyQuote" ]
-    static values = { url: String, inboxId: String, failedText: String }
+    static targets = [ "chip", "count", "pendingCount", "pane", "list", "state", "kind" ]
+    static values = { url: String, inboxId: String, failedText: String, replyPlaceholder: String }
 
     connect() {
         this.state = "pending"
@@ -20,6 +23,8 @@ export default class extends Controller {
         this.onChatClick = (event) => { this.enterOnOpen = Boolean(event.detail?.button?.classList?.contains("inbox-menu-btn")) }
         this.onTopicChipClick = (event) => this.topicChipClicked(event)
         this.onStreamRender = (event) => this.badgeStreamed(event.target)
+        this.onReplyEnded = (event) => this.replyEnded(event.detail || {})
+        this.element.addEventListener("comments--form:attention-reply-ended", this.onReplyEnded)
         this.element.addEventListener("comments--topics:change", this.onTopicChange)
         this.element.addEventListener("comments-popup:opened", this.onPopupOpened)
         this.element.addEventListener("comments-popup:closed", this.onPopupClosed)
@@ -29,6 +34,7 @@ export default class extends Controller {
     }
 
     disconnect() {
+        this.element.removeEventListener("comments--form:attention-reply-ended", this.onReplyEnded)
         this.element.removeEventListener("comments--topics:change", this.onTopicChange)
         this.element.removeEventListener("comments-popup:opened", this.onPopupOpened)
         this.element.removeEventListener("comments-popup:closed", this.onPopupClosed)
@@ -38,6 +44,13 @@ export default class extends Controller {
     }
 
     get isOpen() { return !this.paneTarget.hidden }
+
+    get replying() { return this.element.classList.contains(REPLYING) }
+
+    // The chat composer, which a reply is written in.
+    get composer() {
+        return this.application.getControllerForElementAndIdentifier(this.element, "comments--form")
+    }
 
     get ownInbox() {
         const creativeId = this.element.dataset.effectiveCreativeId || this.element.dataset.creativeId
@@ -145,7 +158,7 @@ export default class extends Controller {
 
         const badge = stream.querySelector("template")?.content.querySelector("[data-count]")
         if (badge) this.showCount(Number(badge.dataset.count))
-        if (this.isOpen && this.replyTarget.hidden) this.listTarget.reload()
+        if (this.isOpen && !this.replying) this.listTarget.reload()
     }
 
     // --- The count on the chip
@@ -176,47 +189,51 @@ export default class extends Controller {
         if (!button) return
 
         const row = button.closest(".attention-item")
-        if (button.dataset.attentionAction === "reply") this.startReply(button.dataset.url, row)
-        else this.request(button.dataset.url, button.dataset.attentionAction === "decide" ? "POST" : "PATCH", {}, button)
+        if (button.dataset.attentionAction === "reply") this.startReply(button, row)
+        else this.request(button.dataset.url, button.dataset.attentionAction === "decide" ? "POST" : "PATCH", button)
     }
 
-    startReply(url, row) {
-        this.replyUrl = url
+    // A reply is written in the chat composer, addressed to the row's notification.
+    startReply(button, row) {
         const author = row.querySelector(".comment-byline strong")?.textContent.trim() || ""
         const text = row.querySelector(".comment-content")?.textContent.trim().slice(0, 80) || ""
-        this.replyQuoteTarget.textContent = `↩ ${author} · ${text}`
-        this.replyTarget.hidden = false
-        this.replyInputTarget.focus()
+        const started = beginAttentionReply(this.composer, {
+            alarmId: button.dataset.alarmId,
+            topicId: button.dataset.topicId,
+            label: `↩ ${author} · ${text}`,
+            placeholder: this.replyPlaceholderValue,
+        })
+        if (started) this.element.classList.add(REPLYING)
     }
 
     cancelReply() {
-        this.replyUrl = null
-        this.replyTarget.hidden = true
-        this.replyInputTarget.value = ""
+        if (!this.replying) return
+
+        this.element.classList.remove(REPLYING)
+        endAttentionReply(this.composer)
     }
 
-    sendReply(event) {
-        event.preventDefault()
-        const content = this.replyInputTarget.value.trim()
-        if (!this.replyUrl || !content) return
-
-        this.request(this.replyUrl, "POST", { content }, event.submitter)
+    // The composer went back to the selected topic. A reply that was sent
+    // settled its row, so the list is read again.
+    replyEnded({ sent }) {
+        this.element.classList.remove(REPLYING)
+        if (sent) this.load()
     }
 
-    async request(url, method, body, button) {
-        if (button) button.disabled = true
+    async request(url, method, button) {
+        button.disabled = true
         try {
             const response = await csrfFetch(url, {
                 method,
                 headers: { "Content-Type": "application/json", Accept: "text/html, application/json" },
-                body: JSON.stringify(body),
+                body: "{}",
             })
             if (!response.ok) throw new Error(await this.errorMessage(response))
             this.load()
         } catch (error) {
             window.alert(error.message || this.failedTextValue)
         } finally {
-            if (button) button.disabled = false
+            button.disabled = false
         }
     }
 

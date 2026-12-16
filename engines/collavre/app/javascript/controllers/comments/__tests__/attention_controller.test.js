@@ -7,6 +7,9 @@ const csrfFetch = jest.fn()
 const renderMarkdownInContainer = jest.fn()
 jest.unstable_mockModule('../../../lib/api/csrf_fetch', () => ({ default: csrfFetch }))
 jest.unstable_mockModule('../../../lib/utils/markdown', () => ({ renderMarkdownInContainer }))
+const beginAttentionReply = jest.fn()
+const endAttentionReply = jest.fn()
+jest.unstable_mockModule('../attention_reply', () => ({ beginAttentionReply, endAttentionReply }))
 
 const { Application } = await import('@hotwired/stimulus')
 const { default: AttentionController } = await import('../attention_controller')
@@ -17,7 +20,7 @@ const T = 'data-comments--attention-target'
 const FIXTURE = `
   <div id="comments-popup" data-controller="comments--attention" data-creative-id="7"
        data-comments--attention-url-value="/inbox_attentions" data-comments--attention-inbox-id-value="7"
-       data-comments--attention-failed-text-value="Failed.">
+       data-comments--attention-failed-text-value="Failed." data-comments--attention-reply-placeholder-value="Answer here">
     <button class="topic-tag topic-attention" hidden ${T}="chip" data-action="click->comments--attention#toggle">
       <span ${T}="count" hidden></span></button>
     <div id="comment-topics">
@@ -33,11 +36,6 @@ const FIXTURE = `
         <option value=""></option><option value="approval">Approval</option></select>
       <turbo-frame id="inbox-attention-list" ${T}="list"
                    data-action="turbo:frame-load->comments--attention#loaded click->comments--attention#act"></turbo-frame>
-      <form hidden ${T}="reply" data-action="submit->comments--attention#sendReply">
-        <span ${T}="replyQuote"></span>
-        <button type="button" class="cancel" data-action="click->comments--attention#cancelReply">x</button>
-        <textarea ${T}="replyInput"></textarea><button type="submit">Send</button>
-      </form>
     </section>
   </div>
   <button class="inbox-menu-btn"></button>`
@@ -48,7 +46,7 @@ const ROWS = (count) => `
       <div class="comment-byline"><strong> Astra </strong></div>
       <div class="comment-content">Nine or three?</div>
       <button data-attention-action="decide" data-url="/creatives/3/comments/5/approve">Approve</button>
-      <button data-attention-action="reply" data-url="/inbox_attentions/1/reply">Reply</button>
+      <button data-attention-action="reply" data-alarm-id="41" data-topic-id="12">Reply</button>
       <button data-attention-action="update" data-url="/inbox_attentions/1/resolve">Done</button>
       <span class="plain">text</span>
     </div>
@@ -90,6 +88,8 @@ describe('comments--attention', () => {
     global.fetch = jest.fn(async () => ({ ok: true, json: async () => ({ count }) }))
     csrfFetch.mockReset().mockResolvedValue({ ok: true })
     renderMarkdownInContainer.mockReset()
+    beginAttentionReply.mockReset()
+    endAttentionReply.mockReset()
     window.alert = jest.fn()
     document.body.innerHTML = FIXTURE
     popup = document.getElementById('comments-popup')
@@ -311,6 +311,7 @@ describe('comments--attention', () => {
     stream('desktop-inbox-attention-badge', 3)
     expect(list().reload).toHaveBeenCalledTimes(1)
 
+    useComposer()
     frameLoad(ROWS(3))
     list().querySelector('[data-attention-action="reply"]').click()
     stream('desktop-inbox-attention-badge', 2)
@@ -340,42 +341,57 @@ describe('comments--attention', () => {
     expect(csrfFetch).toHaveBeenCalledTimes(2)
   })
 
-  test('reply opens the composer, sends the answer and can be cancelled', async () => {
+  // The composer accepts a reply unless told otherwise, and announces its end.
+  const useComposer = (accepts = true) => {
+    beginAttentionReply.mockReturnValue(accepts)
+    endAttentionReply.mockImplementation(() => fire('comments--form:attention-reply-ended', { sent: false }))
+  }
+  const replyButton = () => list().querySelector('[data-attention-action="reply"]')
+
+  test('reply is written in the chat composer, addressed to the row notification', async () => {
+    useComposer()
     await enterInbox()
     chip().click()
     frameLoad(ROWS(2))
-    const form = target('reply')
 
-    form.dispatchEvent(new Event('submit', { cancelable: true }))
-    expect(csrfFetch).not.toHaveBeenCalled()
+    replyButton().click()
+    expect(beginAttentionReply).toHaveBeenCalledWith(null, {
+      alarmId: '41', topicId: '12', label: '↩ Astra · Nine or three?', placeholder: 'Answer here',
+    })
+    expect(popup.classList.contains('attention-replying')).toBe(true)
 
-    list().querySelector('[data-attention-action="reply"]').click()
-    expect(form.hidden).toBe(false)
-    expect(target('replyQuote').textContent).toBe('↩ Astra · Nine or three?')
+    popup.dispatchEvent(new CustomEvent('comments--form:attention-reply-ended'))
+    expect(popup.classList.contains('attention-replying')).toBe(false)
+    expect(endAttentionReply).not.toHaveBeenCalled()
+    expect(list().reload).not.toHaveBeenCalled()
 
-    form.dispatchEvent(new Event('submit', { cancelable: true }))
-    expect(csrfFetch).not.toHaveBeenCalled()
-
-    target('replyInput').value = ' Nine '
-    form.dispatchEvent(new Event('submit', { cancelable: true }))
-    await tick()
-    expect(csrfFetch).toHaveBeenCalledWith('/inbox_attentions/1/reply',
-      expect.objectContaining({ method: 'POST', body: JSON.stringify({ content: 'Nine' }) }))
-    expect(form.hidden).toBe(true)
-    expect(target('replyInput').value).toBe('')
-
-    list().querySelector('[data-attention-action="reply"]').click()
-    q('.cancel').click()
-    expect(form.hidden).toBe(true)
+    replyButton().click()
+    fire('comments--form:attention-reply-ended', { sent: true })
+    expect(popup.classList.contains('attention-replying')).toBe(false)
+    expect(list().reload).toHaveBeenCalledTimes(1)
   })
 
-  test('reply quotes a row without byline or content', async () => {
+  test('leaving the pane hands the composer back', async () => {
+    useComposer()
     await enterInbox()
     chip().click()
-    frameLoad('<div class="attention-item"><button data-attention-action="reply" data-url="/r">Reply</button></div>')
+    frameLoad(ROWS(2))
+    replyButton().click()
 
-    list().querySelector('[data-attention-action="reply"]').click()
-    expect(target('replyQuote').textContent).toBe('↩  · ')
+    chip().click()
+    expect(endAttentionReply).toHaveBeenCalledTimes(1)
+    expect(popup.classList.contains('attention-replying')).toBe(false)
+  })
+
+  test('reply does not start when the composer refuses', async () => {
+    useComposer(false)
+    await enterInbox()
+    chip().click()
+    frameLoad('<div class="attention-item"><button data-attention-action="reply">Reply</button></div>')
+
+    replyButton().click()
+    expect(beginAttentionReply).toHaveBeenCalledWith(null, expect.objectContaining({ label: '↩  · ' }))
+    expect(popup.classList.contains('attention-replying')).toBe(false)
   })
 
   test('a failed action reports the server message or the fallback', async () => {

@@ -29,10 +29,11 @@
     color: var(--text-on-badge);
 }
 
-/* While the pane is open it stands in for the conversation underneath. */
+/* While the pane is open it stands in for the conversation underneath. The chat
+   composer comes back only to write a reply to one of the rows. */
 #comments-popup.attention-active .comments-split,
 #comments-popup.attention-active #typing-indicator-row,
-#comments-popup.attention-active #new-comment-form,
+#comments-popup.attention-active:not(.attention-replying) #new-comment-form,
 #comments-popup.attention-active .sub-topic-crumb,
 #comments-popup.attention-active .loop-run-chip {
     display: none !important;
@@ -199,45 +200,6 @@
     color: var(--text-muted);
 }
 
-.attention-reply {
-    display: flex;
-    flex-direction: column;
-    gap: var(--space-1);
-    margin-top: var(--space-2);
-}
-
-.attention-reply[hidden] {
-    display: none;
-}
-
-.attention-reply-quote {
-    display: flex;
-    justify-content: space-between;
-    gap: var(--space-2);
-}
-
-.attention-reply-cancel {
-    border: none;
-    background: none;
-    color: inherit;
-    cursor: pointer;
-}
-
-.attention-reply textarea {
-    width: 100%;
-    resize: none;
-    padding: 0.5em;
-    border: 1px solid var(--color-border);
-    border-radius: 10px;
-    background: var(--color-section-bg);
-    color: var(--text-primary);
-    font: inherit;
-}
-
-.attention-reply .attention-btn {
-    align-self: flex-end;
-}
-
 /* Later: a native disclosure, so the menu needs no script. */
 .attention-snooze {
     position: relative;
@@ -291,4 +253,11 @@
 
 .attention-snooze-menu span {
     color: var(--text-muted);
+}
+
+/* A reply always goes to the original topic in the open, and the list being
+   searched is covered, so those two composer controls are put away. */
+#comments-popup.attention-replying #new-comment-form .comment-bottom > label,
+#comments-popup.attention-replying #search-comments-btn {
+    display: none;
 }

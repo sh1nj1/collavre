@@ -6,7 +6,7 @@ module Collavre
   class InboxAttentionsController < ApplicationController
     STATES = %w[pending snoozed done].freeze
 
-    before_action :set_attention, only: %i[resolve reopen snooze reply]
+    before_action :set_attention, only: %i[resolve reopen snooze]
 
     def index
       state = params[:state].presence_in(STATES) || "pending"
@@ -39,24 +39,6 @@ module Collavre
 
       @attention.snooze!(until_time)
       head :no_content
-    end
-
-    # Answers where the request was made; the answer settles the attention.
-    def reply
-      # Only a notification that quotes its source has somewhere to answer.
-      raise InboxReplyService::DeliveryError unless @attention.inbox_comment.quoted_comment_id
-
-      inbox = @attention.inbox_comment.creative
-      comment = inbox.comments.build(topic: @attention.inbox_comment.topic, user: Current.user,
-        content: params[:content].to_s.strip)
-
-      if InboxReplyService.save(comment, alarm_id: @attention.inbox_comment_id)
-        head :no_content
-      else
-        render json: { error: comment.errors.full_messages.to_sentence }, status: :unprocessable_entity
-      end
-    rescue InboxReplyService::DeliveryError
-      render json: { error: I18n.t("collavre.comments.inbox_reply_failed") }, status: :conflict
     end
 
     private

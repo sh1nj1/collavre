@@ -18,8 +18,6 @@ en:
       resolve: Mark done
       reopen: Move back to waiting
       reply_placeholder: Your reply goes to the original topic and marks this done
-      reply_send: Send reply
-      reply_cancel: Cancel reply
       action_failed: The action could not be completed. Reload and try again.
       snooze:
         button: Later

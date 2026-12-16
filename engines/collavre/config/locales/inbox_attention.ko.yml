@@ -18,8 +18,6 @@ ko:
       resolve: 확인 완료
       reopen: 다시 대기로
       reply_placeholder: 답글을 보내면 원문 토픽에 전달되고 이 항목은 확인 완료됩니다
-      reply_send: 답글 보내기
-      reply_cancel: 답글 취소
       action_failed: 처리하지 못했습니다. 새로고침한 뒤 다시 시도해 주세요.
       snooze:
         button: 나중에

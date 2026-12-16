@@ -51,8 +51,13 @@ class InboxAttentionTest < ApplicationSystemTestCase
 
     find(".attention-filter[data-state='pending']").click
     find(".attention-item.kind-question [data-attention-action='reply']").click
-    find(".attention-reply textarea").set("Go with nine")
-    find(".attention-reply button[type='submit']").click
+    assert_selector "#new-comment-form .comment-quote-indicator", text: "Astra mentioned you"
+    assert_selector ".attention-pane .attention-item", count: 1
+    find("#new-comment-form .comment-quote-cancel").click
+    assert_no_selector "#new-comment-form", visible: true
+    find(".attention-item.kind-question [data-attention-action='reply']").click
+    find("#new-comment-form textarea").set("Go with nine")
+    find("#new-comment-form button[type='submit']").click
     assert_selector ".attention-empty", text: "Nothing needs your attention."
     assert_no_selector ".topic-attention .topic-unread-badge", visible: true
     assert_no_selector "#desktop-inbox-attention-badge", visible: true

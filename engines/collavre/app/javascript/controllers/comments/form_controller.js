@@ -14,6 +14,7 @@ import { openingFocusOptions } from './popup_focus'
 import { applyQuoteTarget, creativeQuoteSource, creativeQuoteTarget, scrollToQuoteSource } from '../../lib/creative_quote'
 import { placeComment } from './sub_topic_source'
 import { setSubmitMode } from './submit_button_mode'
+import { borrowsComposer, endAttentionReply } from './attention_reply'
 
 // In-flight comment sends, keyed by creative id. This lives at module scope —
 // not on the controller instance — so the duplicate-submit guard survives a
@@ -243,7 +244,8 @@ export default class extends Controller {
   }
 
   updateFormVisibility() {
-    this.formTarget.style.display = this.canComment && !this.readOnlyTopic ? '' : 'none'
+    const writable = !this.readOnlyTopic || this._attentionReply
+    this.formTarget.style.display = this.canComment && writable ? '' : 'none'
   }
 
   focusTextarea(options) {
@@ -277,14 +279,14 @@ export default class extends Controller {
     this._drafts._restoreStashedDraft(submittedText)
   }
 
-  resetForm() {
+  resetForm(options) {
     this.formTarget.reset()
     this.editingId = null
     setSubmitMode(this.submitTarget, null)
     this.submitTarget.disabled = false
     if (this.cancelTarget) this.cancelTarget.style.display = 'none'
     this.clearImageAttachments()
-    this.cancelQuote()
+    this.cancelQuote(options)
     this.textareaTarget.placeholder = this._defaultPlaceholder()
     // Reset textarea height after clearing content
     this.textareaTarget.style.height = 'auto'
@@ -427,7 +429,8 @@ export default class extends Controller {
     const submittedEditingId = this.editingId
     // Also true for a command sent while slide quotes are set aside
     // (review_quote_suspension), so it leaves the ordinary saved draft alone.
-    const submittedHadReview = store.holdsReview
+    // (nor does it for an answer to a Needs attention row).
+    const submittedHadReview = borrowsComposer(this)
     submittedDraft.editing = Boolean(submittedEditingId)
     submittedDraft.hadReview = submittedHadReview
     if (submittedHadStash) {
@@ -1108,6 +1111,7 @@ export default class extends Controller {
   }
 
   _updateInboxReplyMode() {
+    if (this._attentionReply) return
     if (!this._isInboxSystemTopic) {
       this._inboxReplyMode = false
       // Reset submit button if not in review mode
@@ -1119,9 +1123,7 @@ export default class extends Controller {
         this.quoteIndicatorTextTarget.textContent = ''
         this._inboxReplyIndicator = false
       }
-      if (this.hasQuoteCancelButtonTarget) {
-        this.quoteCancelButtonTarget.style.display = ''
-      }
+      if (this.hasQuoteCancelButtonTarget) this.quoteCancelButtonTarget.style.display = ''
       return
     }
 
@@ -1165,7 +1167,7 @@ export default class extends Controller {
     return latest?.querySelector('.comment-content') || null
   }
 
-  cancelQuote() {
+  cancelQuote(options) {
     this.quotedCommentIdTarget.value = ''
     this.quotedTextTarget.value = ''
     this.quoteIndicatorTarget.style.display = 'none'
@@ -1174,10 +1176,9 @@ export default class extends Controller {
     this._renderReviewQuoteChips()
     this._updateSubmitButton()
     this.textareaTarget.placeholder = this._defaultPlaceholder()
+    endAttentionReply(this, options)
     // Re-apply inbox reply mode indicator if we're in inbox System topic
-    if (this._isInboxSystemTopic) {
-      requestAnimationFrame(() => this._updateInboxReplyMode())
-    }
+    if (this._isInboxSystemTopic) requestAnimationFrame(() => this._updateInboxReplyMode())
   }
 
   renderCommentHtml(html, { replaceExisting = false } = {}) {

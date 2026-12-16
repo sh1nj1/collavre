@@ -20,16 +20,4 @@
   <turbo-frame id="inbox-attention-list" class="attention-list" target="_top"
                data-comments--attention-target="list"
                data-action="turbo:frame-load->comments--attention#loaded click->comments--attention#act"></turbo-frame>
-  <form class="attention-reply" hidden data-comments--attention-target="reply"
-        data-action="submit->comments--attention#sendReply">
-    <div class="comment-quote-indicator attention-reply-quote">
-      <span data-comments--attention-target="replyQuote"></span>
-      <button type="button" class="attention-reply-cancel" data-action="click->comments--attention#cancelReply"
-              aria-label="<%= t('collavre.inbox_attention.reply_cancel') %>">&times;</button>
-    </div>
-    <textarea rows="2" required data-comments--attention-target="replyInput"
-              placeholder="<%= t('collavre.inbox_attention.reply_placeholder') %>"
-              aria-label="<%= t('collavre.inbox_attention.reply_placeholder') %>"></textarea>
-    <button type="submit" class="attention-btn"><%= t('collavre.inbox_attention.reply_send') %></button>
-  </form>
 </section>

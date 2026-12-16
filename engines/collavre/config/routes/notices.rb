@@ -22,6 +22,5 @@ resources :inbox_attentions, only: [ :index ] do
     patch :resolve
     patch :reopen
     patch :snooze
-    post :reply
   end
 end

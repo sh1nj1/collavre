@@ -43,8 +43,9 @@ module Collavre
       assert_select "##{dom_id(approval)} button.deny-comment-btn", 0
       assert_select "##{dom_id(approval)} [data-url='#{collavre.resolve_inbox_attention_path(approval)}']", 0
       assert_select "##{dom_id(approval)} .inbox-chat-links a", I18n.t("collavre.comments.inbox_view_original")
+      notice = question.inbox_comment
       assert_select "##{dom_id(question)} [data-attention-action=reply]" \
-        "[data-url='#{collavre.reply_inbox_attention_path(question)}']"
+        "[data-alarm-id='#{notice.id}'][data-topic-id='#{notice.topic_id}']"
       assert_select "##{dom_id(question)} [data-url='#{collavre.resolve_inbox_attention_path(question)}']"
       assert_select ".attention-done", 0
     end
@@ -197,30 +198,20 @@ module Collavre
       assert_equal "pending", attention.reload.state
     end
 
-    test "reply answers in the source topic and settles the attention" do
-      source = quoting_source
-      attention = track("question", source: source)
+    test "a reply from the chat composer answers in the source topic and settles the attention" do
+      attention = track("question", source: quoting_source)
+      track("review", source: quoting_source)
+      notice = attention.inbox_comment
 
       assert_difference -> { @topic.comments.where(user: @owner).count }, 1 do
-        post collavre.reply_inbox_attention_path(attention), params: { content: " Go with nine " }
+        post collavre.creative_comments_path(@inbox), params: {
+          comment: { content: "Go with nine", topic_id: notice.topic_id }, inbox_alarm_id: notice.id
+        }
       end
 
-      assert_response :no_content
+      assert_response :created
       assert_equal "Go with nine", @topic.comments.order(:id).last.content
       assert_equal %w[done replied], attention.reload.slice(:state, :resolved_via).values
-    end
-
-    test "reply reports a blank answer and an undeliverable one" do
-      attention = track("question", source: quoting_source)
-      post collavre.reply_inbox_attention_path(attention), params: { content: " " }
-      assert_response :unprocessable_entity
-      assert response.parsed_body["error"].present?
-
-      unquoted = track("handoff")
-      post collavre.reply_inbox_attention_path(unquoted), params: { content: "Hello" }
-      assert_response :conflict
-      assert_equal I18n.t("collavre.comments.inbox_reply_failed"), response.parsed_body["error"]
-      assert_equal "pending", unquoted.reload.state
     end
 
     test "another user's attention is not reachable" do

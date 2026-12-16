@@ -45,7 +45,7 @@
       <% end %>
       <% if attention_repliable?(attention) %>
         <button type="button" class="attention-btn" data-attention-action="reply"
-                data-url="<%= collavre.reply_inbox_attention_path(attention) %>"><%= t('collavre.comments.inbox_reply_button') %></button>
+                data-alarm-id="<%= attention.inbox_comment_id %>" data-topic-id="<%= attention.inbox_comment.topic_id %>"><%= t('collavre.comments.inbox_reply_button') %></button>
       <% end %>
       <% unless attention.kind == "approval" %>
         <button type="button" class="attention-btn attention-done-btn" data-attention-action="update"
