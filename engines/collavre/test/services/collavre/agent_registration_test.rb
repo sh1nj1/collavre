@@ -3,6 +3,8 @@
 require "test_helper"
 
 class Collavre::AgentRegistrationTest < ActiveSupport::TestCase
+  include ActionCable::TestHelper
+
   setup do
     @owner = users(:one)
   end
@@ -62,6 +64,15 @@ class Collavre::AgentRegistrationTest < ActiveSupport::TestCase
     match = ->(thread) { Collavre::Orchestration::Matcher.new(context.merge("topic" => { "id" => thread.id })).match }
     assert_equal [ agent ], match.call(topic)
     refute_includes match.call(inbox.main_topic), agent
+  end
+
+  test "the new inbox topic is announced without stealing the owner's topic selection" do
+    inbox = @owner.inbox_creative
+    stream = Collavre::TopicsChannel.broadcasting_for(inbox)
+    created = capture_broadcasts(stream) { assert register({ name: "Helper" }).first }
+                .select { |message| message["action"] == "created" }
+    assert_equal [ inbox.topics.find_by!(name: "Helper").id ], created.map { |message| message.dig("topic", "id") }
+    refute created.first.key?("user_id")
   end
 
   test "duplicate and reserved names never take over existing inbox topics" do

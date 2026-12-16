@@ -10,8 +10,10 @@ module Collavre
       return unless CreativeShare.permissions[share.permission] >= CreativeShare.permissions[:feedback]
 
       topic = inbox.topics.create!(name: available_name(inbox, agent.name), user: inbox.user, primary_agent: agent)
+      # No user_id: the client auto-selects topics its own user created, which
+      # would pull them out of the conversation that registered the agent.
       ActiveRecord.after_all_transactions_commit do
-        TopicsChannel.broadcast_to(inbox, action: "created", topic: Topics::Serializer.call(topic), user_id: inbox.user_id)
+        TopicsChannel.broadcast_to(inbox, action: "created", topic: Topics::Serializer.call(topic))
       end
       topic
     end
