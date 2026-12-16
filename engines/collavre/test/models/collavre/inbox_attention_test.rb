@@ -196,7 +196,7 @@ module Collavre
       notice = @inbox.comments.create!(topic: @inbox.system_topic, content: "Access requested", user: nil,
         skip_default_user: true)
       attention = InboxAttention.track!(inbox_comment: notice, recipient: @owner, kind: "review",
-        source_creative: @creative, actor: requester)
+        source_creative: @creative, actor: requester, requested_permission: "read")
 
       @topic.comments.create!(creative: @creative, user: @owner, content: "Looking", skip_dispatch: true)
       CreativeShare.create!(creative: @creative, user: @agent, permission: :read, shared_by: @owner)
@@ -204,6 +204,42 @@ module Collavre
 
       CreativeShare.create!(creative: @creative, user: requester, permission: :read, shared_by: @owner)
       assert_equal %w[done granted], attention.reload.slice(:state, :resolved_via).values
+    end
+
+    test "a write request stays pending until write access is granted" do
+      requester = users(:three)
+      share = CreativeShare.create!(creative: @creative, user: requester, permission: :read, shared_by: @owner)
+      notice = @inbox.comments.create!(topic: @inbox.system_topic, content: "Write requested", user: nil,
+        skip_default_user: true)
+      attention = InboxAttention.track!(inbox_comment: notice, recipient: @owner, kind: "review",
+        source_creative: @creative, actor: requester, requested_permission: "write")
+
+      share.update!(permission: :feedback)
+      assert_equal "pending", attention.reload.state
+
+      share.update!(permission: :admin)
+      assert_equal "granted", attention.reload.resolved_via
+    end
+
+    test "an answer that arrived before the notification settles the attention at once" do
+      subject = @topic.comments.create!(creative: @creative, user: @owner, content: "Draft")
+      question = @topic.comments.create!(creative: @creative, user: @agent, quoted_comment: subject,
+        review_type: :question, content: "@#{@owner.name}: nine or three?", skip_dispatch: true)
+      @topic.comments.create!(creative: @creative, user: @owner, content: "Nine", skip_dispatch: true)
+
+      perform_enqueued_jobs(only: CommentNotificationJob)
+
+      assert_equal %w[done replied], InboxAttention.find_by!(source_comment: question).slice(:state, :resolved_via).values
+    end
+
+    test "a decision that arrived before the notification settles the attention at once" do
+      source = @topic.comments.create!(creative: @creative, user: @agent, approver: @owner, content: "Publish?",
+        action: { action: "execute_tool", tool_name: "creative_update" }.to_json, skip_dispatch: true)
+      source.update!(action_executed_at: Time.current, skip_notification_revision: true)
+
+      perform_enqueued_jobs(only: CommentNotificationJob)
+
+      assert_equal %w[done approved], InboxAttention.find_by!(source_comment: source).slice(:state, :resolved_via).values
     end
 
     test "a failing share resolution never fails the share" do

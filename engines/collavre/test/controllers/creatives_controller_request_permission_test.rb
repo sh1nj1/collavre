@@ -54,6 +54,7 @@ class CreativesControllerRequestPermissionTest < ActionDispatch::IntegrationTest
     assert_equal [ "review", users(:one).id, creative.effective_origin.id, users(:two).id ],
       attention.slice(:kind, :recipient_id, :source_creative_id, :actor_id).values
     assert_nil attention.source_comment_id
+    assert_equal "write", attention.requested_permission
   end
 
   test "requester with feedback permission (below write) can request write access" do

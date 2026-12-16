@@ -583,6 +583,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_16_000100) do
     t.datetime "snoozed_until"
     t.datetime "resolved_at"
     t.string "resolved_via"
+    t.string "requested_permission"
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
     t.index ["inbox_comment_id"], name: "index_inbox_attentions_on_inbox_comment_id", unique: true

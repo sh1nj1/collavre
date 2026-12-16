@@ -44,7 +44,7 @@ module Collavre
           skip_default_user: true
         )
         InboxAttention.track!(inbox_comment: notice, recipient: owner, kind: "review",
-          source_creative: creative, actor: Current.user)
+          source_creative: creative, actor: Current.user, requested_permission: upgrade ? "write" : "read")
       end
     end
   end

@@ -13,6 +13,7 @@ class CreateInboxAttentions < ActiveRecord::Migration[8.1]
       t.datetime :snoozed_until
       t.datetime :resolved_at
       t.string :resolved_via
+      t.string :requested_permission
       t.timestamps
     end
 

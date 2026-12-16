@@ -20,19 +20,21 @@ module Collavre
         end
 
         def track!(inbox_comment:, recipient:, kind:, source_comment: nil, source_creative: nil, source_topic: nil,
-                   actor: nil)
+                   actor: nil, requested_permission: nil)
           return unless inbox_comment && recipient && kind
 
-          create_or_find_by!(inbox_comment_id: inbox_comment.id) do |attention|
-            attention.assign_attributes(
+          attention = create_or_find_by!(inbox_comment_id: inbox_comment.id) do |row|
+            row.assign_attributes(
               recipient_id: recipient.id,
               kind: kind,
               source_comment: source_comment,
               source_creative: source_creative || source_comment&.creative,
               source_topic: source_topic || source_comment&.topic,
-              actor: actor || source_comment&.user
+              actor: actor || source_comment&.user,
+              requested_permission: requested_permission
             )
           end
+          attention.tap(&:reconcile!)
         rescue StandardError => e
           # The notification itself was delivered; losing the attention flag must
           # not take the notification down with it.
