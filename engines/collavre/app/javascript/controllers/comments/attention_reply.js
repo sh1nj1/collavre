@@ -10,9 +10,22 @@ import { setSubmitMode } from './submit_button_mode'
 export function beginAttentionReply(form, target) {
   if (!form || form.sending || !form.canComment) return false
 
-  form._flushDraftSave()
+  if (form._attentionReply?.alarmId === String(target.alarmId)) {
+    form.focusTextarea({ explicit: true })
+    return true
+  }
+
+  const topicDraft = form._attentionReply?.topicDraft ?? {
+    key: form._drafts._activeDraftKey,
+    files: form.currentImageFiles(),
+    isPrivate: form.hasPrivateCheckboxTarget && form.privateCheckboxTarget.checked,
+  }
+  // Switching rows stays inside the borrowed composer. Ending the previous
+  // reply via resetForm would restore the topic draft into the next answer.
+  if (form._attentionReply) form._attentionReply = null
+  else form._flushDraftSave()
   form.resetForm()
-  form._attentionReply = { alarmId: String(target.alarmId), topicId: String(target.topicId) }
+  form._attentionReply = { topicDraft, alarmId: String(target.alarmId), topicId: String(target.topicId) }
   form.textareaTarget.placeholder = target.placeholder || ''
   form.quoteIndicatorTextTarget.textContent = target.label || ''
   form.quoteIndicatorTarget.style.display = ''
@@ -28,6 +41,7 @@ export function beginAttentionReply(form, target) {
 export function endAttentionReply(form, { afterSubmission = false } = {}) {
   if (!form?._attentionReply) return
 
+  const { topicDraft } = form._attentionReply
   form._attentionReply = null
   form.quoteIndicatorTarget.style.display = 'none'
   form.quoteIndicatorTextTarget.textContent = ''
@@ -38,6 +52,16 @@ export function endAttentionReply(form, { afterSubmission = false } = {}) {
   setSubmitMode(form.submitTarget, null)
   form.updateFormVisibility()
   form._updateInboxReplyMode()
+  if (topicDraft.key && topicDraft.key === form._drafts._activeDraftKey && form.canComment) {
+    if (topicDraft.files.length) {
+      form.setImageFiles(topicDraft.files)
+      form.updateAttachmentList()
+    }
+    if (topicDraft.isPrivate) {
+      form.privateCheckboxTarget.checked = true
+      form.privateCheckboxTarget.dispatchEvent(new Event('change'))
+    }
+  }
   form._restoreDraft()
   form.element.dispatchEvent(new CustomEvent('comments--form:attention-reply-ended', {
     detail: { sent: Boolean(afterSubmission) },
@@ -48,4 +72,15 @@ export function endAttentionReply(form, { afterSubmission = false } = {}) {
 // draft: review quotes, or an answer to a Needs attention row.
 export function borrowsComposer(form) {
   return form._reviewStore.holdsReview || Boolean(form._attentionReply)
+}
+
+// A late response belongs to the session that started the request. The hidden
+// topic should never scroll, leave history mode or advance its read pointer.
+export function settleAttentionReply(form, reply, html) {
+  if (form._attentionReply !== reply) return
+  form.resetForm({ afterSubmission: true })
+  const list = form.listController
+  if (reply.topicId === String(form.currentTopicId) && list?.allNewerLoaded && !list.manualSearchQuery) {
+    form.renderCommentHtml(html, { replaceExisting: false })
+  }
 }

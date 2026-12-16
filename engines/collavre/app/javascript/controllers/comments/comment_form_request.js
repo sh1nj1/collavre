@@ -18,11 +18,10 @@ export function fetchCommentRequest(url, { method, body }) {
 export function appendCommentDestination(formData, controller, editingId) {
   // A reply written from the Needs attention pane names its own notification.
   const reply = editingId ? null : controller._attentionReply
-  controller._attentionReplyInFlight = reply
   if (reply) {
     formData.append('comment[topic_id]', reply.topicId)
     formData.append('inbox_alarm_id', reply.alarmId)
-    return
+    return reply
   }
 
   const topicId = controller.currentTopicId || controller._mainTopicId
@@ -58,13 +57,5 @@ export function parseCommentRequestResponse(response, retry, retryState) {
     return refreshCsrfToken().then(retry).then(parseCommentResponse)
   }
   if (response.status === 409) refreshInboxReplyTarget(retryState)
-  return parseCommentResponse(response).then((html) => htmlForSelectedTopic(retryState, html))
-}
-
-// The comment saved for an attention reply belongs to the notification's
-// topic. It joins the list only when that topic is the one selected underneath.
-function htmlForSelectedTopic(controller, html) {
-  const reply = controller._attentionReplyInFlight
-  controller._attentionReplyInFlight = null
-  return reply && reply.topicId !== String(controller.currentTopicId ?? '') ? '' : html
+  return parseCommentResponse(response)
 }

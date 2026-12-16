@@ -134,12 +134,13 @@ describe('answering a Needs attention row in the chat composer', () => {
   })
 
   test.each([
-    [ 'another topic', 11, '' ],
-    [ 'the notification topic', 12, '<div class="comment-item"></div>' ],
-  ])('a sent reply settles the row and joins the list only under %s', async (_name, topicId, rendered) => {
+    [ 'another topic', 11, '', null ],
+    [ 'search results', 12, '', 'search' ],
+    [ 'the notification topic', 12, '<div class="comment-item"></div>', null ],
+  ])('a sent reply settles the row and joins the list only under %s', async (_name, topicId, rendered, manualSearchQuery) => {
     topicChange({ topicId, isInbox: true, systemTopicId: 12 })
     const render = jest.spyOn(form, 'renderCommentHtml').mockImplementation(() => {})
-    const list = { allNewerLoaded: true, scrollToBottom: jest.fn(), updateStickiness: jest.fn(), markCommentsRead: jest.fn() }
+    const list = { manualSearchQuery, allNewerLoaded: true, scrollToBottom: jest.fn(), updateStickiness: jest.fn(), markCommentsRead: jest.fn() }
     jest.spyOn(form, 'listController', 'get').mockReturnValue(list)
     global.fetch.mockResolvedValue({ ok: true, status: 201, text: async () => '<div class="comment-item"></div>' })
 
@@ -153,7 +154,10 @@ describe('answering a Needs attention row in the chat composer', () => {
     expect(url).toBe('/creatives/7/comments')
     expect([ request.body.get('comment[topic_id]'), request.body.get('inbox_alarm_id') ]).toEqual([ '12', '41' ])
     expect(events).toEqual([ { sent: true } ])
-    expect(render).toHaveBeenCalledWith(rendered, { replaceExisting: false })
+    expect(list.markCommentsRead).not.toHaveBeenCalled()
+    expect(list.scrollToBottom).not.toHaveBeenCalled()
+    if (rendered) expect(render).toHaveBeenCalledWith(rendered, { replaceExisting: false })
+    else expect(render).not.toHaveBeenCalled()
     expect(form._attentionReply).toBeNull()
   })
 
@@ -166,14 +170,54 @@ describe('answering a Needs attention row in the chat composer', () => {
     expect(form.quoteIndicatorTextTarget.textContent).toBe(TARGET.label)
   })
 
-  test('a reply cancelled while it is being sent still stays out of another topic', async () => {
+  test.each([true, false])('restores attachments and privacy only to their own draft (same: %s)', (same) => {
     topicChange({ topicId: 11, isInbox: true, systemTopicId: 12 })
+    form._drafts._activeDraftKey = '7:11'
+    form.privateCheckboxTarget.checked = true
+    const files = [new File(['image'], 'draft.png')]
+    jest.spyOn(form, 'currentImageFiles').mockReturnValueOnce(files)
+    const restore = jest.spyOn(form, 'setImageFiles').mockImplementation(() => {})
     beginAttentionReply(form, TARGET)
-    appendCommentDestination(new FormData(), form, null)
+    beginAttentionReply(form, { ...TARGET, alarmId: 42 })
+    expect(form.privateCheckboxTarget.checked).toBe(false)
+    if (!same) form._drafts._activeDraftKey = '7:13'
     endAttentionReply(form)
-    const response = { ok: true, status: 201, text: async () => '<div class="comment-item"></div>' }
+    expect(form.privateCheckboxTarget.checked).toBe(same)
+    if (same) expect(restore).toHaveBeenCalledWith(files)
+    else expect(restore).not.toHaveBeenCalled()
+  })
 
-    await expect(parseCommentRequestResponse(response, jest.fn(), form)).resolves.toBe('')
-    await expect(parseCommentRequestResponse(response, jest.fn(), form)).resolves.toContain('comment-item')
+  test('switching notifications never imports the underlying topic draft', () => {
+    topicChange({ topicId: 11, isInbox: true, systemTopicId: 12 })
+    jest.spyOn(form, '_restoreDraft').mockImplementation(() => { form.textareaTarget.value = 'Private draft' })
+    beginAttentionReply(form, TARGET)
+    form.textareaTarget.value = 'Unfinished answer'
+    beginAttentionReply(form, TARGET)
+    expect(form.textareaTarget.value).toBe('Unfinished answer')
+    beginAttentionReply(form, { ...TARGET, alarmId: 42 })
+    expect(form.textareaTarget.value).toBe('')
+    expect(events).toEqual([])
+    endAttentionReply(form)
+    expect(form.textareaTarget.value).toBe('Private draft')
+  })
+
+  test('leaving mid-send protects the next draft even after a CSRF retry', async () => {
+    topicChange({ topicId: 11, isInbox: true, systemTopicId: 12 })
+    const list = { allNewerLoaded: false, resetToLatest: jest.fn() }
+    jest.spyOn(form, 'listController', 'get').mockReturnValue(list)
+    global.fetch.mockResolvedValueOnce({ ok: false, status: 422 })
+      .mockResolvedValueOnce({ headers: new Headers({ 'X-CSRF-Token': 'fresh' }) })
+      .mockResolvedValueOnce({ ok: true, status: 201, text: async () => 'Reply' })
+    beginAttentionReply(form, TARGET)
+    form.textareaTarget.value = 'Answer'
+    form.submitTarget.click()
+    endAttentionReply(form)
+    form.textareaTarget.value = 'Next draft'
+    await tick()
+    await tick()
+    expect(global.fetch).toHaveBeenCalledTimes(3)
+    expect(form.textareaTarget.value).toBe('Next draft')
+    expect(list.resetToLatest).not.toHaveBeenCalled()
+    expect(events).toEqual([ { sent: false } ])
   })
 })

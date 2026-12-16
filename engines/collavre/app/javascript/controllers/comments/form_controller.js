@@ -14,7 +14,7 @@ import { openingFocusOptions } from './popup_focus'
 import { applyQuoteTarget, creativeQuoteSource, creativeQuoteTarget, scrollToQuoteSource } from '../../lib/creative_quote'
 import { placeComment } from './sub_topic_source'
 import { setSubmitMode } from './submit_button_mode'
-import { borrowsComposer, endAttentionReply } from './attention_reply'
+import { borrowsComposer, endAttentionReply, settleAttentionReply } from './attention_reply'
 
 // In-flight comment sends, keyed by creative id. This lives at module scope —
 // not on the controller instance — so the duplicate-submit guard survives a
@@ -382,8 +382,6 @@ export default class extends Controller {
       this._pendingReviewType = 'review'
     }
 
-    const wasPrivate = this.privateCheckboxTarget?.checked ?? false
-
     // Captured after the review-quote rewrite above, so it is the exact content
     // going to the server. _restoreStashedDraft compares against it to tell a
     // failure that left the command text behind from text typed mid-flight.
@@ -438,7 +436,7 @@ export default class extends Controller {
     }
 
     const formData = new FormData(this.formTarget)
-    appendCommentDestination(formData, this, submittedEditingId)
+    const reply = appendCommentDestination(formData, this, submittedEditingId)
     this._appendPendingReview(formData)
 
     let settlementUi = Promise.resolve()
@@ -447,17 +445,13 @@ export default class extends Controller {
     doFetch()
       .then((response) => parseCommentRequestResponse(response, doFetch, this))
       .then((html) => {
-        if (submittedDraft.backupKey) {
-	  chatDrafts.clearSubmissionBackupsThrough(
-            submittedDraft.backupKey,
-            submittedDraft.namespace,
-          )
-          submittedDraft.backupKey = null
-        }
+        this._drafts.clearSubmittedBackup(submittedDraft, reply)
         if (
           submittedDraft.invalidated ||
           submittedDraft.namespace !== chatDrafts.namespace()
         ) return
+
+        if (reply) return settleAttentionReply(this, reply, html)
 
         const {
           key: submittedDraftKey,
