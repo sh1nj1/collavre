@@ -49,13 +49,24 @@ module Collavre
       refute @mission.visible_to?(@user)
     end
 
-    test "Main is explicit even when another topic was last visited" do
-      Kollavy.seed!
+    test "an archived guide topic never falls back to Main, even if Kollavy is pinned there" do
+      agent = Kollavy.seed!
       inbox = @user.inbox_creative
+      inbox.main_topic.update!(primary_agent: agent)
+      inbox.topics.find_by!(name: agent.name).archive!
+      refute @mission.visible_to?(@user)
+      assert_nil @mission.cta_path(Collavre::Engine.routes.url_helpers, @user)
+    end
+
+    test "a renamed guide topic wins over the last visited topic" do
+      agent = Kollavy.seed!
+      inbox = @user.inbox_creative
+      topic = inbox.topics.find_by!(primary_agent: agent)
+      topic.update!(name: "Guide")
       other = inbox.topics.create!(name: "Other", user: @user)
       UserCreativePreference.create!(user: @user, creative: inbox, last_topic_id: other.id)
       routes = Collavre::Engine.routes.url_helpers
-      assert_equal routes.creative_path(inbox, open_comments: true, topic_id: inbox.main_topic.id),
+      assert_equal routes.creative_path(inbox, open_comments: true, topic_id: topic.id),
                    @mission.cta_path(routes, @user)
     end
 
@@ -73,7 +84,7 @@ module Collavre
         %i[en ko].each do |locale|
           I18n.with_locale(locale) do
             copy = Notices::Feed.new(@user).items.find { |item| item[:key] == "onboarding_call_agent" }
-            assert_includes copy[:body], "Inbox#Main"
+            %i[summary body].each { |field| refute_includes copy[field], "Inbox#Main" }
             %i[title body cta].each { |field| assert_includes copy[field], name }
             assert_includes copy[:tip], "@#{name}:"
             comment = Comment.new(creative: @user.inbox_creative, user: @user, content: "@#{name}: Help")

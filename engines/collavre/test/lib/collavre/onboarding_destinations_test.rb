@@ -51,7 +51,8 @@ module Collavre
       expected = creative ? @routes.creative_path(creative) : @routes.creatives_path
       assert_equal expected, NoticeRegistry.find(:onboarding_sub_creative).cta_path(@routes, @user)
       inbox = @user.inbox_creative
-      assert_equal @routes.creative_path(inbox, open_comments: true, topic_id: inbox.main_topic.id),
+      topic = inbox.topics.find_by!(primary_agent: Kollavy.seed!)
+      assert_equal @routes.creative_path(inbox, open_comments: true, topic_id: topic.id),
                    NoticeRegistry.find(:onboarding_call_agent).cta_path(@routes, @user)
     end
   end
