@@ -259,7 +259,7 @@ module Collavre
       CreativeShare.create!(creative: parent, user: requester, permission: :write, shared_by: @owner)
       assert_equal "pending", attention.reload.state
 
-      closer.update!(permission: :write)
+      closer.destroy!
       assert_equal "granted", attention.reload.resolved_via
     end
 

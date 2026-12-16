@@ -51,7 +51,7 @@ module Collavre
     after_commit :broadcast_share_change, on: [ :create, :update ]
     after_commit :assign_public_id, on: [ :create, :update ], if: :public_grant?
     after_destroy_commit :remove_cache
-    after_commit :resolve_permission_attentions, on: [ :create, :update ], unless: :no_access?
+    after_commit :resolve_permission_attentions
     after_destroy_commit :broadcast_share_destroy
 
     # Given ancestor_ids and ancestor_shares, returns the closest CreativeShare
@@ -102,7 +102,8 @@ module Collavre
       end
     end
 
-    # Granting access answers the permission request that asked for it.
+    # Any change to a share can give a requester what they asked for: a grant,
+    # but also a removed override or denial that uncovers an inherited one.
     def resolve_permission_attentions
       InboxAttention.resolve_for_share(self)
     rescue StandardError => e
