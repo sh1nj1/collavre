@@ -1,4 +1,5 @@
 <%# Needs attention count beside the unread badge. Not tied to read state. %>
 <span id="<%= badge_id %>" class="badge badge-attention" data-count="<%= count %>"
+      data-wake-in-ms="<%= local_assigns[:wake_in_ms] %>"
       style="display:<%= count.positive? ? 'inline-flex' : 'none' %>"
       title="<%= t('collavre.inbox_attention.title') %>"><%= count if count.positive? %></span>

@@ -18,6 +18,17 @@ import { createSubscription } from '../services/cable'
 // which may not have re-attached yet) so the catch-up can't race a reconnect.
 export default class extends Controller {
   connect() {
+    this.onBadge = ({ target }) => {
+      if (target.getAttribute('target') !== 'desktop-inbox-attention-badge') return
+      const badge = target.querySelector('template')?.content.querySelector('[data-wake-in-ms]')
+      clearTimeout(this.wakeTimer)
+      const delay = Number(badge?.dataset.wakeInMs)
+      if (delay > 0) {
+        this.wakeTimer = setTimeout(() => this.subscription.perform('refresh_attention'), delay)
+      }
+    }
+    // Both reconnect snapshots and live replacements carry the next expiry.
+    document.addEventListener('turbo:before-stream-render', this.onBadge)
     this.subscription = createSubscription(
       { channel: 'Collavre::InboxBadgeChannel' },
       { received: (snapshot) => Turbo.renderStreamMessage(snapshot) },
@@ -25,6 +36,8 @@ export default class extends Controller {
   }
 
   disconnect() {
+    document.removeEventListener('turbo:before-stream-render', this.onBadge)
+    clearTimeout(this.wakeTimer)
     if (this.subscription) {
       this.subscription.unsubscribe()
       this.subscription = null

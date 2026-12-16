@@ -60,6 +60,17 @@ class Collavre::InboxBadgeChannelTest < ActionCable::Channel::TestCase
     badge = Nokogiri::HTML5.fragment(transmissions.last).at_css("turbo-stream[target='desktop-inbox-attention-badge'] template")
     assert_includes badge.inner_html, 'data-count="1"'
     assert_includes badge.inner_html, "badge-attention"
+
+    freeze_time do
+      Collavre::InboxAttention.find_by!(inbox_comment: notice).snooze!(1.hour.from_now)
+      perform :refresh_attention
+      assert_includes transmissions.last, 'data-wake-in-ms="3600000"'
+      assert_includes transmissions.last, 'data-count="0"'
+      travel 1.hour
+      perform :refresh_attention
+      assert_includes transmissions.last, 'data-wake-in-ms=""'
+      assert_includes transmissions.last, 'data-count="1"'
+    end
   end
 
   # The reconnect snapshot must honor the same topic-specific suppression as a

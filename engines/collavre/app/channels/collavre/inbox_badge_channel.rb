@@ -13,6 +13,10 @@ module Collavre
   # authoritative count each time. No client polling, no time window — the server
   # self-heals the count on reconnect.
   class InboxBadgeChannel < ApplicationCable::Channel
+    def refresh_attention
+      transmit(InboxAttention.badge_turbo_stream(current_user))
+    end
+
     def subscribed
       return reject unless current_user
 
