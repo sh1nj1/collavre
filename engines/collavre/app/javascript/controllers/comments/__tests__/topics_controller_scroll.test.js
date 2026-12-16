@@ -56,6 +56,23 @@ describe('TopicsController topic strip scrolling', () => {
         delete global.cancelAnimationFrame
     })
 
+    test('keeps the active inbox chip in the scrolling strip across topic refreshes', () => {
+        const chip = document.createElement('button')
+        chip.className = 'topic-tag topic-attention active'
+        list.append(chip)
+        const scroll = jest.spyOn(controller, 'scrollTopicIntoView').mockImplementation(() => {})
+        const topics = [{ id: 1, name: 'Main' }, { id: 2, name: 'System' }]
+        controller.renderTopics(topics)
+        controller.renderTopics(topics)
+        expect(list.firstElementChild).toBe(chip)
+        expect(chip.nextElementSibling?.dataset.id).toBe('1')
+        controller.updateSelectionUI('1', { persist: false, pick: false })
+        expect(chip.classList.contains('active')).toBe(true)
+        expect(scroll).toHaveBeenLastCalledWith(chip)
+        controller.scrollToActiveTopic()
+        expect(scroll).toHaveBeenLastCalledWith(chip)
+    })
+
     test.each(['wheel', 'touchstart'])(
         'cancels a smooth active-topic scroll when the user starts a %s gesture',
         eventName => {

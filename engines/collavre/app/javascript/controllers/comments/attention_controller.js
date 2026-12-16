@@ -95,7 +95,7 @@ export default class extends Controller {
     // A topic chip takes the list back. The chip of the topic that is still
     // selected underneath must not act as a second click on itself (rename).
     topicChipClicked(event) {
-        const chip = event.target.closest("#comment-topics .topic-tag")
+        const chip = event.target.closest("#comment-topics .topic-tag[data-id]")
         if (!chip) return
         if (this.available) this.selection.remember(null)
         if (!this.isOpen) return
@@ -118,9 +118,12 @@ export default class extends Controller {
         if (this.inboxFallback) this.selectBackingTopic()
     }
 
+    get topicsController() {
+        return this.application.getControllerForElementAndIdentifier(this.element, "comments--topics")
+    }
+
     selectBackingTopic() {
-        const topics = this.application.getControllerForElementAndIdentifier(this.element, "comments--topics")
-        topics?.selectTopic(this.topicId, { userInitiated: true })
+        this.topicsController?.selectTopic(this.topicId, { userInitiated: true })
     }
 
     open() {
@@ -129,6 +132,7 @@ export default class extends Controller {
         this.paneTarget.hidden = false
         this.chipTarget.classList.add("active")
         this.chipTarget.setAttribute("aria-pressed", "true")
+        this.topicsController?.scrollToActiveTopic?.()
         this.load()
     }
 

@@ -1,32 +1,10 @@
-/* Needs attention: the inbox's virtual chip and the list behind it. Its accent
-   is the warning colour, apart from the red of ordinary unread counts. */
 .topic-tag.topic-attention {
-    flex-shrink: 0;
-    font: inherit;
-    font-size: 0.85em;
-    border-color: color-mix(in srgb, var(--color-warning) 60%, transparent);
-    background: color-mix(in srgb, var(--color-warning) 14%, var(--surface-secondary));
-}
-
-.topic-tag.topic-attention.active {
-    background: var(--color-warning);
-    border-color: var(--color-warning);
-    color: var(--text-on-warning);
-}
-
-.topic-attention .topic-unread-badge {
-    background: var(--color-warning);
-    color: var(--text-on-warning);
+    font-family: inherit;
 }
 
 .topic-attention .topic-unread-badge[hidden],
 .topic-tag.topic-attention[hidden] {
     display: none;
-}
-
-.topic-attention.active .topic-unread-badge {
-    background: var(--text-on-warning);
-    color: var(--text-on-badge);
 }
 
 /* While the pane is open it stands in for the conversation underneath. The chat
@@ -39,10 +17,10 @@
     display: none !important;
 }
 
-#comments-popup.attention-active #comment-topics .topic-tag.active {
-    background: var(--surface-secondary);
+#comments-popup.attention-active #comment-topics .topic-tag.active[data-id] {
+    background: var(--color-secondary-background);
     border-color: var(--color-border);
-    color: var(--text-primary);
+    color: var(--color-text);
 }
 
 .attention-pane {

@@ -21,9 +21,9 @@ const FIXTURE = `
   <div id="comments-popup" data-controller="comments--attention" data-creative-id="7"
        data-comments--attention-url-value="/inbox_attentions" data-comments--attention-inbox-id-value="7"
        data-comments--attention-failed-text-value="Failed." data-comments--attention-reply-placeholder-value="Answer here">
-    <button class="topic-tag topic-attention" hidden ${T}="chip" data-action="click->comments--attention#toggle">
-      <span ${T}="count" hidden></span></button>
     <div id="comment-topics">
+      <button class="topic-tag topic-attention" hidden ${T}="chip" data-action="click->comments--attention#toggle">
+        <span ${T}="count" hidden></span></button>
       <span class="topic-tag active" data-id="11">Main</span>
       <span class="topic-tag" data-id="12">System</span>
     </div>

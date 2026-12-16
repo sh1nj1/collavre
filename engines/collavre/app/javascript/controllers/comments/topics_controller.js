@@ -426,7 +426,10 @@ export default class extends Controller {
 
     renderTopics(topics, canManage = false, canCreateTopic = canManage, canSetPrimaryAgent = canManage, sourceCreativeId = this._topicsCreativeId || this.creativeId) {
         const cronMessageDrafts = captureCronMessageDrafts(this.listTarget)
+        // Preserve the live Stimulus targets and count when rebuilding the strip.
+        const attention = this.listTarget.querySelector('.topic-attention')
         this.listTarget.innerHTML = topicStripHtml(this, topics, { canManage, canSetPrimaryAgent })
+        if (attention) this.listTarget.prepend(attention)
         restoreCronMessageDrafts(this.listTarget, cronMessageDrafts)
         // Which creative the chips now on screen belong to. A click can only
         // ever be about this one, whatever this.creativeId has since become.
@@ -586,17 +589,15 @@ export default class extends Controller {
         this.applySelection(id, { pick, persist, pending })
         // Update UI. A sub-topic has no chip, so its topic's chip stands for it.
         const chipId = subTopics.familyRootId(this, id)
-        let activeEl = null
-        this.listTarget.querySelectorAll('.topic-tag').forEach(el => {
+        this.listTarget.querySelectorAll('.topic-tag[data-id]').forEach(el => {
             const isActive = String(el.dataset.id) === String(id) || (Boolean(chipId) && el.dataset.id === chipId)
             el.classList.toggle('active', isActive)
             if (isActive) {
                 el.classList.remove('has-new-messages')
-                activeEl = el
             }
         })
         subTopics.renderSubTopicCrumb(this)
-        if (activeEl) this.scrollTopicIntoView(activeEl)
+        this.scrollToActiveTopic()
     }
 
     scrollToActiveTopic() {
