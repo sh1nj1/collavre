@@ -254,10 +254,3 @@
 .attention-snooze-menu span {
     color: var(--text-muted);
 }
-
-/* A reply always goes to the original topic in the open, and the list being
-   searched is covered, so those two composer controls are put away. */
-#comments-popup.attention-replying #new-comment-form .comment-bottom > label,
-#comments-popup.attention-replying #search-comments-btn {
-    display: none;
-}

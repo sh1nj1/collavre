@@ -51,6 +51,9 @@ class InboxAttentionTest < ApplicationSystemTestCase
 
     find(".attention-filter[data-state='pending']").click
     find(".attention-item.kind-question [data-attention-action='reply']").click
+    assert_selector "#comment-private:disabled"
+    assert_selector "#search-comments-btn:disabled"
+    reply_layout = toolbar_layout
     assert_selector "#new-comment-form .comment-quote-indicator", text: "Astra mentioned you"
     assert_selector ".attention-pane .attention-item", count: 1
     find("#new-comment-form .comment-quote-cancel").click
@@ -65,10 +68,25 @@ class InboxAttentionTest < ApplicationSystemTestCase
 
     find("#comment-topics .topic-tag", text: "System").click
     assert_no_selector ".attention-pane", visible: true
+    assert_selector "#comment-private:enabled"
+    assert_selector "#search-comments-btn:enabled"
+    assert_equal toolbar_layout, reply_layout
     assert_selector "#comments-list .comment-item", text: "benchmark report is done"
   end
 
   private
+
+  def toolbar_layout
+    page.evaluate_script(<<~JS)
+      (() => {
+        const row = document.querySelector("#new-comment-form .comment-bottom")
+        const controls = row.querySelectorAll(":scope > label, .comment-actions > button")
+        return Array.from(controls).filter(el => el.getClientRects().length).map(el => [
+          el.id, el.offsetLeft, el.getBoundingClientRect().top - row.getBoundingClientRect().top
+        ])
+      })()
+    JS
+  end
 
   def notify(topic, agent, attributes)
     comment = topic.comments.create!(creative: topic.creative, user: agent, skip_dispatch: true,

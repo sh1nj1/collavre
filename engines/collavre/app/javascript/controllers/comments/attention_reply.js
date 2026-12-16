@@ -5,6 +5,13 @@ import { setSubmitMode } from './submit_button_mode'
 // topic posts one (InboxReplyService), whichever topic is selected underneath.
 // `form` is the comments--form controller.
 
+// Replies are public and the searchable topic is covered. Keep the shared
+// toolbar in place while those two controls are unavailable.
+function setTopicControlsDisabled(form, disabled) {
+  form.privateCheckboxTarget.disabled = disabled
+  form.searchButtonTarget.disabled = disabled
+}
+
 // target: { alarmId, topicId, label, placeholder }. Refused while a send is in
 // flight, because that send resets the composer when it settles.
 export function beginAttentionReply(form, target) {
@@ -26,6 +33,7 @@ export function beginAttentionReply(form, target) {
   else form._flushDraftSave()
   form.resetForm()
   form._attentionReply = { topicDraft, alarmId: String(target.alarmId), topicId: String(target.topicId) }
+  setTopicControlsDisabled(form, true)
   form.textareaTarget.placeholder = target.placeholder || ''
   form.quoteIndicatorTextTarget.textContent = target.label || ''
   form.quoteIndicatorTarget.style.display = ''
@@ -43,6 +51,7 @@ export function endAttentionReply(form, { afterSubmission = false } = {}) {
 
   const { topicDraft } = form._attentionReply
   form._attentionReply = null
+  setTopicControlsDisabled(form, false)
   form.quoteIndicatorTarget.style.display = 'none'
   form.quoteIndicatorTextTarget.textContent = ''
   form.clearImageAttachments()
