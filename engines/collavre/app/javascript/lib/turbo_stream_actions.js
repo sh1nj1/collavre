@@ -81,7 +81,8 @@ function handleCreated(creative, attachmentCreated) {
     // AttachmentChild appends under a lock without resequencing siblings.
     const appendAttachment = attachmentCreated && listIsSettled(treeContainer)
     const branch = appendAttachment && document.getElementById(`creative-children-${parentId}`)
-    if (branch && branch.dataset.loaded === 'false') return invalidateBranchRead(branch)
+    // A read under way may predate this row, whether or not the branch is drawn.
+    if (branch && invalidateBranchRead(branch)) return
 
     // Strategy: find where to insert the new row
     // 1. Parent is in tree as regular row → insert into its children container
