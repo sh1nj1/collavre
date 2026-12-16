@@ -76,7 +76,7 @@ module Collavre
       def self.mentioned_users_for(content)
         return [] unless content
 
-        MentionParser.resolve_all_users(content).map { |user| user.as_json(only: [ :id, :name, :email ]) }
+        MentionParser.routing_users(content).map { |user| user.as_json(only: [ :id, :name, :email ]) }
       end
 
       # The mentioned user ids carried by a payload, whatever shape it is in.

@@ -43,6 +43,19 @@ module Collavre
         assert_equal [ @ai_agent ], result
       end
 
+      test "a human mentioned only in a quote does not silence the primary agent" do
+        topic = @creative.topics.create!(name: "Assigned", user: @user)
+        topic.set_primary_agent!(@ai_agent)
+        content = "> ❓ @#{@user.name}: previous reply\r\n  > > @#{@user.name}: nested\r\n\r\nExplain this"
+        context = SystemEvents::ContextBuilder.new(
+          event_name: "comment_created", creative: { id: @creative.id },
+          topic: { id: topic.id }, chat: { content: content }
+        ).build
+
+        assert_equal content, context.dig("chat", "content")
+        assert_equal [ @ai_agent ], Matcher.new(context).match
+      end
+
       test "returns empty array when human is mentioned" do
         context = {
           "event_name" => "comment_created",

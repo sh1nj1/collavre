@@ -84,6 +84,17 @@ module Collavre
       keys.filter_map { |key| by_key[key] }
     end
 
+    # Quoted people are context, not recipients who should silence agents.
+    # Keep explicit agent routing and the original message intact.
+    def self.routing_users(text)
+      users = resolve_all_users(text)
+      return users unless text&.match?(/^[ \t]*>/)
+
+      body = text.gsub(/^[ \t]*>[^\n]*/, "")
+      direct_names = extract_all_names(body).map(&:downcase).to_set
+      users.select { |user| user.ai_user? || direct_names.include?(user.name.downcase) }
+    end
+
     # Strip self-mention prefix from text (both @name: and @name formats)
     def self.strip_self_mention(text, agent_name)
       return text if text.blank? || agent_name.blank?

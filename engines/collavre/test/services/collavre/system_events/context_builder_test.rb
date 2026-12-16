@@ -138,6 +138,18 @@ module Collavre
 
       # --- Multi-mention context ---
 
+      test "a direct human mention still counts after quoting the same person" do
+        mentions = ContextBuilder.mentioned_users_for("> @John: prior\n\n@JOHN: please check")
+
+        assert_equal [ @human_user.id ], mentions.pluck("id")
+      end
+
+      test "quoted human mentions leave agent mentions unchanged" do
+        mentions = ContextBuilder.mentioned_users_for("> @John: @dev-agent: prior\n\nPlease check")
+
+        assert_equal [ @ai_agent.id ], mentions.pluck("id")
+      end
+
       test "builds mentioned_users for every mentioned user in order" do
         context = {
           chat: { content: "@John: done\n@dev-agent: your turn" },
