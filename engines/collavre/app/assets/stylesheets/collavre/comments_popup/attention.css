@@ -82,7 +82,7 @@
     width: auto;
 }
 
-#comments-popup .attention-kind {
+.attention-picker:has(.attention-kind) {
     margin-left: auto;
 }
 
@@ -90,6 +90,67 @@
     background: color-mix(in srgb, var(--color-warning) 25%, var(--surface-secondary));
     border-color: var(--color-warning);
     font-weight: 700;
+}
+
+.attention-short-label,
+.attention-picker svg,
+.attention-picker:has(select[hidden]) {
+    display: none;
+}
+
+@media (max-width: 600px) {
+    .attention-filters {
+        flex-wrap: nowrap;
+        white-space: nowrap;
+        overflow-x: auto;
+    }
+
+    .attention-filter {
+        min-height: 40px;
+        padding-inline: clamp(4px, 2vw, 10px);
+    }
+
+    .attention-full-label {
+        display: none;
+    }
+
+    .attention-short-label {
+        display: inline;
+    }
+
+    .attention-picker {
+        position: relative;
+        flex: none;
+    }
+
+    /* Keep the native select as the full touch and keyboard target. */
+    #comments-popup .attention-picker select {
+        position: absolute;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        opacity: 0;
+    }
+
+    .attention-picker svg {
+        display: block;
+        pointer-events: none;
+        padding: 9px;
+        box-sizing: content-box;
+        border: 1px solid var(--color-border);
+        border-radius: var(--radius-2);
+        background: var(--surface-secondary);
+    }
+
+    .attention-picker select:focus-visible + svg {
+        outline: 2px solid currentColor;
+        outline-offset: -2px;
+    }
+
+    .attention-picker select:has(option:checked:not(:first-child)) + svg {
+        background: color-mix(in srgb, var(--color-warning) 25%, var(--surface-secondary));
+        border-color: var(--color-warning);
+    }
 }
 
 .attention-list {

@@ -7,6 +7,7 @@ ko:
       sort:
         oldest: 오래된순
         newest: 최신순
+      done_short: 완료
       state:
         pending: 대기
         snoozed: 나중에
