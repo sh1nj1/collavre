@@ -195,6 +195,7 @@ en:
       inbox_view_chat: View chat
       inbox_reply_sent: Sent
       inbox_reply_failed: Could not send the reply. Check the notification shown above the message box and your chat permissions, then try again.
+      inbox_unfinished_edit: "Save or cancel your changes in the chat before replying."
       inbox_unfinished_review: "Send or cancel your quoted message in the chat before replying."
       inbox_reply_button: Reply
       replace_button: Replace

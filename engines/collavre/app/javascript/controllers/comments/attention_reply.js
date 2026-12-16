@@ -14,7 +14,12 @@ function setTopicControlsDisabled(form, disabled) {
 
 function canBorrowComposer(form) {
   if (!form || form.sending || !form.canComment) return false
-  // Quoted feedback is excluded from topic drafts and would be lost on reset.
+  // Neither edits nor quoted feedback can be saved as topic drafts.
+  if (form.editingId) {
+    window.alert(form._getI18nText('inboxUnfinishedEdit',
+      'Save or cancel your changes in the chat before replying.'))
+    return false
+  }
   if (!form._reviewStore.holdsReview) return true
 
   window.alert(form._getI18nText('inboxUnfinishedReview',

@@ -66,6 +66,22 @@ describe('answering a Needs attention row in the chat composer', () => {
     jest.restoreAllMocks()
   })
 
+  test('keeps an unfinished message edit until the user cancels it', () => {
+    const alert = jest.spyOn(window, 'alert').mockImplementation(() => {})
+    popup.dataset.inboxUnfinishedEdit = 'Finish editing first'
+    form.startEditing({ id: '90', content: 'Original message' })
+    form.textareaTarget.value = 'Unsubmitted changes'
+
+    expect(beginAttentionReply(form, TARGET)).toBe(false)
+    expect(alert).toHaveBeenCalledWith('Finish editing first')
+    expect(form.editingId).toBe('90')
+    expect(form.textareaTarget.value).toBe('Unsubmitted changes')
+    expect(form._attentionReply).toBeFalsy()
+
+    form.resetForm()
+    expect(beginAttentionReply(form, TARGET)).toBe(true)
+  })
+
   test.each(['review', 'question'])('keeps unfinished %s feedback in the topic composer', (type) => {
     const alert = jest.spyOn(window, 'alert').mockImplementation(() => {})
     popup.dataset.inboxUnfinishedReview = 'Finish your review first'
