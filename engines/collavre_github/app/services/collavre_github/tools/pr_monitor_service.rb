@@ -1,29 +1,14 @@
 # frozen_string_literal: true
 
 require "sorbet-runtime"
-require "rails_mcp_engine"
 
 module CollavreGithub
   module Tools
+    # GitHub half of the core pr_monitor tool, reached through
+    # CollavreGithub::ChangeRequestProvider.
     class PrMonitorService
       extend T::Sig
-      extend ToolMeta
       include Concerns::PrRemoteState
-
-      tool_name "pr_monitor"
-      tool_description <<~DESC.strip
-        Register a GitHub PR in a Collavre topic. Merged and closed PRs are
-        recorded with their GitHub status and monitoring inactive. For open PRs,
-        PR comments, reviews, merge conflicts, and failed CI checks are posted
-        as topic messages. Every five minutes, verified repository links are
-        checked for missed comments and reviews, merge conflicts, and failed
-        CI checks. If another topic already monitors this open PR under the
-        same repository link, returns already_monitored without attaching.
-        Otherwise returns a typed channel reference. Idempotent.
-      DESC
-
-      tool_param :topic_id, description: "The Collavre topic id to attach the PR channel to."
-      tool_param :pr_url, description: "Full GitHub PR URL, e.g. https://github.com/owner/repo/pull/123"
 
       POLLING_NOTICE = "Webhooks are not registered for a localhost URL, so new PR comments " \
         "and reviews arrive through polling every 5 minutes."

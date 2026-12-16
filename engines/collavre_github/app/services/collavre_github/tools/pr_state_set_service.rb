@@ -1,36 +1,14 @@
 # frozen_string_literal: true
 
 require "sorbet-runtime"
-require "rails_mcp_engine"
 
 module CollavreGithub
   module Tools
+    # GitHub half of the core pr_state_set tool, reached through
+    # CollavreGithub::ChangeRequestProvider.
     class PrStateSetService
       extend T::Sig
-      extend ToolMeta
       include Concerns::PrRemoteState
-
-      tool_name "pr_state_set"
-      tool_description <<~DESC.strip
-        Correct the state of a GitHub PR channel attached with pr_monitor, for
-        when a `pull_request` webhook was missed (hook added after the merge,
-        delivery failure) and the chip is stuck on the wrong badge.
-
-        Omit `state` to resynchronize from the GitHub API — that is the
-        preferred form, because it cannot record a state the PR does not
-        actually have. Pass `state` explicitly only as a fallback when no
-        GitHub account is connected for the repository.
-
-        Closing the channel (merged / closed_without_merge) posts the closing
-        message and detaches it; reopening it resumes monitoring. Idempotent.
-      DESC
-
-      tool_param :topic_id, description: "The Collavre topic id the PR channel is attached to."
-      tool_param :pr_url, description: "Full GitHub PR URL, e.g. https://github.com/owner/repo/pull/123"
-      tool_param :state,
-        description: "Target state. Omit to read the real state from GitHub.",
-        required: false,
-        enum: CollavreGithub::GithubPrChannel::PR_STATES
 
       sig do
         params(

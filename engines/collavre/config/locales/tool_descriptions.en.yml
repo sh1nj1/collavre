@@ -101,6 +101,31 @@ en:
       cron_update:
         summary: Change a scheduled job's schedule, message, or description.
         details: Requires write permission on the job's Creative.
+      pr_commits:
+        summary: Get the commit messages of a pull request.
+        details: Works for GitHub pull requests and for local pull requests opened with pr_create. Requires read permission on the topic.
+      pr_create:
+        summary: Open a pull request for a repository without a hosting service.
+        details: |-
+          Collavre records the pull request and follows it in the topic, where it is reviewed. The diff and commit messages are the ones passed in, because the server cannot read the repository.
+          Calling it again for the same repository and head branch updates the open pull request. For a repository connected through GitHub, open the pull request with the collavre CLI and register it with pr_monitor.
+      pr_details:
+        summary: Get a pull request's title, body, author, state, and branches.
+        details: Works for GitHub pull requests and for local pull requests opened with pr_create. The body is truncated to 2,000 characters. Requires read permission on the topic.
+      pr_diff:
+        summary: Get the diff of a pull request.
+        details: Works for GitHub pull requests and for local pull requests opened with pr_create. The result is truncated to max_length characters (default 10,000), so later files may be cut off in large pull requests.
+      pr_merge:
+        summary: Mark a local pull request as merged.
+        details: Call it after squash-merging the head branch in the repository. Posts the closing message to every topic following the pull request and stops monitoring. Requires write permission. GitHub pull requests are merged with the collavre CLI.
+      pr_monitor:
+        summary: Follow a pull request in a topic.
+        details: Merged and closed PRs are registered with their status and monitoring inactive. For GitHub, PR comments, reviews, merge conflicts, and failed CI checks are posted as topic messages, and for verified repository links polling checks every five minutes for anything missed. Only the first topic monitoring an open GitHub PR under the same repository link receives updates. A local pull request is followed with its state badge.
+      pr_state_set:
+        summary: Fix a followed pull request's state, or close or reopen a local pull request.
+        details: |-
+          Without a state, the tool resynchronizes from the provider, which is the preferred form. For GitHub, pass a state only when no GitHub account is connected for the repository.
+          Marking the PR merged or closed posts the closing message and stops monitoring; reopening resumes it.
       preview_attach:
         summary: Show a development preview server link in a topic.
         details: |-

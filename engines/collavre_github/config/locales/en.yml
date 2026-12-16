@@ -1,6 +1,13 @@
 en:
   collavre_github:
     tool_category: "GitHub"
+    change_requests:
+      errors:
+        no_account: "No verified connected GitHub account for this repository in the topic's creative scope."
+        not_found: "Pull request not found."
+        diff_unavailable: "Could not fetch the pull request diff."
+        use_cli_create: "GitHub pull requests are not opened through this tool. Use `%{command}`, then register the pull request with pr_monitor."
+        use_cli_merge: "GitHub pull requests are not merged through this tool. Use `%{command}`."
     memberships:
       registered: "Registered users (%{count})"
       empty: "No users have registered yet."

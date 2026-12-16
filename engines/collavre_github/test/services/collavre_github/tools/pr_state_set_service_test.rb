@@ -368,13 +368,6 @@ module CollavreGithub
           assert_empty service.send(:verified_github_clients_for, @topic, "owner/repo")
         end
       end
-
-      test "is registered as an MCP tool named pr_state_set" do
-        assert_equal "pr_state_set", PrStateSetService.tool_metadata[:name]
-        state_param = PrStateSetService.tool_metadata[:params].find { |p| p[:name] == :state }
-        assert_equal false, state_param[:required]
-        assert_equal GithubPrChannel::PR_STATES, state_param[:enum]
-      end
     end
   end
 end

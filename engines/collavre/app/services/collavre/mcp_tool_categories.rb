@@ -52,6 +52,7 @@ module Collavre
     register :source, prefixes: "collavre_source_"
     register :cron, prefixes: "cron_"
     register :preview, prefixes: "preview_"
+    register :change_request, prefixes: "pr_"
     register :approval, prefixes: %w[approval_ question_]
   end
 end

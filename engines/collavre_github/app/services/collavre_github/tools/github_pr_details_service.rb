@@ -14,6 +14,7 @@ module CollavreGithub
       tool_description <<~DESC.strip
         Get details of a GitHub pull request including title, body, author, files changed, etc.
         Requires the creative to have a connected GitHub repository.
+        Deprecated: use pr_details, which works for every pull request provider.
       DESC
 
       tool_param :creative_id, description: "The ID of the creative with GitHub integration."
@@ -26,23 +27,7 @@ module CollavreGithub
           pr = client.pull_request_details(repo, pr_number)
           return { error: "Pull request not found" } unless pr
 
-          {
-            number: pr.number,
-            title: pr.title,
-            body: pr.body.to_s.truncate(2000),
-            state: pr.state,
-            merged: pr.merged,
-            author: pr.user&.login,
-            created_at: pr.created_at&.iso8601,
-            updated_at: pr.updated_at&.iso8601,
-            merged_at: pr.merged_at&.iso8601,
-            additions: pr.additions,
-            deletions: pr.deletions,
-            changed_files: pr.changed_files,
-            html_url: pr.html_url,
-            base_branch: pr.base&.ref,
-            head_branch: pr.head&.ref
-          }
+          CollavreGithub::PrPayload.details(pr)
         end
       end
     end

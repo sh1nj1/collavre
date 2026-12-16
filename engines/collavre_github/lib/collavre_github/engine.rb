@@ -46,9 +46,15 @@ module CollavreGithub
     initializer "collavre_github.register_tool_category", after: :load_config_initializers do
       Rails.application.config.to_prepare do
         if defined?(Collavre::McpToolCategories)
-          Collavre::McpToolCategories.register(:github, prefixes: %w[github_ pr_],
+          Collavre::McpToolCategories.register(:github, prefixes: "github_",
                                                label_key: "collavre_github.tool_category")
         end
+      end
+    end
+
+    initializer "collavre_github.register_change_request_provider", after: :load_config_initializers do
+      Rails.application.config.to_prepare do
+        Collavre::ChangeRequests::Registry.register(CollavreGithub::ChangeRequestProvider.new)
       end
     end
 

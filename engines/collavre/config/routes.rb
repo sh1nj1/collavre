@@ -55,9 +55,8 @@ Collavre::Engine.routes.draw do
       as: :public_asset,
       format: false
 
-  resources :calendar_events, only: [ :destroy ]
-  resources :channels, only: [ :destroy ]
-  resources :contacts, only: [ :destroy ]
+  resources :calendar_events, :channels, :contacts, only: [ :destroy ]
+  resources :change_requests, only: [ :show ]
   resources :devices, only: [ :create ]
 
   resources :user_themes, only: [ :index, :create, :destroy ] do

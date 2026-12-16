@@ -207,6 +207,10 @@ Disable the old routing before enabling an equivalent rule to avoid duplicate ru
 
 Tools resolve the GitHub account via: `Creative → RepositoryLink → GithubAccount → GitHub API`
 
+These three tools are deprecated. `pr_details`, `pr_diff` and `pr_commits` take a
+`topic_id` and a `pr_url` and work for every pull request provider; see
+`docs/change_requests.md`.
+
 ---
 
 ## 6. OmniAuth Configuration

@@ -6,6 +6,7 @@ ko:
       source: 소스 코드
       cron: 예약 작업
       preview: 프리뷰
+      change_request: 풀 리퀘스트
       approval: "승인 · 질문"
       custom: 사용자 정의 도구
       other: 기타

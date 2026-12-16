@@ -9,5 +9,30 @@ en:
         badge:
           running: "Running"
           stopped: "Stopped"
+      pr:
+        label: "PR #%{number}"
+        state_merged: "merged"
+        state_closed: "closed"
+        closed_message: "%{label} was **%{verb}**. Detaching channel."
+        attached_message: "%{label} opened for review.\n\n%{url}"
+        reopened_message: "%{label} was reopened. Monitoring resumed.\n\n%{url}"
+        badge:
+          open: "Open"
+          merged: "Merged"
+          closed_without_merge: "Closed without merging"
     claude_channel:
       disconnected: "🔌 Not connected to Claude Channel — your message will be delivered once it reconnects."
+    change_requests:
+      show:
+        heading: "PR #%{number}: %{title}"
+        branches: "%{repository}: %{head} → %{base}"
+        opened_by: "Opened by %{author}"
+        merge_commit: "Merge commit %{sha}"
+        description: "Description"
+        commits: "Commits"
+        diff: "Diff"
+        no_diff: "No diff was uploaded for this pull request."
+      errors:
+        no_diff: "No diff was uploaded for this pull request."
+        not_open: "This pull request is not open (%{state})."
+        unsupported: "The %{provider} provider does not support pr_%{operation}."
