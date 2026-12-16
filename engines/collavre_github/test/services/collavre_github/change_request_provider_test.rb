@@ -73,13 +73,23 @@ module CollavreGithub
       stub_request(:get, "https://api.github.com/repos/owner/repo/pulls/77/files?per_page=100").to_return(status: 404)
 
       provider, ref = Collavre::ChangeRequests::Registry.for_url(PR_URL)
-      assert_equal "Pull request not found", provider.details(topic: @topic, ref: ref)[:error]
-      assert_equal "Could not fetch diff", provider.diff(topic: @topic, ref: ref)[:error]
+      assert_equal "Pull request not found.", provider.details(topic: @topic, ref: ref)[:error]
+      assert_equal "Could not fetch the pull request diff.", provider.diff(topic: @topic, ref: ref)[:error]
+
+      I18n.with_locale(:ko) do
+        assert_equal "풀 리퀘스트를 찾을 수 없습니다.", provider.details(topic: @topic, ref: ref)[:error]
+        assert_equal "풀 리퀘스트 diff를 가져오지 못했습니다.", provider.diff(topic: @topic, ref: ref)[:error]
+      end
     end
 
     test "reads are refused without a verified account for the repository" do
       result = Collavre::Tools::PrDetailsService.new.call(topic_id: @topic.id, pr_url: PR_URL)
-      assert_equal ChangeRequestProvider::NO_ACCOUNT, result[:error]
+      assert_includes result[:error], "No verified connected GitHub account"
+
+      I18n.with_locale(:ko) do
+        result = Collavre::Tools::PrDetailsService.new.call(topic_id: @topic.id, pr_url: PR_URL)
+        assert_includes result[:error], "인증된 GitHub 연결 계정이 없습니다"
+      end
     end
 
     test "pr_monitor and pr_state_set reach the GitHub services" do

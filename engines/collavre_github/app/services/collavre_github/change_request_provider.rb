@@ -9,7 +9,6 @@ module CollavreGithub
     include Tools::Concerns::PrRemoteState
 
     DIFF_MAX_LENGTH = Tools::GithubPrDiffService::DIFF_MAX_LENGTH
-    NO_ACCOUNT = "No verified connected GitHub account for this repository in the topic's creative scope"
     CLI_COMMANDS = { create: "collavre gh pr create", merge: "collavre gh pr merge --squash" }.freeze
 
     def key
@@ -31,14 +30,14 @@ module CollavreGithub
     def details(topic:, ref:)
       read(topic, ref) do |client|
         pr = client.pull_request_details(ref.repository, ref.number)
-        pr ? PrPayload.details(pr).merge(provider: "github") : { error: "Pull request not found" }
+        pr ? PrPayload.details(pr).merge(provider: "github") : { error: error_text(:not_found) }
       end
     end
 
     def diff(topic:, ref:, max_length: nil)
       read(topic, ref) do |client|
         diff = client.pull_request_diff(ref.repository, ref.number)
-        diff ? PrPayload.diff(diff, max_length || DIFF_MAX_LENGTH) : { error: "Could not fetch diff", diff: nil }
+        diff ? PrPayload.diff(diff, max_length || DIFF_MAX_LENGTH) : { error: error_text(:diff_unavailable), diff: nil }
       end
     end
 
@@ -60,14 +59,18 @@ module CollavreGithub
       command = CLI_COMMANDS[operation]
       return super unless command
 
-      I18n.t("collavre_github.change_requests.errors.use_cli_#{operation}", command: command)
+      error_text("use_cli_#{operation}", command: command)
     end
 
     private
 
     def read(topic, ref)
       client = verified_github_clients_for(topic, ref.repository).first
-      client ? yield(client) : { error: NO_ACCOUNT }
+      client ? yield(client) : { error: error_text(:no_account) }
+    end
+
+    def error_text(key, **options)
+      I18n.t("collavre_github.change_requests.errors.#{key}", **options)
     end
   end
 end
