@@ -451,7 +451,7 @@ export default class extends Controller {
           submittedDraft.namespace !== chatDrafts.namespace()
         ) return
 
-        if (reply) return settleAttentionReply(this, reply, html)
+	if (reply) return settleAttentionReply(this, reply, html, submittedText)
 
         const {
           key: submittedDraftKey,

@@ -49,7 +49,7 @@ export function beginAttentionReply(form, target) {
 export function endAttentionReply(form, { afterSubmission = false } = {}) {
   if (!form?._attentionReply) return
 
-  const { topicDraft } = form._attentionReply
+  const { topicDraft, sent } = form._attentionReply
   form._attentionReply = null
   setTopicControlsDisabled(form, false)
   form.quoteIndicatorTarget.style.display = 'none'
@@ -73,7 +73,7 @@ export function endAttentionReply(form, { afterSubmission = false } = {}) {
   }
   form._restoreDraft()
   form.element.dispatchEvent(new CustomEvent('comments--form:attention-reply-ended', {
-    detail: { sent: Boolean(afterSubmission) },
+    detail: { sent: Boolean(afterSubmission || sent) },
   }))
 }
 
@@ -85,9 +85,11 @@ export function borrowsComposer(form) {
 
 // A late response belongs to the session that started the request. The hidden
 // topic should never scroll, leave history mode or advance its read pointer.
-export function settleAttentionReply(form, reply, html) {
+export function settleAttentionReply(form, reply, html, submittedText) {
   if (form._attentionReply !== reply) return
-  form.resetForm({ afterSubmission: true })
+  // Keep the target for a follow-up, but refresh the settled row even on later cancellation.
+  reply.sent = true
+  if (form.textareaTarget.value === submittedText) form.resetForm({ afterSubmission: true })
   const list = form.listController
   if (reply.topicId === String(form.currentTopicId) && list?.allNewerLoaded && !list.manualSearchQuery) {
     form.renderCommentHtml(html, { replaceExisting: false })

@@ -161,6 +161,26 @@ describe('answering a Needs attention row in the chat composer', () => {
     expect(form._attentionReply).toBeNull()
   })
 
+  test('keeps edits made while sending and refreshes the settled row on cancel', async () => {
+    topicChange({ topicId: 11, isInbox: true, systemTopicId: 12 })
+    global.fetch.mockResolvedValue({ ok: true, status: 201, text: async () => 'Reply' })
+    beginAttentionReply(form, TARGET)
+    form.textareaTarget.value = 'First reply'
+    form.submitTarget.click()
+    form.textareaTarget.value = 'Follow-up'
+    form.textareaTarget.dispatchEvent(new Event('input', { bubbles: true }))
+    await tick()
+    await tick()
+
+    expect(global.fetch.mock.calls[0][1].body.get('comment[content]')).toBe('First reply')
+    expect(form.textareaTarget.value).toBe('Follow-up')
+    expect(form._attentionReply.alarmId).toBe('41')
+    expect(form.submitTarget.disabled).toBe(false)
+    expect(events).toEqual([])
+    endAttentionReply(form)
+    expect(events).toEqual([ { sent: true } ])
+  })
+
   test('a refused reply keeps its target', async () => {
     topicChange({ topicId: 12, isInbox: true, systemTopicId: 12 })
     beginAttentionReply(form, TARGET)
