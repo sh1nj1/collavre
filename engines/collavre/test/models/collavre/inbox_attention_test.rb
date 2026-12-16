@@ -223,6 +223,43 @@ module Collavre
       assert_equal "granted", attention.reload.resolved_via
     end
 
+    test "a public grant settles a request unless the requester has a personal entry" do
+      parent = Creative.create!(user: @owner, description: "Parent")
+      @creative.update!(parent: parent)
+      requester = users(:three)
+      request = ->(text) do
+        notice = @inbox.comments.create!(topic: @inbox.system_topic, content: text, user: nil, skip_default_user: true)
+        InboxAttention.track!(inbox_comment: notice, recipient: @owner, kind: "review", source_creative: @creative,
+          actor: requester, requested_permission: "read")
+      end
+      open_request = request.call("Access requested")
+
+      CreativeShare.create!(creative: parent, user: nil, permission: :read, shared_by: @owner)
+      assert_equal "granted", open_request.reload.resolved_via
+
+      denied = CreativeShare.create!(creative: @creative, user: requester, permission: :no_access, shared_by: @owner)
+      limited = request.call("Access requested again")
+      CreativeShare.find_by!(creative: parent, user: nil).update!(permission: :feedback)
+      assert_equal "pending", limited.reload.state
+
+      denied.update!(permission: :read)
+      assert_equal "granted", limited.reload.resolved_via
+    end
+
+    test "an answer follows a question that moved to another topic" do
+      subject = @topic.comments.create!(creative: @creative, user: @owner, content: "Draft")
+      question = mention(quoted_comment: subject, review_type: :question)
+      attention = InboxAttention.find_by!(source_comment: question)
+      moved_to = @creative.topics.create!(name: "Elsewhere", user: @owner)
+      question.update_columns(topic_id: moved_to.id)
+
+      @topic.comments.create!(creative: @creative, user: @owner, content: "Unrelated here", skip_dispatch: true)
+      assert_equal "pending", attention.reload.state
+
+      moved_to.comments.create!(creative: @creative, user: @owner, content: "Nine", skip_dispatch: true)
+      assert_equal "replied", attention.reload.resolved_via
+    end
+
     test "an answer that arrived before the notification settles the attention at once" do
       subject = @topic.comments.create!(creative: @creative, user: @owner, content: "Draft")
       question = @topic.comments.create!(creative: @creative, user: @agent, quoted_comment: subject,
