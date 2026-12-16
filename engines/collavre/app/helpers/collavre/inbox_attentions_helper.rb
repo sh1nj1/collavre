@@ -15,7 +15,7 @@ module Collavre
           collavre.creatives_path(id: attention.source_comment.creative_id, comment_id: attention.source_comment_id)
       elsif attention.source_creative
         link_to t("collavre.comments.inbox_view_chat"),
-          collavre.creative_path(attention.source_creative, open_comments: true)
+          collavre.creative_path(attention.source_creative, open_comments: true, topic_id: attention.source_topic_id)
       end
     end
 

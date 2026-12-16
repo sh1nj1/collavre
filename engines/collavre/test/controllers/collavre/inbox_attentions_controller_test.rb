@@ -78,6 +78,19 @@ module Collavre
       assert_select "##{dom_id(foreign)} button.approve-comment-btn, ##{dom_id(foreign)} button.deny-comment-btn", 0
     end
 
+    test "handoff chat links target the recorded topic when available" do
+      handoff = track("handoff", creative: @creative)
+      handoff.update!(source_topic: @topic)
+      untargeted = track("review", creative: @creative)
+
+      get collavre.inbox_attentions_path
+
+      targeted_path = collavre.creative_path(@creative, open_comments: true, topic_id: @topic.id)
+      fallback_path = collavre.creative_path(@creative, open_comments: true)
+      assert_select "##{dom_id(handoff)} .inbox-chat-links a[href='#{targeted_path}']"
+      assert_select "##{dom_id(untargeted)} .inbox-chat-links a[href='#{fallback_path}']"
+    end
+
     test "index filters by kind and state and falls back on unknown values" do
       question = track("question", source: quoting_source)
       handoff = track("handoff", creative: @creative)
