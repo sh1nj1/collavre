@@ -3,6 +3,10 @@ ko:
     inbox_attention:
       title: 확인 필요
       filters_label: 확인 필요 필터
+      sort_label: 대기 요청 정렬
+      sort:
+        oldest: 오래된순
+        newest: 최신순
       state:
         pending: 대기
         snoozed: 나중에

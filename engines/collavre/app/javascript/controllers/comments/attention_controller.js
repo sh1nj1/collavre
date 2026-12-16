@@ -12,7 +12,7 @@ const REPLYING = "attention-replying"
 // The chip is not a topic: selecting it covers the message list with the
 // attention pane and leaves the topic selection underneath untouched.
 export default class extends Controller {
-    static targets = [ "chip", "count", "pendingCount", "pane", "list", "state", "kind" ]
+    static targets = [ "chip", "count", "pendingCount", "pane", "list", "state", "kind", "sort" ]
     static values = { url: String, inboxId: String, failedText: String, replyPlaceholder: String }
 
     connect() {
@@ -166,6 +166,8 @@ export default class extends Controller {
             button.setAttribute("aria-pressed", String(button.dataset.state === this.state))
         })
         const query = new URLSearchParams({ state: this.state })
+        this.sortTarget.hidden = this.state !== "pending"
+        if (!this.sortTarget.hidden && this.sortTarget.value === "newest") query.set("sort", "newest")
         if (this.kindTarget.value) query.set("kind", this.kindTarget.value)
         const src = `${this.urlValue}?${query}`
         if (this.listTarget.getAttribute("src") === src) this.listTarget.reload()

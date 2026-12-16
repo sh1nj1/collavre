@@ -16,6 +16,11 @@
         <option value="<%= kind %>"><%= t("collavre.inbox_attention.kind.#{kind}") %></option>
       <% end %>
     </select>
+    <select class="attention-sort" aria-label="<%= t('collavre.inbox_attention.sort_label') %>"
+            data-comments--attention-target="sort" data-action="change->comments--attention#load">
+      <option value="oldest"><%= t('collavre.inbox_attention.sort.oldest') %></option>
+      <option value="newest"><%= t('collavre.inbox_attention.sort.newest') %></option>
+    </select>
   </div>
   <turbo-frame id="inbox-attention-list" class="attention-list" target="_top"
                data-comments--attention-target="list"

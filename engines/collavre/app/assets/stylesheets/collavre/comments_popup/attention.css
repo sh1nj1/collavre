@@ -65,7 +65,8 @@
 }
 
 .attention-filter,
-.attention-kind {
+.attention-kind,
+.attention-sort {
     font: inherit;
     font-size: var(--text-sm, 0.8125rem);
     padding: 0.3em 0.6em;
@@ -77,8 +78,11 @@
 }
 
 /* Outranks the popup's full-width select rule. */
-#comments-popup .attention-kind {
+#comments-popup .attention-filters select {
     width: auto;
+}
+
+#comments-popup .attention-kind {
     margin-left: auto;
 }
 

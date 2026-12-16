@@ -51,12 +51,14 @@ module Collavre
       InboxAttention.for_recipient(Current.user)
     end
 
-    # Waiting rows oldest first, so the longest wait is on top; history newest first.
+    # Waiting rows default to oldest first. Other states keep their own order.
     def listed(state)
       case state
       when "snoozed" then scope.snoozed.order(:snoozed_until, :id)
       when "done" then scope.done.order(resolved_at: :desc, id: :desc)
-      else scope.waiting.order(:created_at, :id)
+      else
+        direction = params[:sort] == "newest" ? :desc : :asc
+        scope.waiting.order(created_at: direction, id: direction)
       end
     end
 

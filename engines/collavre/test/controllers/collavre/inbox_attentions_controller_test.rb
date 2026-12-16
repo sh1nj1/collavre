@@ -50,6 +50,20 @@ module Collavre
       assert_select ".attention-done", 0
     end
 
+    test "pending sort uses creation time and breaks ties by id" do
+      first = track("question")
+      second = track("question")
+      older = track("question")
+      second.update_columns(created_at: first.created_at)
+      older.update_columns(created_at: 1.day.ago)
+
+      get collavre.inbox_attentions_path(sort: "newest")
+      assert_equal [ second, first, older ].map { |item| dom_id(item) }, css_select(".attention-item").pluck("id")
+
+      get collavre.inbox_attentions_path(sort: "unknown")
+      assert_equal [ older, first, second ].map { |item| dom_id(item) }, css_select(".attention-item").pluck("id")
+    end
+
     test "stored notifications remain but inaccessible approval text and actions are hidden" do
       hidden = approval_source(approver: users(:three))
       hidden.update_columns(private: true, content: "Private update")

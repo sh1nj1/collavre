@@ -3,6 +3,10 @@ en:
     inbox_attention:
       title: Needs attention
       filters_label: Needs attention filters
+      sort_label: Sort pending requests
+      sort:
+        oldest: Oldest first
+        newest: Newest first
       state:
         pending: Waiting
         snoozed: Later
