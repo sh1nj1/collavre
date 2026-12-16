@@ -30,7 +30,7 @@ const EMPTY_HTML = '<div data-creatives-empty-state=""><p>No sub-creatives found
 function renderEmptyTreeForParent(parentId) {
   document.body.innerHTML = `
     <creative-tree-row is-title creative-id="${parentId}"></creative-tree-row>
-    <div id="creatives">${EMPTY_HTML}</div>
+    <div id="creatives" data-loaded="true">${EMPTY_HTML}</div>
   `
   createRow.mockImplementation((creative) => {
     const row = document.createElement('creative-tree-row')
@@ -91,6 +91,108 @@ test('remote destroyed streams deduplicate identical effective and origin IDs', 
   expect(listener).toHaveBeenCalledWith(expect.objectContaining({
     detail: { creativeIds: ['123'] },
   }))
+})
+
+function dispatchAttachment(id, parentId, sequence) {
+  dispatchCreativeTreeStream({
+    action: 'created',
+    creative: { id, parent_id: parentId, sequence, inline_editor_payload: { creative_type: 'attachment' } },
+  })
+}
+
+test.each(['tree', 'existing row'])('attachments inherit editor icons from the %s', source => {
+  const tree = renderEmptyTreeForParent(42)
+  const icons = source === 'tree' ? tree : document.querySelector('creative-tree-row[is-title]')
+  icons.dataset.editIconHtml = '<svg>edit</svg>'
+  icons.dataset.editOffIconHtml = '<svg>off</svg>'
+
+  dispatchAttachment(7, 42, 1)
+
+  const row = tree.querySelector('creative-tree-row[creative-id="7"]')
+  expect(row.editIconHtml).toBe(icons.dataset.editIconHtml)
+  expect(row.editOffIconHtml).toBe(icons.dataset.editOffIconHtml)
+})
+
+test('attachments keep icons already rendered from the broadcast', () => {
+  const tree = renderEmptyTreeForParent(42)
+  tree.dataset.editIconHtml = '<svg>default</svg>'
+  const row = document.createElement('creative-tree-row')
+  row.editIconHtml = '<svg>custom</svg>'
+  createRow.mockReturnValueOnce(row)
+
+  dispatchAttachment(7, 42, 1)
+
+  expect(row.editIconHtml).toBe('<svg>custom</svg>')
+})
+
+test('attachments insert once without reloading existing rows', () => {
+  const tree = renderEmptyTreeForParent(42)
+  tree.insertAdjacentHTML('beforeend', '<creative-tree-row creative-id="5" sequence="0"></creative-tree-row>')
+  const sibling = tree.lastElementChild
+  const refetch = jest.fn()
+  const workspace = jest.fn()
+  document.addEventListener('creative-sync:refetch', refetch)
+  document.addEventListener('workspace-tree:invalidate', workspace)
+  try {
+    dispatchAttachment(7, 42, 1)
+    dispatchAttachment(8, 42, 2)
+    dispatchAttachment(7, 42, 1)
+    expect([...tree.querySelectorAll('creative-tree-row')].map(row => row.getAttribute('creative-id'))).toEqual(['5', '7', '8'])
+    expect(sibling.isConnected).toBe(true)
+    expect(refetch).not.toHaveBeenCalled()
+    expect(workspace).toHaveBeenCalledWith(expect.objectContaining({ detail: { attachmentCreated: true } }))
+  } finally {
+    document.removeEventListener('creative-sync:refetch', refetch)
+    document.removeEventListener('workspace-tree:invalidate', workspace)
+  }
+})
+
+test('attachments leave unloaded branches closed until expanded', () => {
+  const tree = renderEmptyTreeForParent(42)
+  tree.innerHTML = '<creative-tree-row creative-id="5"></creative-tree-row><div id="creative-children-5" data-loaded="false"></div>'
+  dispatchAttachment(7, 5, 1)
+  expect(tree.firstElementChild.hasAttribute('expanded')).toBe(false)
+  expect(tree.lastElementChild.childElementCount).toBe(0)
+})
+
+test('attachments update only the loaded branch without expanding it', () => {
+  const tree = renderEmptyTreeForParent(42)
+  tree.innerHTML = '<creative-tree-row creative-id="5"></creative-tree-row><div id="creative-children-5" data-loaded="true" data-expanded="false" style="display:none"></div>'
+  const branch = tree.lastElementChild
+  dispatchAttachment(7, 5, 1)
+  expect(branch.querySelector('[creative-id="7"]')).not.toBeNull()
+  expect(branch.dataset.expanded).toBe('false')
+  expect(branch.style.display).toBe('none')
+  expect(tree.firstElementChild.hasAttribute('expanded')).toBe(false)
+})
+
+test('attachments restore the toggle of a branch emptied by a move', () => {
+  const tree = renderEmptyTreeForParent(42)
+  tree.innerHTML = '<creative-tree-row creative-id="5"></creative-tree-row><div id="creative-children-5" data-loaded="true" data-expanded="false" style="display:none"></div>'
+  const parent = tree.firstElementChild
+  parent.hasChildren = false
+  dispatchAttachment(7, 5, 1)
+  expect(parent.hasChildren).toBe(true)
+  expect(parent.hasAttribute('has-children')).toBe(true)
+  expect(parent.hasAttribute('expanded')).toBe(false)
+})
+
+test('attachments arriving while the list is loading request the persisted list', () => {
+  const tree = renderEmptyTreeForParent(42)
+  delete tree.dataset.loaded
+  const refetch = jest.fn()
+  document.addEventListener('creative-sync:refetch', refetch, { once: true })
+  dispatchAttachment(7, 42, 1)
+  expect(refetch).toHaveBeenCalledTimes(1)
+})
+
+test('filtered lists recheck attachment membership', () => {
+  const tree = renderEmptyTreeForParent(42)
+  tree.setAttribute('data-creatives--tree-url-value', '/creatives?search=invoice')
+  const refetch = jest.fn()
+  document.addEventListener('creative-sync:refetch', refetch, { once: true })
+  dispatchAttachment(7, 42, 1)
+  expect(refetch).toHaveBeenCalledTimes(1)
 })
 
 test('remote creates with stale sibling positions request the persisted list order', () => {

@@ -350,6 +350,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_16_000100) do
     t.datetime "deleting_at"
     t.json "quote_anchors"
     t.integer "inbox_reply_id"
+    t.json "question_card"
     t.index ["action_executed_by_id"], name: "index_comments_on_action_executed_by_id"
     t.index ["approver_id"], name: "index_comments_on_approver_id"
     t.index ["async_approval_recovery_pending"], name: "index_comments_on_pending_async_approval"

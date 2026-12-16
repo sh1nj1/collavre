@@ -21,7 +21,7 @@ module Collavre
       def authorize!(task)
         caller = Current.user
         unless caller && task.running? && task.agent.cli_proxy_agent? &&
-            authorized_caller?(task, caller) &&
+            TaskCaller.authorized?(task, caller) &&
             Topic.exists?(id: task.topic_id, creative_id: task.creative_id)
           raise ArgumentError, I18n.t("collavre.approval_gate.invalid_task")
         end
@@ -30,21 +30,6 @@ module Collavre
         AgentToolPermission.authorize_call!("approval_request", agent: task.agent)
         TopicAuthorizer.authorize_creative!(task.creative, :feedback, user: caller)
         TopicAuthorizer.authorize_creative!(task.creative, :feedback, user: task.agent)
-      end
-
-      def authorized_caller?(task, caller)
-        workspace = Current.mcp_agent_workspace
-        return task.agent == caller || task.agent.created_by_id == caller.id unless workspace
-
-        workspace.agent_id == task.agent_id && (workspace.user || workspace.agent) == caller &&
-          (workspace.user_id.nil? || workspace_principal(task) == caller)
-      end
-
-      def workspace_principal(task)
-        principal = AiAgent::TaskWorkspaceUser.resolve(task)
-        return principal if task.trigger_event_payload&.key?("workspace_user_id")
-
-        principal || task.agent.creator
       end
 
       def create_gate(task, question, approver)

@@ -28,6 +28,13 @@ export function listIsFiltered() {
   return FILTER_PARAMS.some((name) => [name, `${name}[]`].some((key) => params.getAll(key).some(Boolean)))
 }
 
+// Whether a row can join the list without asking the server: a filtered list
+// needs the server to decide membership, and a list that is still loading may
+// be redrawn from an answer older than the row.
+export function listIsSettled(treeContainer) {
+  return treeContainer.dataset.loaded === 'true' && !listIsFiltered()
+}
+
 export function listenForTreeReloads({ reload, release }) {
   const handleSettled = () => (listIsFiltered() ? reload() : release())
   const handleDrop = (event) => {
@@ -41,4 +48,14 @@ export function listenForTreeReloads({ reload, release }) {
     document.removeEventListener('creative-sync:release', handleSettled)
     window.removeEventListener('collavre:creative-drop-complete', handleDrop)
   }
+}
+
+export function reconcileCreatedRow(treeContainer) {
+  // An insert can resequence existing siblings without broadcasting their
+  // new positions. Job delivery can also differ from commit order.
+  const treeUrl = treeContainer.getAttribute('data-creatives--tree-url-value')
+  const params = new URL(treeUrl || '', window.location.origin).searchParams
+  // Chats are ordered by comment recency. Reloading would discard their loaded pages.
+  const isChatsFeed = params.get('comment') === 'true' && params.get('search_mode') !== 'tree'
+  if (!isChatsFeed) document.dispatchEvent(new CustomEvent('creative-sync:refetch'))
 }

@@ -6,6 +6,10 @@ import {
     syncProgressHtmlFromDom,
     updateProgressHtml,
 } from "../creatives/tree_renderer"
+import { invalidateBranchRead } from "../creatives/branch_reads"
+import { setHasChildren } from "../creatives/drag_drop/dom"
+import { copyEditorIcons } from "../modules/creative_inline_dataset"
+import { listIsSettled, reconcileCreatedRow } from "../creatives/tree_reload_events"
 import { hideTreeEmptyState, restoreTreeEmptyState } from "../modules/creative_tree_empty_state"
 import { invalidateCreativeTree } from "./creative_tree_invalidation"
 
@@ -42,9 +46,10 @@ registerStreamAction("refresh_creative_tree", function () {
     // Override id with effectiveId for DOM lookups
     const effectiveCreative = { ...creative, id: effectiveId, origin_id: creative.id }
 
+    const attachmentCreated = action === 'created' && creative.inline_editor_payload?.creative_type === 'attachment'
     switch (action) {
         case "created":
-            handleCreated(effectiveCreative)
+            handleCreated(effectiveCreative, attachmentCreated)
             break
         case "updated":
             handleUpdated(effectiveCreative)
@@ -56,7 +61,7 @@ registerStreamAction("refresh_creative_tree", function () {
 
     // Update ancestor progress for all actions
     updateAncestorProgress(creative.ancestors)
-    document.dispatchEvent(new CustomEvent('workspace-tree:invalidate'))
+    document.dispatchEvent(new CustomEvent('workspace-tree:invalidate', { detail: { attachmentCreated } }))
     document.dispatchEvent(new CustomEvent('collavre:creative-synced', { detail: { action, creative } }))
 })
 
@@ -64,52 +69,59 @@ registerStreamAction("invalidate_creative_tree", function () {
     invalidateCreativeTree()
 })
 
-function handleCreated(creative) {
+function handleCreated(creative, attachmentCreated) {
     const parentId = creative.parent_id
 
     // Duplicate broadcast protection
-    if (document.querySelector(`creative-tree-row[creative-id="${creative.id}"]`)) {
-        return
-    }
+    if (document.querySelector(`creative-tree-row[creative-id="${creative.id}"]`)) return
 
     const treeContainer = document.getElementById('creatives')
-    if (!treeContainer) {
-        return
-    }
+    if (!treeContainer) return
+
+    // AttachmentChild appends under a lock without resequencing siblings.
+    const appendAttachment = attachmentCreated && listIsSettled(treeContainer)
+    const branch = appendAttachment && document.getElementById(`creative-children-${parentId}`)
+    // A read under way may predate this row, whether or not the branch is drawn.
+    if (branch && invalidateBranchRead(branch)) return
 
     // Strategy: find where to insert the new row
     // 1. Parent is in tree as regular row → insert into its children container
     // 2. Parent is the title row (page root) → insert into #creatives directly
     // 3. Parent is not visible but its children ARE in #creatives → insert into #creatives
-    // 4. Fallback: reload the tree (safest option)
 
-    const targetContainer = findTargetContainer(parentId, treeContainer)
+    const targetContainer = branch || findTargetContainer(parentId, treeContainer)
 
-    if (targetContainer) {
+    if (!targetContainer) return
+
+    if (branch) {
+        // A branch emptied by a move stays in place with its parent's toggle off.
+        setHasChildren(document.querySelector(`creative-tree-row[creative-id="${parentId}"]`), true)
+    } else {
         targetContainer.style.display = ''
         if (targetContainer.dataset) targetContainer.dataset.expanded = 'true'
-
-        // Adjust broadcast level (absolute) to relative level for the current view
-        const relativeLevel = computeRelativeLevel(creative)
-        const adjustedCreative = relativeLevel != null
-            ? { ...creative, level: relativeLevel }
-            : creative
-
-        const newRow = createRow(adjustedCreative)
-        insertAtCorrectPosition(newRow, adjustedCreative, targetContainer)
-        // The tree is no longer empty — drop the "no sub-creatives" placeholder.
-        hideTreeEmptyState(treeContainer)
-
-        // An insert can resequence existing siblings without broadcasting their
-        // new positions. Job delivery can also differ from commit order.
-        const treeUrl = treeContainer.getAttribute('data-creatives--tree-url-value')
-        const params = new URL(treeUrl || '', window.location.origin).searchParams
-        // Chats are ordered by comment recency. Reloading would discard their loaded pages.
-        const isChatsFeed = params.get('comment') === 'true' && params.get('search_mode') !== 'tree'
-        if (!isChatsFeed) document.dispatchEvent(new CustomEvent('creative-sync:refetch'))
     }
-    // If no targetContainer found, the creative is relevant but we can't determine
-    // the exact insertion point — it will appear on next page load.
+
+    insertCreatedRow(creative, targetContainer, treeContainer, appendAttachment)
+    if (!appendAttachment) reconcileCreatedRow(treeContainer)
+}
+
+function insertCreatedRow(creative, targetContainer, treeContainer, appendAttachment) {
+    // Adjust broadcast level (absolute) to relative level for the current view
+    const relativeLevel = computeRelativeLevel(creative)
+    const adjustedCreative = relativeLevel != null
+        ? { ...creative, level: relativeLevel }
+        : creative
+
+    const newRow = createRow(adjustedCreative)
+    if (appendAttachment && !newRow.editIconHtml) {
+        const iconSource = treeContainer.dataset.editIconHtml
+            ? treeContainer
+            : document.querySelector('creative-tree-row[data-edit-icon-html]')
+        copyEditorIcons(newRow, iconSource)
+    }
+    insertAtCorrectPosition(newRow, adjustedCreative, targetContainer)
+    // The tree is no longer empty — drop the "no sub-creatives" placeholder.
+    hideTreeEmptyState(treeContainer)
 }
 
 function insertAtCorrectPosition(newRow, creative, container) {

@@ -19,6 +19,20 @@ describe('WorkspaceTreeController', () => {
     expect(controller.treeTarget.querySelectorAll('.creative-workspace-tree-link')).toHaveLength(2)
   })
 
+  test('attachment refresh keeps unchanged workspace rows', async () => {
+    const sibling = controller.findWorkspaceItem('2')
+    const root = controller.nodesData[0]
+    const attachment = { id: 7, label: 'File', url: '/creatives?id=7', children: [] }
+    fetchMock.mockResolvedValueOnce({
+      ok: true,
+      json: async () => ({ creatives: [{ ...root, children: [...root.children, attachment] }] }),
+    })
+    document.dispatchEvent(new CustomEvent('workspace-tree:invalidate', { detail: { attachmentCreated: true } }))
+    await new Promise(resolve => setTimeout(resolve, 120))
+    expect(controller.findWorkspaceItem('7')).not.toBeNull()
+    expect(controller.findWorkspaceItem('2')).toBe(sibling)
+  })
+
   test('initial saved branches are combined with the selected path', async () => {
     controller.disconnect()
     controller.initialExpandedIdsValue = [8, 9]
