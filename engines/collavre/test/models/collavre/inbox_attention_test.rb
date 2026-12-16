@@ -246,6 +246,23 @@ module Collavre
       assert_equal "granted", limited.reload.resolved_via
     end
 
+    test "a grant above a closer, weaker share does not settle a write request" do
+      parent = Creative.create!(user: @owner, description: "Parent")
+      @creative.update!(parent: parent)
+      requester = users(:three)
+      closer = CreativeShare.create!(creative: @creative, user: requester, permission: :read, shared_by: @owner)
+      notice = @inbox.comments.create!(topic: @inbox.system_topic, content: "Write requested", user: nil,
+        skip_default_user: true)
+      attention = InboxAttention.track!(inbox_comment: notice, recipient: @owner, kind: "review",
+        source_creative: @creative, actor: requester, requested_permission: "write")
+
+      CreativeShare.create!(creative: parent, user: requester, permission: :write, shared_by: @owner)
+      assert_equal "pending", attention.reload.state
+
+      closer.update!(permission: :write)
+      assert_equal "granted", attention.reload.resolved_via
+    end
+
     test "an answer follows a question that moved to another topic" do
       subject = @topic.comments.create!(creative: @creative, user: @owner, content: "Draft")
       question = mention(quoted_comment: subject, review_type: :question)

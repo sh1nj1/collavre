@@ -33,8 +33,10 @@ module Collavre
           [ sourced, unsourced ].each { |scope| scope.find_each { |attention| attention.resolve!(via: "replied") } }
         end
 
-        # A grant reached the user who asked: their own share, or a public one
-        # on the creative or above it.
+        # A share changed on the creative or above it, for the user who asked or
+        # for everyone. Whether that grants what was asked is decided by their
+        # effective access now (closest share wins, personal over public), read
+        # from the shares themselves because the permission cache lags a commit.
         def resolve_for_share(share)
           return unless share.creative
 
@@ -42,15 +44,12 @@ module Collavre
             .where.not(requested_permission: nil)
             .where(source_creative_id: share.creative.self_and_descendants.select(:id))
           requests = requests.where(actor_id: share.user_id) if share.user_id
-          requests.find_each { |attention| attention.resolve!(via: "granted") if attention.satisfied_by?(share) }
+          requests.find_each { |attention| attention.resolve!(via: "granted") if attention.access_granted? }
         end
       end
 
-      def satisfied_by?(share)
-        ranks = CreativeShare.permissions
-        return false if ranks.fetch(share.permission) < ranks.fetch(requested_permission)
-
-        share.user_id.present? || !personally_shared?
+      def access_granted?
+        Creatives::PermissionChecker.current_allowed?(source_creative_id, actor, requested_permission.to_sym)
       end
 
       # Notifications are delivered by a job, so the decision or the answer can
@@ -71,12 +70,6 @@ module Collavre
       def answered?
         Comment.where(creative_id: source_comment.creative_id, topic_id: source_comment.topic_id,
           user_id: recipient_id, private: false).where("id > ?", source_comment_id).exists?
-      end
-
-      # A personal share outranks a public one, so a public grant settles
-      # nothing for a requester who has their own entry (a denial included).
-      def personally_shared?
-        CreativeShare.where(user_id: actor_id, creative_id: source_creative.self_and_ancestors.select(:id)).exists?
       end
     end
   end
