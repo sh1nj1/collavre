@@ -29,8 +29,9 @@ module Creatives
         "/creatives/#{creative.id}"
       end
 
-      def children_creative_path(creative, level:, select_mode:)
-        "/creatives/#{creative.id}/children?level=#{level}&select_mode=#{select_mode}"
+      def children_creative_path(creative, level:, select_mode:, show_archived: nil)
+        url = "/creatives/#{creative.id}/children?level=#{level}&select_mode=#{select_mode}"
+        show_archived ? "#{url}&show_archived=true" : url
       end
 
       # Engine route proxy
