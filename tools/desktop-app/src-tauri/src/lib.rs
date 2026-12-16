@@ -556,6 +556,7 @@ fn configure_desktop_proxy_environment(
         .env("API_KEYS", &credentials.completion_key)
         .env("AUTH_ADMIN_KEYS", &credentials.admin_key)
         .env("PATH", desktop_cli_path())
+        .env("PROVISION_SYNC", "1")
         .env("PROVISION_STATE_DIR", state.join("provision-state"))
         .env_remove("USER_WORKER_MODE")
         .env_remove("USER_WORKER_PROVISIONER_ENDPOINT")
@@ -1939,6 +1940,10 @@ mod tests {
                 .find(|(key, _)| *key == OsStr::new("API_KEYS"))
                 .and_then(|(_, value)| value.map(OsStr::to_os_string))
         );
+        assert!(command
+            .get_envs()
+            .any(|(key, value)| key == OsStr::new("PROVISION_SYNC")
+                && value == Some(OsStr::new("1"))));
         for key in [
             "USER_WORKER_MODE",
             "USER_WORKER_PROVISIONER_ENDPOINT",
