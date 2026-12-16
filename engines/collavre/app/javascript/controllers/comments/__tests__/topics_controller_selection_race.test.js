@@ -68,6 +68,31 @@ describe('TopicsController selection vs. in-flight loadTopics', () => {
   })
 
   test.each([
+    ['', false, '1', true],
+    ['99', false, '1', true],
+    ['1', false, '1', false],
+    ['2', false, '2', false],
+    ['', true, '', false],
+  ])('inbox restore for "%s" (all messages %s)', (saved, all, expected, fallback) => {
+    controller.isInbox = true
+    controller.serverLastTopicId = saved
+    controller._explicitAllMessagesSelection = all
+    const save = jest.spyOn(controller, 'debounceSaveLastTopic')
+    controller.restoreSelection()
+    controller.restoreSelection()
+    expect(controller.currentTopicId).toBe(expected)
+    expect(changeEvents.at(-1).restoring).toBe(true)
+    expect(Boolean(changeEvents.at(-1).inboxFallback)).toBe(fallback)
+    if (fallback) {
+      expect(save).not.toHaveBeenCalled()
+      controller.selectTopic('1', { userInitiated: true })
+      expect(save).toHaveBeenCalledWith('1')
+      expect(changeEvents.at(-1).userInitiated).toBe(true)
+      expect(changeEvents.at(-1).inboxFallback).toBeFalsy()
+    }
+  })
+
+  test.each([
     ['named topic', '3', '42', '3', ''],
     ['all messages', '', '42', '', ''],
     ['removed topic', '99', '42', '2', ''],

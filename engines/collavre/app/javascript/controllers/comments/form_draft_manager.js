@@ -10,7 +10,9 @@ export default class FormDraftManager extends FormDraftMigration {
 
   get element() { return this.form.element }
   get textareaTarget() { return this.form.textareaTarget }
-  get editingId() { return this.form.editingId }
+  // Editing a message or answering a Needs attention row: either way the
+  // textarea does not hold the selected topic's draft.
+  get editingId() { return this.form.editingId || this.form._attentionReply }
   get creativeId() { return this.form.creativeId }
   set creativeId(value) { this.form.creativeId = value }
   get _reviewStore() { return this.form._reviewStore }

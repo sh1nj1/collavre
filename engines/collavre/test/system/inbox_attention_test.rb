@@ -1,0 +1,106 @@
+require_relative "../application_system_test_case"
+
+class InboxAttentionTest < ApplicationSystemTestCase
+  test "the inbox opens on what needs attention and settles it in place" do
+    user = User.create!(email: "attention-owner@example.com", password: SystemHelpers::PASSWORD,
+                        name: "Attention owner", email_verified_at: Time.current, notifications_enabled: false)
+    agent = User.create!(email: "attention-agent@example.com", password: SystemHelpers::PASSWORD,
+                         name: "Astra", llm_vendor: "openai", searchable: true)
+    creative = Creative.create!(description: "Release planning", user: user)
+    topic = creative.topics.create!(name: "Work", user: user)
+    CreativeShare.create!(creative: creative, user: agent, permission: :write, shared_by: user)
+    draft = topic.comments.create!(creative: creative, user: user, content: "Draft", skip_dispatch: true)
+    approval = notify(topic, agent, approver: user, content: "Deploy to production?",
+      action: { action: "claude_channel_permission", kind: "approval_request", request_id: "attention-gate" }.to_json)
+    notify(topic, agent, quoted_comment: draft, review_type: :question, content: "@#{user.name}: nine or three?")
+    notify(topic, agent, content: "@#{user.name}: benchmark report is done")
+
+    sign_in_via_ui(user)
+    visit collavre.creatives_path
+    ensure_csrf_meta
+    find("#inbox-menu-btn").click
+
+    assert_selector ".topic-attention.active .topic-unread-badge", text: "2"
+    assert_selector ".attention-pane .attention-item", count: 2
+    assert_no_selector "#comments-list", visible: true
+    assert_selector ".attention-item.kind-approval .attention-label", text: "Approval"
+    assert_selector ".attention-item.kind-question .attention-age"
+    assert_selector ".attention-item.kind-approval .attention-quote", text: "Deploy to production?"
+
+    assert_selector "#desktop-inbox-attention-badge", text: "2"
+
+    find(".attention-item.kind-question .attention-snooze summary").click
+    find(".attention-item.kind-question .attention-snooze-menu button", text: "Tomorrow morning").click
+    assert_selector ".attention-pane .attention-item", count: 1
+    assert_selector "#desktop-inbox-attention-badge", text: "1"
+    find(".attention-filter[data-state='snoozed']").click
+    find(".attention-item.kind-question button", text: "Show now").click
+    find(".attention-filter[data-state='pending']").click
+    assert_selector ".attention-pane .attention-item", count: 2
+
+    find(".attention-item.kind-approval .approve-comment-btn").click
+    assert_selector ".attention-pane .attention-item", count: 1
+    assert_selector ".topic-attention .topic-unread-badge", text: "1"
+    assert approval.reload.action_executed_at.present?
+
+    find(".attention-filter[data-state='done']").click
+    assert_selector ".attention-item.attention-done .attention-outcome", text: "Approved"
+    find(".attention-kind").select("Question")
+    assert_selector ".attention-empty", text: "No items of the selected type."
+    find(".attention-kind").select("All types")
+
+    find(".attention-filter[data-state='pending']").click
+    find(".attention-item.kind-question [data-attention-action='reply']").click
+    assert_selector "#comment-private:disabled"
+    assert_selector "#search-comments-btn:disabled"
+    reply_layout = toolbar_layout
+    assert_selector "#new-comment-form .comment-quote-indicator", text: "Astra mentioned you"
+    assert_selector ".attention-pane .attention-item", count: 1
+    find("#new-comment-form .comment-quote-cancel").click
+    assert_no_selector "#new-comment-form", visible: true
+    find(".attention-item.kind-question [data-attention-action='reply']").click
+    find("#new-comment-form textarea").set("Go with nine")
+    find("#new-comment-form button[type='submit']").click
+    assert_selector ".attention-empty", text: "Nothing needs your attention."
+    assert_no_selector ".topic-attention .topic-unread-badge", visible: true
+    assert_no_selector "#desktop-inbox-attention-badge", visible: true
+    assert topic.comments.exists?(user: user, content: "Go with nine")
+
+    find("#comment-topics .topic-tag", text: "System").click
+    assert_no_selector ".attention-pane", visible: true
+    assert_selector "#comment-private:enabled"
+    assert_selector "#search-comments-btn:enabled"
+    assert_equal toolbar_layout, reply_layout
+    assert_selector "#comments-list .comment-item", text: "benchmark report is done"
+  end
+
+  private
+
+  def toolbar_layout
+    page.evaluate_script(<<~JS)
+      (() => {
+        const row = document.querySelector("#new-comment-form .comment-bottom")
+        const controls = row.querySelectorAll(":scope > label, .comment-actions > button")
+        return Array.from(controls).filter(el => el.getClientRects().length).map(el => [
+          el.id, el.offsetLeft, el.getBoundingClientRect().top - row.getBoundingClientRect().top
+        ])
+      })()
+    JS
+  end
+
+  def notify(topic, agent, attributes)
+    comment = topic.comments.create!(creative: topic.creative, user: agent, skip_dispatch: true,
+      skip_create_notifications: true, **attributes)
+    comment.deliver_notifications("created", comment.notification_event)
+    comment
+  end
+
+  # Rails omits the CSRF meta tag when forgery protection is disabled in tests.
+  def ensure_csrf_meta
+    page.execute_script(<<~JS)
+      if (!document.querySelector('meta[name="csrf-token"]')) {
+        document.head.appendChild(Object.assign(document.createElement("meta"), { name: "csrf-token" }))
+      }
+    JS
+  end
+end

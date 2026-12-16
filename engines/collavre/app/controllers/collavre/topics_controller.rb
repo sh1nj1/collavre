@@ -38,6 +38,7 @@ module Collavre
         can_set_primary_agent: can_write,
         **Topics::LastTopicPreferencePayload.new(creative: @creative, user: Current.user).call,
         is_inbox: @creative.inbox?,
+        attention_count: @creative.inbox? && is_owner ? InboxAttention.waiting_count_for(Current.user) : 0,
         system_topic_id: snapshot.system_topic&.id,
         main_topic_id: main_topic_id,
         effective_creative_id: @creative.id

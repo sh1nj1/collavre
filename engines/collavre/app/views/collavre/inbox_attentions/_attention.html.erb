@@ -1,0 +1,62 @@
+<% created = attention.created_at.in_time_zone %>
+<div class="<%= class_names('comment-item', 'attention-item', "attention-#{state}", "kind-#{attention.kind}") %>"
+     id="<%= dom_id(attention) %>" data-attention-id="<%= attention.id %>">
+  <div class="comment-byline">
+    <% if (source_link = attention_source_link(attention)) %>
+      <span class="inbox-chat-links"><%= source_link %></span>
+    <% end %>
+    <%= render Collavre::AvatarComponent.new(user: attention.actor, size: 20, classes: 'avatar comment-avatar') %>
+    <strong><%= attention.actor&.display_name || t('collavre.comments.system_user') %></strong>
+    <span>
+      · <%= content_tag(:time, t('datetime.ago', time: time_ago_in_words(created)),
+              title: l(created, format: :chat_timestamp), datetime: created.iso8601) %>
+    </span>
+    <span class="comment-status-label attention-label"><%= t("collavre.inbox_attention.kind.#{attention.kind}") %></span>
+    <% if state == "pending" %>
+      <span class="attention-age"><%= t('collavre.inbox_attention.waiting', time: time_ago_in_words(created)) %></span>
+    <% end %>
+  </div>
+  <div class="comment-content"><%= attention.inbox_comment.content %></div>
+  <% visible_approval = visible_ids.include?(attention.source_comment_id) && attention.kind == "approval" %>
+  <% if visible_approval %>
+    <%# What is being decided, so it can be decided from here. %>
+    <blockquote class="attention-quote"><%= truncate(attention.source_comment.content, length: 600) %></blockquote>
+  <% end %>
+  <% if state == "done" %>
+    <div class="attention-outcome"><%= attention_outcome(attention) %></div>
+  <% elsif state == "snoozed" %>
+    <div class="attention-outcome">⏰ <%= l(attention.snoozed_until.in_time_zone, format: :chat_timestamp) %></div>
+  <% end %>
+  <div class="attention-actions">
+    <% if state == "pending" %>
+      <details class="attention-snooze">
+        <summary class="attention-btn"><%= t('collavre.inbox_attention.snooze.button') %> ▾</summary>
+        <div class="attention-snooze-menu" role="menu">
+          <% attention_snooze_options(attention).each do |label, time, url| %>
+            <button type="button" role="menuitem" data-attention-action="update" data-url="<%= url %>">
+              <%= label %> <span><%= time %></span>
+            </button>
+          <% end %>
+        </div>
+      </details>
+      <% (visible_approval ? attention_decisions(attention, Current.user) : []).each do |decision| %>
+        <button type="button" class="<%= decision %>-comment-btn" data-attention-action="decide"
+                data-url="<%= attention_decision_path(attention, decision) %>"><%= t("collavre.comments.#{decision}_button") %></button>
+      <% end %>
+      <% if attention_repliable?(attention) %>
+        <button type="button" class="attention-btn" data-attention-action="reply"
+                data-alarm-id="<%= attention.inbox_comment_id %>" data-topic-id="<%= attention.inbox_comment.topic_id %>"><%= t('collavre.comments.inbox_reply_button') %></button>
+      <% end %>
+      <% unless attention.kind == "approval" %>
+        <button type="button" class="attention-btn attention-done-btn" data-attention-action="update"
+                data-url="<%= collavre.resolve_inbox_attention_path(attention) %>">✓ <%= t('collavre.inbox_attention.resolve') %></button>
+      <% end %>
+    <% elsif state == "snoozed" %>
+      <button type="button" class="attention-btn" data-attention-action="update"
+              data-url="<%= collavre.reopen_inbox_attention_path(attention) %>"><%= t('collavre.inbox_attention.snooze.wake') %></button>
+    <% elsif state == "done" && attention.resolved_via == "manual" %>
+      <button type="button" class="attention-btn" data-attention-action="update"
+              data-url="<%= collavre.reopen_inbox_attention_path(attention) %>"><%= t('collavre.inbox_attention.reopen') %></button>
+    <% end %>
+  </div>
+</div>

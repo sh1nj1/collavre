@@ -487,6 +487,17 @@ describe('CommentsPopupController', () => {
         expect(popup.dataset.autoFocusOnOpen).toBe('false')
     })
 
+    test('restores the last pane only for opens without a link target', async () => {
+        const button = document.getElementById('trigger-btn')
+        const restores = []
+        controller.element.addEventListener('comments-popup:opened', e => restores.push(e.detail.restoreSelection))
+        await controller.open(button)
+        await controller.open(button, { topicId: '42' })
+        await controller.openForCreative({ highlightId: '99' })
+        await controller.openForCreative()
+        expect(restores).toEqual([true, false, false, true])
+    })
+
     test('openForCreative resets auto-focus preference to default', async () => {
         const triggerBtn = document.getElementById('trigger-btn')
         const popup = document.getElementById('comments-popup')
@@ -1065,7 +1076,13 @@ describe('CommentsPopupController', () => {
         window.history.replaceState({}, '', '/creatives/123/comments/fullscreen')
         controller._previousUrl = '/creatives/123'
 
+        const strip = document.createElement('div')
+        strip.id = 'comment-topics'
+        strip.innerHTML = '<button class="topic-attention"></button><span>Main</span>'
+        popup.prepend(strip)
         controller.resetDockedToEmpty()
+        expect(strip.children).toHaveLength(1)
+        expect(strip.firstChild.hidden).toBe(true)
 
         expect(popup.dataset.fullscreen).toBe('false')
         expect(document.body.classList.contains('chat-fullscreen')).toBe(false)

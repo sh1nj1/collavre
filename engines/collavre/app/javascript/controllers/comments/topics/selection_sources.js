@@ -64,3 +64,29 @@ export function releaseSelectionSourcesOtherThan(controller, id) {
         clearUrlTopicId(linkedTopicId)
     }
 }
+
+// Main backs the attention pane without becoming a saved choice. Restore
+// against the actual preference so a re-render never promotes this fallback.
+export function visibleTopicIdOf(controller) {
+    const selected = currentTopicIdOf(controller)
+    if (selected || !controller.isInbox || controller._explicitAllMessagesSelection || hasDeepLinkSelection(controller)) return selected
+    return controller.mainTopicId || ""
+}
+
+export function restoreFallback(controller, preservePreference) {
+    const inboxFallback = Boolean(controller.isInbox && !preservePreference)
+    if (inboxFallback) controller.serverLastTopicId = ""
+    // An interim render before topics load has no Main id. Never save that
+    // placeholder as an explicit All Messages selection.
+    const persist = Boolean(controller.mainTopicId) && !preservePreference && !inboxFallback
+    controller.selectTopic(controller.mainTopicId || "", { pick: false, persist, inboxFallback })
+}
+
+// A restored conversation can change underneath the virtual inbox pane.
+// Only a deliberate topic pick should dismiss it.
+export function selectionDetail(controller, id, { inboxFallback, pick, userInitiated }) {
+    const detail = controller.changeDetail(id, inboxFallback)
+    if (controller.isInbox && !pick) detail.restoring = true
+    if (controller.isInbox && userInitiated) detail.userInitiated = true
+    return detail
+}

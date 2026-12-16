@@ -154,6 +154,7 @@ en:
         details: |-
           Typically used after topic_create to give the topic's primary agent its first instruction. Messages in different topics can run in parallel.
           The caller remains the author. An agent cannot post to the topic it is currently handling.
+          With quoted_comment_id and review_type (question or review) the message asks the mentioned person to answer and appears in their Needs attention list; it starts no agent work.
           Requires feedback permission or higher. Archived, History, and System topics do not accept messages.
       topic_messages:
         summary: Read messages from one or more topics, with paging.

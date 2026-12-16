@@ -217,7 +217,7 @@ module Collavre
 
       def notify_mentions(kind, notification_content)
         mentioned_users(notification_content).each do |mentioned|
-          create_inbox_comment(
+          notice = create_inbox_comment(
             mentioned,
             "inbox.user_mentioned",
             {
@@ -227,6 +227,7 @@ module Collavre
             },
             delivery_key: notification_delivery_key(kind, "mention", mentioned)
           )
+          track_attention(notice, mentioned, InboxAttention.mention_kind(self))
         end
       end
 
@@ -249,7 +250,7 @@ module Collavre
         return if approver == user
         return if suppress_inbox_notification?
 
-        create_inbox_comment(
+        notice = create_inbox_comment(
           approver,
           (approval_gate? || claude_channel_approval_request?) ? "collavre.inbox.approval_gate_requested" : "inbox.approval_requested",
           {
@@ -259,6 +260,15 @@ module Collavre
           },
           delivery_key: notification_delivery_key(kind, "approver", approver)
         )
+        track_attention(notice, approver, "approval")
+      end
+
+      # Only explicit requests reach the recipient's attention list; see
+      # InboxAttention::Classification.
+      def track_attention(notice, recipient, kind)
+        return if kind.nil? || recipient.ai_user?
+
+        InboxAttention.track!(inbox_comment: notice, recipient: recipient, kind: kind, source_comment: self)
       end
     end
   end

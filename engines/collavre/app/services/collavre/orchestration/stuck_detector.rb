@@ -298,13 +298,22 @@ module Collavre
           creative_path = Collavre::Engine.routes.url_helpers.creative_path(creative, open_comments: true)
           msg += " [→](#{creative_path})"
         end
-        Comment.create!(
+        notice = Comment.create!(
           creative: inbox_creative,
           topic: system_topic,
           content: msg,
           user: nil,
           skip_default_user: true
         )
+        track_attention(notice, owner, stuck_item.item, creative)
+      end
+
+      # A stuck task needs its owner to pick the work back up in its topic.
+      def track_attention(notice, owner, task, creative)
+        return unless creative
+
+        InboxAttention.track!(inbox_comment: notice, recipient: owner, kind: "handoff",
+          source_creative: creative.effective_origin, source_topic: Topic.find_by(id: task.topic_id), actor: task.agent)
       end
 
       def build_message(stuck_item)

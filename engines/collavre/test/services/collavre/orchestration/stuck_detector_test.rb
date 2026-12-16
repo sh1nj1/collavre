@@ -197,8 +197,20 @@ module Collavre
 
         inbox_comment = inbox.comments.order(:id).last
         assert_includes inbox_comment.content, "Stuck task"
+        attention = Collavre::InboxAttention.find_by!(inbox_comment: inbox_comment)
+        assert_equal [ "handoff", @human_user.id, @creative.id, @topic.id, @ai_agent.id ],
+          attention.slice(:kind, :recipient_id, :source_creative_id, :source_topic_id, :actor_id).values
       ensure
         policy&.destroy
+      end
+
+      test "escalation without a creative tracks no attention" do
+        detector = StuckDetector.new
+        notice = Collavre::Creative.inbox_for(@human_user).comments.create!(content: "Stuck", user: nil, skip_default_user: true)
+
+        assert_no_difference -> { Collavre::InboxAttention.count } do
+          detector.send(:track_attention, notice, @human_user, Collavre::Task.new, nil)
+        end
       end
 
       test "does not re-escalate recently escalated task" do

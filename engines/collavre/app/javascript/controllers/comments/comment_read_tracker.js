@@ -28,9 +28,16 @@ export default class CommentReadTracker {
     }
   }
 
+  cancelPendingRead() {
+    const controller = this.controller
+    if (controller.markReadTimeout) window.clearTimeout(controller.markReadTimeout)
+    controller.markReadTimeout = null
+    controller.pendingRead = null
+  }
+
   markCommentsRead() {
     const controller = this.controller
-    if (!controller.creativeId) return
+    if (!controller.creativeId || controller.element.classList.contains('attention-active')) return
     if (controller.markReadTimeout) window.clearTimeout(controller.markReadTimeout)
 
     const creativeId = controller.creativeId
@@ -55,9 +62,7 @@ export default class CommentReadTracker {
     const pendingRead = controller.pendingRead
     if (!pendingRead) return
 
-    if (controller.markReadTimeout) window.clearTimeout(controller.markReadTimeout)
-    controller.markReadTimeout = null
-    controller.pendingRead = null
+    this.cancelPendingRead()
     this.updateReadPointer({ ...pendingRead, keepalive })
   }
 

@@ -14,3 +14,13 @@ end
 
 # Explicitly restart only the current user's onboarding missions.
 resource :onboarding_replay, only: :create
+
+# What in the inbox still needs the signed-in user: list, count and settling.
+resources :inbox_attentions, only: [ :index ] do
+  get :count, on: :collection
+  member do
+    patch :resolve
+    patch :reopen
+    patch :snooze
+  end
+end

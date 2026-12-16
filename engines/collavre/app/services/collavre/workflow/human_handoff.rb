@@ -33,6 +33,16 @@ module Collavre
           row.assign_attributes(inbox_comment_id: comment.id, recipient_id: owner.id, message: message,
             link: link, title: title, workflow_execution_id: @execution.id, push_state: "pending", push_attempts: 0)
         end
+        track_attention(comment, owner)
+      end
+
+      # The execution is sealed, not paused: the owner resumes the work by
+      # answering in the topic the handoff came from.
+      def track_attention(notice, owner)
+        source = Comment.find_by(id: @execution.context.dig("comment", "id"))
+        creative = source&.creative || Creative.find_by(id: @execution.chain.creative_id)
+        InboxAttention.track!(inbox_comment: notice, recipient: owner, kind: "handoff", source_comment: source,
+          source_creative: creative&.effective_origin, actor: source&.user)
       end
     end
   end

@@ -16,6 +16,14 @@ export function fetchCommentRequest(url, { method, body }) {
 }
 
 export function appendCommentDestination(formData, controller, editingId) {
+  // A reply written from the Needs attention pane names its own notification.
+  const reply = editingId ? null : controller._attentionReply
+  if (reply) {
+    formData.append('comment[topic_id]', reply.topicId)
+    formData.append('inbox_alarm_id', reply.alarmId)
+    return reply
+  }
+
   const topicId = controller.currentTopicId || controller._mainTopicId
   if (topicId) formData.append('comment[topic_id]', topicId)
   if (controller._isInboxSystemTopic && !editingId) {
@@ -27,7 +35,7 @@ export function appendCommentDestination(formData, controller, editingId) {
 // notification is gone, or none was shown, does the form pick the latest one, so
 // the indicator names the new target before the user sends again.
 function refreshInboxReplyTarget(controller) {
-  if (!controller._isInboxSystemTopic) return
+  if (!controller._isInboxSystemTopic || controller._attentionReply) return
   const id = controller._inboxAlarmId
   if (id && document.getElementById(`comment_${id}`)) return
   controller._showInboxReplyTarget(controller._findLatestAlarm())

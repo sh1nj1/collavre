@@ -203,6 +203,13 @@ export default class FormDraftPersistence {
 		})
 	}
 
+	// A reply never owns the underlying topic's backup, even with identical text.
+	clearSubmittedBackup(submission, reply) {
+		if (reply || !submission.backupKey) return
+		chatDrafts.clearSubmissionBackupsThrough(submission.backupKey, submission.namespace)
+		submission.backupKey = null
+	}
+
 	_persistFailedSubmissionDraft(submission) {
 		if (
 			submission.invalidated ||

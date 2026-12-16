@@ -13,6 +13,10 @@ module Collavre
   # authoritative count each time. No client polling, no time window — the server
   # self-heals the count on reconnect.
   class InboxBadgeChannel < ApplicationCable::Channel
+    def refresh_attention
+      transmit(InboxAttention.badge_turbo_stream(current_user))
+    end
+
     def subscribed
       return reject unless current_user
 
@@ -30,7 +34,9 @@ module Collavre
         current_user,
         count: badge_index.unread_count_for(inbox)
       )
-      transmit(snapshot) if snapshot
+      # Attention changes are broadcast the same fire-and-forget way, so the
+      # reconnect snapshot carries that badge too.
+      transmit("#{snapshot}#{InboxAttention.badge_turbo_stream(current_user)}")
     end
   end
 end
