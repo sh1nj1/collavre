@@ -62,6 +62,7 @@ module Collavre
         collavre/comments_popup/selection_streaming
         collavre/comments_popup/empty_state
         collavre/comments_popup/topic_editors
+        collavre/comments_popup/attention
       ].freeze
     }.freeze
 

@@ -1,0 +1,214 @@
+import { Controller } from "@hotwired/stimulus"
+import { renderMarkdownInContainer } from "../../lib/utils/markdown"
+import csrfFetch from "../../lib/api/csrf_fetch"
+
+// The "Needs attention" chip of the viewer's own inbox and the list behind it.
+// The chip is not a topic: selecting it covers the message list with the
+// attention pane and leaves the topic selection underneath untouched.
+export default class extends Controller {
+    static targets = [ "chip", "count", "pendingCount", "pane", "list", "state", "kind", "reply", "replyInput", "replyQuote" ]
+    static values = { url: String, inboxId: String, failedText: String }
+
+    connect() {
+        this.state = "pending"
+        this.topicId = ""
+        this.onTopicChange = (event) => this.topicChanged(event.detail || {})
+        this.onPopupOpened = () => this.popupOpened()
+        this.onPopupClosed = () => this.popupClosed()
+        this.onChatClick = (event) => { this.enterOnOpen = Boolean(event.detail?.button?.classList?.contains("inbox-menu-btn")) }
+        this.onTopicChipClick = (event) => this.topicChipClicked(event)
+        this.element.addEventListener("comments--topics:change", this.onTopicChange)
+        this.element.addEventListener("comments-popup:opened", this.onPopupOpened)
+        this.element.addEventListener("comments-popup:closed", this.onPopupClosed)
+        this.element.addEventListener("click", this.onTopicChipClick, true)
+        document.addEventListener("creative-comments-click", this.onChatClick, true)
+    }
+
+    disconnect() {
+        this.element.removeEventListener("comments--topics:change", this.onTopicChange)
+        this.element.removeEventListener("comments-popup:opened", this.onPopupOpened)
+        this.element.removeEventListener("comments-popup:closed", this.onPopupClosed)
+        this.element.removeEventListener("click", this.onTopicChipClick, true)
+        document.removeEventListener("creative-comments-click", this.onChatClick, true)
+    }
+
+    get isOpen() { return !this.paneTarget.hidden }
+
+    get ownInbox() {
+        const creativeId = this.element.dataset.effectiveCreativeId || this.element.dataset.creativeId
+        return Boolean(this.inboxIdValue) && String(creativeId) === this.inboxIdValue
+    }
+
+    // --- Following the popup and its topics
+
+    topicChanged({ topicId, isInbox }) {
+        const selected = String(topicId ?? "")
+        const moved = selected !== this.topicId
+        this.topicId = selected
+        this.available = Boolean(isInbox) && this.ownInbox
+        this.chipTarget.hidden = !this.available
+        if (!this.available || (this.isOpen && moved)) this.close()
+        if (this.available) this.refreshCount()
+    }
+
+    // Opening the inbox from its button lands on what is waiting, if anything is.
+    async popupOpened() {
+        const opening = this.opening = Symbol()
+        const enter = this.enterOnOpen
+        this.enterOnOpen = false
+        if (!enter || !this.available) return
+
+        const count = await this.refreshCount()
+        if (count > 0 && this.available && this.opening === opening) {
+            this.state = "pending"
+            this.kindTarget.value = ""
+            this.open()
+        }
+    }
+
+    popupClosed() {
+        this.enterOnOpen = false
+        this.close()
+    }
+
+    // A topic chip takes the list back. The chip of the topic that is still
+    // selected underneath must not act as a second click on itself (rename).
+    topicChipClicked(event) {
+        const chip = event.target.closest("#comment-topics .topic-tag")
+        if (!chip) return
+        this.opening = null
+        if (!this.isOpen) return
+
+        this.close()
+        if (String(chip.dataset.id ?? "") === this.topicId) event.stopPropagation()
+    }
+
+    // --- The pane
+
+    toggle() {
+        this.opening = null
+        if (this.isOpen) this.close()
+        else this.open()
+    }
+
+    open() {
+        this.element.classList.add("attention-active")
+        this.paneTarget.hidden = false
+        this.chipTarget.classList.add("active")
+        this.chipTarget.setAttribute("aria-pressed", "true")
+        this.load()
+    }
+
+    close() {
+        this.opening = null
+        this.cancelReply()
+        this.element.classList.remove("attention-active")
+        this.paneTarget.hidden = true
+        this.chipTarget.classList.remove("active")
+        this.chipTarget.setAttribute("aria-pressed", "false")
+    }
+
+    pickState(event) {
+        this.state = event.currentTarget.dataset.state
+        this.load()
+    }
+
+    load() {
+        this.cancelReply()
+        this.stateTargets.forEach((button) => {
+            button.setAttribute("aria-pressed", String(button.dataset.state === this.state))
+        })
+        const query = new URLSearchParams({ state: this.state })
+        if (this.kindTarget.value) query.set("kind", this.kindTarget.value)
+        const src = `${this.urlValue}?${query}`
+        if (this.listTarget.getAttribute("src") === src) this.listTarget.reload()
+        else this.listTarget.setAttribute("src", src)
+    }
+
+    loaded() {
+        renderMarkdownInContainer(this.listTarget)
+        const rows = this.listTarget.querySelector("[data-attention-count]")
+        if (rows) this.showCount(Number(rows.dataset.attentionCount))
+        this.listTarget.scrollTop = 0
+    }
+
+    // --- The count on the chip
+
+    async refreshCount() {
+        try {
+            const response = await fetch(`${this.urlValue}/count`, { headers: { Accept: "application/json" } })
+            if (!response.ok) return 0
+            const { count } = await response.json()
+            this.showCount(count)
+            return count
+        } catch {
+            return 0
+        }
+    }
+
+    showCount(count) {
+        const text = count > 0 ? String(count) : ""
+        this.countTarget.textContent = text
+        this.countTarget.hidden = !text
+        this.pendingCountTarget.textContent = text
+    }
+
+    // --- Row actions
+
+    act(event) {
+        const button = event.target.closest("[data-attention-action]")
+        if (!button) return
+
+        const row = button.closest(".attention-item")
+        if (button.dataset.attentionAction === "reply") this.startReply(button.dataset.url, row)
+        else this.request(button.dataset.url, button.dataset.attentionAction === "decide" ? "POST" : "PATCH", {}, button)
+    }
+
+    startReply(url, row) {
+        this.replyUrl = url
+        const author = row.querySelector(".comment-byline strong")?.textContent.trim() || ""
+        const text = row.querySelector(".comment-content")?.textContent.trim().slice(0, 80) || ""
+        this.replyQuoteTarget.textContent = `↩ ${author} · ${text}`
+        this.replyTarget.hidden = false
+        this.replyInputTarget.focus()
+    }
+
+    cancelReply() {
+        this.replyUrl = null
+        this.replyTarget.hidden = true
+        this.replyInputTarget.value = ""
+    }
+
+    sendReply(event) {
+        event.preventDefault()
+        const content = this.replyInputTarget.value.trim()
+        if (!this.replyUrl || !content) return
+
+        this.request(this.replyUrl, "POST", { content }, event.submitter)
+    }
+
+    async request(url, method, body, button) {
+        if (button) button.disabled = true
+        try {
+            const response = await csrfFetch(url, {
+                method,
+                headers: { "Content-Type": "application/json", Accept: "text/html, application/json" },
+                body: JSON.stringify(body),
+            })
+            if (!response.ok) throw new Error(await this.errorMessage(response))
+            this.load()
+        } catch (error) {
+            window.alert(error.message || this.failedTextValue)
+        } finally {
+            if (button) button.disabled = false
+        }
+    }
+
+    async errorMessage(response) {
+        try {
+            return (await response.json()).error || this.failedTextValue
+        } catch {
+            return this.failedTextValue
+        }
+    }
+}

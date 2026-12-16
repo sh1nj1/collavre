@@ -1,0 +1,35 @@
+en:
+  collavre:
+    inbox_attention:
+      title: Needs attention
+      filters_label: Needs attention filters
+      state:
+        pending: Waiting
+        snoozed: Later
+        done: Done
+      kind_label: Type
+      kind:
+        all: All types
+        approval: Approval
+        question: Question
+        review: Review
+        handoff: Workflow
+      waiting: "waiting %{time}"
+      resolve: Mark done
+      reopen: Move back to waiting
+      reply_placeholder: Your reply goes to the original topic and marks this done
+      reply_send: Send reply
+      reply_cancel: Cancel reply
+      action_failed: The action could not be completed. Reload and try again.
+      outcome:
+        cancelled: Cancelled
+        approved: Approved
+        denied: Denied
+        replied: Replied
+        granted: Access granted
+        manual: Marked done
+      empty:
+        pending: Nothing needs your attention.
+        snoozed: Nothing is set aside for later.
+        done: Nothing has been handled yet.
+        filtered: No items of the selected type.
