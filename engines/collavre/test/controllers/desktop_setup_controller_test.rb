@@ -49,6 +49,9 @@ class DesktopSetupControllerTest < ActionDispatch::IntegrationTest
     assert_equal "admin-key", gateway.admin_key
     assert_equal "completion-key", gateway.completion_key
     assert_equal %w[paperclip/claude_local paperclip/codex_local], owner.created_ai_users.order(:llm_model).pluck(:llm_model)
+    owner.created_ai_users.each do |preset|
+      assert_equal Collavre::AgentRegistration::AUTO_TRIGGER, preset.routing_expression
+    end
     assert_equal 2, Collavre::Contact.where(user: owner, contact_user: owner.created_ai_users).count
     assert_equal %w[claude codex], response.parsed_body.fetch("adapters")
   end
@@ -69,7 +72,10 @@ class DesktopSetupControllerTest < ActionDispatch::IntegrationTest
     }, as: :json
 
     existing = owner.created_ai_users.find_by!(email: "collavre-desktop-claude-code@ai.local")
-    existing.update!(name: "Customized Claude", llm_model: "custom/model", searchable: true, tools: [ "web_search" ])
+    existing.update!(
+      name: "Customized Claude", llm_model: "custom/model", searchable: true, tools: [ "web_search" ],
+      routing_expression: Collavre::AgentRegistration::MENTION_TRIGGER
+    )
 
     post collavre.desktop_setup_registration_token_path
     token = response.parsed_body.fetch("token")
@@ -84,6 +90,7 @@ class DesktopSetupControllerTest < ActionDispatch::IntegrationTest
 
     assert_response :created
     existing.reload
+    assert_equal Collavre::AgentRegistration::MENTION_TRIGGER, existing.routing_expression
     assert_equal "Customized Claude", existing.name
     assert_equal "custom/model", existing.llm_model
     assert_predicate existing, :searchable?

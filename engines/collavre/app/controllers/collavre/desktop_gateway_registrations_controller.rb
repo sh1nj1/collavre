@@ -114,6 +114,7 @@ module Collavre
           llm_vendor: "cli_proxy",
           llm_model: model,
           agent_gateway: gateway,
+          routing_expression: Collavre::AgentRegistration::AUTO_TRIGGER,
           searchable: false,
           tools: []
         )
