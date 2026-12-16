@@ -76,6 +76,15 @@ describe('comments--attention', () => {
     await tick()
   }
 
+  test('partial topic events preserve inbox availability only inside the own inbox', async () => {
+    await enterInbox()
+    topicChange({ topicId: 13, mainTopicId: 11 })
+    expect(chip().hidden).toBe(false)
+    popup.dataset.creativeId = '8'
+    topicChange({ topicId: 14 })
+    expect(chip().hidden).toBe(true)
+  })
+
   beforeEach(async () => {
     count = 2
     global.fetch = jest.fn(async () => ({ ok: true, json: async () => ({ count }) }))

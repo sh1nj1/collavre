@@ -408,6 +408,22 @@ module Collavre
       end
     end
 
+    test "a handoff ignores messages between its trigger and notice even on delayed callbacks" do
+      source = @topic.comments.create!(creative: @creative, user: @agent, content: "Start", skip_dispatch: true)
+      earlier = @topic.comments.create!(creative: @creative, user: @owner, content: "Update", skip_dispatch: true)
+      notice = @inbox.comments.create!(topic: @inbox.system_topic, content: "Take over", user: nil, skip_default_user: true)
+      attention = InboxAttention.track!(inbox_comment: notice, recipient: @owner, kind: "handoff", source_comment: source)
+
+      assert_equal "pending", attention.state
+      InboxAttention.resolve_for_reply(earlier)
+      assert_equal "pending", attention.reload.state
+      @topic.comments.create!(creative: @creative, user: @owner, content: "On it", skip_dispatch: true)
+      assert_equal "replied", attention.reload.resolved_via
+      attention.reopen!
+      attention.reconcile!
+      assert_equal "replied", attention.reload.resolved_via
+    end
+
     test "a handoff without a source comment resolves when the owner writes in its topic" do
       notice = @inbox.comments.create!(topic: @inbox.system_topic, content: "Stuck", user: nil, skip_default_user: true)
       attention = InboxAttention.track!(inbox_comment: notice, recipient: @owner, kind: "handoff",

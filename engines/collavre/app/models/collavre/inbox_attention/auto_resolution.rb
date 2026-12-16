@@ -48,6 +48,7 @@ module Collavre
           return unless reply.user_id && reply.creative_id && !reply.private?
 
           candidates = unresolved.where(recipient_id: reply.user_id, kind: REPLY_KINDS)
+            .where(arel_table[:kind].not_eq("handoff").or(arel_table[:inbox_comment_id].lt(reply.id)))
           sourced = candidates.joins(:source_comment)
             .where(Comment.table_name => { creative_id: reply.creative_id, topic_id: reply.topic_id })
             .where(arel_table[:source_comment_id].lt(reply.id))
@@ -104,8 +105,10 @@ module Collavre
       end
 
       def answered?
+        # The workflow trigger identifies the topic, but the handoff starts at its notice.
+        boundary = kind == "handoff" ? inbox_comment_id : source_comment_id
         Comment.where(creative_id: source_comment.creative_id, topic_id: source_comment.topic_id,
-          user_id: recipient_id, private: false).where("id > ?", source_comment_id).exists?
+          user_id: recipient_id, private: false).where("id > ?", boundary).exists?
       end
     end
   end

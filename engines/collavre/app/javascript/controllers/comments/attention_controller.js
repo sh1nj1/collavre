@@ -46,7 +46,7 @@ export default class extends Controller {
 
     // --- Following the popup and its topics
 
-    topicChanged({ topicId, isInbox }) {
+    topicChanged({ topicId, isInbox = this.available }) {
         const selected = String(topicId ?? "")
         const moved = selected !== this.topicId
         this.topicId = selected
