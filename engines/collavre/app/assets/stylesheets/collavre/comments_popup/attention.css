@@ -237,3 +237,58 @@
 .attention-reply .attention-btn {
     align-self: flex-end;
 }
+
+/* Later: a native disclosure, so the menu needs no script. */
+.attention-snooze {
+    position: relative;
+}
+
+.attention-snooze > summary {
+    list-style: none;
+}
+
+.attention-snooze > summary::-webkit-details-marker {
+    display: none;
+}
+
+.attention-snooze-menu {
+    position: absolute;
+    right: 0;
+    bottom: calc(100% + 4px);
+    z-index: 5;
+    min-width: 12em;
+    padding: 4px;
+    border: 1px solid var(--color-border);
+    border-radius: 8px;
+    background: var(--surface-secondary);
+    box-shadow: var(--shadow-3);
+}
+
+/* The first rows have no room above them. */
+.attention-item:nth-child(-n + 2) .attention-snooze-menu {
+    top: calc(100% + 4px);
+    bottom: auto;
+}
+
+.attention-snooze-menu button {
+    display: flex;
+    justify-content: space-between;
+    gap: 1em;
+    width: 100%;
+    padding: 0.35em 0.6em;
+    border: none;
+    border-radius: 5px;
+    background: none;
+    color: var(--text-primary);
+    font: inherit;
+    font-size: var(--text-sm);
+    cursor: pointer;
+}
+
+.attention-snooze-menu button:hover {
+    background: var(--surface-hover);
+}
+
+.attention-snooze-menu span {
+    color: var(--text-muted);
+}

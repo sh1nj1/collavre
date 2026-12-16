@@ -6,7 +6,7 @@ module Collavre
   class InboxAttentionsController < ApplicationController
     STATES = %w[pending snoozed done].freeze
 
-    before_action :set_attention, only: %i[resolve reopen reply]
+    before_action :set_attention, only: %i[resolve reopen snooze reply]
 
     def index
       state = params[:state].presence_in(STATES) || "pending"
@@ -30,6 +30,14 @@ module Collavre
 
     def reopen
       @attention.reopen!
+      head :no_content
+    end
+
+    def snooze
+      until_time = InboxAttention::SnoozePreset.time_for(params[:preset])
+      return head :unprocessable_entity if until_time.nil? || @attention.done?
+
+      @attention.snooze!(until_time)
       head :no_content
     end
 

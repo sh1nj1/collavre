@@ -37,7 +37,9 @@ describe('InboxBadgeController', () => {
     application.register('inbox-badge', InboxBadgeController)
   })
 
-  afterEach(() => {
+  afterEach(async () => {
+    container.remove()
+    await Promise.resolve()
     application.stop()
     document.body.innerHTML = ''
   })
@@ -60,6 +62,38 @@ describe('InboxBadgeController', () => {
     callbacks.received(snapshot)
 
     expect(renderStreamMessage).toHaveBeenCalledWith(snapshot)
+  })
+
+  test('refreshes at the latest snooze deadline and cancels stale timers', async () => {
+    await new Promise((resolve) => setTimeout(resolve, 0))
+    subscription.perform = jest.fn()
+    const stream = (delay, target = 'desktop-inbox-attention-badge') => {
+      const node = document.createElement('turbo-stream')
+      node.setAttribute('target', target)
+      node.innerHTML = `<template><span data-wake-in-ms="${delay}"></span></template>`
+      container.appendChild(node)
+      node.dispatchEvent(new Event('turbo:before-stream-render', { bubbles: true }))
+    }
+    jest.useFakeTimers()
+    try {
+      stream(10)
+      stream(100)
+      stream('', 'mobile-inbox-attention-badge')
+      jest.advanceTimersByTime(99)
+      expect(subscription.perform).not.toHaveBeenCalled()
+      jest.advanceTimersByTime(1)
+      expect(subscription.perform).toHaveBeenCalledWith('refresh_attention')
+      stream(10)
+      stream('')
+      jest.advanceTimersByTime(10)
+      stream(10)
+      container.remove()
+      await Promise.resolve()
+      jest.advanceTimersByTime(10)
+      expect(subscription.perform).toHaveBeenCalledTimes(1)
+    } finally {
+      jest.useRealTimers()
+    }
   })
 
   test('unsubscribes when the controller disconnects', async () => {

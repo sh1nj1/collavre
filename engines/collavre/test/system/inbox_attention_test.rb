@@ -27,6 +27,17 @@ class InboxAttentionTest < ApplicationSystemTestCase
     assert_selector ".attention-item.kind-question .attention-age"
     assert_selector ".attention-item.kind-approval .attention-quote", text: "Deploy to production?"
 
+    assert_selector "#desktop-inbox-attention-badge", text: "2"
+
+    find(".attention-item.kind-question .attention-snooze summary").click
+    find(".attention-item.kind-question .attention-snooze-menu button", text: "Tomorrow morning").click
+    assert_selector ".attention-pane .attention-item", count: 1
+    assert_selector "#desktop-inbox-attention-badge", text: "1"
+    find(".attention-filter[data-state='snoozed']").click
+    find(".attention-item.kind-question button", text: "Show now").click
+    find(".attention-filter[data-state='pending']").click
+    assert_selector ".attention-pane .attention-item", count: 2
+
     find(".attention-item.kind-approval .approve-comment-btn").click
     assert_selector ".attention-pane .attention-item", count: 1
     assert_selector ".topic-attention .topic-unread-badge", text: "1"
@@ -44,6 +55,7 @@ class InboxAttentionTest < ApplicationSystemTestCase
     find(".attention-reply button[type='submit']").click
     assert_selector ".attention-empty", text: "Nothing needs your attention."
     assert_no_selector ".topic-attention .topic-unread-badge", visible: true
+    assert_no_selector "#desktop-inbox-attention-badge", visible: true
     assert topic.comments.exists?(user: user, content: "Go with nine")
 
     find("#comment-topics .topic-tag", text: "System").click

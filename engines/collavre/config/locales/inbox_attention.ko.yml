@@ -21,6 +21,13 @@ ko:
       reply_send: 답글 보내기
       reply_cancel: 답글 취소
       action_failed: 처리하지 못했습니다. 새로고침한 뒤 다시 시도해 주세요.
+      snooze:
+        button: 나중에
+        wake: 지금 보기
+        hour: 1시간 뒤
+        evening: 오늘 저녁
+        tomorrow: 내일 오전
+        next_week: 다음 주 월요일
       outcome:
         cancelled: 취소됨
         approved: 승인됨

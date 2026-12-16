@@ -277,6 +277,41 @@ describe('comments--attention', () => {
     expect(pane().hidden).toBe(true)
   })
 
+  test('a streamed badge replacement updates the count and refreshes an open list', async () => {
+    const stream = (target, count) => {
+      const element = document.createElement('turbo-stream')
+      element.setAttribute('target', target)
+      element.innerHTML = count === null ? '' : `<template><span data-count="${count}"></span></template>`
+      document.body.appendChild(element)
+      element.dispatchEvent(new CustomEvent('turbo:before-stream-render', { bubbles: true }))
+    }
+
+    stream('desktop-inbox-attention-badge', 9)
+    expect(target('count').textContent).toBe('')
+
+    await enterInbox()
+    stream('desktop-inbox-badge', 7)
+    expect(target('count').textContent).toBe('2')
+    stream('desktop-inbox-attention-badge', 4)
+    expect(target('count').textContent).toBe('4')
+    expect(list().reload).not.toHaveBeenCalled()
+    stream('desktop-inbox-attention-badge', null)
+    expect(target('count').textContent).toBe('4')
+
+    chip().click()
+    stream('desktop-inbox-attention-badge', 3)
+    expect(list().reload).toHaveBeenCalledTimes(1)
+
+    frameLoad(ROWS(3))
+    list().querySelector('[data-attention-action="reply"]').click()
+    stream('desktop-inbox-attention-badge', 2)
+    expect(list().reload).toHaveBeenCalledTimes(1)
+    expect(target('count').textContent).toBe('2')
+
+    document.dispatchEvent(new CustomEvent('turbo:before-stream-render'))
+    expect(target('count').textContent).toBe('2')
+  })
+
   test('decide posts and update patches, then the list reloads', async () => {
     await enterInbox()
     chip().click()
