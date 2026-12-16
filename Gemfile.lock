@@ -180,7 +180,7 @@ GEM
     bigdecimal (4.1.4)
     bindata (2.5.1)
     bindex (0.8.1)
-    bootsnap (1.26.2)
+    bootsnap (1.27.0)
       msgpack (~> 1.5)
     brakeman (8.1.1)
       racc
