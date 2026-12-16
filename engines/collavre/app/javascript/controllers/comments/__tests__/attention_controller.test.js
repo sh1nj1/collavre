@@ -242,6 +242,50 @@ describe('comments--attention', () => {
     expect(pane().hidden).toBe(true)
   })
 
+  const startOpening = (options = {}) => {
+    const controller = application.getControllerForElementAndIdentifier(popup, 'comments--attention')
+    controller.onChatWillOpen({ creativeId: '7', ...options })
+  }
+
+  test('paints the saved chip before topics arrive and loads the confirmed selection once', () => {
+    topicChange({ topicId: '12', isInbox: true })
+    chip().click()
+    fire('comments-popup:closed')
+    startOpening()
+    expect(chip().getAttribute('aria-pressed')).toBe('true')
+    expect(popup.classList.contains('attention-active')).toBe(true)
+    expect(list().reload).not.toHaveBeenCalled()
+    topicChange({ topicId: '12', isInbox: true, restoring: true })
+    fire('comments-popup:opened', { restoreSelection: true })
+    expect(pane().hidden).toBe(false)
+    expect(list().reload).toHaveBeenCalledTimes(1)
+  })
+
+  test('a changed server preference supersedes the temporary chip selection', () => {
+    topicChange({ topicId: '12', isInbox: true })
+    chip().click()
+    fire('comments-popup:closed')
+    startOpening()
+    topicChange({ topicId: '11', isInbox: true, restoring: true })
+    fire('comments-popup:opened', { restoreSelection: true })
+    expect(chip().classList.contains('active')).toBe(false)
+    expect(popup.classList.contains('attention-active')).toBe(false)
+    expect(list().reload).not.toHaveBeenCalled()
+  })
+
+  test.each([{ creativeId: '8' }, { highlightId: '42' }, { topicId: '12' }])(
+    'does not preview attention for another creative or direct link %j', (options) => {
+      startOpening()
+      expect(chip().classList.contains('active')).toBe(false)
+      topicChange({ topicId: '12', isInbox: true })
+      chip().click()
+      fire('comments-popup:closed')
+      startOpening()
+      startOpening(options)
+      expect(chip().classList.contains('active')).toBe(false)
+    }
+  )
+
   test('restores attention after reconnecting and clears it on a second click', async () => {
     topicChange({ topicId: '12', isInbox: true })
     chip().click()

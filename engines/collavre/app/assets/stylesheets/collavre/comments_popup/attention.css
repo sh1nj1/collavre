@@ -9,6 +9,7 @@
 }
 
 .topic-tag.topic-attention.active {
+    transition: none;
     background: var(--color-warning);
     border-color: var(--color-warning);
     color: var(--text-on-warning);
@@ -40,6 +41,7 @@
 }
 
 #comments-popup.attention-active #comment-topics .topic-tag.active[data-id] {
+    transition: none;
     background: var(--color-secondary-background);
     border-color: var(--color-border);
     color: var(--color-text);

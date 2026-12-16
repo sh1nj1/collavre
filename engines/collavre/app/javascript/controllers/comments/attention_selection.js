@@ -5,13 +5,17 @@ export default class AttentionSelection {
         this.key = `collavre:attention:${inboxId}`
     }
 
-    matches(topicId) {
-        if (this.storageUnavailable) return this.topicId === topicId
+    savedTopicId() {
+        if (this.storageUnavailable) return this.topicId ?? null
         try {
-            return localStorage.getItem(this.key) === topicId
+            return localStorage.getItem(this.key)
         } catch {
-            return this.topicId === topicId
+            return this.topicId ?? null
         }
+    }
+
+    matches(topicId) {
+        return this.savedTopicId() === topicId
     }
 
     remember(topicId) {

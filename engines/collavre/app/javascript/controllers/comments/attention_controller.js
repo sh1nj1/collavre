@@ -89,7 +89,21 @@ export default class extends Controller {
         } else if (!this.attentionTopicId) this.refreshCount()
     }
 
+    // The popup reuses the previous chat DOM while topics load. Paint the
+    // saved chip now, but wait for the server preference before loading rows.
+    onChatWillOpen({ creativeId, highlightId, topicId }) {
+        if (this.previewingSelection) this.close()
+        if (!this.inboxIdValue || String(creativeId) !== this.inboxIdValue) return
+        if (highlightId || topicId || this.topicsController?.hasDeepLinkSelection) return
+        if (this.isOpen || this.selection.savedTopicId() === null) return
+
+        this.previewingSelection = true
+        this.chipTarget.hidden = false
+        this.activateChip()
+    }
+
     popupOpened({ restoreSelection }) {
+        if (this.previewingSelection) this.close()
         const enter = this.enterOnOpen
         this.enterOnOpen = false
         if (!this.available) return
@@ -142,17 +156,22 @@ export default class extends Controller {
         this.topicsController?.selectTopic(this.topicId, { userInitiated: true })
     }
 
-    open() {
-        this.chatList?.getCommentReadTracker().cancelPendingRead()
+    activateChip() {
         this.element.classList.add("attention-active")
-        this.paneTarget.hidden = false
         this.chipTarget.classList.add("active")
         this.chipTarget.setAttribute("aria-pressed", "true")
+    }
+
+    open() {
+        this.chatList?.getCommentReadTracker().cancelPendingRead()
+        this.activateChip()
+        this.paneTarget.hidden = false
         this.topicsController?.scrollToActiveTopic?.()
         this.load()
     }
 
     close({ resume = false } = {}) {
+        this.previewingSelection = false
         clearTimeout(this.refreshTimer)
         this.cancelReply()
         this.element.classList.remove("attention-active")
