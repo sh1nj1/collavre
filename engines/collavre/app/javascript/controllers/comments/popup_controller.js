@@ -1,4 +1,4 @@
-import { handleCreativeChatClick, resetOpeningTopic } from './creative_chat_navigation'
+import { clearTopicStrip, handleCreativeChatClick, resetOpeningTopic } from './creative_chat_navigation'
 import { setCreativeTitle } from "collavre/lib/creative_title"
 import { Controller } from '@hotwired/stimulus'
 import { clearChatActiveRow, disconnectCreativeProgress, markChatActiveRow, observeCreativeProgress } from './popup_creative_progress'
@@ -280,7 +280,7 @@ export default class extends Controller {
     if (this.listController) this.listController.creativeId = null
     this.closeChildControllers()
     this.formController?.setCommentPermission(false)
-    this.element.querySelector('#comment-topics')?.replaceChildren()
+    clearTopicStrip(this.element)
     if (this.hasListTarget) {
       this.listTarget.classList.add('docked-empty')
       this.listTarget.textContent = this.element.dataset.dockedEmptyText || ''
@@ -344,14 +344,7 @@ export default class extends Controller {
     }
     this._updateNavButtons()
 
-    // Dispatch event for integrations (e.g., Slack badge)
-    this.element.dispatchEvent(new CustomEvent('comments-popup:opened', {
-      bubbles: true,
-      detail: {
-        creativeId: resolvedCreativeId,
-        badgeContainer: this.element.querySelector('[data-integration-badges]')
-      }
-    }))
+    this.dispatchPopupOpened(resolvedCreativeId, highlightId || topicId)
   }
 
   async openForCreative({ highlightId, trackHistory = true } = {}) {
@@ -384,11 +377,15 @@ export default class extends Controller {
     }
     this._updateNavButtons()
 
-    // Dispatch event for integrations (e.g., Slack badge)
+    this.dispatchPopupOpened(resolvedCreativeId, highlightId)
+  }
+
+  dispatchPopupOpened(creativeId, linkTarget) {
     this.element.dispatchEvent(new CustomEvent('comments-popup:opened', {
       bubbles: true,
       detail: {
-        creativeId: resolvedCreativeId,
+        creativeId,
+        restoreSelection: !linkTarget && !this.topicsController?.hasDeepLinkSelection,
         badgeContainer: this.element.querySelector('[data-integration-badges]')
       }
     }))

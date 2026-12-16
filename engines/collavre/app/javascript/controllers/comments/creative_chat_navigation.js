@@ -57,3 +57,11 @@ export function resetOpeningTopic(topics, topicId) {
   if (topicId) topics?.setOverrideTopicId(topicId)
   else topics?.clearOverrideTopicId()
 }
+
+// The virtual inbox chip is server-rendered once and reused across chats.
+export function clearTopicStrip(element) {
+  const strip = element.querySelector('#comment-topics')
+  const attention = strip?.querySelector('.topic-attention')
+  if (attention) attention.hidden = true
+  strip?.replaceChildren(...(attention ? [attention] : []))
+}

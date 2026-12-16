@@ -568,7 +568,7 @@ export default class extends Controller {
         if (id) {
             this.clearNewMessageBadge(id)
         }
-        this.dispatch("change", { detail: this.changeDetail(id, inboxFallback) })
+        this.dispatch("change", { detail: sources.selectionDetail(this, id, { inboxFallback, pick, userInitiated }) })
     }
 
     changeDetail(id, inboxFallback = false) {

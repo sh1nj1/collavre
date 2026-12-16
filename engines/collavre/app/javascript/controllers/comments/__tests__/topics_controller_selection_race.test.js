@@ -81,11 +81,13 @@ describe('TopicsController selection vs. in-flight loadTopics', () => {
     controller.restoreSelection()
     controller.restoreSelection()
     expect(controller.currentTopicId).toBe(expected)
+    expect(changeEvents.at(-1).restoring).toBe(true)
     expect(Boolean(changeEvents.at(-1).inboxFallback)).toBe(fallback)
     if (fallback) {
       expect(save).not.toHaveBeenCalled()
       controller.selectTopic('1', { userInitiated: true })
       expect(save).toHaveBeenCalledWith('1')
+      expect(changeEvents.at(-1).userInitiated).toBe(true)
       expect(changeEvents.at(-1).inboxFallback).toBeFalsy()
     }
   })

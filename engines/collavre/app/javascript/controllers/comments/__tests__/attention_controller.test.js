@@ -229,6 +229,24 @@ describe('comments--attention', () => {
     expect(pane().hidden).toBe(true)
   })
 
+  test('restores the selected pane on reload and history navigation without a menu click', () => {
+    topicChange({ topicId: '12', isInbox: true })
+    chip().click()
+    fire('comments-popup:closed')
+    fire('comments-popup:opened', { restoreSelection: false })
+    expect(pane().hidden).toBe(true)
+    fire('comments-popup:opened', { restoreSelection: true })
+    expect(pane().hidden).toBe(false)
+    topicChange({ topicId: '11', isInbox: true, restoring: true })
+    expect(pane().hidden).toBe(false)
+    reopenInbox('11')
+    expect(pane().hidden).toBe(false)
+    topicChange({ topicId: '11', isInbox: true, userInitiated: true })
+    expect(pane().hidden).toBe(true)
+    reopenInbox('11')
+    expect(pane().hidden).toBe(true)
+  })
+
   test('unavailable storage does not prevent restoring a chat', () => {
     const read = jest.spyOn(Storage.prototype, 'getItem').mockImplementation(() => { throw new Error('blocked') })
     reopenInbox('12')
@@ -293,6 +311,16 @@ describe('comments--attention', () => {
     fire('comments-popup:opened')
     await tick()
     expect(pane().hidden).toBe(true)
+  })
+
+  test('keeps the default pane on a subsequent page reload', async () => {
+    await enterInbox()
+    inboxClick(document.querySelector('.inbox-menu-btn'))
+    fire('comments-popup:opened', { restoreSelection: true })
+    fire('comments-popup:closed')
+    await enterInbox()
+    fire('comments-popup:opened', { restoreSelection: true })
+    expect(pane().hidden).toBe(false)
   })
 
   test('defaults to attention even when empty, only for the inbox button', async () => {

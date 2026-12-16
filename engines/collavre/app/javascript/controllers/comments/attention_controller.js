@@ -20,7 +20,7 @@ export default class extends Controller {
         this.topicId = ""
         this.selection = new AttentionSelection(this.inboxIdValue)
         this.onTopicChange = (event) => this.topicChanged(event.detail || {})
-        this.onPopupOpened = () => this.popupOpened()
+        this.onPopupOpened = (event) => this.popupOpened(event.detail || {})
         this.onPopupClosed = () => this.popupClosed()
         this.onChatClick = (event) => { this.enterOnOpen = Boolean(event.detail?.button?.classList?.contains("inbox-menu-btn")) }
         this.onTopicChipClick = (event) => this.topicChipClicked(event)
@@ -65,22 +65,30 @@ export default class extends Controller {
 
     // --- Following the popup and its topics
 
-    topicChanged({ topicId, isInbox = this.available, inboxFallback = false }) {
+    topicChanged({ topicId, isInbox = this.available, inboxFallback = false, restoring, userInitiated }) {
         this.inboxFallback = inboxFallback
         const selected = String(topicId ?? "")
         const moved = selected !== this.topicId
         this.topicId = selected
         this.available = Boolean(isInbox) && this.ownInbox
         this.chipTarget.hidden = !this.available
-        if (!this.available || (this.isOpen && moved)) this.close()
+        if (this.available && userInitiated) this.selection.remember(null)
+        if (!this.available || userInitiated) this.close()
+        else if (this.isOpen && moved) {
+            if (restoring) this.selection.remember(selected)
+            else this.close()
+        }
         if (this.available) this.refreshCount()
     }
 
-    popupOpened() {
+    popupOpened({ restoreSelection }) {
         const enter = this.enterOnOpen
         this.enterOnOpen = false
-        if (!enter || !this.available) return
-        if (!this.inboxFallback && !this.selection.matches(this.topicId)) return
+        if (!this.available) return
+        if (restoreSelection === false) return this.close()
+        if (!enter && !restoreSelection) return
+        if (enter && this.inboxFallback) this.selection.remember(this.topicId)
+        else if (!this.selection.matches(this.topicId)) return
 
         this.state = "pending"
         this.kindTarget.value = ""

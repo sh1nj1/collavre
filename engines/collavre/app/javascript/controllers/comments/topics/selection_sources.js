@@ -81,3 +81,12 @@ export function restoreFallback(controller, preservePreference) {
     const persist = Boolean(controller.mainTopicId) && !preservePreference && !inboxFallback
     controller.selectTopic(controller.mainTopicId || "", { pick: false, persist, inboxFallback })
 }
+
+// A restored conversation can change underneath the virtual inbox pane.
+// Only a deliberate topic pick should dismiss it.
+export function selectionDetail(controller, id, { inboxFallback, pick, userInitiated }) {
+    const detail = controller.changeDetail(id, inboxFallback)
+    if (controller.isInbox && !pick) detail.restoring = true
+    if (controller.isInbox && userInitiated) detail.userInitiated = true
+    return detail
+}
