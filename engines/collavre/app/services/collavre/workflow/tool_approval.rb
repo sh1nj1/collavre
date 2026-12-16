@@ -19,10 +19,23 @@ module Collavre
         error = ApprovalGatePendingError.new(tool_call: call, task: task, question: question, approver: approver, messages: [])
         task.with_lock do
           RoutedTool.verify_attempt!(task, generation)
+          # Serialize gate creation with detach on the original channel, even
+          # when the workflow delivers its request to a different topic.
+          context = task.workflow_execution.context
+          if context["source_channel_id"] && !source_active?(context)
+            task.cancel_if_active!(workflow_stop_reason: "scope_changed")
+            next
+          end
+
           AiAgent::ApprovalGateHandler.new(task: task, agent: task.agent, context: task.trigger_event_payload,
             creative: task.creative).handle(error)
         end
+        raise CancelledError if task.cancelled?
         raise error
+      end
+
+      def self.source_active?(context)
+        Channel.active.not_dismissed.lock.find_by(id: context["source_channel_id"], topic_id: context.dig("topic", "id")).present?
       end
 
       # No provider conversation exists yet. Atomically start the normal first

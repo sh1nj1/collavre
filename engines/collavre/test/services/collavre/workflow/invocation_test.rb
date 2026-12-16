@@ -511,11 +511,29 @@ module Collavre
         assert_equal "pre_dispatch_hook", row.task.pending_tool_call["kind"]
       end
 
+      test "queued approval is cancelled when the source channel detaches before delivery" do
+        @agent.update!(tools: [ "approval_request" ])
+        configure("handler" => { "type" => "tool", "name" => "approval_request",
+          "arguments" => { "question" => "Merge?" } })
+        channel = PreviewChannel.create!(topic: @source_topic, config: {})
+        @context["source_channel_id"] = channel.id
+        execution = execute
+        row = execution.admissions.first!
+        Recovery.execution(execution)
+        channel.detach!
+        assert_no_difference -> { @creative.comments.where(approver: @owner).count } do
+          WorkflowOutboxJob.perform_now(row.id, row.reload.claim_token)
+        end
+        assert row.task.cancelled?
+        assert_nil row.task.pending_tool_call
+      end
+
       %w[approved denied].each do |decision|
         test "approval tool waits without a model and resumes once when #{decision}" do
           @agent.update!(tools: [ "approval_request" ])
           configure("handler" => { "type" => "tool", "name" => "approval_request",
             "arguments" => { "question" => "Proceed with {{ creative.id }}?" } })
+          @context["source_channel_id"] = PreviewChannel.create!(topic: @source_topic, config: {}).id if decision == "approved"
           execution = execute
           row = execution.admissions.first!
           Recovery.execution(execution)

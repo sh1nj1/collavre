@@ -261,6 +261,7 @@ module CollavreGithub
         6.times { PrBlockerMonitor.new(@channel).call }
       end
       context = executions.last.context
+      assert_equal @channel.id, context["source_channel_id"]
       assert_equal "github.mergeable", context["event_name"]
       assert_equal "workflow", context.dig("event", "source")
       assert_equal [ "Update", "**Details**", "dev", "main", false ],
