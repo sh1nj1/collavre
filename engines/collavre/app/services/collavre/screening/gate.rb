@@ -6,6 +6,9 @@ module Collavre
     # strictest Verdict. A failure is an "error" verdict, never a pass. Each
     # screener's answer is audited on the task; nothing is cached.
     class Gate
+      # A judge rejecting an input as over its token limit. The limit is in
+      # tokens while Input packs by characters, so dense scripts can exceed it.
+      TOO_LARGE = /max_tokens_exceeded|context_length_exceeded/
       def call(texts, agent:, creative:, task:)
         generation = Orchestration::ExecutionFence.generation(task)
         chunks = Input.chunks(texts)
@@ -14,7 +17,7 @@ module Collavre
         Current.set(screening: true) do
           screeners = ScreenerResolver.for(agent: agent, creative: creative, task: task)
           verdicts_by_screener = screeners.map do |screener|
-            chunks.map { |chunk| scan(screener, chunk) }
+            chunks.flat_map { |chunk| scan(screener, chunk) }
           end
           task.with_lock do
             raise CancelledError if Orchestration::ExecutionFence.superseded?(task, generation)
@@ -29,11 +32,16 @@ module Collavre
 
       private
 
+      # Verdicts for one input. An input over the judge's token limit is
+      # halved and each half judged, instead of failing the whole turn.
       def scan(screener, chunk)
-        Verdict.from(screener.judge(chunk), screener)
+        [ Verdict.from(screener.judge(chunk), screener) ]
       rescue StandardError => e
+        halves = Input.halves(chunk) if e.message.to_s.match?(TOO_LARGE)
+        return halves.flat_map { |half| scan(screener, half) } if halves
+
         Rails.logger.warn("[Screening] #{screener.id} failed: #{e.class}")
-        Verdict.error(screener, e)
+        [ Verdict.error(screener, e) ]
       end
 
       def record!(task, verdicts, digest)

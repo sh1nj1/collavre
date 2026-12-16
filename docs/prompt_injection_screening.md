@@ -65,6 +65,12 @@ times out, or answers malformed output yields `error`, never `passed`.
 Severity is `blocked > error > flagged > passed`: a definite block by one
 screener is not overridden by the owner's approval of another screener's error.
 
+Content is packed into judge inputs by characters, while a judge's limit is in
+tokens. When a judge rejects an input as over its token limit
+(`max_tokens_exceeded`, `context_length_exceeded`), the gate halves that input
+and judges each half, down to `Input::MIN_SPLIT_CHARS`; the strictest half
+decides. Only an input that still fails yields `error`.
+
 | Verdict | Delivery |
 |---|---|
 | passed | Delivered |
