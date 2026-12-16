@@ -4,11 +4,28 @@
 // back what the branch held then.
 const reads = new WeakMap()
 
+// Makes a read under way start again, and tells whether the branch is still
+// undrawn. A move reloading a drawn branch marks it loaded before its answer
+// arrives, so the loaded flag alone does not say that no read is pending.
+export function invalidateBranchRead(container) {
+  const read = reads.get(container)
+  if (read) read.stale = true
+  return container.dataset.loaded === 'false'
+}
+
 // Runs `start(isLatest)` as the newest read of the branch and returns its promise.
 export function readBranch(container, start) {
   const read = {}
   reads.set(container, read)
-  read.done = Promise.resolve(start(() => reads.get(container) === read))
+  // Coalesce notifications until the response arrives. Both expansion paths
+  // wait for the newest read when their response has been superseded.
+  const isLatest = () => {
+    if (reads.get(container) !== read) return false
+    if (!read.stale) return true
+    readBranch(container, start)
+    return false
+  }
+  read.done = Promise.resolve(start(isLatest))
   return read.done
 }
 

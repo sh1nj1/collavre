@@ -525,8 +525,8 @@ export default class extends Controller {
     this.rememberInvalidatedCreativeIds(event)
     if (removeDestroyedSubtrees(this, event)) return
     this.revealDropDestination(event)
-    const move = Boolean(event?.detail?.direction && event?.detail?.targetCreativeId)
-    this.reconcileRefresh = this.refreshTimeout ? this.reconcileRefresh && move : move
+    const reconcile = Boolean(event?.detail?.attachmentCreated || (event?.detail?.direction && event?.detail?.targetCreativeId))
+    this.reconcileRefresh = this.refreshTimeout ? this.reconcileRefresh && reconcile : reconcile
     if (this.refreshTimeout) window.clearTimeout(this.refreshTimeout)
     this.refreshTimeout = window.setTimeout(() => {
       this.refreshTimeout = null

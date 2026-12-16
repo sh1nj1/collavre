@@ -3,6 +3,11 @@ import { jest } from '@jest/globals'
 import ExpansionController from '../../controllers/creatives/expansion_controller'
 import { expandBranchWithChildren } from '../branch_expansion'
 import { latestBranchRead, readBranch } from '../branch_reads'
+import { reloadBranch } from '../drag_drop/operations'
+
+const turbo = { StreamActions: {} }
+jest.unstable_mockModule('@hotwired/turbo-rails', () => ({ Turbo: turbo }))
+await import('../../lib/turbo_stream_actions')
 
 const flush = () => new Promise((resolve) => setTimeout(resolve, 0))
 const node = (id) => ({ id, dom_id: `creative-${id}`, level: 2, description: `row ${id}` })
@@ -27,6 +32,42 @@ describe('reads of one branch', () => {
 
   afterEach(() => {
     console.error.mockRestore()
+  })
+
+  test.each(['click', 'hover'])('attachments during %s expansion refresh only the pending branch once', async (mode) => {
+    container.parentElement.id = 'creatives'
+    container.parentElement.dataset.loaded = 'true'
+    const opening = mode === 'click' ? controller.ensureLoaded(row, container) : expandBranchWithChildren(row, container)
+    for (const id of [3, 4]) {
+      const creative = { id, parent_id: 1, inline_editor_payload: { creative_type: 'attachment' } }
+      turbo.StreamActions.refresh_creative_tree.call({ getAttribute: () => JSON.stringify({ action: 'created', creative }) })
+    }
+    pending[0].resolve(answer([2]))
+    await flush()
+    expect(drawnIds(container)).toEqual([])
+    expect(fetch.mock.calls.map(([url]) => url)).toEqual(Array(2).fill('/creatives/1/children'))
+    pending[1].resolve(answer([2, 3, 4]))
+    await expect(opening).resolves.toBe(true)
+    expect(drawnIds(container)).toEqual(['2', '3', '4'])
+    expect(container.dataset.loaded).toBe('true')
+  })
+
+  test('an attachment during a move reload of a drawn branch repeats that read', async () => {
+    container.parentElement.id = 'creatives'
+    container.parentElement.dataset.loaded = 'true'
+    container.innerHTML = '<creative-tree-row creative-id="2"></creative-tree-row>'
+    const reloading = reloadBranch(row)
+    expect(container.dataset.loaded).toBe('true')
+    const creative = { id: 3, parent_id: 1, inline_editor_payload: { creative_type: 'attachment' } }
+    turbo.StreamActions.refresh_creative_tree.call({ getAttribute: () => JSON.stringify({ action: 'created', creative }) })
+    expect(drawnIds(container).sort()).toEqual(['2', '3'])
+    pending[0].resolve(answer([2]))
+    await flush()
+    expect(drawnIds(container).sort()).toEqual(['2', '3'])
+    expect(fetch).toHaveBeenCalledTimes(2)
+    pending[1].resolve(answer([2, 3]))
+    await expect(reloading).resolves.toBe(true)
+    expect(drawnIds(container)).toEqual(['2', '3'])
   })
 
   test('the newest read is the only one that counts as latest', async () => {
