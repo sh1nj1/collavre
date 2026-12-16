@@ -1,4 +1,5 @@
 import { jest } from '@jest/globals'
+import CommentController from '../../../controllers/comment_controller'
 import { addCodeCopyButtons } from '../code_copy'
 
 beforeEach(() => {
@@ -85,4 +86,22 @@ test('restores copy behavior once and clears transient feedback after Turbo clon
   await Promise.resolve()
   expect(document.execCommand).toHaveBeenCalledTimes(1)
   expect(button.dataset.state).toBe('copied')
+})
+
+test('renders copyable code in both the comment body and action on connect', () => {
+  const element = document.createElement('div')
+  element.innerHTML = '<div class="comment-content">```\nbody\n```</div><div class="comment-action-markdown">```\naction\n```</div>'
+  document.body.append(element)
+  const controller = Object.create(CommentController.prototype)
+  Object.defineProperty(controller, 'element', { value: element })
+  const frame = globalThis.requestAnimationFrame
+  globalThis.requestAnimationFrame = callback => callback()
+  try {
+    controller.connect()
+    expect(element.querySelectorAll('pre > .code-copy-button')).toHaveLength(2)
+    expect(Array.from(element.querySelectorAll('pre > code'), code => code.textContent.trim())).toEqual(['body', 'action'])
+  } finally {
+    globalThis.requestAnimationFrame = frame
+    controller._unwatchSelection?.()
+  }
 })

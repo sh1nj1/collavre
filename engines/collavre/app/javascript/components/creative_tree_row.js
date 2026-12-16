@@ -121,14 +121,9 @@ class CreativeTreeRow extends LitElement {
     addCodeCopyButtons(this, ".creative-content pre > code, .creative-title-content pre > code");
     addCreativeTableDownloadButtons(this);
 
-    if (changedProperties.has('loadingChildren')) {
-      if (this.loadingChildren) {
-        this._startAnimation();
-      } else {
-        this._stopAnimation();
-      }
-    }
-
+    if (!changedProperties.has('loadingChildren')) return;
+    if (this.loadingChildren) this._startAnimation();
+    else this._stopAnimation();
   }
 
   disconnectedCallback() {

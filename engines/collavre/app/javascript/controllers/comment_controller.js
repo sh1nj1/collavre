@@ -76,8 +76,7 @@ export default class extends Controller {
         currentEl.dataset.rendering = 'true'
         try {
           currentEl.classList.remove('streaming')
-          const c = currentEl.querySelector('.streaming-cursor')
-          if (c) c.remove()
+          currentEl.querySelector('.streaming-cursor')?.remove()
         } finally {
           requestAnimationFrame(() => { currentEl.dataset.rendering = 'false' })
         }
@@ -92,6 +91,12 @@ export default class extends Controller {
       clearTimeout(this._streamingTimeout)
       this._streamingTimeout = null
     }
+  }
+
+  _renderMarkdown(element, text) {
+    element.innerHTML = renderCommentMarkdown(text)
+    addTableDownloadButtons(element)
+    renderMermaidDiagrams(element)
   }
 
   connect() {
@@ -114,9 +119,7 @@ export default class extends Controller {
           contentElement.classList.add('streaming')
           this._resetStreamingTimeout()
         } else {
-          contentElement.innerHTML = renderCommentMarkdown(text)
-          addTableDownloadButtons(contentElement)
-          renderMermaidDiagrams(contentElement)
+          this._renderMarkdown(contentElement, text)
           contentElement.classList.remove('streaming')
           if (this._isStreaming) this._cleanupStreaming()
         }
@@ -128,10 +131,7 @@ export default class extends Controller {
 
     const actionMarkdownElement = this.element.querySelector('.comment-action-markdown')
     if (actionMarkdownElement && actionMarkdownElement.dataset.rendered !== 'true') {
-      const text = actionMarkdownElement.textContent || ''
-      actionMarkdownElement.innerHTML = renderCommentMarkdown(text)
-      addTableDownloadButtons(actionMarkdownElement)
-      renderMermaidDiagrams(actionMarkdownElement)
+      this._renderMarkdown(actionMarkdownElement, actionMarkdownElement.textContent || '')
       actionMarkdownElement.dataset.rendered = 'true'
     }
 
@@ -141,8 +141,7 @@ export default class extends Controller {
     this._unwatchSelection = watchMessageSelection(this)
 
     this.currentUserId = document.body.dataset.currentUserId
-    const commentAuthorId = this.element.dataset.userId
-    const creativeOwnerId = this.element.dataset.creativeOwnerId
+    const { userId: commentAuthorId, creativeOwnerId } = this.element.dataset
     const isAdmin = document.body.dataset.systemAdmin === 'true'
     const isOwner = this.currentUserId && commentAuthorId && this.currentUserId === commentAuthorId
     const isCreativeOwner = this.currentUserId && creativeOwnerId && this.currentUserId === creativeOwnerId
