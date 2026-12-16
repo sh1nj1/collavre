@@ -324,6 +324,18 @@ module Collavre
       assert_equal "replied", attention.reload.resolved_via
     end
 
+    test "a creative event handoff without a topic waits for a reply in Main" do
+      notice = @inbox.comments.create!(topic: @inbox.system_topic, content: "Child added", user: nil, skip_default_user: true)
+      attention = InboxAttention.track!(inbox_comment: notice, recipient: @owner, kind: "handoff",
+        source_creative: @creative)
+
+      assert_equal @creative.main_topic, attention.source_topic
+      @topic.comments.create!(creative: @creative, user: @owner, content: "Other work", skip_dispatch: true)
+      assert_equal "pending", attention.reload.state
+      @creative.comments.create!(user: @owner, content: "Taking over", skip_dispatch: true)
+      assert_equal "replied", attention.reload.resolved_via
+    end
+
     test "backfill tracks undecided approval requests once" do
       pending_request = approval_request
       decided = approval_request

@@ -24,6 +24,9 @@ module Collavre
           return unless inbox_comment && recipient && kind
 
           attention = create_or_find_by!(inbox_comment_id: inbox_comment.id) do |row|
+            if kind == "handoff" && !source_comment && !source_topic
+              source_topic = source_creative&.main_topic(fallback_user: recipient)
+            end
             row.assign_attributes(
               recipient_id: recipient.id,
               kind: kind,
