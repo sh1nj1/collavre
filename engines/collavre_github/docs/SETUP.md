@@ -9,7 +9,7 @@ The `collavre_github` engine provides:
 - **OAuth authentication** with GitHub (including GitHub Enterprise)
 - **Repository linking** to Creatives
 - **Webhook processing** for PR events → automatic system comments
-- **AI Agent** (GitHub PR Analyzer) for automated PR analysis
+- Optional workflow rules for merged PRs
 - **MCP Tools** for AI agents to query PR details, diffs, and commits
 
 ### Architecture
@@ -24,18 +24,10 @@ System Comment created in linked Creative
 comment_created event dispatched
      │
      ▼
-AI Agent (GitHub PR Analyzer) triggered
-     │
-     ├── github_pr_details  - PR info (title, body, files)
-     ├── github_pr_diff     - Code changes (truncated)
-     ├── github_pr_commits  - Commit messages
-     └── creative_retrieval_service - Task tree
+github_pr_merged event on merge
      │
      ▼
-Action Comment with suggested Creative updates
-     │
-     ▼
-User approval → Creative progress updated
+Matching workflow rule (if configured) → Selected agent or Auto
 ```
 
 ---
@@ -189,25 +181,21 @@ PR events for linked repositories will automatically create system comments on t
 
 ---
 
-## 5. AI Agent: GitHub PR Analyzer
+## 5. Sync documentation after merge
 
-### Seed Agent
+[PDD decks](../../../docs/features/pdd.md) already include a sync rule for monitored PRs.
+For other documents, configure a [workflow rule](../../../docs/workflow_rule_editor.md):
 
-Running `rails db:seed` creates the PR Analyzer agent:
+1. Create a rule under an ordinary document and link that document in the context bar of the Creative linked to the repository.
+2. Set **When** to **GitHub pull request merged** (`github_pr_merged`). Set **Who** to Auto or choose an agent with access to the repository and target documentation.
+3. Identify the target Creative in the rule text and describe what to update. For example:
 
-| Setting | Value |
-|---------|-------|
-| **Name** | GitHub PR Analyzer |
-| **Email** | `github-pr-analyzer@collavre.local` |
-| **Trigger** | System comments containing "GitHub: Pull Request Merged" |
-| **Context** | `chat_history: 1`, `chat_history_size: 1000` (minimal) |
-| **Tools** | `github_pr_details`, `github_pr_diff`, `github_pr_commits`, `creative_retrieval_service`, `creative_update_service` |
+   > Compare the merged PR diff with the linked setup guide. Update only instructions
+   > that the implementation changed. Report the edits with the PR link. If the
+   > guide is already accurate, leave it unchanged.
 
-### Routing Expression
-
-```liquid
-event_name == "comment_created" and comment.user_id == nil and comment.content contains "GitHub: Pull Request Merged"
-```
+Upgrading preserves existing GitHub PR Analyzer accounts and their routing.
+Disable the old routing before enabling an equivalent rule to avoid duplicate runs.
 
 ### MCP Tools
 
@@ -244,7 +232,7 @@ end
 | "Sign in with GitHub" button missing | Check that `GITHUB_CLIENT_ID` and `GITHUB_CLIENT_SECRET` are set |
 | OAuth callback fails | Verify callback URL matches exactly (including trailing slash) |
 | Webhook returns 401 | Check webhook secret matches the per-repository secret |
-| PR Analyzer not triggering | Verify routing expression matches the system comment format |
+| Merge rule not triggering | Check webhook delivery, the context link and the github_pr_merged event |
 | GitHub Enterprise API errors | Ensure API endpoint is configured for your GHE instance |
 
 ## GitHub credentials for channel-triggered agent tasks

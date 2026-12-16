@@ -4,7 +4,7 @@ GitHub integration engine for Collavre.
 
 ## Documentation
 
-**→ [Full Setup Guide](docs/SETUP.md)** — OAuth, webhooks, AI agent, on-premises deployment
+**→ [Full Setup Guide](docs/SETUP.md)** — OAuth, webhooks, workflow rules, on-premises deployment
 
 ## Features
 
@@ -12,7 +12,7 @@ GitHub integration engine for Collavre.
 - Repository linking to Creatives
 - Webhook → System Comment automatic creation
 - **MCP Tools** for AI Agents to analyze PRs
-- **Seed AI Agent**: GitHub PR Analyzer (minimal context: `chat_history: 1`)
+- Optional workflow rules for merged PRs
 
 ## Architecture
 
@@ -23,23 +23,18 @@ GitHub Webhook (pull_request event)
 System Comment created in linked Creative
      │
      ▼
-AI Agent (GitHub PR Analyzer) triggered
-     │
-     ├── github_pr_details
-     ├── github_pr_diff
-     ├── github_pr_commits
-     └── creative_retrieval_service
+github_pr_merged event on merge
      │
      ▼
-Action Comment → User approval → Creative updates
+Matching workflow rule (if configured) → Selected agent or Auto
 ```
 
 ## Quick Start
 
 1. Register a GitHub OAuth App ([details](docs/SETUP.md#1-register-a-github-oauth-application))
 2. Set `GITHUB_CLIENT_ID` and `GITHUB_CLIENT_SECRET`
-3. Run `rails db:seed` to create the PR Analyzer agent
-4. Link a repository to a Creative via the integration modal
+3. Link a repository to a Creative via the integration modal
+4. Optionally [configure documentation sync after merge](docs/SETUP.md#5-sync-documentation-after-merge)
 
 ## Installation
 
