@@ -250,6 +250,14 @@ files:
 | `.kamal/secrets` | `KEY=${KEY}` | Kamal deployment secrets |
 | `config/deploy.yml` | `- KEY` (under `env.secret`) | Kamal deploy config |
 
+**Desktop child-process exception.** Desktop sets `PROXY_ENVIRONMENT_MODE`
+and `PROVISION_WORKSPACE_ROOT` when starting its proxy. The proxy sets
+`COLLAVRE_CONFIG_DIR` for each workspace's CLI processes. Keep these runtime
+values out of all three files above. A deployment-wide value could enable
+local CLI sharing on the server or direct multiple workspaces to the same
+credential directory. This exception does not cover settings read by the
+Rails server from its deployment environment.
+
 **Railway exception.** Keep `RAILWAY_RUN_UID=0` in `.railway/railway.ts` only.
 Railway mounts the attachment volume at `/rails/storage` as root, so the
 Railway service needs this setting to write uploaded files to that volume.
