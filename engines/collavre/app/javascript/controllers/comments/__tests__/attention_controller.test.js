@@ -252,6 +252,36 @@ describe('comments--attention', () => {
     expect(pane().hidden).toBe(true)
   })
 
+  test('suspends pending and live reads until the same conversation is revealed', async () => {
+    const { default: CommentReadTracker } = await import('../comment_read_tracker')
+    const request = jest.fn().mockResolvedValue({ ok: true })
+    const chat = { element: popup, creativeId: '7', currentTopicId: '11', allNewerLoaded: true }
+    const tracker = new CommentReadTracker(chat, { request })
+    chat.getCommentReadTracker = () => tracker
+    chat.markCommentsRead = () => tracker.markCommentsRead()
+    const attention = application.getControllerForElementAndIdentifier(popup, 'comments--attention')
+    jest.spyOn(attention, 'chatList', 'get').mockReturnValue(chat)
+    await enterInbox()
+    chat.markCommentsRead()
+    chip().click()
+    tracker.flushPendingRead()
+    chat.markCommentsRead()
+    tracker.flushPendingRead()
+    expect(request).not.toHaveBeenCalled()
+
+    chip().click()
+    tracker.flushPendingRead()
+    expect(request).toHaveBeenCalledTimes(1)
+    chip().click()
+    q('#comment-topics [data-id="12"]').click()
+    tracker.flushPendingRead()
+    expect(request).toHaveBeenCalledTimes(1)
+    chip().click()
+    fire('comments-popup:closed')
+    tracker.flushPendingRead()
+    expect(request).toHaveBeenCalledTimes(1)
+  })
+
   test('a topic chip closes the pane; the selected one does not act twice', async () => {
     await enterInbox()
     const selected = jest.fn()

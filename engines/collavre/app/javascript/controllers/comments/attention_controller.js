@@ -52,6 +52,10 @@ export default class extends Controller {
         return this.application.getControllerForElementAndIdentifier(this.element, "comments--form")
     }
 
+    get chatList() {
+        return this.application.getControllerForElementAndIdentifier(this.element, "comments--list")
+    }
+
     get ownInbox() {
         const creativeId = this.element.dataset.effectiveCreativeId || this.element.dataset.creativeId
         return Boolean(this.inboxIdValue) && String(creativeId) === this.inboxIdValue
@@ -97,19 +101,21 @@ export default class extends Controller {
         this.opening = null
         if (!this.isOpen) return
 
-        this.close()
-        if (String(chip.dataset.id ?? "") === this.topicId) event.stopPropagation()
+        const sameTopic = String(chip.dataset.id ?? "") === this.topicId
+        this.close({ resume: sameTopic })
+        if (sameTopic) event.stopPropagation()
     }
 
     // --- The pane
 
     toggle() {
         this.opening = null
-        if (this.isOpen) this.close()
+        if (this.isOpen) this.close({ resume: true })
         else this.open()
     }
 
     open() {
+        this.chatList?.getCommentReadTracker().cancelPendingRead()
         this.element.classList.add("attention-active")
         this.paneTarget.hidden = false
         this.chipTarget.classList.add("active")
@@ -117,13 +123,16 @@ export default class extends Controller {
         this.load()
     }
 
-    close() {
+    close({ resume = false } = {}) {
         this.opening = null
         this.cancelReply()
         this.element.classList.remove("attention-active")
         this.paneTarget.hidden = true
         this.chipTarget.classList.remove("active")
         this.chipTarget.setAttribute("aria-pressed", "false")
+        if (resume && this.chatList?.allNewerLoaded && !this.chatList.manualSearchQuery) {
+            this.chatList.markCommentsRead()
+        }
     }
 
     pickState(event) {
