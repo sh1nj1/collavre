@@ -37,7 +37,7 @@ module CollavreGithub
       return unless @snapshot && @channel.topic_id == @topic.id && Collavre::Workflow::Invocation.usable_topic?(@topic.reload, @creative_id)
 
       previous = @channel.config.fetch(STATE, {})
-      state = @hooks.call(previous, "pr" => @snapshot)
+      state = @hooks.call(previous, "pr" => @snapshot, "source_channel_id" => @channel.id)
       @channel.update!(config: @channel.config.merge(STATE => state)) unless previous == state
     end
 
