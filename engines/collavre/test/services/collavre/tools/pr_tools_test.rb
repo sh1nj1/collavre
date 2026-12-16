@@ -130,6 +130,24 @@ module Collavre
         end
       end
 
+      test "a reader of the pull request's creative cannot merge or close it from their own topic" do
+        url = open_pr[:pr_url]
+        reader = outsider
+        Collavre::CreativeShare.create!(creative: @creative, user: reader, permission: :read)
+        own = Collavre::Creative.create!(user: reader, description: "Mine")
+        topic = Collavre::Topic.create!(name: "Mine", creative: own, user: reader)
+        Collavre::Current.user = reader
+
+        assert_equal "Add x", PrDetailsService.new.call(topic_id: topic.id, pr_url: url)[:title]
+        assert_raises(Collavre::Tools::PermissionDeniedError) do
+          PrMergeService.new.call(topic_id: topic.id, pr_url: url)
+        end
+        assert_raises(Collavre::Tools::PermissionDeniedError) do
+          PrStateSetService.new.call(topic_id: topic.id, pr_url: url, state: "closed_without_merge")
+        end
+        assert Collavre::ChangeRequest.find_by(repository: "widgets").open?
+      end
+
       test "pr_merge records the merge, posts the closing message and detaches the chip" do
         created = open_pr
         result = nil

@@ -75,7 +75,7 @@ module Collavre
       # The repository is on the author's machine, so the squash merge itself
       # happens there; this records that it did.
       def merge(topic:, ref:, merge_commit_sha: nil)
-        record = find!(ref)
+        record = find!(ref, :write)
         return { ok: false, error: "Pull request is #{record.state}, not open" } unless record.open?
 
         record.transition_to!("merged", merged_by: Collavre::Current.user, merge_commit_sha: merge_commit_sha)
@@ -91,7 +91,7 @@ module Collavre
 
       # Without a state, the chips are brought back in line with the record.
       def set_state(topic:, ref:, state: nil)
-        record = find!(ref)
+        record = find!(ref, :write)
         previous = record.state
         if state
           record.transition_to!(state, merged_by: (Collavre::Current.user if state == "merged"))
@@ -103,11 +103,13 @@ module Collavre
 
       private
 
-      # A local pull request belongs to a creative, and only people who can
-      # read that creative may see it from another topic.
-      def find!(ref)
+      # A local pull request belongs to a creative. The tool authorized the
+      # caller on the topic they are working in, which may be a different
+      # creative, so the pull request's own creative is checked here: read to
+      # see it, write to change its state.
+      def find!(ref, level = :read)
         record = ChangeRequest.find(ref.number)
-        Collavre::Tools::TopicAuthorizer.authorize_creative!(record.creative, :read)
+        Collavre::Tools::TopicAuthorizer.authorize_creative!(record.creative, level)
         record
       end
 

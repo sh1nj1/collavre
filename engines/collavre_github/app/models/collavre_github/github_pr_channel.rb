@@ -216,5 +216,9 @@ module CollavreGithub
     def i18n_scope
       "collavre_github.channel.pr"
     end
+
+    def t(key, **opts)
+      pr_t(key, **opts)
+    end
   end
 end

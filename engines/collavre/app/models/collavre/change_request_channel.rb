@@ -27,7 +27,7 @@ module Collavre
     end
 
     def label
-      t("label", number: pr_number)
+      pr_t("label", number: pr_number)
     end
 
     # Chip fallbacks: derived directly from config so the chip can render the
@@ -46,7 +46,7 @@ module Collavre
     end
 
     def badge_title
-      t("badge.#{pr_state}", default: pr_state)
+      pr_t("badge.#{pr_state}", default: pr_state)
     end
 
     def pr_state
@@ -69,19 +69,19 @@ module Collavre
     end
 
     def attached_message_text
-      t("attached_message", label: label, url: pr_url)
+      pr_t("attached_message", label: label, url: pr_url)
     end
 
     # Closing message for `state` (merged / closed_without_merge). Public so
     # ChannelStateUpdater posts the exact same text an incoming provider event
     # would have, instead of maintaining a second copy.
     def closed_message(state = pr_state)
-      verb = state.to_s == "merged" ? t("state_merged") : t("state_closed")
-      pr_message(t("closed_message", label: label, verb: verb))
+      verb = state.to_s == "merged" ? pr_t("state_merged") : pr_t("state_closed")
+      pr_message(pr_t("closed_message", label: label, verb: verb))
     end
 
     def reopened_message
-      pr_message(t("reopened_message", label: label, url: pr_url))
+      pr_message(pr_t("reopened_message", label: label, url: pr_url))
     end
 
     # A provider with no external event source has nothing to handle.
@@ -95,7 +95,9 @@ module Collavre
       "collavre.channel.pr"
     end
 
-    def t(key, **opts)
+    # Looked up under the provider's own scope, so each key is resolved at
+    # run time rather than written out in full here.
+    def pr_t(key, **opts)
       I18n.t("#{i18n_scope}.#{key}", **opts)
     end
 
