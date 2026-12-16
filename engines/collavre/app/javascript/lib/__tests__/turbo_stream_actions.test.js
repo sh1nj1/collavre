@@ -100,6 +100,31 @@ function dispatchAttachment(id, parentId, sequence) {
   })
 }
 
+test.each(['tree', 'existing row'])('attachments inherit editor icons from the %s', source => {
+  const tree = renderEmptyTreeForParent(42)
+  const icons = source === 'tree' ? tree : document.querySelector('creative-tree-row[is-title]')
+  icons.dataset.editIconHtml = '<svg>edit</svg>'
+  icons.dataset.editOffIconHtml = '<svg>off</svg>'
+
+  dispatchAttachment(7, 42, 1)
+
+  const row = tree.querySelector('creative-tree-row[creative-id="7"]')
+  expect(row.editIconHtml).toBe(icons.dataset.editIconHtml)
+  expect(row.editOffIconHtml).toBe(icons.dataset.editOffIconHtml)
+})
+
+test('attachments keep icons already rendered from the broadcast', () => {
+  const tree = renderEmptyTreeForParent(42)
+  tree.dataset.editIconHtml = '<svg>default</svg>'
+  const row = document.createElement('creative-tree-row')
+  row.editIconHtml = '<svg>custom</svg>'
+  createRow.mockReturnValueOnce(row)
+
+  dispatchAttachment(7, 42, 1)
+
+  expect(row.editIconHtml).toBe('<svg>custom</svg>')
+})
+
 test('attachments insert once without reloading existing rows', () => {
   const tree = renderEmptyTreeForParent(42)
   tree.insertAdjacentHTML('beforeend', '<creative-tree-row creative-id="5" sequence="0"></creative-tree-row>')

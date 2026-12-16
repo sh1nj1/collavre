@@ -6,6 +6,7 @@ import {
     syncProgressHtmlFromDom,
     updateProgressHtml,
 } from "../creatives/tree_renderer"
+import { copyEditorIcons } from "../modules/creative_inline_dataset"
 import { listIsFiltered } from "../creatives/tree_reload_events"
 import { hideTreeEmptyState, restoreTreeEmptyState } from "../modules/creative_tree_empty_state"
 import { invalidateCreativeTree } from "./creative_tree_invalidation"
@@ -106,6 +107,12 @@ function handleCreated(creative, attachmentCreated) {
             : creative
 
         const newRow = createRow(adjustedCreative)
+        if (appendAttachment && !newRow.editIconHtml) {
+            const iconSource = treeContainer.dataset.editIconHtml
+                ? treeContainer
+                : document.querySelector('creative-tree-row[data-edit-icon-html]')
+            copyEditorIcons(newRow, iconSource)
+        }
         insertAtCorrectPosition(newRow, adjustedCreative, targetContainer)
         // The tree is no longer empty — drop the "no sub-creatives" placeholder.
         hideTreeEmptyState(treeContainer)
