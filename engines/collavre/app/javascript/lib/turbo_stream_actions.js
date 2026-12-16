@@ -6,6 +6,7 @@ import {
     syncProgressHtmlFromDom,
     updateProgressHtml,
 } from "../creatives/tree_renderer"
+import { invalidateBranchRead } from "../creatives/branch_reads"
 import { copyEditorIcons } from "../modules/creative_inline_dataset"
 import { listIsFiltered, reconcileCreatedRow } from "../creatives/tree_reload_events"
 import { hideTreeEmptyState, restoreTreeEmptyState } from "../modules/creative_tree_empty_state"
@@ -80,8 +81,7 @@ function handleCreated(creative, attachmentCreated) {
     // A filtered list still needs the server to decide membership.
     const appendAttachment = attachmentCreated && !listIsFiltered()
     const branch = appendAttachment && document.getElementById(`creative-children-${parentId}`)
-    // Leave lazy branches collapsed. Expanding them will fetch all siblings.
-    if (branch && branch.dataset.loaded === 'false') return
+    if (branch && branch.dataset.loaded === 'false') return invalidateBranchRead(branch)
 
     // Strategy: find where to insert the new row
     // 1. Parent is in tree as regular row → insert into its children container

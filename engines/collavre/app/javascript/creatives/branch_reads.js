@@ -4,11 +4,24 @@
 // back what the branch held then.
 const reads = new WeakMap()
 
+export function invalidateBranchRead(container) {
+  const read = reads.get(container)
+  if (read) read.stale = true
+}
+
 // Runs `start(isLatest)` as the newest read of the branch and returns its promise.
 export function readBranch(container, start) {
   const read = {}
   reads.set(container, read)
-  read.done = Promise.resolve(start(() => reads.get(container) === read))
+  // Coalesce notifications until the response arrives. Both expansion paths
+  // wait for the newest read when their response has been superseded.
+  const isLatest = () => {
+    if (reads.get(container) !== read) return false
+    if (!read.stale) return true
+    readBranch(container, start)
+    return false
+  }
+  read.done = Promise.resolve(start(isLatest))
   return read.done
 }
 
