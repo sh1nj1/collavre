@@ -6,10 +6,18 @@ module Collavre
       extend ActiveSupport::Concern
 
       included do
+        after_update_commit :settle_closed_gate, if: :saved_change_to_status?
         before_update :clear_terminal_approval
       end
 
       private
+
+      def settle_closed_gate
+        return unless status.in?(%w[done failed cancelled escalated])
+        return unless status_before_last_save == "pending_approval" || Task.approval_gate_kind?(pending_tool_call_before_last_save)
+
+        InboxAttention.resolve_for_closed_gate(self)
+      end
 
       def clear_terminal_approval
         return unless status.in?(%w[done failed cancelled escalated])

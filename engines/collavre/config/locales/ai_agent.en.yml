@@ -40,6 +40,7 @@ en:
         completion_instruction: "- When done, you MUST report results back to @%{sender_name}: via mention"
         followup_instruction: "- If you need more information, ask the requester via @mention"
         human_completion_instruction: "- When done, report your results back to @%{sender_name}: via mention"
+        attention_instruction: "- A report is an ordinary message. Only an explicit request reaches a person's Needs attention list: use approval_request for a decision; to ask a person a question, call topic_message_create with quoted_comment_id, review_type \"question\" and an @mention of that person"
       review:
         context: "The user is reviewing your previous message and requesting changes. Your response will REPLACE the original message entirely. You MUST provide the complete response — never abbreviate, skip, or summarize any part (e.g., do NOT write 'items 2-5 remain the same'). Write the full content from start to finish as if the original never existed."
       sub_topic:

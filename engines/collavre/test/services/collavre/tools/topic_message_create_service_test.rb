@@ -28,6 +28,56 @@ module Collavre
         assert_not comment.private?
       end
 
+      test "an agent asks a person a question in its own topic without dispatching work" do
+        agent = create_agent("Asker", creator: @owner)
+        share!(agent, :write)
+        subject = @topic.comments.create!(creative: @creative, user: @owner, content: "Pick a default", skip_dispatch: true)
+        Current.user = agent
+        Current.agent_turn = { user: @owner, task: running_task(agent, @topic) }
+        dispatched = false
+
+        result = SystemEvents::Dispatcher.stub(:dispatch, ->(*, **) { dispatched = true }) do
+          service.call(topic_id: @topic.id, content: "@#{@owner.name}: nine or three?",
+            quoted_comment_id: subject.id, review_type: "question")
+        end
+
+        comment = Comment.find(result[:id])
+        assert_equal subject, comment.quoted_comment
+        assert comment.review_type_question?
+        assert_not dispatched
+        assert_equal "question", InboxAttention.mention_kind(comment)
+      end
+
+      test "a human request keeps the quote and review type" do
+        subject = @topic.comments.create!(creative: @creative, user: @owner, content: "Draft", skip_dispatch: true)
+
+        result = SystemEvents::Dispatcher.stub(:dispatch, ->(*, **) { [] }) do
+          service.call(topic_id: @topic.id, content: "Please review", quoted_comment_id: subject.id, review_type: "review")
+        end
+
+        comment = Comment.find(result[:id])
+        assert comment.review_type_review?
+        assert_equal "review", InboxAttention.mention_kind(comment)
+      end
+
+      test "rejects an incomplete or foreign request" do
+        other = Creative.create!(description: "Elsewhere", user: @owner)
+        foreign = other.comments.create!(user: @owner, content: "Foreign", skip_dispatch: true)
+        hidden = @topic.comments.create!(creative: @creative, user: @owner, content: "Private", private: true,
+          skip_dispatch: true)
+        errors = "collavre.tools.topic_message_create.errors"
+
+        { { review_type: "question" } => "quoted_comment", { quoted_comment_id: foreign.id } => "review_type",
+          { quoted_comment_id: foreign.id, review_type: "approve" } => "review_type",
+          { quoted_comment_id: foreign.id, review_type: "question" } => "quoted_comment",
+          { quoted_comment_id: hidden.id, review_type: "review" } => "quoted_comment" }.each do |params, key|
+          error = assert_raises(ArgumentError) { service.call(topic_id: @topic.id, content: "Ask", **params) }
+          assert_equal I18n.t("#{errors}.#{key}"), error.message
+          assert_equal I18n.t("#{errors}.#{key}", locale: :ko), I18n.with_locale(:ko) { I18n.t("#{errors}.#{key}") }
+        end
+        assert_equal 1, @topic.comments.count
+      end
+
       test "rejects messages in the read-only History topic" do
         history = @creative.history_topic
 

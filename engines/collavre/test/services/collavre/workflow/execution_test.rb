@@ -139,6 +139,9 @@ module Collavre
         assert_equal "enqueued", delivery.push_state
         assert_equal 1, delivery.push_attempts
         assert_equal "workflow_execution:#{execution.id}:recipient:#{@owner.id}", notice.notification_key
+        attention = InboxAttention.find_by!(inbox_comment: notice)
+        assert_equal [ "handoff", @owner.id, @comment.id, @comment.creative_id ],
+          attention.slice(:kind, :recipient_id, :source_comment_id, :source_creative_id).values
         assert_no_difference "Comment.count" do
           dispatch
         end

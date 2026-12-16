@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_14_140000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_16_000100) do
   create_table "active_storage_attachments", force: :cascade do |t|
     t.bigint "blob_id", null: false
     t.datetime "created_at", null: false
@@ -569,6 +569,27 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_14_140000) do
     t.datetime "processed_at"
     t.index ["created_at"], name: "index_github_webhook_deliveries_on_created_at"
     t.index ["delivery_guid"], name: "index_github_webhook_deliveries_on_delivery_guid", unique: true
+  end
+
+  create_table "inbox_attentions", force: :cascade do |t|
+    t.integer "inbox_comment_id", null: false
+    t.integer "recipient_id", null: false
+    t.integer "source_comment_id"
+    t.integer "source_creative_id"
+    t.integer "source_topic_id"
+    t.integer "actor_id"
+    t.string "kind", null: false
+    t.string "state", default: "pending", null: false
+    t.datetime "snoozed_until"
+    t.datetime "resolved_at"
+    t.string "resolved_via"
+    t.string "requested_permission"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["inbox_comment_id"], name: "index_inbox_attentions_on_inbox_comment_id", unique: true
+    t.index ["recipient_id", "state", "created_at"], name: "index_inbox_attentions_on_recipient_state_created"
+    t.index ["source_comment_id"], name: "index_inbox_attentions_on_source_comment_id"
+    t.index ["source_creative_id", "recipient_id", "state"], name: "index_inbox_attentions_on_source_creative_recipient_state"
   end
 
   create_table "integration_settings", force: :cascade do |t|
@@ -1508,6 +1529,12 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_14_140000) do
   add_foreign_key "github_repository_links", "github_accounts"
   add_foreign_key "github_repository_memberships", "github_accounts", on_delete: :cascade
   add_foreign_key "github_repository_memberships", "github_repository_links", on_delete: :cascade
+  add_foreign_key "inbox_attentions", "comments", column: "inbox_comment_id", on_delete: :cascade
+  add_foreign_key "inbox_attentions", "comments", column: "source_comment_id", on_delete: :cascade
+  add_foreign_key "inbox_attentions", "creatives", column: "source_creative_id", on_delete: :cascade
+  add_foreign_key "inbox_attentions", "topics", column: "source_topic_id", on_delete: :nullify
+  add_foreign_key "inbox_attentions", "users", column: "actor_id", on_delete: :nullify
+  add_foreign_key "inbox_attentions", "users", column: "recipient_id", on_delete: :cascade
   add_foreign_key "invitations", "creatives"
   add_foreign_key "invitations", "users", column: "inviter_id"
   add_foreign_key "labels", "creatives"

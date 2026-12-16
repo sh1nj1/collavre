@@ -323,6 +323,7 @@ module Collavre
 
         assert builder.a2a_request?
         assert builder.build["is_a2a"]
+        assert_includes builder.to_collaboration_prompt, I18n.t("collavre.ai_agent.a2a.attention_instruction")
       end
 
       test "does not detect A2A when sender is human" do
@@ -337,6 +338,10 @@ module Collavre
 
         assert_not builder.a2a_request?
         assert_not builder.build["is_a2a"]
+        prompt = builder.to_collaboration_prompt
+        assert_includes prompt, I18n.t("collavre.ai_agent.a2a.attention_instruction")
+        assert_includes prompt, "review_type \"question\""
+        assert_includes I18n.t("collavre.ai_agent.a2a.attention_instruction", locale: :ko), "approval_request"
       end
 
       test "does not detect A2A when sender is nil" do

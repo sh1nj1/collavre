@@ -30,6 +30,13 @@ module Tools
       use task_status(comment_id:) to check execution and read reply summaries.
       A done task means a turn ended, not that the requested outcome was verified.
 
+      To put a request in front of a person, quote the message it is about with
+      quoted_comment_id, set review_type ("question" to ask, "review" to request
+      a review) and @mention that person. Such a request appears in the person's
+      Needs attention list until they answer; it starts no agent work, so an
+      agent may post it to its own current topic. A message without these
+      parameters is an ordinary message and an ordinary notification.
+
       Requires feedback permission or better on the topic's creative. Archived
       creatives, archived topics, History topics, and an inbox's reserved System
       topic do not accept messages through this tool.
@@ -37,20 +44,28 @@ module Tools
 
     tool_param :topic_id, description: "The topic to post the message to."
     tool_param :content, description: "The public message body or initial instruction. Markdown is supported."
+    tool_param :quoted_comment_id, required: false,
+      description: "A message in the same creative that this message is about. Required with review_type."
+    tool_param :review_type, required: false,
+      description: "question or review: asks the mentioned person to answer. Requires quoted_comment_id."
 
-    sig { params(topic_id: Integer, content: String).returns(T::Hash[Symbol, T.untyped]) }
-    def call(topic_id:, content:)
+    sig do
+      params(topic_id: Integer, content: String, quoted_comment_id: T.nilable(Integer),
+        review_type: T.nilable(String)).returns(T::Hash[Symbol, T.untyped])
+    end
+    def call(topic_id:, content:, quoted_comment_id: nil, review_type: nil)
       user = Current.user || raise(I18n.t("collavre.tools.topic_message_create.errors.current_user_required"))
       topic = Topic.find(topic_id)
       TopicAuthorizer.authorize_feedback!(topic, user: user)
       principal = workspace_user(user)
+      @request = TopicMessageRequest.new(topic, quoted_comment_id, review_type)
       envelope = agent_envelope if user.ai_user?
 
       judgments = {}
       comment = create_comment(topic, content, user, principal) do |saved|
         prepare_selection(saved, principal, envelope, judgments)
       end
-      if user.ai_user?
+      if user.ai_user? && !@request.present?
         selection = prepare_selection(comment, principal, envelope, judgments)
         reject_selected_self_route!(selection.agents, user, principal)
         dispatch_agent_message(comment, user, principal, selection, envelope)
@@ -78,13 +93,16 @@ module Tools
         prepare_comment!(comment)
         comment.save!
         # Only a principal-less self-route needs to roll back the comment.
-        reject_selected_self_route!(yield(comment).agents, user, principal) if user.ai_user? && principal.nil?
+        if user.ai_user? && principal.nil? && !@request.present?
+          reject_selected_self_route!(yield(comment).agents, user, principal)
+        end
 
         comment
       end
     end
 
     def prepare_comment!(comment)
+      @request.apply(comment)
     end
 
     def reject_closed_topic!(topic)
@@ -104,6 +122,8 @@ module Tools
 
     def reject_unrunnable_self_dispatch!(topic, user, principal)
       return unless user.ai_user?
+      # A request to a person starts no agent work, so it cannot loop back.
+      return if @request.present?
 
       same_topic = Current.agent_turn&.dig(:task)&.topic_id == topic.id
       return unless same_topic || (principal.nil? && topic.primary_agent_id == user.id)
