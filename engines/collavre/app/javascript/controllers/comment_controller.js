@@ -93,10 +93,10 @@ export default class extends Controller {
     }
   }
 
-  _renderMarkdown(element, text) {
-    element.innerHTML = renderCommentMarkdown(text)
-    addTableDownloadButtons(element)
-    renderMermaidDiagrams(element)
+  _renderMarkdown(contentElement, text) {
+    contentElement.innerHTML = renderCommentMarkdown(text)
+    addTableDownloadButtons(contentElement)
+    renderMermaidDiagrams(contentElement)
   }
 
   connect() {
