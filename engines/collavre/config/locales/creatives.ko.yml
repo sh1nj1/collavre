@@ -2,6 +2,10 @@
 ko:
   collavre:
     creatives:
+      code_copy:
+        copy: 코드 복사
+        copied: 코드를 복사했습니다
+        failed: 코드를 복사하지 못했습니다
       drag_drop:
         partial_failure: 일부 링크만 생성되었습니다. 누락된 링크만 다시 시도해 주세요.
       tree_footer:

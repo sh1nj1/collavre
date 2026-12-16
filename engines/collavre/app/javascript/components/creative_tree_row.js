@@ -1,3 +1,4 @@
+import { addCodeCopyButtons } from '../lib/utils/code_copy'
 import { LitElement, html, nothing } from "lit";
 import { unsafeHTML } from "lit/directives/unsafe-html.js";
 import { CHEVRON_COLLAPSED, CHEVRON_EXPANDED } from "../utils/chevron_icons";
@@ -117,16 +118,12 @@ class CreativeTreeRow extends LitElement {
     // Scoped to .creative-content/.creative-title-content (not the whole row)
     // so the inline editor's own tables are never wrapped. Idempotent, safe on
     // every Lit re-render.
+    addCodeCopyButtons(this, ".creative-content pre > code, .creative-title-content pre > code");
     addCreativeTableDownloadButtons(this);
 
-    if (changedProperties.has('loadingChildren')) {
-      if (this.loadingChildren) {
-        this._startAnimation();
-      } else {
-        this._stopAnimation();
-      }
-    }
-
+    if (!changedProperties.has('loadingChildren')) return;
+    if (this.loadingChildren) this._startAnimation();
+    else this._stopAnimation();
   }
 
   disconnectedCallback() {

@@ -1,3 +1,4 @@
+import { addCodeCopyButtons } from './code_copy'
 import { marked } from 'marked'
 import DOMPurify from 'dompurify'
 import { addTableDownloadButtons } from './table_download'
@@ -246,6 +247,7 @@ export function renderMarkdownInContainer(container) {
     if (element.dataset.rendered === 'true') return
     element.innerHTML = renderCommentMarkdown(element.textContent)
     element.dataset.rendered = 'true'
+    addCodeCopyButtons(element)
     addTableDownloadButtons(element)
   })
   renderMermaidDiagrams(container)

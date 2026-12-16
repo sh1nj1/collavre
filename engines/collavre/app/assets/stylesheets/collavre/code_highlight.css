@@ -147,3 +147,49 @@ body.dark-mode {
   font-family: var(--font-mono);
   font-size: 0.9em;
 }
+
+pre:has(> .code-copy-button) {
+  position: relative;
+  padding-inline-end: 2.75rem;
+  min-height: 2.75rem;
+  box-sizing: border-box;
+}
+
+pre:has(> .code-copy-button) > code {
+  display: block;
+  overflow-x: auto;
+}
+
+pre > .code-copy-button {
+  position: absolute;
+  inset-block-start: 4px;
+  inset-inline-end: 4px;
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  color: var(--color-code-text);
+  background: var(--color-code-bg);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-2);
+  cursor: pointer;
+  user-select: none;
+}
+
+.code-copy-button .copied-icon,
+.code-copy-button .failed-icon,
+.code-copy-button[data-state] .copy-icon {
+  display: none;
+}
+
+.code-copy-button[data-state="copied"] .copied-icon,
+.code-copy-button[data-state="failed"] .failed-icon {
+  display: inline;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  pre:not(:hover, :focus-within) > .code-copy-button:not([data-state]) {
+    opacity: 0;
+  }
+}

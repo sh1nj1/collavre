@@ -20,8 +20,7 @@
   "engines/collavre/app/javascript/controllers/comment_controller.js": {
     "reason": "Comment bodies and action text pass through the DOMPurify Markdown renderer.",
     "expressions": {
-      "contentElement.innerHTML = renderCommentMarkdown(text)": 2,
-      "actionMarkdownElement.innerHTML = renderCommentMarkdown(text)": 1
+      "contentElement.innerHTML = renderCommentMarkdown(text)": 2
     }
   },
   "engines/collavre/app/javascript/controllers/comment_version_controller.js": {
