@@ -40,6 +40,7 @@ import LinkCreativeController from "./link_creative_controller"
 import TopicSearchController from "./topic_search_controller"
 import TopicListController from "./topic_list_controller"
 import QuotaRecheckController from "./quota_recheck_controller"
+import QuestionCardController from "./question_card_controller"
 import EntityListController from "./entity_list_controller"
 import CommonPopupController from "./common_popup_controller"
 import CommentController from "./comment_controller"
@@ -181,6 +182,12 @@ function registerShareControllers(application) {
   application.register("copy-link", CopyLinkController)
 }
 
+// Controls an agent's message carries below its body.
+function registerMessageControlControllers(application) {
+  application.register("quota-recheck", QuotaRecheckController)
+  application.register("question-card", QuestionCardController)
+}
+
 // Registration function for use with a Stimulus application
 export function registerControllers(application) {
   application.register("creative-move", CreativeMoveController)
@@ -208,7 +215,7 @@ export function registerControllers(application) {
   application.register("inline-creative-picker", InlineCreativePickerController)
   application.register("topic-search", TopicSearchController)
   application.register("topic-list", TopicListController)
-  application.register("quota-recheck", QuotaRecheckController)
+  registerMessageControlControllers(application)
   application.register("entity-list", EntityListController)
   application.register("common-popup", CommonPopupController)
   application.register("comment", CommentController)

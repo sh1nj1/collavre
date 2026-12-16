@@ -9,6 +9,11 @@ module Collavre
     class MessageBuilder
       DEFAULT_CREATIVE_CONTEXT_SIZE = 100_000
       DEFAULT_CONTEXT_CREATIVES_TOTAL_SIZE = 50_000
+      # Tools a CLI agent calls with its task id, and the prompt line telling it so.
+      TASK_TOOL_HINTS = {
+        "approval_request" => "collavre.approval_gate.task_context",
+        "question_card" => "collavre.question_card.task_context"
+      }.freeze
 
       # merged_trigger: the coalesced comments to render, when the caller
       # already read them (the snapshot the pre_routing rules judged).
@@ -50,9 +55,11 @@ module Collavre
 
       def append_task_identity(messages)
         return unless @task && @agent.cli_proxy_agent?
-        return unless AgentToolPermission.allowed?("approval_request", agent: @agent)
 
-        messages.last[:parts].unshift(text: I18n.t("collavre.approval_gate.task_context", task_id: @task.id))
+        hints = TASK_TOOL_HINTS.filter_map do |tool, key|
+          { text: I18n.t(key, task_id: @task.id) } if AgentToolPermission.allowed?(tool, agent: @agent)
+        end
+        messages.last[:parts].unshift(*hints)
       end
 
       def append_creative_context(messages)

@@ -1,0 +1,246 @@
+/* Question card — the questions an agent asked (comments/_question_card) and
+ * the slide form that answers them (modules/question_card_form). Extends the
+ * shared .modal-dialog pattern (modal_dialog.css). */
+
+/* ── Button under the message ── */
+.question-card {
+  margin-top: var(--space-2);
+}
+
+.question-card-open {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  padding: var(--space-1) var(--space-3);
+  border: 1px solid var(--color-active);
+  border-radius: var(--radius-2);
+  background: var(--color-active);
+  color: var(--text-on-badge);
+  font-size: var(--text-0);
+  font-family: inherit;
+  cursor: pointer;
+}
+
+.question-card-open:hover {
+  opacity: 0.9;
+}
+
+/* ── Dialog ── */
+.question-card-header {
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.question-card-progress {
+  flex-shrink: 0;
+  font-size: var(--text-0);
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.question-card-body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-height: 11rem;
+  outline: none;
+}
+
+.question-card-chip {
+  align-self: flex-start;
+  padding: 0 var(--space-2);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-round, 999px);
+  font-size: var(--text-0);
+  color: var(--text-muted);
+}
+
+.question-card-question {
+  margin: 0;
+  font-size: var(--text-1);
+  font-weight: var(--weight-6);
+  line-height: var(--leading-3, 1.5);
+  color: var(--text-primary);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+/* ── Options ── */
+.question-card-options {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.question-card-option {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+  width: 100%;
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-2);
+  background: var(--color-bg);
+  color: var(--text-primary);
+  font-size: var(--text-1);
+  font-family: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.question-card-option:hover {
+  background: var(--surface-hover);
+}
+
+.question-card-option:focus-visible,
+.question-card-arrow:focus-visible,
+.question-card-dot:focus-visible,
+.question-card-suggestion:focus-visible {
+  outline: 2px solid var(--color-active);
+  outline-offset: 1px;
+}
+
+.question-card-option--selected {
+  border-color: var(--color-active);
+  box-shadow: 0 0 0 1px var(--color-active);
+}
+
+.question-card-option-key {
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 20px;
+  height: 20px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-1, 4px);
+  font-size: var(--text-00, 11px);
+  font-family: inherit;
+  color: var(--text-muted);
+}
+
+.question-card-option--selected .question-card-option-key {
+  background: var(--color-active);
+  border-color: var(--color-active);
+  color: var(--text-on-badge);
+}
+
+.question-card-option-main {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 var(--space-2);
+  min-width: 0;
+}
+
+.question-card-option-label {
+  overflow-wrap: anywhere;
+}
+
+.question-card-option-desc {
+  flex-basis: 100%;
+  font-size: var(--text-0);
+  color: var(--text-muted);
+  overflow-wrap: anywhere;
+}
+
+.question-card-badge {
+  padding: 0 var(--space-1);
+  border-radius: var(--radius-1, 4px);
+  background: var(--color-active);
+  color: var(--text-on-badge);
+  font-size: var(--text-0);
+  white-space: nowrap;
+}
+
+/* ── Typed answers ── */
+.question-card-suggestion {
+  align-self: flex-start;
+  max-width: 100%;
+  padding: var(--space-1) var(--space-2);
+  border: 1px dashed var(--color-border);
+  border-radius: var(--radius-2);
+  background: none;
+  color: var(--text-primary);
+  font-size: var(--text-0);
+  font-family: inherit;
+  text-align: left;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+
+.question-card-suggestion:hover {
+  background: var(--surface-hover);
+}
+
+textarea.question-card-input {
+  min-height: 4.8em;
+  overflow: auto;
+}
+
+/* ── Card navigation ── */
+.question-card-nav {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  padding: 0 var(--space-4) var(--space-3);
+}
+
+.question-card-arrow {
+  width: 32px;
+  height: 32px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-round, 50%);
+  background: var(--surface-section);
+  color: var(--text-primary);
+  font-size: var(--text-1);
+  font-family: inherit;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.question-card-arrow:hover:not(:disabled) {
+  background: var(--surface-hover);
+}
+
+.question-card-arrow:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
+.question-card-dots {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--space-2);
+}
+
+.question-card-dot {
+  width: 10px;
+  height: 10px;
+  padding: 0;
+  border: 1px solid var(--text-muted);
+  border-radius: var(--radius-round, 50%);
+  background: none;
+  cursor: pointer;
+}
+
+.question-card-dot--answered {
+  background: var(--text-muted);
+}
+
+.question-card-dot--current {
+  border-color: var(--color-active);
+  box-shadow: 0 0 0 2px var(--color-active);
+}
+
+.question-card-dot--current.question-card-dot--answered {
+  background: var(--color-active);
+}
+
+.question-card-hints {
+  margin-right: auto;
+}

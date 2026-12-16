@@ -8,6 +8,7 @@ class McpToolCategoriesTest < ActiveSupport::TestCase
     assert_equal :cron, Collavre::McpToolCategories.key_for("cron_list")
     assert_equal :preview, Collavre::McpToolCategories.key_for("preview_attach")
     assert_equal :approval, Collavre::McpToolCategories.key_for("approval_request")
+    assert_equal :approval, Collavre::McpToolCategories.key_for("question_card")
     assert_equal :other, Collavre::McpToolCategories.key_for("mystery_tool")
   end
 

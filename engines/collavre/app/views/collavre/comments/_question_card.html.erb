@@ -1,0 +1,11 @@
+<%# Opens the slide form (modules/question_card_form) for the questions an agent asked. %>
+<% card = comment.question_card %>
+<% label_keys = %w[title yes no recommended other other_placeholder answer_placeholder use_recommended previous next done cancel progress go_to hint_navigate hint_done hint_cancel] %>
+<div class="question-card" data-controller="question-card"
+     data-question-card-comment-id-value="<%= comment.id %>"
+     data-question-card-card-value="<%= card.to_json %>"
+     data-question-card-labels-value="<%= label_keys.index_with { |key| t("collavre.question_card.#{key}", current: "%{current}", total: "%{total}", number: "%{number}") }.to_json %>">
+  <button type="button" class="question-card-open" data-action="question-card#open">
+    <span aria-hidden="true">📝</span> <%= t("collavre.question_card.open", count: card["questions"].size) %>
+  </button>
+</div>

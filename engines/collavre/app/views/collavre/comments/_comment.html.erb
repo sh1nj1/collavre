@@ -127,6 +127,7 @@
     </div>
   <% end %>
   <div class="comment-content" data-comment-target="content"><%= comment.content %></div>
+  <%= render "collavre/comments/question_card", comment: comment if comment.question_card.present? && !local_assigns.fetch(:streaming, false) %>
   <% if suspended_turn&.suspend_reason == "quota" %>
     <button type="button" class="quota-recheck" data-controller="quota-recheck" data-action="click->quota-recheck#check"
             data-task-id="<%= suspended_turn.id %>" data-checking="<%= t('collavre.quota.checking') %>"
