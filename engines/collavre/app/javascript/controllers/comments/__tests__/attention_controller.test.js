@@ -165,6 +165,28 @@ describe('comments--attention', () => {
     expect(list().reload).toHaveBeenCalledTimes(1)
   })
 
+  test('opening the inbox resets history filters to all pending requests', async () => {
+    await enterInbox()
+    chip().click()
+    q('[data-state="done"]').click()
+    target('kind').value = 'approval'
+    fire('comments-popup:closed')
+    inboxClick(document.querySelector('.inbox-menu-btn'))
+    fire('comments-popup:opened')
+    await tick()
+    expect(target('kind').value).toBe('')
+    expect(list().getAttribute('src')).toBe('/inbox_attentions?state=pending')
+  })
+
+  test('closing before the count arrives cancels automatic entry', async () => {
+    await enterInbox()
+    inboxClick(document.querySelector('.inbox-menu-btn'))
+    fire('comments-popup:opened')
+    fire('comments-popup:closed')
+    await tick()
+    expect(pane().hidden).toBe(true)
+  })
+
   test('a loaded list renders markdown and updates the counts', async () => {
     await enterInbox()
     chip().click()

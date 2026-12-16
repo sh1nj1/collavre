@@ -53,12 +53,17 @@ export default class extends Controller {
 
     // Opening the inbox from its button lands on what is waiting, if anything is.
     async popupOpened() {
+        const opening = this.opening = Symbol()
         const enter = this.enterOnOpen
         this.enterOnOpen = false
         if (!enter || !this.available) return
 
         const count = await this.refreshCount()
-        if (count > 0 && this.available) this.open()
+        if (count > 0 && this.available && this.opening === opening) {
+            this.state = "pending"
+            this.kindTarget.value = ""
+            this.open()
+        }
     }
 
     popupClosed() {
@@ -80,6 +85,7 @@ export default class extends Controller {
     // --- The pane
 
     toggle() {
+        this.opening = null
         if (this.isOpen) this.close()
         else this.open()
     }
@@ -93,6 +99,7 @@ export default class extends Controller {
     }
 
     close() {
+        this.opening = null
         this.cancelReply()
         this.element.classList.remove("attention-active")
         this.paneTarget.hidden = true
