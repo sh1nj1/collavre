@@ -1,0 +1,47 @@
+# frozen_string_literal: true
+
+module Collavre
+  class InboxAttention < ApplicationRecord
+    # Keeps the recipient's Needs attention badge current. It counts what is
+    # waiting, so reading the inbox does not clear it; only settling does.
+    module Broadcasting
+      extend ActiveSupport::Concern
+
+      BADGE_TARGETS = %w[desktop-inbox-attention-badge mobile-inbox-attention-badge].freeze
+      BADGE_PARTIAL = "collavre/inbox_attentions/badge"
+
+      included do
+        after_commit :broadcast_badge
+      end
+
+      class_methods do
+        def broadcast_badge_to(user)
+          count = waiting_count_for(user)
+          BADGE_TARGETS.each do |target_id|
+            Turbo::StreamsChannel.broadcast_replace_to([ "inbox", user ], target: target_id,
+              partial: BADGE_PARTIAL, locals: { count: count, badge_id: target_id })
+          end
+        end
+
+        # The same replacements as a Turbo Stream string, for a channel to
+        # transmit to its own subscriber (see InboxBadgeChannel).
+        def badge_turbo_stream(user)
+          count = waiting_count_for(user)
+          BADGE_TARGETS.map do |target_id|
+            Turbo::StreamsChannel.turbo_stream_action_tag(:replace, target: target_id,
+              template: ApplicationController.render(partial: BADGE_PARTIAL, formats: [ :html ],
+                locals: { count: count, badge_id: target_id }))
+          end.join.html_safe # rubocop:disable Rails/OutputSafety -- Concatenate generated Turbo Stream tags
+        end
+      end
+
+      private
+
+      def broadcast_badge
+        self.class.broadcast_badge_to(recipient) if recipient
+      rescue StandardError => e
+        Rails.logger.error("[InboxAttention] badge broadcast failed for #{id}: #{e.class} #{e.message}")
+      end
+    end
+  end
+end

@@ -21,6 +21,13 @@ en:
       reply_send: Send reply
       reply_cancel: Cancel reply
       action_failed: The action could not be completed. Reload and try again.
+      snooze:
+        button: Later
+        wake: Show now
+        hour: In 1 hour
+        evening: This evening
+        tomorrow: Tomorrow morning
+        next_week: Next Monday
       outcome:
         cancelled: Cancelled
         approved: Approved

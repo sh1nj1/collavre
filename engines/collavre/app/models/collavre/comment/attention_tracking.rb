@@ -9,7 +9,7 @@ module Collavre
 
       included do
         has_one :inbox_attention, class_name: "Collavre::InboxAttention", foreign_key: :inbox_comment_id,
-          inverse_of: :inbox_comment, dependent: :delete
+          inverse_of: :inbox_comment, dependent: :destroy
         after_update_commit :resolve_decided_attentions, if: :decision_recorded?
         after_create_commit :resolve_answered_attentions, if: :human_authored?
       end

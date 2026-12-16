@@ -188,6 +188,12 @@ nav .popup-menu-item a:hover {
     vertical-align: middle;
 }
 
+/* Needs attention: stays until handled, so it is told apart from unread. */
+.badge.badge-attention {
+    background: var(--color-warning);
+    color: var(--text-on-warning);
+}
+
 /* Responsive visibility helpers */
 .mobile-only {
     display: none;

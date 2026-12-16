@@ -24,9 +24,21 @@
   <% end %>
   <% if state == "done" %>
     <div class="attention-outcome"><%= attention_outcome(attention) %></div>
+  <% elsif state == "snoozed" %>
+    <div class="attention-outcome">⏰ <%= l(attention.snoozed_until.in_time_zone, format: :chat_timestamp) %></div>
   <% end %>
   <div class="attention-actions">
     <% if state == "pending" %>
+      <details class="attention-snooze">
+        <summary class="attention-btn"><%= t('collavre.inbox_attention.snooze.button') %> ▾</summary>
+        <div class="attention-snooze-menu" role="menu">
+          <% attention_snooze_options(attention).each do |label, time, url| %>
+            <button type="button" role="menuitem" data-attention-action="update" data-url="<%= url %>">
+              <%= label %> <span><%= time %></span>
+            </button>
+          <% end %>
+        </div>
+      </details>
       <% (visible_approval ? attention_decisions(attention, Current.user) : []).each do |decision| %>
         <button type="button" class="<%= decision %>-comment-btn" data-attention-action="decide"
                 data-url="<%= attention_decision_path(attention, decision) %>"><%= t("collavre.comments.#{decision}_button") %></button>
@@ -39,6 +51,9 @@
         <button type="button" class="attention-btn attention-done-btn" data-attention-action="update"
                 data-url="<%= collavre.resolve_inbox_attention_path(attention) %>">✓ <%= t('collavre.inbox_attention.resolve') %></button>
       <% end %>
+    <% elsif state == "snoozed" %>
+      <button type="button" class="attention-btn" data-attention-action="update"
+              data-url="<%= collavre.reopen_inbox_attention_path(attention) %>"><%= t('collavre.inbox_attention.snooze.wake') %></button>
     <% elsif state == "done" && attention.resolved_via == "manual" %>
       <button type="button" class="attention-btn" data-attention-action="update"
               data-url="<%= collavre.reopen_inbox_attention_path(attention) %>"><%= t('collavre.inbox_attention.reopen') %></button>

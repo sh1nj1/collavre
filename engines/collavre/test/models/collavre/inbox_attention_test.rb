@@ -174,6 +174,57 @@ module Collavre
       assert_nil attention.resolved_via
     end
 
+    test "every change rebroadcasts the recipient's attention badge" do
+      streams = []
+      Turbo::StreamsChannel.stub(:broadcast_replace_to, ->(stream, **options) { streams << [ stream, options ] }) do
+        attention = InboxAttention.find_by!(source_comment: approval_request)
+        attention.resolve!(via: :manual)
+        attention.inbox_comment.destroy!
+      end
+
+      badges = streams.select { |_stream, options| options[:partial] == InboxAttention::Broadcasting::BADGE_PARTIAL }
+      assert_equal [ [ "inbox", @owner ] ], badges.map(&:first).uniq
+      assert_equal InboxAttention::Broadcasting::BADGE_TARGETS * 3, badges.map { |_stream, options| options[:target] }
+      assert_equal [ 1, 1, 0, 0, 0, 0 ], badges.map { |_stream, options| options[:locals][:count] }
+    end
+
+    test "a failing badge broadcast never fails the change" do
+      attention = InboxAttention.find_by!(source_comment: approval_request)
+
+      InboxAttention.stub(:broadcast_badge_to, ->(*) { raise "cable down" }) do
+        assert attention.resolve!(via: :manual)
+      end
+    end
+
+    test "the badge stream shows the count only when something waits" do
+      empty = InboxAttention.badge_turbo_stream(@owner)
+      assert_includes empty, "display:none"
+      assert_includes empty, 'data-count="0"'
+
+      approval_request
+      waiting = InboxAttention.badge_turbo_stream(@owner)
+      assert_includes waiting, 'target="mobile-inbox-attention-badge"'
+      assert_includes waiting, "display:inline-flex"
+      assert_includes waiting, 'data-count="1"'
+    end
+
+    test "snooze presets are the moments still ahead" do
+      morning = Time.zone.local(2026, 12, 16, 10, 30)
+      options = InboxAttention::SnoozePreset.options(morning)
+
+      assert_equal %w[hour evening tomorrow next_week], options.keys
+      assert_equal Time.zone.local(2026, 12, 16, 11, 30), options["hour"]
+      assert_equal Time.zone.local(2026, 12, 16, 18, 0), options["evening"]
+      assert_equal Time.zone.local(2026, 12, 17, 9, 0), options["tomorrow"]
+      assert_equal Time.zone.local(2026, 12, 21, 9, 0), options["next_week"]
+
+      night = Time.zone.local(2026, 12, 16, 19, 0)
+      assert_equal %w[hour tomorrow next_week], InboxAttention::SnoozePreset.options(night).keys
+      assert_nil InboxAttention::SnoozePreset.time_for("evening", night)
+      assert_nil InboxAttention::SnoozePreset.time_for("bogus", morning)
+      assert_equal options["tomorrow"], InboxAttention::SnoozePreset.time_for(:tomorrow, morning)
+    end
+
     test "kind and state are restricted" do
       attention = InboxAttention.new(kind: "other", state: "open")
 

@@ -74,7 +74,7 @@ module Collavre
       assert_select "##{dom_id(gate)} button.deny-comment-btn" \
         "[data-url='#{collavre.deny_creative_comment_path(@creative, gate.source_comment)}']"
       assert_select "##{dom_id(gate)} button.approve-comment-btn"
-      assert_select "##{dom_id(foreign)} button", 0
+      assert_select "##{dom_id(foreign)} button.approve-comment-btn, ##{dom_id(foreign)} button.deny-comment-btn", 0
     end
 
     test "index filters by kind and state and falls back on unknown values" do
@@ -135,6 +135,50 @@ module Collavre
 
       get collavre.count_inbox_attentions_path
       assert_equal({ "count" => 1 }, response.parsed_body)
+    end
+
+    test "snooze sets the item aside until the chosen moment" do
+      attention = track("question")
+
+      travel_to Time.zone.local(2026, 12, 16, 10, 0) do
+        get collavre.inbox_attentions_path
+        assert_select "##{dom_id(attention)} .attention-snooze-menu button", 4
+        base = collavre.snooze_inbox_attention_path(attention)
+        assert_select "##{dom_id(attention)} .attention-snooze-menu button[data-url^='#{base}']" \
+          "[data-url$='preset=tomorrow'] span", "12-17 09:00"
+        assert_select "##{dom_id(attention)} .attention-snooze-menu button[data-url$='preset=hour'] span", "11:00"
+
+        patch collavre.snooze_inbox_attention_path(attention, preset: "tomorrow")
+        assert_response :no_content
+        assert_equal [ "snoozed", Time.zone.local(2026, 12, 17, 9, 0) ], attention.reload.slice(:state, :snoozed_until).values
+
+        get collavre.inbox_attentions_path(state: "snoozed")
+        assert_select "##{dom_id(attention)} .attention-outcome", /2026-12-17 09:00/
+        assert_select "##{dom_id(attention)} .attention-snooze", 0
+        assert_select "##{dom_id(attention)} [data-url='#{collavre.reopen_inbox_attention_path(attention)}']",
+          I18n.t("collavre.inbox_attention.snooze.wake")
+      end
+    end
+
+    test "snooze refuses an unknown moment and a settled item" do
+      attention = track("question")
+      patch collavre.snooze_inbox_attention_path(attention, preset: "someday")
+      assert_response :unprocessable_entity
+      assert_equal "pending", attention.reload.state
+
+      attention.resolve!(via: :manual)
+      patch collavre.snooze_inbox_attention_path(attention, preset: "hour")
+      assert_response :unprocessable_entity
+      assert_equal "done", attention.reload.state
+    end
+
+    test "the navigation shows the attention badge beside the unread badge" do
+      track("question")
+
+      get collavre.creatives_path
+      assert_select "#inbox-menu-btn #desktop-inbox-attention-badge.badge-attention[data-count='1']", "1"
+      assert_select "#mobile-inbox-attention-badge[data-count='1']"
+      assert_select "#inbox-menu-btn #desktop-inbox-badge"
     end
 
     test "resolve and reopen change the state" do

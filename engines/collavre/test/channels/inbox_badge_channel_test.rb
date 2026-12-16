@@ -43,6 +43,23 @@ class Collavre::InboxBadgeChannelTest < ActionCable::Channel::TestCase
     assert_includes html, 'target="desktop-inbox-badge"'
     assert_includes html, 'target="mobile-inbox-badge"'
     assert_includes html, 'data-count="1"'
+    assert_includes html, 'target="desktop-inbox-attention-badge"'
+    assert_includes html, 'target="mobile-inbox-attention-badge"'
+  end
+
+  test "the snapshot carries the needs attention count" do
+    user = users(:one)
+    inbox = Collavre::Creative.inbox_for(user)
+    notice = inbox.comments.create!(content: "Decide", user: nil, skip_default_user: true,
+      topic: inbox.system_topic(fallback_user: user))
+    Collavre::InboxAttention.track!(inbox_comment: notice, recipient: user, kind: "handoff")
+    stub_connection current_user: user
+
+    subscribe
+
+    badge = Nokogiri::HTML5.fragment(transmissions.last).at_css("turbo-stream[target='desktop-inbox-attention-badge'] template")
+    assert_includes badge.inner_html, 'data-count="1"'
+    assert_includes badge.inner_html, "badge-attention"
   end
 
   # The reconnect snapshot must honor the same topic-specific suppression as a

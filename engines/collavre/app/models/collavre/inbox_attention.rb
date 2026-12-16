@@ -10,6 +10,7 @@ module Collavre
 
     include Classification
     include AutoResolution
+    include Broadcasting
 
     KINDS = %w[approval question review handoff].freeze
     STATES = %w[pending snoozed done].freeze

@@ -30,7 +30,9 @@ module Collavre
         current_user,
         count: badge_index.unread_count_for(inbox)
       )
-      transmit(snapshot) if snapshot
+      # Attention changes are broadcast the same fire-and-forget way, so the
+      # reconnect snapshot carries that badge too.
+      transmit("#{snapshot}#{InboxAttention.badge_turbo_stream(current_user)}")
     end
   end
 end

@@ -2,6 +2,8 @@ import { Controller } from "@hotwired/stimulus"
 import { renderMarkdownInContainer } from "../../lib/utils/markdown"
 import csrfFetch from "../../lib/api/csrf_fetch"
 
+const BADGE_ID = "desktop-inbox-attention-badge"
+
 // The "Needs attention" chip of the viewer's own inbox and the list behind it.
 // The chip is not a topic: selecting it covers the message list with the
 // attention pane and leaves the topic selection underneath untouched.
@@ -17,11 +19,13 @@ export default class extends Controller {
         this.onPopupClosed = () => this.popupClosed()
         this.onChatClick = (event) => { this.enterOnOpen = Boolean(event.detail?.button?.classList?.contains("inbox-menu-btn")) }
         this.onTopicChipClick = (event) => this.topicChipClicked(event)
+        this.onStreamRender = (event) => this.badgeStreamed(event.target)
         this.element.addEventListener("comments--topics:change", this.onTopicChange)
         this.element.addEventListener("comments-popup:opened", this.onPopupOpened)
         this.element.addEventListener("comments-popup:closed", this.onPopupClosed)
         this.element.addEventListener("click", this.onTopicChipClick, true)
         document.addEventListener("creative-comments-click", this.onChatClick, true)
+        document.addEventListener("turbo:before-stream-render", this.onStreamRender)
     }
 
     disconnect() {
@@ -30,6 +34,7 @@ export default class extends Controller {
         this.element.removeEventListener("comments-popup:closed", this.onPopupClosed)
         this.element.removeEventListener("click", this.onTopicChipClick, true)
         document.removeEventListener("creative-comments-click", this.onChatClick, true)
+        document.removeEventListener("turbo:before-stream-render", this.onStreamRender)
     }
 
     get isOpen() { return !this.paneTarget.hidden }
@@ -130,6 +135,17 @@ export default class extends Controller {
         const rows = this.listTarget.querySelector("[data-attention-count]")
         if (rows) this.showCount(Number(rows.dataset.attentionCount))
         this.listTarget.scrollTop = 0
+    }
+
+    // The server replaces the navigation badge whenever an attention changes
+    // (a new request, a decision made elsewhere). Follow it: same count on the
+    // chip, and a fresh list unless a reply is being written.
+    badgeStreamed(stream) {
+        if (stream?.getAttribute?.("target") !== BADGE_ID || !this.available) return
+
+        const badge = stream.querySelector("template")?.content.querySelector("[data-count]")
+        if (badge) this.showCount(Number(badge.dataset.count))
+        if (this.isOpen && this.replyTarget.hidden) this.listTarget.reload()
     }
 
     // --- The count on the chip
