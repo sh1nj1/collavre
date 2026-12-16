@@ -30,6 +30,11 @@ class CliProxyRuntimePromptTest < ActiveSupport::TestCase
     Collavre::CliProxy::RuntimePrompt.line(@agent.reload)
   end
 
+  test "reports WSL alongside the Linux execution environment" do
+    @gateway.update_columns(runtime_manifest: { "os" => { "family" => "linux", "subsystem" => "wsl" } })
+    assert_includes line, "os=linux; subsystem=wsl"
+  end
+
   test "describes the execution environment from validated values only" do
     assert_equal 'Execution environment: gateway="iOS build Mac"; os=macos 15 arm64; cpus=10; memory_gb=32-64; ' \
                  "gpus=NVIDIA RTX 4090 (24576 MiB VRAM),Apple M1 Max; " \

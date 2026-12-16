@@ -21,7 +21,7 @@ module Collavre
     # e.g. "macOS 15 · arm64"; nil when the proxy reported no usable OS.
     def runtime_summary
       os = runtime.fetch("os", {})
-      name = [ OS_NAMES[os["family"]], os["version"] ].compact.join(" ") if OS_NAMES.key?(os["family"])
+      name = runtime_os_name(os, version: true)
       arch = os["arch"] unless os["arch"] == "other"
       [ name, arch ].compact.join(" · ").presence
     end
@@ -30,7 +30,7 @@ module Collavre
     def runtime_platform
       os = runtime.fetch("os", {})
       arch = os["arch"] unless os["arch"] == "other"
-      [ OS_NAMES[os["family"]], arch ].compact.join(" · ").presence
+      [ runtime_os_name(os), arch ].compact.join(" · ").presence
     end
 
     def runtime_engines
@@ -55,6 +55,13 @@ module Collavre
     end
 
     private
+
+    def runtime_os_name(os, version: false)
+      name = OS_NAMES[os["family"]]
+      return unless name
+
+      [ name, (os["version"] if version), ("(WSL)" if os["subsystem"] == "wsl") ].compact.join(" ")
+    end
 
     def reset_runtime_report_columns
       { runtime_manifest: {}, runtime_reported_at: nil }

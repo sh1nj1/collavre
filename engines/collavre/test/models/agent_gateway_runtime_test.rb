@@ -15,6 +15,17 @@ class AgentGatewayRuntimeTest < ActiveSupport::TestCase
     @gateway.reload
   end
 
+  test "WSL keeps the Linux kernel version in the summary and identifies the subsystem on badges" do
+    gateway = report("os" => { "family" => "linux", "version" => "6", "arch" => "x64", "subsystem" => "wsl" })
+    assert_equal "Linux 6 (WSL) · x64", gateway.runtime_summary
+    assert_equal "Linux (WSL) · x64", gateway.runtime_platform
+  end
+
+  test "only Linux can report the allowlisted WSL subsystem" do
+    assert_equal "Windows", report("os" => { "family" => "windows", "subsystem" => "wsl" }).runtime_platform
+    assert_equal "Linux", report("os" => { "family" => "linux", "subsystem" => "other" }).runtime_platform
+  end
+
   test "an unreported gateway has no runtime" do
     assert_equal({}, @gateway.runtime)
     assert_not @gateway.runtime_reported?
