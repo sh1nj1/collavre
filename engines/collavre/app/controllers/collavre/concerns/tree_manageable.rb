@@ -135,6 +135,7 @@ module Collavre
                                 .where(user_id: user_id, creative_id: parent.id)
                                 .first&.expanded_status || {}
         children = parent.children_with_permission(Current.user)
+        children = children.reject(&:archived?) unless params[:show_archived] == "true"
 
         level = params[:level].to_i
         json_level = level.zero? ? 1 : level

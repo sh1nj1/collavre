@@ -39,7 +39,24 @@ class CreativesHasChildrenParityTest < ActionDispatch::IntegrationTest
     child.archive!
 
     assert_equal false, has_children?(node)
+    assert_empty expand(node)
     assert_equal true, has_children?(node, show_archived: true)
+    assert_equal [ child.id ], expand(node, show_archived: true).pluck("id")
+  end
+
+  test "expanding a mixed branch hides archived siblings by default" do
+    node = Creative.create!(user: @user, parent: @root, description: "node", sequence: 1)
+    active = Creative.create!(user: @user, parent: node, description: "active", sequence: 1)
+    archived = Creative.create!(user: @user, parent: node, description: "archived", sequence: 2)
+    archived.archive!
+
+    assert_equal [ active.id ], expand(node).pluck("id")
+    get collavre.creatives_path(format: :json, id: @root.id, show_archived: true)
+    assert_response :success
+    branch = response.parsed_body.fetch("creatives").find { |row| row["id"] == node.id }
+    get branch.fetch("children_container").fetch("load_url"), as: :json
+    assert_response :success
+    assert_equal [ active.id, archived.id ], response.parsed_body.fetch("creatives").pluck("id")
   end
 
   # Children of a linked shell hang off the origin, not the shell row, so a
@@ -73,8 +90,8 @@ class CreativesHasChildrenParityTest < ActionDispatch::IntegrationTest
   end
 
   # What clicking the toggle actually fetches.
-  def expand(creative)
-    get collavre.children_creative_path(creative, format: :json)
+  def expand(creative, **params)
+    get collavre.children_creative_path(creative, format: :json, **params)
     assert_response :success
     JSON.parse(response.body).fetch("creatives")
   end

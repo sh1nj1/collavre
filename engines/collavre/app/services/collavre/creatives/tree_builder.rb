@@ -282,6 +282,7 @@ module Creatives
         load_url: view_context.collavre.children_creative_path(
           creative,
           level: child_level,
+          show_archived: raw_params["show_archived"] == "true" ? true : nil,
           select_mode: select_mode ? 1 : 0
         ),
         level: child_level,
