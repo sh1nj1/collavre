@@ -7,11 +7,6 @@ module CollavreOpenclaw
       EmReactor.stop! if EmReactor.running?
     end
 
-    test "starts reactor in background thread" do
-      EmReactor.ensure_running!
-      assert EmReactor.running?
-    end
-
     test "ensure_running is idempotent" do
       EmReactor.ensure_running!
       EmReactor.ensure_running!

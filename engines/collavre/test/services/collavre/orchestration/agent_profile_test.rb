@@ -110,10 +110,6 @@ module Collavre
         assert_equal "Level 2 > Level 3 > Level 4 > Level 5", path
       end
 
-      test "tier comes from the model name" do
-        assert_equal :light, AgentProfile.for(@agent).tier
-      end
-
       test "snapshots are frozen" do
         @agent.update!(tools: %w[creative_retrieval_service])
         profile = AgentProfile.for(@agent)

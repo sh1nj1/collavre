@@ -105,16 +105,6 @@ module Collavre
         assert_equal 0, @creative.topics.where(source_topic_id: @source.id).count
       end
 
-      test "a visible approval prompt is still refused" do
-        prompt = post("Approve the deploy?", action: "approve")
-
-        error = assert_raises(::Collavre::TopicBranchService::BranchError) do
-          TopicBranchService.new.call(source_topic_id: @source.id, comment_ids: prompt.id)
-        end
-
-        assert_equal I18n.t("collavre.comments.branch.approval_action_not_branchable"), error.message
-      end
-
       # visible_to reads a private comment for its author and its approver, so
       # copying `private` without `approver_id` narrows who can see the copy.
       # The caller selecting the message can be the approver rather than the

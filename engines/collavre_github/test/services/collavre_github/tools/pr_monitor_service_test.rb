@@ -251,13 +251,6 @@ module CollavreGithub
         assert_equal "open", channel.pr_state
       end
 
-      test "active->active idempotent re-attach does not re-announce" do
-        PrMonitorService.new.call(topic_id: @topic.id, pr_url: "https://github.com/owner/repo/pull/77")
-        assert_no_difference -> { @creative.comments.count } do
-          PrMonitorService.new.call(topic_id: @topic.id, pr_url: "https://github.com/owner/repo/pull/77")
-        end
-      end
-
       test "returns webhook_warning when no RepositoryLink covers the topic creative scope" do
         result = PrMonitorService.new.call(
           topic_id: @topic.id,

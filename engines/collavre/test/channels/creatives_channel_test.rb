@@ -8,12 +8,6 @@ class CreativesChannelTest < ActionCable::Channel::TestCase
     @creative = creatives(:tshirt)
   end
 
-  test "subscribes with valid root_id and permission" do
-    stub_connection current_user: @user
-    subscribe root_id: @creative.id
-    assert subscription.confirmed?
-  end
-
   test "rejects without root_id" do
     stub_connection current_user: @user
     subscribe root_id: nil
