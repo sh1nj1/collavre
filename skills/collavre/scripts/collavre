@@ -11,11 +11,12 @@ import { randomBytes } from "node:crypto";
 import { spawn, spawnSync } from "node:child_process";
 import { decodeHtmlEntities } from "./html_entities.js";
 
-const CONFIG_DIR = path.join(
-  os.homedir(),
-  ".config",
-  "collavre"
-);
+const workspaceConfig = process.env.COLLAVRE_CONFIG_DIR;
+if (workspaceConfig !== undefined && !path.isAbsolute(workspaceConfig)) {
+  console.error("COLLAVRE_CONFIG_DIR must be an absolute directory");
+  process.exit(1);
+}
+const CONFIG_DIR = workspaceConfig ?? path.join(os.homedir(), ".config", "collavre");
 const CONFIG_FILE = path.join(CONFIG_DIR, "config.json");
 
 // --- Config ---
@@ -670,10 +671,12 @@ const commands = {
   // higher-priority config (e.g. --local after --global) is still consulted.
   "git-setup"(argv) {
     const { args } = parseArgs(argv);
-    const scope = args.local ? "--local" : "--global";
+    const scope = workspaceConfig || args.local ? "--local" : "--global";
     const section = "credential.https://github.com";
     const script = fs.realpathSync(process.argv[1]);
-    const helper = `!${shellQuote(process.execPath)} ${shellQuote(script)} git-credential`;
+    // A workspace helper must never borrow the global account outside a run.
+    const guard = workspaceConfig ? 'test -n "$COLLAVRE_CONFIG_DIR" || { echo quit=1; exit 0; }; ' : "";
+    const helper = `!${guard}${shellQuote(process.execPath)} ${shellQuote(script)} git-credential`;
 
     git(["config", scope, "--unset-all", `${section}.helper`]);
     for (const config of [

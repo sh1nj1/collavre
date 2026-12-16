@@ -16,12 +16,12 @@ cat > "$runtime_dir/bin/node" <<'EOF'
 set -euo pipefail
 
 case "${1:-}" in
-  --version) printf '%s\n' 'v22.15.0' ;;
+  --version) printf '%s\n' 'v24.23.0' ;;
   -p)
     case "${2:-}" in
       *realpathSync*) printf '%s/node\n' "$(cd -P "$(dirname "$0")" && pwd)" ;;
       *process.platform*) printf '%s\n' 'darwin:arm64' ;;
-      *package.json*version*) printf '%s\n' '0.1.0' ;;
+      *package.json*version*) printf '%s\n' '0.5.1' ;;
       *integrity*) printf '%s\n' 'sha512-test-integrity' ;;
       *) exit 1 ;;
     esac
@@ -34,9 +34,14 @@ cat > "$runtime_dir/bin/npm" <<'EOF'
 #!/usr/bin/env bash
 set -euo pipefail
 
-mkdir -p node_modules/cli-openai-proxy
-printf '%s\n' '{"version":"0.1.0"}' > node_modules/cli-openai-proxy/package.json
-printf '%s\n' '{"packages":{"node_modules/cli-openai-proxy":{"resolved":"https://registry.npmjs.org/cli-openai-proxy/-/cli-openai-proxy-0.1.0.tgz","integrity":"sha512-test-integrity"}}}' > package-lock.json
+mkdir -p node_modules/cli-openai-proxy/dist/provision
+if [[ "${FAKE_LEGACY_PROXY:-0}" == 1 ]]; then
+  : > node_modules/cli-openai-proxy/dist/provision/workspace-context.js
+else
+  echo 'const mode = process.env.PROXY_ENVIRONMENT_MODE;' > node_modules/cli-openai-proxy/dist/provision/workspace-context.js
+fi
+printf '%s\n' '{"version":"0.5.1"}' > node_modules/cli-openai-proxy/package.json
+printf '%s\n' '{"packages":{"node_modules/cli-openai-proxy":{"resolved":"https://registry.npmjs.org/cli-openai-proxy/-/cli-openai-proxy-0.5.1.tgz","integrity":"sha512-test-integrity"}}}' > package-lock.json
 EOF
 chmod +x "$runtime_dir/bin/node" "$runtime_dir/bin/npm"
 
@@ -52,7 +57,7 @@ while (($#)); do
     *) url="$1"; shift ;;
   esac
 done
-[[ "$url" == "https://nodejs.org/dist/v22.13.0/node-v22.13.0-darwin-arm64.tar.xz" ]]
+[[ "$url" == "https://nodejs.org/dist/v24.23.0/node-v24.23.0-darwin-arm64.tar.xz" ]]
 : > "$output"
 EOF
 cat > "$fake_bin/shasum" <<'EOF'
@@ -60,7 +65,7 @@ cat > "$fake_bin/shasum" <<'EOF'
 set -euo pipefail
 
 read -r checksum archive
-[[ "$checksum" == "71b0893ef6a55295994f38002fada15c9a76a3cedeb36745fde0403741d183c6" ]]
+[[ "$checksum" == "4826b81554389e505b393282725544a0dbf3604701d6a1f3701810632200c017" ]]
 [[ "$archive" == *"node-runtime.tar.xz" ]]
 EOF
 cat > "$fake_bin/tar" <<'EOF'
@@ -74,21 +79,31 @@ while (($#)); do
     *) shift ;;
   esac
 done
-mkdir -p "$destination/node-v22.13.0-darwin-arm64"
-cp -R "$NODE_RUNTIME_FIXTURE_DIR/." "$destination/node-v22.13.0-darwin-arm64/"
+mkdir -p "$destination/node-v24.23.0-darwin-arm64"
+cp -R "$NODE_RUNTIME_FIXTURE_DIR/." "$destination/node-v24.23.0-darwin-arm64/"
 EOF
 chmod +x "$fake_bin/curl" "$fake_bin/shasum" "$fake_bin/tar"
 
-NODE_RUNTIME_FIXTURE_DIR="$runtime_dir" PATH="$fake_bin:$PATH" \
-  env -u NODE_RUNTIME_DIR -u NODE_RUNTIME_URL -u NODE_RUNTIME_SHA256 \
-  "$desktop_dir/scripts/bundle-proxy.sh" >/dev/null
+bundle_proxy() {
+  NODE_RUNTIME_FIXTURE_DIR="$runtime_dir" PATH="$fake_bin:$PATH" \
+    env -u NODE_RUNTIME_DIR -u NODE_RUNTIME_URL -u NODE_RUNTIME_SHA256 -u CLI_OPENAI_PROXY_VERSION \
+    "$desktop_dir/scripts/bundle-proxy.sh" >/dev/null
+}
 
+if FAKE_LEGACY_PROXY=1 bundle_proxy 2>"$fixture_dir/error.log"; then
+  echo "bundler accepted a proxy without signed local workspace support" >&2
+  exit 1
+fi
+grep -Fq 'the bundled proxy must support signed local workspaces' "$fixture_dir/error.log"
+
+FAKE_LEGACY_PROXY=0 bundle_proxy
 [[ -x "$desktop_dir/vendor/proxy/node/bin/node" ]] || {
   echo "default Node runtime was not bundled" >&2
   exit 1
 }
-[[ "$("$desktop_dir/vendor/proxy/node/bin/node" --version)" == "v22.15.0" ]] || {
+[[ "$("$desktop_dir/vendor/proxy/node/bin/node" --version)" == "v24.23.0" ]] || {
   echo "bundled Node runtime differs from the official archive fixture" >&2
   exit 1
 }
-grep -Fq '"node": "v22.15.0"' "$desktop_dir/vendor/proxy/manifest.json"
+grep -Fq '"node": "v24.23.0"' "$desktop_dir/vendor/proxy/manifest.json"
+grep -Fq '"version": "0.5.1"' "$desktop_dir/vendor/proxy/manifest.json"

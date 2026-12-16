@@ -17,7 +17,7 @@ collavre auth --url https://collavre.example.com --token <oauth_token>
 collavre list
 ```
 
-The `collavre` script lives in `scripts/collavre`. Config is stored at `~/.config/collavre/config.json`.
+The `collavre` script lives in `scripts/collavre`. When `COLLAVRE_CONFIG_DIR` is set, all commands use only `config.json` in that absolute directory, including auth, MCP requests, git and gh. Missing credentials require login. Without the variable, the default is `~/.config/collavre/config.json`.
 
 When you work on a dispatched task (the message carries a `task_id`), set `COLLAVRE_TASK_ID` so every request names its task (`X-Collavre-Task` header). A write for a document-mode review or question is refused when the agent has several active tasks and the task is not named:
 
@@ -166,7 +166,7 @@ successfully; read the returned reply summaries to verify the requested outcome.
 Collavre lends the GitHub account of the person who requested your task to local `git` and `gh`. The collavre helper keeps nothing on disk; git talks to GitHub directly.
 
 ```bash
-# Once per machine (or --local for one repository)
+# Workspace runs configure only the current repository. Otherwise use --local for one repository.
 collavre git-setup
 
 # Name your task on every git / gh call
