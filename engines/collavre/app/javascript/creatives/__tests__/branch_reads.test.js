@@ -35,6 +35,7 @@ describe('reads of one branch', () => {
 
   test.each(['click', 'hover'])('attachments during %s expansion refresh only the pending branch once', async (mode) => {
     container.parentElement.id = 'creatives'
+    container.parentElement.dataset.loaded = 'true'
     const opening = mode === 'click' ? controller.ensureLoaded(row, container) : expandBranchWithChildren(row, container)
     for (const id of [3, 4]) {
       const creative = { id, parent_id: 1, inline_editor_payload: { creative_type: 'attachment' } }

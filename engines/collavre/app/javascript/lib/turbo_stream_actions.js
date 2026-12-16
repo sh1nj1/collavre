@@ -7,8 +7,9 @@ import {
     updateProgressHtml,
 } from "../creatives/tree_renderer"
 import { invalidateBranchRead } from "../creatives/branch_reads"
+import { setHasChildren } from "../creatives/drag_drop/dom"
 import { copyEditorIcons } from "../modules/creative_inline_dataset"
-import { listIsFiltered, reconcileCreatedRow } from "../creatives/tree_reload_events"
+import { listIsSettled, reconcileCreatedRow } from "../creatives/tree_reload_events"
 import { hideTreeEmptyState, restoreTreeEmptyState } from "../modules/creative_tree_empty_state"
 import { invalidateCreativeTree } from "./creative_tree_invalidation"
 
@@ -78,8 +79,7 @@ function handleCreated(creative, attachmentCreated) {
     if (!treeContainer) return
 
     // AttachmentChild appends under a lock without resequencing siblings.
-    // A filtered list still needs the server to decide membership.
-    const appendAttachment = attachmentCreated && !listIsFiltered()
+    const appendAttachment = attachmentCreated && listIsSettled(treeContainer)
     const branch = appendAttachment && document.getElementById(`creative-children-${parentId}`)
     if (branch && branch.dataset.loaded === 'false') return invalidateBranchRead(branch)
 
@@ -92,7 +92,10 @@ function handleCreated(creative, attachmentCreated) {
 
     if (!targetContainer) return
 
-    if (!branch) {
+    if (branch) {
+        // A branch emptied by a move stays in place with its parent's toggle off.
+        setHasChildren(document.querySelector(`creative-tree-row[creative-id="${parentId}"]`), true)
+    } else {
         targetContainer.style.display = ''
         if (targetContainer.dataset) targetContainer.dataset.expanded = 'true'
     }

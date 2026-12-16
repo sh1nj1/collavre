@@ -28,6 +28,13 @@ export function listIsFiltered() {
   return FILTER_PARAMS.some((name) => [name, `${name}[]`].some((key) => params.getAll(key).some(Boolean)))
 }
 
+// Whether a row can join the list without asking the server: a filtered list
+// needs the server to decide membership, and a list that is still loading may
+// be redrawn from an answer older than the row.
+export function listIsSettled(treeContainer) {
+  return treeContainer.dataset.loaded === 'true' && !listIsFiltered()
+}
+
 export function listenForTreeReloads({ reload, release }) {
   const handleSettled = () => (listIsFiltered() ? reload() : release())
   const handleDrop = (event) => {

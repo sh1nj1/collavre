@@ -30,7 +30,7 @@ const EMPTY_HTML = '<div data-creatives-empty-state=""><p>No sub-creatives found
 function renderEmptyTreeForParent(parentId) {
   document.body.innerHTML = `
     <creative-tree-row is-title creative-id="${parentId}"></creative-tree-row>
-    <div id="creatives">${EMPTY_HTML}</div>
+    <div id="creatives" data-loaded="true">${EMPTY_HTML}</div>
   `
   createRow.mockImplementation((creative) => {
     const row = document.createElement('creative-tree-row')
@@ -164,6 +164,26 @@ test('attachments update only the loaded branch without expanding it', () => {
   expect(branch.dataset.expanded).toBe('false')
   expect(branch.style.display).toBe('none')
   expect(tree.firstElementChild.hasAttribute('expanded')).toBe(false)
+})
+
+test('attachments restore the toggle of a branch emptied by a move', () => {
+  const tree = renderEmptyTreeForParent(42)
+  tree.innerHTML = '<creative-tree-row creative-id="5"></creative-tree-row><div id="creative-children-5" data-loaded="true" data-expanded="false" style="display:none"></div>'
+  const parent = tree.firstElementChild
+  parent.hasChildren = false
+  dispatchAttachment(7, 5, 1)
+  expect(parent.hasChildren).toBe(true)
+  expect(parent.hasAttribute('has-children')).toBe(true)
+  expect(parent.hasAttribute('expanded')).toBe(false)
+})
+
+test('attachments arriving while the list is loading request the persisted list', () => {
+  const tree = renderEmptyTreeForParent(42)
+  delete tree.dataset.loaded
+  const refetch = jest.fn()
+  document.addEventListener('creative-sync:refetch', refetch, { once: true })
+  dispatchAttachment(7, 42, 1)
+  expect(refetch).toHaveBeenCalledTimes(1)
 })
 
 test('filtered lists recheck attachment membership', () => {
