@@ -285,6 +285,11 @@ module Collavre
         agents.select do |agent|
           next false unless routable?(agent)
 
+          # Automatic Inbox access must not turn every new agent into a
+          # responder on Main and other unassigned topics.
+          next false if matched_creative.inbox? && agent.created_by_id == matched_creative.user_id &&
+                        agent.routing_expression == AgentRegistration::AUTO_TRIGGER
+
           agent.routing_expression.blank? || evaluate_routing_expression(agent)
         end
       end

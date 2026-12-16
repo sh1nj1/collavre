@@ -67,25 +67,29 @@ class Collavre::KollavyTest < ActiveSupport::TestCase
     assert_equal "kollavy.png", seed.avatar.filename.to_s
   end
 
-  test "seed shares every human inbox and pins Kollavy on Main once" do
+  test "seed shares every human inbox and pins Kollavy in its own ordinary topic once" do
     kollavy = seed
 
     share = Collavre::CreativeShare.find_by!(creative: @inbox, user: kollavy)
     assert share.feedback?
     assert_equal @user, share.shared_by
-    assert_equal kollavy, @inbox.main_topic.primary_agent
+    seed
+    assert_nil @inbox.main_topic.primary_agent
+    topic = @inbox.topics.where(primary_agent: kollavy).sole
+    assert_equal "Kollavy", topic.name
+    assert_nil topic.parent_topic_id
     assert @inbox.reload.data[Collavre::Kollavy::ONBOARDED_KEY].present?
-    assert Collavre::Topic.primary_agent_assignable?(@inbox, kollavy, topic: @inbox.main_topic)
+    assert Collavre::Topic.primary_agent_assignable?(@inbox, kollavy, topic: topic)
   end
 
   test "a user's later choice survives re-seeding" do
     kollavy = seed
-    @inbox.main_topic.update!(primary_agent: nil)
+    @inbox.topics.find_by!(primary_agent: kollavy).update!(primary_agent: nil)
     Collavre::CreativeShare.find_by!(creative: @inbox, user: kollavy).destroy!
 
     seed
 
-    assert_nil @inbox.main_topic.reload.primary_agent
+    refute @inbox.topics.exists?(primary_agent: kollavy)
     refute Collavre::CreativeShare.exists?(creative: @inbox, user: kollavy)
   end
 
@@ -108,7 +112,7 @@ class Collavre::KollavyTest < ActiveSupport::TestCase
     assert Collavre::Kollavy.onboard_inbox(@inbox, kollavy)
 
     assert Collavre::CreativeShare.find_by!(creative: @inbox, user: kollavy).read?
-    assert_nil @inbox.main_topic.reload.primary_agent
+    refute @inbox.topics.exists?(primary_agent: kollavy)
   end
 
   test "onboarding preserves settings committed after the inbox was loaded" do
@@ -126,11 +130,11 @@ class Collavre::KollavyTest < ActiveSupport::TestCase
   test "stale inbox does not repeat onboarding after the owner removes the share" do
     stale = Collavre::Creative.find(@inbox.id)
     kollavy = seed
-    @inbox.main_topic.update!(primary_agent: nil)
+    @inbox.topics.find_by!(primary_agent: kollavy).update!(primary_agent: nil)
     Collavre::CreativeShare.find_by!(creative: @inbox, user: kollavy).destroy!
 
     refute Collavre::Kollavy.onboard_inbox(stale, kollavy)
-    assert_nil @inbox.main_topic.reload.primary_agent
+    refute @inbox.topics.exists?(primary_agent: kollavy)
     refute Collavre::CreativeShare.exists?(creative: @inbox, user: kollavy)
   end
 
@@ -161,7 +165,7 @@ class Collavre::KollavyTest < ActiveSupport::TestCase
     user = Collavre::User.create!(email: "fresh@example.com", name: "Fresh", password: "password-123")
 
     inbox = user.inbox_creative
-    assert_equal kollavy, inbox.main_topic.primary_agent
+    assert_equal kollavy, inbox.topics.find_by!(name: "Kollavy").primary_agent
     assert Collavre::CreativeShare.find_by!(creative: inbox, user: kollavy).feedback?
   end
 
