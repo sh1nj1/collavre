@@ -1,25 +1,14 @@
-import { TRIGGER_SELECTOR } from '../../lib/quote_trigger'
-
+// Only the title bar of a message toggles its selection: the body is read,
+// clicked and text-selected too often to double as a selection target.
 export function toggleSelectionFromMessage(event, target) {
-  const content = target.closest('.comment-content')
-  if (!content || event.defaultPrevented || target.closest(TRIGGER_SELECTOR)) return
-  if (target.closest('a, button, input, label, select, textarea, summary, img, audio, video, [contenteditable], [role="button"], [role="link"]')) return
+  const titleBar = target.closest('.comment-byline')
+  if (!titleBar || event.defaultPrevented) return
+  if (target.closest('a, button, input, label, select, textarea, summary, img, audio, video, [contenteditable], [role="button"], [role="link"], [role="menu"]')) return
 
   const selection = window.getSelection()
   if (selection && !selection.isCollapsed) return
 
-  content.closest('.comment-item')?.querySelector('.comment-select-checkbox')?.click()
-}
-
-export function checkboxesInTextSelection(list, selection) {
-  if (!selection?.rangeCount || selection.isCollapsed) return []
-  if (!selection.toString().trim()) return []
-
-  const range = selection.getRangeAt(0)
-  return Array.from(list.querySelectorAll('.comment-select-checkbox')).filter((checkbox) => {
-    const content = checkbox.closest('.comment-item')?.querySelector('.comment-content')
-    return !checkbox.checked && content && range.intersectsNode(content) && !isTopicReference(checkbox)
-  })
+  titleBar.closest('.comment-item')?.querySelector('.comment-select-checkbox')?.click()
 }
 
 export function setMessageSelection(checkbox, selection) {
@@ -50,21 +39,4 @@ function isTopicReference(checkbox) {
   const openTopicId = checkbox.closest('#comments-list')?.dataset.currentTopicId
   const topicId = checkbox.closest('.comment-item')?.dataset.topicId
   return Boolean(openTopicId && topicId && topicId !== openTopicId)
-}
-
-// A plain left-button press on message text may start a text selection.
-export function startsTextSelection(list, event) {
-  return event.button === 0 && event.detail <= 1 &&
-    event.target instanceof Element &&
-    list.contains(event.target) &&
-    !event.target.closest('[contenteditable]')
-}
-
-// A text selection that ran across messages selects those messages.
-export function finishTextSelection(controller, event) {
-  if (event.button !== 0 || !controller.textSelectionStarted) return
-  controller.textSelectionStarted = false
-
-  const checkboxes = checkboxesInTextSelection(controller.listTarget, window.getSelection())
-  if (checkboxes.length) controller.selectCheckboxes(checkboxes)
 }
