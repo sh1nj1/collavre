@@ -70,7 +70,7 @@ describe('comments--attention', () => {
     list().dispatchEvent(new CustomEvent('turbo:frame-load', { bubbles: true }))
   }
   const enterInbox = async () => {
-    topicChange({ topicId: 11, isInbox: true })
+    topicChange({ topicId: 11, isInbox: true, inboxFallback: true })
     await tick()
   }
 
@@ -187,16 +187,16 @@ describe('comments--attention', () => {
     expect(list().getAttribute('src')).toBe('/inbox_attentions?state=pending')
   })
 
-  test('closing before the count arrives cancels automatic entry', async () => {
-    await enterInbox()
+  test.each(['11', '12', ''])('a restored inbox selection (%s) wins over pending items', async (topicId) => {
     inboxClick(document.querySelector('.inbox-menu-btn'))
+    topicChange({ topicId, isInbox: true })
     fire('comments-popup:opened')
-    fire('comments-popup:closed')
     await tick()
     expect(pane().hidden).toBe(true)
+    expect(target('count').textContent).toBe('2')
   })
 
-  test('selecting a topic while the inbox count loads keeps the conversation visible', async () => {
+  test('selecting a topic after opening the inbox keeps the conversation visible', async () => {
     await enterInbox()
     inboxClick(document.querySelector('.inbox-menu-btn'))
     fire('comments-popup:opened')
@@ -232,7 +232,7 @@ describe('comments--attention', () => {
     expect(pane().hidden).toBe(true)
   })
 
-  test('does not enter the pane for other openings or an empty list', async () => {
+  test('defaults to attention even when empty, only for the inbox button', async () => {
     await enterInbox()
     inboxClick(document.createElement('button'))
     fire('comments-popup:opened')
@@ -243,7 +243,7 @@ describe('comments--attention', () => {
     inboxClick(document.querySelector('.inbox-menu-btn'))
     fire('comments-popup:opened')
     await tick()
-    expect(pane().hidden).toBe(true)
+    expect(pane().hidden).toBe(false)
 
     topicChange({ topicId: 11, isInbox: false })
     inboxClick(document.querySelector('.inbox-menu-btn'))
@@ -280,6 +280,19 @@ describe('comments--attention', () => {
     fire('comments-popup:closed')
     tracker.flushPendingRead()
     expect(request).toHaveBeenCalledTimes(1)
+  })
+
+  test('choosing Main under the default pane records an explicit selection', async () => {
+    await enterInbox()
+    const selectTopic = jest.fn()
+    const lookup = application.getControllerForElementAndIdentifier.bind(application)
+    jest.spyOn(application, 'getControllerForElementAndIdentifier').mockImplementation((el, name) =>
+      name === 'comments--topics' ? { selectTopic } : lookup(el, name))
+    inboxClick(document.querySelector('.inbox-menu-btn'))
+    fire('comments-popup:opened')
+    q('[data-id="11"]').click()
+    expect(selectTopic).toHaveBeenCalledWith('11', { userInitiated: true })
+    expect(pane().hidden).toBe(true)
   })
 
   test('a topic chip closes the pane; the selected one does not act twice', async () => {

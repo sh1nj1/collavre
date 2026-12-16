@@ -63,7 +63,8 @@ export default class extends Controller {
 
     // --- Following the popup and its topics
 
-    topicChanged({ topicId, isInbox = this.available }) {
+    topicChanged({ topicId, isInbox = this.available, inboxFallback = false }) {
+        this.inboxFallback = inboxFallback
         const selected = String(topicId ?? "")
         const moved = selected !== this.topicId
         this.topicId = selected
@@ -73,19 +74,14 @@ export default class extends Controller {
         if (this.available) this.refreshCount()
     }
 
-    // Opening the inbox from its button lands on what is waiting, if anything is.
-    async popupOpened() {
-        const opening = this.opening = Symbol()
+    popupOpened() {
         const enter = this.enterOnOpen
         this.enterOnOpen = false
-        if (!enter || !this.available) return
+        if (!enter || !this.available || !this.inboxFallback) return
 
-        const count = await this.refreshCount()
-        if (count > 0 && this.available && this.opening === opening) {
-            this.state = "pending"
-            this.kindTarget.value = ""
-            this.open()
-        }
+        this.state = "pending"
+        this.kindTarget.value = ""
+        this.open()
     }
 
     popupClosed() {
@@ -98,18 +94,22 @@ export default class extends Controller {
     topicChipClicked(event) {
         const chip = event.target.closest("#comment-topics .topic-tag")
         if (!chip) return
-        this.opening = null
         if (!this.isOpen) return
 
         const sameTopic = String(chip.dataset.id ?? "") === this.topicId
         this.close({ resume: sameTopic })
-        if (sameTopic) event.stopPropagation()
+        if (sameTopic) {
+            event.stopPropagation()
+            if (this.inboxFallback) {
+                const topics = this.application.getControllerForElementAndIdentifier(this.element, "comments--topics")
+                topics?.selectTopic(this.topicId, { userInitiated: true })
+            }
+        }
     }
 
     // --- The pane
 
     toggle() {
-        this.opening = null
         if (this.isOpen) this.close({ resume: true })
         else this.open()
     }
@@ -124,7 +124,6 @@ export default class extends Controller {
     }
 
     close({ resume = false } = {}) {
-        this.opening = null
         this.cancelReply()
         this.element.classList.remove("attention-active")
         this.paneTarget.hidden = true

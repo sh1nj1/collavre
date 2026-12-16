@@ -369,7 +369,7 @@ export default class extends Controller {
     // dispatched Main, so reapplying sends the authoritative empty selection
     // to downstream controllers again.
     restoreSelection({ keepEmptySelection = this._explicitAllMessagesSelection } = {}) {
-        const lastTopicId = this.currentTopicId
+        const lastTopicId = sources.currentTopicIdOf(this)
         // A deep link controls this popup's view, but it is not a replacement
         // for the saved preference. Replaying the linked selection after a
         // preference broadcast must therefore update the UI without writing the
@@ -407,16 +407,7 @@ export default class extends Controller {
             return
         }
 
-        // Not a pick: this fallback is what the current state resolves to, and
-        // loadTopics() empties the strip for the length of its fetch, so any
-        // re-render landing in that window resolves to Main whatever the user
-        // has selected. Counting it as intent would let it outrank the answer
-        // it was derived from — and drop the deep link on the way.
-        // Before the first topic response there is no Main id yet. The empty
-        // placeholder is not an All Messages choice, so it must not be saved as
-        // the explicit empty preference introduced for that user action.
-        const persistFallback = Boolean(this.mainTopicId) && !preservePreference
-        this.selectTopic(this.mainTopicId || "", { pick: false, persist: persistFallback })
+        sources.restoreFallback(this, preservePreference)
     }
 
     // An archived topic can be opened from the topic strip, the topic-list popup,
@@ -561,7 +552,7 @@ export default class extends Controller {
         this.selectTopic(id, { userInitiated: true })
     }
 
-    selectTopic(id, { reveal = true, pick = true, persist = true, userInitiated = false } = {}) {
+    selectTopic(id, { reveal = true, pick = true, persist = true, userInitiated = false, inboxFallback } = {}) {
         // Only restoreSelection() is guarded, so reaching selectTopic with this
         // id means the user deliberately went back into the archived topic.
         // The transition is over.
@@ -574,15 +565,16 @@ export default class extends Controller {
         if (id) {
             this.clearNewMessageBadge(id)
         }
-        this.dispatch("change", { detail: this.changeDetail(id) })
+        this.dispatch("change", { detail: this.changeDetail(id, inboxFallback) })
     }
 
-    changeDetail(id) {
+    changeDetail(id, inboxFallback = false) {
         const topic = [ ...(this.topics || []), ...(this.archivedTopics || []) ]
             .find(candidate => String(candidate.id) === String(id))
         return {
             topicId: id,
             isInbox: this.isInbox,
+            ...(inboxFallback && { inboxFallback }),
             systemTopicId: this.systemTopicId,
             mainTopicId: this.mainTopicId,
             readOnly: topic?.read_only || false,
@@ -635,7 +627,7 @@ export default class extends Controller {
     // Priority: overrideTopicId (one-shot, set by deep-link) → URL topic_id → serverLastTopicId.
     // See ./topics/selection_sources.
     get currentTopicId() {
-        return sources.currentTopicIdOf(this)
+        return sources.visibleTopicIdOf(this)
     }
 
     get hasDeepLinkSelection() {
