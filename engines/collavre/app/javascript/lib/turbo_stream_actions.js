@@ -7,7 +7,7 @@ import {
     updateProgressHtml,
 } from "../creatives/tree_renderer"
 import { copyEditorIcons } from "../modules/creative_inline_dataset"
-import { listIsFiltered } from "../creatives/tree_reload_events"
+import { listIsFiltered, reconcileCreatedRow } from "../creatives/tree_reload_events"
 import { hideTreeEmptyState, restoreTreeEmptyState } from "../modules/creative_tree_empty_state"
 import { invalidateCreativeTree } from "./creative_tree_invalidation"
 
@@ -71,14 +71,10 @@ function handleCreated(creative, attachmentCreated) {
     const parentId = creative.parent_id
 
     // Duplicate broadcast protection
-    if (document.querySelector(`creative-tree-row[creative-id="${creative.id}"]`)) {
-        return
-    }
+    if (document.querySelector(`creative-tree-row[creative-id="${creative.id}"]`)) return
 
     const treeContainer = document.getElementById('creatives')
-    if (!treeContainer) {
-        return
-    }
+    if (!treeContainer) return
 
     // AttachmentChild appends under a lock without resequencing siblings.
     // A filtered list still needs the server to decide membership.
@@ -94,41 +90,34 @@ function handleCreated(creative, attachmentCreated) {
 
     const targetContainer = branch || findTargetContainer(parentId, treeContainer)
 
-    if (targetContainer) {
-        if (!branch) {
-            targetContainer.style.display = ''
-            if (targetContainer.dataset) targetContainer.dataset.expanded = 'true'
-        }
+    if (!targetContainer) return
 
-        // Adjust broadcast level (absolute) to relative level for the current view
-        const relativeLevel = computeRelativeLevel(creative)
-        const adjustedCreative = relativeLevel != null
-            ? { ...creative, level: relativeLevel }
-            : creative
-
-        const newRow = createRow(adjustedCreative)
-        if (appendAttachment && !newRow.editIconHtml) {
-            const iconSource = treeContainer.dataset.editIconHtml
-                ? treeContainer
-                : document.querySelector('creative-tree-row[data-edit-icon-html]')
-            copyEditorIcons(newRow, iconSource)
-        }
-        insertAtCorrectPosition(newRow, adjustedCreative, targetContainer)
-        // The tree is no longer empty — drop the "no sub-creatives" placeholder.
-        hideTreeEmptyState(treeContainer)
-
-        if (appendAttachment) return
-
-        // An insert can resequence existing siblings without broadcasting their
-        // new positions. Job delivery can also differ from commit order.
-        const treeUrl = treeContainer.getAttribute('data-creatives--tree-url-value')
-        const params = new URL(treeUrl || '', window.location.origin).searchParams
-        // Chats are ordered by comment recency. Reloading would discard their loaded pages.
-        const isChatsFeed = params.get('comment') === 'true' && params.get('search_mode') !== 'tree'
-        if (!isChatsFeed) document.dispatchEvent(new CustomEvent('creative-sync:refetch'))
+    if (!branch) {
+        targetContainer.style.display = ''
+        if (targetContainer.dataset) targetContainer.dataset.expanded = 'true'
     }
-    // If no targetContainer found, the creative is relevant but we can't determine
-    // the exact insertion point — it will appear on next page load.
+
+    insertCreatedRow(creative, targetContainer, treeContainer, appendAttachment)
+    if (!appendAttachment) reconcileCreatedRow(treeContainer)
+}
+
+function insertCreatedRow(creative, targetContainer, treeContainer, appendAttachment) {
+    // Adjust broadcast level (absolute) to relative level for the current view
+    const relativeLevel = computeRelativeLevel(creative)
+    const adjustedCreative = relativeLevel != null
+        ? { ...creative, level: relativeLevel }
+        : creative
+
+    const newRow = createRow(adjustedCreative)
+    if (appendAttachment && !newRow.editIconHtml) {
+        const iconSource = treeContainer.dataset.editIconHtml
+            ? treeContainer
+            : document.querySelector('creative-tree-row[data-edit-icon-html]')
+        copyEditorIcons(newRow, iconSource)
+    }
+    insertAtCorrectPosition(newRow, adjustedCreative, targetContainer)
+    // The tree is no longer empty — drop the "no sub-creatives" placeholder.
+    hideTreeEmptyState(treeContainer)
 }
 
 function insertAtCorrectPosition(newRow, creative, container) {
