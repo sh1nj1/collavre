@@ -119,6 +119,7 @@ module Collavre
           tools: []
         )
         agent.save!
+        Collavre::InboxAgentTopic.create_for_registration!(owner, agent)
       end
       Collavre::Contact.ensure(user: owner, contact_user: agent)
     end

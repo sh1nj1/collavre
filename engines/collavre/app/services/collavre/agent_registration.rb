@@ -95,7 +95,7 @@ module Collavre
         LlmModel.remember!(vendor: @agent.llm_vendor, name: @agent.llm_model, creator: @owner)
         Contact.ensure(user: @owner, contact_user: @agent)
         share_to_creative
-        create_inbox_topic
+        InboxAgentTopic.create_for_registration!(@owner, @agent)
         true
       end
       notify_created if saved
@@ -154,13 +154,6 @@ module Collavre
         share.permission = :feedback
       end
       @shared_creative_id = creative.id
-    end
-
-    def create_inbox_topic
-      return if @agent.claude_channel_agent? || !@agent.supports?(:chat)
-
-      inbox = @owner.inbox_creative
-      inbox.with_lock { InboxAgentTopic.create!(inbox, @agent) }
     end
 
     def notify_created
