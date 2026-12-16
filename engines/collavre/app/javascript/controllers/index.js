@@ -28,6 +28,7 @@ import CommentsTopicsController from "./comments/topics_controller"
 import CommentsContextsController from "./comments/contexts_controller"
 import CommentsLoopStatusController from "./comments/loop_status_controller"
 import CommentsLoopRunChipController from "./comments/loop_run_chip_controller"
+import CommentsAttentionController from "./comments/attention_controller"
 import CommentsFeatureCardsController from "./comments/feature_cards_controller"
 import CommentsPlaceholderController from "./comments/placeholder_controller"
 import CommentsPopupHeightController from "./comments/popup_height_controller"
@@ -162,6 +163,7 @@ function registerCreativeControllers(application) {
 function registerLoopControlControllers(application) {
   application.register("comments--loop-status", CommentsLoopStatusController)
   application.register("comments--loop-run-chip", CommentsLoopRunChipController)
+  application.register("comments--attention", CommentsAttentionController)
 }
 
 // Agent new/edit forms and gateway settings.

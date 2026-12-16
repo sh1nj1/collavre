@@ -1,0 +1,46 @@
+<% created = attention.created_at.in_time_zone %>
+<div class="<%= class_names('comment-item', 'attention-item', "attention-#{state}", "kind-#{attention.kind}") %>"
+     id="<%= dom_id(attention) %>" data-attention-id="<%= attention.id %>">
+  <div class="comment-byline">
+    <% if (source_link = attention_source_link(attention)) %>
+      <span class="inbox-chat-links"><%= source_link %></span>
+    <% end %>
+    <%= render Collavre::AvatarComponent.new(user: attention.actor, size: 20, classes: 'avatar comment-avatar') %>
+    <strong><%= attention.actor&.display_name || t('collavre.comments.system_user') %></strong>
+    <span>
+      · <%= content_tag(:time, t('datetime.ago', time: time_ago_in_words(created)),
+              title: l(created, format: :chat_timestamp), datetime: created.iso8601) %>
+    </span>
+    <span class="comment-status-label attention-label"><%= t("collavre.inbox_attention.kind.#{attention.kind}") %></span>
+    <% if state == "pending" %>
+      <span class="attention-age"><%= t('collavre.inbox_attention.waiting', time: time_ago_in_words(created)) %></span>
+    <% end %>
+  </div>
+  <div class="comment-content"><%= attention.inbox_comment.content %></div>
+  <% if attention.kind == "approval" && attention.source_comment %>
+    <%# What is being decided, so it can be decided from here. %>
+    <blockquote class="attention-quote"><%= truncate(attention.source_comment.content, length: 600) %></blockquote>
+  <% end %>
+  <% if state == "done" %>
+    <div class="attention-outcome"><%= attention_outcome(attention) %></div>
+  <% end %>
+  <div class="attention-actions">
+    <% if state == "pending" %>
+      <% attention_decisions(attention, Current.user).each do |decision| %>
+        <button type="button" class="<%= decision %>-comment-btn" data-attention-action="decide"
+                data-url="<%= attention_decision_path(attention, decision) %>"><%= t("collavre.comments.#{decision}_button") %></button>
+      <% end %>
+      <% if attention_repliable?(attention) %>
+        <button type="button" class="attention-btn" data-attention-action="reply"
+                data-url="<%= collavre.reply_inbox_attention_path(attention) %>"><%= t('collavre.comments.inbox_reply_button') %></button>
+      <% end %>
+      <% unless attention.kind == "approval" %>
+        <button type="button" class="attention-btn attention-done-btn" data-attention-action="update"
+                data-url="<%= collavre.resolve_inbox_attention_path(attention) %>">✓ <%= t('collavre.inbox_attention.resolve') %></button>
+      <% end %>
+    <% elsif state == "done" && attention.resolved_via == "manual" %>
+      <button type="button" class="attention-btn" data-attention-action="update"
+              data-url="<%= collavre.reopen_inbox_attention_path(attention) %>"><%= t('collavre.inbox_attention.reopen') %></button>
+    <% end %>
+  </div>
+</div>

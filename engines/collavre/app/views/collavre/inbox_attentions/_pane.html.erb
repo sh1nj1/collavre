@@ -1,0 +1,35 @@
+<%# The Needs attention list. It replaces the message list while its chip is selected. %>
+<section class="attention-pane" hidden data-comments--attention-target="pane"
+         aria-label="<%= t('collavre.inbox_attention.title') %>">
+  <div class="attention-filters" role="group" aria-label="<%= t('collavre.inbox_attention.filters_label') %>">
+    <% Collavre::InboxAttentionsController::STATES.each do |state| %>
+      <button type="button" class="attention-filter" data-state="<%= state %>" aria-pressed="<%= state == 'pending' %>"
+              data-comments--attention-target="state" data-action="click->comments--attention#pickState">
+        <%= t("collavre.inbox_attention.state.#{state}") %>
+        <% if state == "pending" %><span data-comments--attention-target="pendingCount"></span><% end %>
+      </button>
+    <% end %>
+    <select class="attention-kind" aria-label="<%= t('collavre.inbox_attention.kind_label') %>"
+            data-comments--attention-target="kind" data-action="change->comments--attention#load">
+      <option value=""><%= t('collavre.inbox_attention.kind.all') %></option>
+      <% Collavre::InboxAttention::KINDS.each do |kind| %>
+        <option value="<%= kind %>"><%= t("collavre.inbox_attention.kind.#{kind}") %></option>
+      <% end %>
+    </select>
+  </div>
+  <turbo-frame id="inbox-attention-list" class="attention-list" target="_top"
+               data-comments--attention-target="list"
+               data-action="turbo:frame-load->comments--attention#loaded click->comments--attention#act"></turbo-frame>
+  <form class="attention-reply" hidden data-comments--attention-target="reply"
+        data-action="submit->comments--attention#sendReply">
+    <div class="comment-quote-indicator attention-reply-quote">
+      <span data-comments--attention-target="replyQuote"></span>
+      <button type="button" class="attention-reply-cancel" data-action="click->comments--attention#cancelReply"
+              aria-label="<%= t('collavre.inbox_attention.reply_cancel') %>">&times;</button>
+    </div>
+    <textarea rows="2" required data-comments--attention-target="replyInput"
+              placeholder="<%= t('collavre.inbox_attention.reply_placeholder') %>"
+              aria-label="<%= t('collavre.inbox_attention.reply_placeholder') %>"></textarea>
+    <button type="submit" class="attention-btn"><%= t('collavre.inbox_attention.reply_send') %></button>
+  </form>
+</section>
