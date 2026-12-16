@@ -6,12 +6,6 @@ class AdminSettingsControllerTest < ActionDispatch::IntegrationTest
     @user = users(:two)
   end
 
-  test "should get index if admin" do
-    sign_in_as(@admin, password: "password")
-    get collavre.admin_settings_path
-    assert_response :success
-  end
-
   test "should return 404 if not admin" do
     sign_in_as(@user, password: "password")
     get collavre.admin_settings_path

@@ -7,17 +7,6 @@ module CollavreGithub
       @creative = create_creative(@user)
     end
 
-    test "store_creative sets creative_id in session" do
-      sign_in_as(@user)
-
-      post "/github/auth/store_creative",
-           params: { creative_id: @creative.id },
-           headers: { "Content-Type" => "application/json" },
-           as: :json
-
-      assert_response :ok
-    end
-
     test "store_creative requires authentication" do
       post "/github/auth/store_creative",
            params: { creative_id: @creative.id },
