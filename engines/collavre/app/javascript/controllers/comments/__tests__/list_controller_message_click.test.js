@@ -11,11 +11,15 @@ beforeEach(() => {
     list.insertAdjacentHTML('beforeend', `
 <div class="comment-item" id="comment_${id}">
   <input type="checkbox" class="comment-select-checkbox" value="${id}">
-  <div class="comment-content">
-    <p><strong>Message</strong></p>
+  <div class="comment-byline">
+    <button type="button">Avatar</button>
+    <div role="menu"><em>Profile</em></div>
+    <strong>Author</strong>
     <a href="#link">Link</a>
-    <button type="button">Copy</button>
-    <img alt="Attachment">
+    <img alt="Reader">
+  </div>
+  <div class="comment-content">
+    <p>Message</p>
     <div contenteditable="true">Editing</div>
   </div>
 </div>
@@ -40,23 +44,23 @@ afterEach(() => {
   document.body.innerHTML = ''
 })
 
-function clickMessageText(message, detail = 1) {
+function clickTitleBar(message, detail = 1) {
   message.querySelector('strong').dispatchEvent(new MouseEvent('click', { bubbles: true, detail }))
 }
 
-test('pointer clicks toggle immediately and stay in sync with checkboxes', () => {
+test('title bar clicks toggle immediately and stay in sync with checkboxes', () => {
   const first = document.querySelector('#comment_7')
   const second = document.querySelector('#comment_9')
-  clickMessageText(first)
+  clickTitleBar(first)
   expect([...controller.selection]).toEqual(['7'])
-  clickMessageText(second)
+  clickTitleBar(second)
   expect([...controller.selection]).toEqual(['7', '9'])
 
   expect(first.querySelector('input').checked).toBe(true)
   expect(first.classList.contains('selected-for-move')).toBe(true)
   expect(first.draggable).toBe(true)
 
-  clickMessageText(first, 2)
+  clickTitleBar(first, 2)
   expect([...controller.selection]).toEqual(['9'])
   expect(first.querySelector('input').checked).toBe(false)
   expect(first.draggable).toBe(false)
@@ -65,30 +69,24 @@ test('pointer clicks toggle immediately and stay in sync with checkboxes', () =>
   expect(controller.updateSelectionActionBar).toHaveBeenCalledTimes(4)
 })
 
-test.each(['a', 'button', 'img', '[contenteditable]'])('clicking %s leaves selection alone', selector => {
+test.each(['a', 'button', 'img', '[role="menu"] em'])('clicking %s in the title bar leaves selection alone', selector => {
+  document.querySelector(`.comment-byline ${selector}`).click()
+  expect(controller.selection.size).toBe(0)
+})
+
+test.each(['.comment-content', '.comment-content p', '[contenteditable]'])('clicking %s in the body leaves selection alone', selector => {
   document.querySelector(selector).click()
   expect(controller.selection.size).toBe(0)
 })
 
-test('clicking a source quote leaves message selection alone', () => {
-  const message = document.querySelector('#comment_7')
-  message.classList.add('comment-has-quote-source')
-  message.querySelector('.comment-content').insertAdjacentHTML('beforeend', '<blockquote>Quoted text</blockquote>')
-
-  message.querySelector('blockquote').click()
-
-  expect(message.querySelector('input').checked).toBe(false)
-  expect(controller.selection.size).toBe(0)
-})
-
-test('dragging to select text leaves message selection alone', () => {
+test('dragging to select title bar text leaves message selection alone', () => {
   const text = document.querySelector('strong')
   window.getSelection().selectAllChildren(text)
   text.click()
   expect(controller.selection.size).toBe(0)
 })
 
-test('a handled click or content outside a message leaves selection alone', () => {
+test('a handled click or a title bar outside a message leaves selection alone', () => {
   const text = document.querySelector('strong')
   text.addEventListener('click', event => event.preventDefault())
   text.click()
@@ -103,8 +101,8 @@ function mouse(target, type, options = {}) {
 }
 
 test.each([false, true])('selects each message in the range and preserves the text (backward: %s)', backward => {
-  const first = document.querySelector('#comment_7 strong')
-  const last = document.querySelector('#comment_11 strong')
+  const first = document.querySelector('#comment_7 p')
+  const last = document.querySelector('#comment_11 p')
   const start = backward ? last.firstChild : first.firstChild
   const end = backward ? first.firstChild : last.firstChild
   const textSelection = window.getSelection()
@@ -115,7 +113,7 @@ test.each([false, true])('selects each message in the range and preserves the te
   textSelection.setBaseAndExtent(start, 3, end, 3)
   const selectedText = textSelection.toString()
   mouse(end.parentElement, 'mouseup')
-  clickMessageText(first.closest('.comment-item'))
+  first.click()
 
   expect([...controller.selection].sort()).toEqual(['11', '7', '9'])
   expect(document.querySelector('#comment_13 input').checked).toBe(false)
@@ -125,18 +123,33 @@ test.each([false, true])('selects each message in the range and preserves the te
   expect(textSelection.focusNode).toBe(end)
 })
 
-test('adds a single message when the text drag ends outside the list', () => {
-  const text = document.querySelector('strong')
+test('keeps a single-body drag as text selection only', () => {
+  const text = document.querySelector('p')
   mouse(text, 'mousedown')
   window.getSelection().selectAllChildren(text)
   mouse(document.body, 'mouseup')
 
-  expect([...controller.selection]).toEqual(['7'])
+  expect(controller.selection.size).toBe(0)
   expect(window.getSelection().toString()).toBe('Message')
 })
 
+test('extends a range containing one previously selected message', () => {
+  const first = document.querySelector('#comment_7 p')
+  const second = document.querySelector('#comment_9 p')
+  document.querySelector('#comment_9 input').click()
+  mouse(first, 'mousedown')
+  window.getSelection().setBaseAndExtent(first.firstChild, 1, second.firstChild, 2)
+  mouse(second, 'mouseup')
+  expect([...controller.selection].sort()).toEqual(['7', '9'])
+
+  controller.updateSelectionActionBar.mockClear()
+  mouse(first, 'mousedown')
+  mouse(second, 'mouseup')
+  expect(controller.updateSelectionActionBar).not.toHaveBeenCalled()
+})
+
 test('only uses primary single-click gestures starting in the list outside editors', () => {
-  const text = document.querySelector('strong')
+  const text = document.querySelector('p')
   const editor = document.querySelector('[contenteditable]')
   window.getSelection().selectAllChildren(text)
 
@@ -157,7 +170,7 @@ test('only uses primary single-click gestures starting in the list outside edito
 })
 
 test('ignores whitespace, text outside the message bodies, and already selected rows', () => {
-  const text = document.querySelector('strong')
+  const text = document.querySelector('p')
   const textSelection = window.getSelection()
   text.textContent = '  Message'
   mouse(text, 'mousedown')

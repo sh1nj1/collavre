@@ -1,14 +1,13 @@
-import { TRIGGER_SELECTOR } from '../../lib/quote_trigger'
-
+// Only title bar clicks toggle individual messages.
 export function toggleSelectionFromMessage(event, target) {
-  const content = target.closest('.comment-content')
-  if (!content || event.defaultPrevented || target.closest(TRIGGER_SELECTOR)) return
-  if (target.closest('a, button, input, label, select, textarea, summary, img, audio, video, [contenteditable], [role="button"], [role="link"]')) return
+  const titleBar = target.closest('.comment-byline')
+  if (!titleBar || event.defaultPrevented) return
+  if (target.closest('a, button, input, label, select, textarea, summary, img, audio, video, [contenteditable], [role="button"], [role="link"], [role="menu"]')) return
 
   const selection = window.getSelection()
   if (selection && !selection.isCollapsed) return
 
-  content.closest('.comment-item')?.querySelector('.comment-select-checkbox')?.click()
+  titleBar.closest('.comment-item')?.querySelector('.comment-select-checkbox')?.click()
 }
 
 export function checkboxesInTextSelection(list, selection) {
@@ -18,7 +17,7 @@ export function checkboxesInTextSelection(list, selection) {
   const range = selection.getRangeAt(0)
   return Array.from(list.querySelectorAll('.comment-select-checkbox')).filter((checkbox) => {
     const content = checkbox.closest('.comment-item')?.querySelector('.comment-content')
-    return !checkbox.checked && content && range.intersectsNode(content) && !isTopicReference(checkbox)
+    return content && range.intersectsNode(content) && !isTopicReference(checkbox)
   })
 }
 
@@ -66,5 +65,8 @@ export function finishTextSelection(controller, event) {
   controller.textSelectionStarted = false
 
   const checkboxes = checkboxesInTextSelection(controller.listTarget, window.getSelection())
-  if (checkboxes.length) controller.selectCheckboxes(checkboxes)
+  // Count already selected rows too, so extending a selection by one works.
+  if (checkboxes.length > 1 && checkboxes.some(checkbox => !checkbox.checked)) {
+    controller.selectCheckboxes(checkboxes)
+  }
 }
