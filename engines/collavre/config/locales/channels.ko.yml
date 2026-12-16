@@ -9,5 +9,26 @@ ko:
         badge:
           running: "실행 중"
           stopped: "중지됨"
+      pr:
+        label: "PR #%{number}"
+        state_merged: "머지"
+        state_closed: "닫힘"
+        closed_message: "%{label}이(가) **%{verb}** 처리되었습니다. 채널을 해제합니다."
+        attached_message: "%{label} 리뷰가 열렸습니다.\n\n%{url}"
+        reopened_message: "%{label}이(가) 다시 열렸습니다. 모니터링을 재개합니다.\n\n%{url}"
+        badge:
+          open: "열림"
+          merged: "머지됨"
+          closed_without_merge: "머지 없이 닫힘"
     claude_channel:
       disconnected: "🔌 Claude Channel과 연결되어 있지 않습니다 — 다시 연결되면 메시지가 전달됩니다."
+    change_requests:
+      show:
+        heading: "PR #%{number}: %{title}"
+        branches: "%{repository}: %{head} → %{base}"
+        opened_by: "%{author} 님이 열었습니다"
+        merge_commit: "머지 커밋 %{sha}"
+        description: "설명"
+        commits: "커밋"
+        diff: "Diff"
+        no_diff: "이 풀 리퀘스트에 업로드된 diff가 없습니다."

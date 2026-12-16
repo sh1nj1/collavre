@@ -56,6 +56,7 @@ Collavre::Engine.routes.draw do
       format: false
 
   resources :calendar_events, only: [ :destroy ]
+  resources :change_requests, only: [ :show ]
   resources :channels, only: [ :destroy ]
   resources :contacts, only: [ :destroy ]
   resources :devices, only: [ :create ]

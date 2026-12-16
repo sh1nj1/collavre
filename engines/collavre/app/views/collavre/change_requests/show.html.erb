@@ -1,0 +1,37 @@
+<% content_for :title, t(".heading", number: @change_request.number, title: @change_request.title) %>
+
+<div class="change-request">
+  <h1><%= t(".heading", number: @change_request.number, title: @change_request.title) %></h1>
+  <p>
+    <span class="channel-chip-badge channel-chip-badge--<%= @change_request.state %>"></span>
+    <%= t("collavre.channel.pr.badge.#{@change_request.state}") %>
+    · <%= t(".branches", repository: @change_request.repository, head: @change_request.head_branch, base: @change_request.base_branch) %>
+    <% if @change_request.author %>
+      · <%= t(".opened_by", author: @change_request.author.name) %>
+    <% end %>
+    <% if @change_request.merge_commit_sha.present? %>
+      · <%= t(".merge_commit", sha: @change_request.merge_commit_sha) %>
+    <% end %>
+  </p>
+
+  <% if @change_request.body.present? %>
+    <h2><%= t(".description") %></h2>
+    <%= simple_format(@change_request.body) %>
+  <% end %>
+
+  <% if @change_request.commits.any? %>
+    <h2><%= t(".commits") %></h2>
+    <ol>
+      <% @change_request.commits.each do |message| %>
+        <li><%= message.to_s.lines.first %></li>
+      <% end %>
+    </ol>
+  <% end %>
+
+  <h2><%= t(".diff") %></h2>
+  <% if @change_request.diff.present? %>
+    <pre class="change-request-diff"><%= @change_request.diff %></pre>
+  <% else %>
+    <p><%= t(".no_diff") %></p>
+  <% end %>
+</div>

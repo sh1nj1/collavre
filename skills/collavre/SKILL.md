@@ -178,6 +178,20 @@ COLLAVRE_TASK_ID=<task_id> collavre gh pr create --title "..." --body "..."
 - Never print or capture the token: do not call `/github/api/token` yourself, do not run `collavre git-credential get` by hand, and do not echo `GH_TOKEN`.
 - A refusal is printed by git as `collavre: <reason>`; report it to the requester instead of working around it.
 
+### Pull requests for a repository without GitHub
+When the repository has no hosting service (a plain local git repository), open the pull request in Collavre. The server cannot read your repository, so pass the diff and commit messages yourself:
+
+```bash
+git diff main...my-branch > /tmp/pr.diff
+collavre tool run pr_create --json "$(jq -n --rawfile diff /tmp/pr.diff \
+  '{topic_id: 12, repository: "widgets", base: "main", head: "my-branch", title: "Add x", body: "Why", diff: $diff, commits: ["feat: add x"]}')"
+```
+
+- The result's `pr_url` names the pull request in `pr_details`, `pr_diff`, `pr_commits`, `pr_monitor` and `pr_state_set`. Review happens in the topic.
+- After new commits, call `pr_create` again with the same repository and head branch to refresh the diff; it updates the open pull request.
+- Once approved, squash-merge in the repository yourself, then record it: `collavre tool run pr_merge --json '{"topic_id": 12, "pr_url": "<pr_url>", "merge_commit_sha": "<sha>"}'`.
+- For a repository connected through GitHub keep using `collavre gh pr create` and `pr_monitor`; the read tools above accept the GitHub PR URL too.
+
 ### Discover & run tools (meta)
 ```bash
 collavre tool list                                # list available tools

@@ -17,6 +17,7 @@ module CollavreGithub
         Get the diff of a GitHub pull request.
         Returns the patch/diff for all changed files.
         Requires the creative to have a connected GitHub repository.
+        Deprecated: use pr_diff, which works for every pull request provider.
       DESC
 
       tool_param :creative_id, description: "The ID of the creative with GitHub integration."
@@ -39,14 +40,7 @@ module CollavreGithub
           diff = client.pull_request_diff(repo, pr_number)
           return { error: "Could not fetch diff", diff: nil } unless diff
 
-          truncated = diff.length > max_length
-          diff_text = truncated ? "#{diff[0, max_length]}\n...\n[Diff truncated to #{max_length} characters]" : diff
-
-          {
-            diff: diff_text,
-            truncated: truncated,
-            original_length: diff.length
-          }
+          CollavreGithub::PrPayload.diff(diff, max_length)
         end
       end
     end

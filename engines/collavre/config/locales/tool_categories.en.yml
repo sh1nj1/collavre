@@ -6,6 +6,7 @@ en:
       source: Source Code
       cron: Scheduled Jobs
       preview: Preview
+      change_request: Pull Requests
       approval: "Approval & Questions"
       custom: Custom Tools
       other: Other

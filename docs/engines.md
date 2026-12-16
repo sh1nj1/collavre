@@ -45,6 +45,7 @@ The main application engine containing:
 - `Collavre::Creatives::FilterPipeline` - Filtering creatives
 - `Collavre::AiAgentService` - AI agent coordination
 - `Collavre::McpService` - MCP tool management
+- `Collavre::ChangeRequests::Registry` - Pull request providers behind the `pr_*` tools; `Collavre::ChangeRequest` records pull requests for repositories without a hosting service (see [change_requests.md](change_requests.md))
 
 ---
 
@@ -89,8 +90,9 @@ Connect GitHub repositories and receive webhook events.
 - `CollavreGithub::Tools::GithubPrDetailsService` - Fetch PR details
 - `CollavreGithub::Tools::GithubPrDiffService` - Fetch PR diffs
 - `CollavreGithub::Tools::GithubPrCommitsService` - Fetch PR commits
-- `CollavreGithub::Tools::PrMonitorService` - Attach a PR channel to a topic
-- `CollavreGithub::Tools::PrStateSetService` - Update tracked PR state
+- `CollavreGithub::Tools::PrMonitorService` - GitHub half of `pr_monitor`
+- `CollavreGithub::Tools::PrStateSetService` - GitHub half of `pr_state_set`
+- `CollavreGithub::ChangeRequestProvider` - GitHub behind the common `pr_*` tools (see [change_requests.md](change_requests.md))
 
 ### Personal membership
 

@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_16_000100) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_16_010000) do
   create_table "active_storage_attachments", force: :cascade do |t|
     t.bigint "blob_id", null: false
     t.datetime "created_at", null: false
@@ -175,6 +175,28 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_16_000100) do
     t.index ["creative_id"], name: "index_calendar_events_on_creative_id"
     t.index ["google_event_id"], name: "index_calendar_events_on_google_event_id", unique: true
     t.index ["user_id"], name: "index_calendar_events_on_user_id"
+  end
+
+  create_table "change_requests", force: :cascade do |t|
+    t.integer "creative_id", null: false
+    t.integer "author_id"
+    t.integer "merged_by_id"
+    t.string "repository", null: false
+    t.string "base_branch", null: false
+    t.string "head_branch", null: false
+    t.string "title", null: false
+    t.text "body"
+    t.string "state", default: "open", null: false
+    t.text "diff"
+    t.json "commits", default: [], null: false
+    t.string "merge_commit_sha"
+    t.datetime "merged_at"
+    t.datetime "closed_at"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["author_id"], name: "index_change_requests_on_author_id"
+    t.index ["creative_id", "repository", "head_branch", "state"], name: "index_change_requests_on_creative_repo_head_state"
+    t.index ["creative_id"], name: "index_change_requests_on_creative_id"
   end
 
   create_table "channels", force: :cascade do |t|
@@ -1492,6 +1514,9 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_16_000100) do
   add_foreign_key "agent_workspaces", "users", column: "agent_id"
   add_foreign_key "calendar_events", "creatives"
   add_foreign_key "calendar_events", "users"
+  add_foreign_key "change_requests", "creatives", on_delete: :cascade
+  add_foreign_key "change_requests", "users", column: "author_id", on_delete: :nullify
+  add_foreign_key "change_requests", "users", column: "merged_by_id", on_delete: :nullify
   add_foreign_key "channels", "topics"
   add_foreign_key "collavre_loop_runs", "creatives", on_delete: :cascade
   add_foreign_key "collavre_loop_runs", "topics", on_delete: :cascade

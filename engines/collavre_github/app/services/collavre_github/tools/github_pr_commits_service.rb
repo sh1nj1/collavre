@@ -15,6 +15,7 @@ module CollavreGithub
         Get the commit messages of a GitHub pull request.
         Returns a list of commit messages in the PR.
         Requires the creative to have a connected GitHub repository.
+        Deprecated: use pr_commits, which works for every pull request provider.
       DESC
 
       tool_param :creative_id, description: "The ID of the creative with GitHub integration."
@@ -24,12 +25,7 @@ module CollavreGithub
       sig { params(creative_id: Integer, repo: String, pr_number: Integer).returns(T::Hash[Symbol, T.untyped]) }
       def call(creative_id:, repo:, pr_number:)
         with_github_client(creative_id: creative_id, repo: repo, error_context: "fetch PR commits") do |client|
-          messages = client.pull_request_commit_messages(repo, pr_number)
-
-          {
-            commits: messages.map.with_index(1) { |msg, i| { index: i, message: msg } },
-            count: messages.size
-          }
+          CollavreGithub::PrPayload.commits(client.pull_request_commit_messages(repo, pr_number))
         end
       end
     end
