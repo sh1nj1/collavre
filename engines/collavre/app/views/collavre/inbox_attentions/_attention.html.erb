@@ -17,7 +17,8 @@
     <% end %>
   </div>
   <div class="comment-content"><%= attention.inbox_comment.content %></div>
-  <% if attention.kind == "approval" && attention.source_comment %>
+  <% visible_approval = visible_ids.include?(attention.source_comment_id) && attention.kind == "approval" %>
+  <% if visible_approval %>
     <%# What is being decided, so it can be decided from here. %>
     <blockquote class="attention-quote"><%= truncate(attention.source_comment.content, length: 600) %></blockquote>
   <% end %>
@@ -26,7 +27,7 @@
   <% end %>
   <div class="attention-actions">
     <% if state == "pending" %>
-      <% attention_decisions(attention, Current.user).each do |decision| %>
+      <% (visible_approval ? attention_decisions(attention, Current.user) : []).each do |decision| %>
         <button type="button" class="<%= decision %>-comment-btn" data-attention-action="decide"
                 data-url="<%= attention_decision_path(attention, decision) %>"><%= t("collavre.comments.#{decision}_button") %></button>
       <% end %>

@@ -187,6 +187,15 @@ describe('comments--attention', () => {
     expect(pane().hidden).toBe(true)
   })
 
+  test('selecting a topic while the inbox count loads keeps the conversation visible', async () => {
+    await enterInbox()
+    inboxClick(document.querySelector('.inbox-menu-btn'))
+    fire('comments-popup:opened')
+    q('[data-id="12"]').click()
+    await tick()
+    expect(pane().hidden).toBe(true)
+  })
+
   test('a loaded list renders markdown and updates the counts', async () => {
     await enterInbox()
     chip().click()

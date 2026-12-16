@@ -6,7 +6,8 @@
       <%= t(filtered ? "collavre.inbox_attention.empty.filtered" : "collavre.inbox_attention.empty.#{state}") %>
     </div>
   <% else %>
-    <%= render partial: "collavre/inbox_attentions/attention", collection: attentions, locals: { state: state } %>
+    <%= render partial: "collavre/inbox_attentions/attention", collection: attentions, locals: { state: state,
+          visible_ids: visible_approval_ids(attentions, Current.user) } %>
   <% end %>
   </div>
 </turbo-frame>

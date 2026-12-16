@@ -49,6 +49,22 @@ module Collavre
       assert_select ".attention-done", 0
     end
 
+    test "stored notifications remain but inaccessible approval text and actions are hidden" do
+      hidden = approval_source(approver: users(:three))
+      hidden.update_columns(private: true, content: "Private update")
+      track("approval", source: hidden)
+      @creative = Creative.create!(user: @agent, description: "Unshared")
+      @topic = @creative.topics.create!(name: "Other", user: @agent)
+      source = approval_source
+      track("approval", source: source)
+      source.update_columns(content: "Later edit")
+
+      get collavre.inbox_attentions_path
+      assert_select ".attention-item .comment-content", text: "Notice approval", count: 2
+      assert_select ".attention-quote, [data-attention-action=decide]", 0
+      assert_no_match(/Later edit|Private update/, response.body)
+    end
+
     test "an approval gate offers deny, and a foreign approval offers no decision" do
       gate = track("approval", source: approval_source(action: "approval_gate", mode: "async", task_id: 1, tool_call_id: "gate"))
       foreign = track("approval", source: approval_source(approver: users(:three)))

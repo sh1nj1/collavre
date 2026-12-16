@@ -2,6 +2,12 @@
 
 module Collavre
   module InboxAttentionsHelper
+    def visible_approval_ids(attentions, user)
+      sources = attentions.select { |item| item.kind == "approval" }.filter_map(&:source_comment)
+      readable = Creatives::PermissionFilter.new(user: user).readable_ids(sources.map(&:creative_id))
+      Comment.visible_to(user).where(id: sources.map(&:id), creative_id: readable).pluck(:id).to_set
+    end
+
     # Where the request was made: the source message, else the creative's chat.
     def attention_source_link(attention)
       if attention.source_comment

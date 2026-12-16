@@ -74,9 +74,10 @@ export default class extends Controller {
     // A topic chip takes the list back. The chip of the topic that is still
     // selected underneath must not act as a second click on itself (rename).
     topicChipClicked(event) {
-        if (!this.isOpen) return
         const chip = event.target.closest("#comment-topics .topic-tag")
         if (!chip) return
+        this.opening = null
+        if (!this.isOpen) return
 
         this.close()
         if (String(chip.dataset.id ?? "") === this.topicId) event.stopPropagation()
