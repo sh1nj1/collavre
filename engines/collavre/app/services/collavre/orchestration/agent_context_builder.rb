@@ -48,26 +48,7 @@ module Collavre
         sections = []
         collab = collaboration_policy_config
 
-        # Add A2A request context if this is an agent-to-agent call
-        if a2a_request?
-          sections << I18n.t("collavre.ai_agent.a2a.request_header")
-          sections << ""
-          sections << I18n.t("collavre.ai_agent.a2a.request_description",
-                             sender_name: @sender["name"], sender_type: @sender["type"])
-          sections << (collab["a2a_focus_instruction"] || I18n.t("collavre.ai_agent.a2a.focus_instruction"))
-          sections << (collab["a2a_completion_instruction"] ||
-                       I18n.t("collavre.ai_agent.a2a.completion_instruction",
-                              sender_name: @sender["name"]))
-          sections << (collab["a2a_followup_instruction"] || I18n.t("collavre.ai_agent.a2a.followup_instruction"))
-          sections << I18n.t("collavre.ai_agent.a2a.attention_instruction")
-          sections << ""
-        elsif @sender
-          # Human-triggered request: instruct agent to report back
-          sections << I18n.t("collavre.ai_agent.a2a.human_completion_instruction",
-                             sender_name: @sender["name"])
-          sections << I18n.t("collavre.ai_agent.a2a.attention_instruction")
-          sections << ""
-        end
+        sections.concat(sender_sections(collab))
 
         collaborators = build_collaborators
         return sections.join("\n") if collaborators.empty?
@@ -122,6 +103,24 @@ module Collavre
       end
 
       private
+
+      # Who asked, and how to answer them: A2A request context for an agent
+      # sender, a report-back instruction for a human one.
+      def sender_sections(collab)
+        return [] unless @sender
+
+        a2a = "collavre.ai_agent.a2a"
+        lines = if a2a_request?
+          [ I18n.t("#{a2a}.request_header"), "",
+            I18n.t("#{a2a}.request_description", sender_name: @sender["name"], sender_type: @sender["type"]),
+            collab["a2a_focus_instruction"] || I18n.t("#{a2a}.focus_instruction"),
+            collab["a2a_completion_instruction"] || I18n.t("#{a2a}.completion_instruction", sender_name: @sender["name"]),
+            collab["a2a_followup_instruction"] || I18n.t("#{a2a}.followup_instruction") ]
+        else
+          [ I18n.t("#{a2a}.human_completion_instruction", sender_name: @sender["name"]) ]
+        end
+        lines + [ I18n.t("#{a2a}.attention_instruction"), "" ]
+      end
 
       def build_agent_identity
         {
