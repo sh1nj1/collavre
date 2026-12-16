@@ -165,7 +165,15 @@ module Collavre
 
     def agent_chat_path(routes, user)
       inbox = user.inbox_creative
-      routes.creative_path(inbox, open_comments: true, topic_id: inbox.main_topic.id)
+      topic = agent_topic(inbox, Kollavy.agent)
+      routes.creative_path(inbox, open_comments: true, topic_id: topic.id) if topic
+    end
+
+    def agent_topic(inbox, agent)
+      return unless agent
+
+      inbox.topics.active.where(primary_agent: agent, parent_topic_id: nil, session_id: nil)
+           .reorder(:id).detect { |topic| !Topics::ReservedName.reserved_topic?(inbox, topic) }
     end
 
     # Only offer the guide while Kollavy can answer in the destination Inbox.
@@ -174,7 +182,8 @@ module Collavre
 
       inbox = user.inbox_creative
       agent = Kollavy.agent
-      agent&.ai_user? && !inbox.archived? && inbox.has_permission?(agent, :feedback)
+      agent&.ai_user? && !inbox.archived? && inbox.has_permission?(agent, :feedback) &&
+        agent_topic(inbox, agent).present?
     end
 
     def commentable_last_visit(user)
