@@ -103,6 +103,22 @@ class InboxAttentionTest < ApplicationSystemTestCase
     assert_selector "#comments-list .comment-item", text: "benchmark report is done"
   end
 
+  test "scrolling the attention topic appends the next page without moving back to the top" do
+    19.times do |i|
+      notify(@topic, @approval.user, approver: @user, content: "Request #{i}",
+        action: { action: "claude_channel_permission", kind: "approval_request", request_id: "scroll-#{i}" }.to_json)
+    end
+    visit collavre.creatives_path
+    ensure_csrf_meta
+    find("#inbox-menu-btn").click
+    assert_selector ".attention-item", count: 20
+    assert_match %r{/comments.*topic_id=}, find("#inbox-attention-list[complete]")[:src]
+    page.execute_script("const list = document.querySelector('#inbox-attention-list'); list.scrollTop = list.scrollHeight")
+    assert_selector ".attention-item", count: 21
+    assert_selector ".attention-item", text: "Request 18"
+    assert_operator page.evaluate_script("document.querySelector('#inbox-attention-list').scrollTop"), :>, 0
+  end
+
   private
 
   def toolbar_layout

@@ -185,6 +185,7 @@ module Collavre
       badges = streams.select { |_stream, options| options[:partial] == InboxAttention::Broadcasting::BADGE_PARTIAL }
       assert_equal [ [ "inbox", @owner ] ], badges.map(&:first).uniq
       assert_equal InboxAttention::Broadcasting::BADGE_TARGETS * 3, badges.map { |_stream, options| options[:target] }
+      assert_equal %w[pending pending done done removed removed], badges.map { |_stream, options| options[:locals][:changed_state] }
       assert_equal [ 1, 1, 0, 0, 0, 0 ], badges.map { |_stream, options| options[:locals][:count] }
     end
 

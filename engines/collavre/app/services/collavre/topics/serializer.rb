@@ -28,8 +28,8 @@ module Collavre
         agent = topic.effective_primary_agent
         data[:primary_agent] = agent ? agent_json(agent) : nil if topic.primary_agent
         data[:agent_locked] = topic.session_id.present?
-        data[:read_only] = topic.history?
-        data[:display_name] = I18n.t("collavre.topics.history_name") if data[:read_only]
+        data[:read_only] = topic.read_only_feed?
+        data[:display_name] = feed_name(topic) if data[:read_only]
         data[:archived_at] = topic.archived_at if topic.archived_at
         data[:unread_count] = unread_count unless unread_count.nil?
         data[:loop] = loop_json(loop_run) unless loop_run == :unknown
@@ -67,8 +67,8 @@ module Collavre
         data = topic.slice(*IDENTITY_KEYS)
         data[:primary_agent] = agent ? agent_json(agent) : nil
         data[:agent_locked] = topic.session_id.present?
-        data[:read_only] = topic.history?
-        data[:display_name] = I18n.t("collavre.topics.history_name") if data[:read_only]
+        data[:read_only] = topic.read_only_feed?
+        data[:display_name] = feed_name(topic) if data[:read_only]
         data
       end
 
@@ -102,17 +102,27 @@ module Collavre
         end
       end
 
+      def feed_name(topic)
+        I18n.t(topic.attention? ? "collavre.inbox_attention.title" : "collavre.topics.history_name")
+      end
+
+      def tool_name(topic)
+        return Creative::HISTORY_TOPIC_NAME if topic.history?
+
+        topic.attention? ? feed_name(topic) : topic.name
+      end
+
       # The compact shape the MCP tools return. Deliberately not the broadcast
       # payload: an agent wants names and counts it can reason about, not the
       # avatar URLs and merge-semantics keys the sidebar needs.
       def for_tool(topic, message_count: nil, message_chars: nil, last_message_at: nil)
         {
           id: topic.id,
-          name: topic.history? ? Creative::HISTORY_TOPIC_NAME : topic.name,
+          name: tool_name(topic),
           creative_id: topic.creative_id,
           archived: topic.archived?,
           main: topic.name == Creative::MAIN_TOPIC_NAME,
-          read_only: topic.history?,
+          read_only: topic.read_only_feed?,
           system: topic.creative.inbox? && topic.name == Creative::SYSTEM_TOPIC_NAME,
           source_topic_id: topic.source_topic_id,
           parent_topic_id: topic.parent_topic_id,

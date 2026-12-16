@@ -22,8 +22,8 @@ module Collavre
           { count: items.waiting(now).count, wake_in_ms: deadline && ((deadline - now) * 1000).ceil }
         end
 
-        def broadcast_badge_to(user)
-          locals = badge_snapshot(user)
+        def broadcast_badge_to(user, change = {})
+          locals = badge_snapshot(user).merge(change)
           BADGE_TARGETS.each do |target_id|
             Turbo::StreamsChannel.broadcast_replace_to([ "inbox", user ], target: target_id,
               partial: BADGE_PARTIAL, locals: locals.merge(badge_id: target_id))
@@ -45,7 +45,11 @@ module Collavre
       private
 
       def broadcast_badge
-        self.class.broadcast_badge_to(recipient) if recipient
+        return unless recipient
+
+        changed_state = waiting? ? "pending" : state
+        changed_state = "removed" if destroyed?
+        self.class.broadcast_badge_to(recipient, changed_id: id, changed_state: changed_state)
       rescue StandardError => e
         Rails.logger.error("[InboxAttention] badge broadcast failed for #{id}: #{e.class} #{e.message}")
       end

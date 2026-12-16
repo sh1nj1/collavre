@@ -38,7 +38,7 @@ module Collavre
     scope :history, -> { where(system_kind: "history") }
 
     validates :name, presence: true, uniqueness: { scope: :creative_id }
-    validates :system_kind, inclusion: { in: %w[history] }, allow_nil: true
+    validates :system_kind, inclusion: { in: %w[history attention] }, allow_nil: true
 
     before_create :set_default_position
     before_update :leave_sub_topic_family, if: :will_save_change_to_creative_id?
@@ -114,6 +114,18 @@ module Collavre
 
     def unarchive!
       update!(archived_at: nil)
+    end
+
+    def read_only_feed?
+      system_kind.present?
+    end
+
+    def read_only_message
+      I18n.t(attention? ? "collavre.inbox_attention.read_only" : "collavre.creative_history.read_only")
+    end
+
+    def attention?
+      system_kind == "attention"
     end
 
     def history?

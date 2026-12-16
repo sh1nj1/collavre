@@ -12,7 +12,7 @@ module Collavre
       end
 
       def self.usable_topic?(topic, creative_id)
-        topic && topic.creative_id == creative_id && !topic.archived? && !topic.history? &&
+        topic && topic.creative_id == creative_id && !topic.archived? && !topic.read_only_feed? &&
           topic.session_id.blank? && !(topic.creative.inbox? && topic.name == Creative::SYSTEM_TOPIC_NAME)
       end
 

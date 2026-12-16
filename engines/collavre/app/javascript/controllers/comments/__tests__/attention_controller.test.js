@@ -311,6 +311,22 @@ describe('comments--attention', () => {
     expect(pane().hidden).toBe(true)
   })
 
+  test('uses the attention topic and removes a settled row without a reload', async () => {
+    topicChange({ topicId: 11, isInbox: true, attentionTopicId: 99, attentionCount: 4 })
+    chip().click()
+    expect(list().getAttribute('src')).toBe('/creatives/7/comments?state=pending&topic_id=99')
+    expect(global.fetch).not.toHaveBeenCalled()
+    expect(target('count').textContent).toBe('4')
+    frameLoad('<div class="attention-item" data-attention-id="1"></div><div class="attention-item"></div>')
+    const stream = document.createElement('turbo-stream')
+    stream.setAttribute('target', 'desktop-inbox-attention-badge')
+    stream.innerHTML = '<template><span data-count="3" data-changed-id="1" data-changed-state="done"></span></template>'
+    document.body.appendChild(stream)
+    stream.dispatchEvent(new CustomEvent('turbo:before-stream-render', { bubbles: true }))
+    expect(list().querySelectorAll('.attention-item')).toHaveLength(1)
+    expect(list().reload).not.toHaveBeenCalled()
+  })
+
   test('a loaded list renders markdown and updates the counts', async () => {
     await enterInbox()
     chip().click()
@@ -467,7 +483,12 @@ describe('comments--attention', () => {
     expect(target('count').textContent).toBe('4')
 
     chip().click()
+    jest.useFakeTimers()
+    stream('desktop-inbox-attention-badge', 5)
     stream('desktop-inbox-attention-badge', 3)
+    expect(list().reload).not.toHaveBeenCalled()
+    jest.advanceTimersByTime(150)
+    jest.useRealTimers()
     expect(list().reload).toHaveBeenCalledTimes(1)
 
     useComposer()

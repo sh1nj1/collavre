@@ -87,7 +87,7 @@ module Collavre
 
     def usable_topic?(topic, topic_id)
       reason = topic ? "is read-only History" : "not found"
-      return true if topic && !topic.history?
+      return true if topic && !topic.read_only_feed?
 
       Rails.logger.warn("[CronActionJob] Skipping: topic=#{topic&.id || topic_id} #{reason}")
       false

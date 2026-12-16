@@ -13,6 +13,16 @@ module Collavre
                                         password: "password123", llm_vendor: "google")
       end
 
+      test "attention feeds use their localized name and reject writes" do
+        topic = Creative.inbox_for(@user).attention_topic
+        label = I18n.t("collavre.inbox_attention.title")
+        assert_equal label, Serializer.call(topic)[:display_name]
+        assert_equal label, Serializer.with_agent(topic, nil)[:display_name]
+        assert_equal label, Serializer.for_tool(topic)[:name]
+        assert Serializer.for_tool(topic)[:read_only]
+        assert_equal I18n.t("collavre.inbox_attention.read_only"), topic.read_only_message
+      end
+
       test "the loop is in the payload only when the caller looked it up" do
         assert_not Serializer.call(@topic).key?(:loop)
         assert_nil Serializer.call(@topic, loop_run: nil)[:loop]

@@ -252,6 +252,50 @@ module Collavre
       assert_equal "pending", attention.reload.state
     end
 
+    test "attention topic is reserved, unique and separate from the ordinary topic chips" do
+      @inbox.topics.create!(user: @owner, name: "__collavre_attention__")
+      get collavre.creative_topics_url(@inbox), as: :json
+      id = response.parsed_body.fetch("attention_topic_id")
+      assert_equal id, @inbox.attention_topic.id
+      assert @inbox.attention_topic.read_only_feed?
+      assert_not_equal "__collavre_attention__", @inbox.attention_topic.name
+      get collavre.creative_topics_url(@inbox), as: :json
+      assert_not_includes response.parsed_body.fetch("topics").pluck("id"), id
+      assert_raises(ArgumentError) { @creative.attention_topic }
+      post collavre.creative_comments_path(@inbox), params: { comment: { content: "No", topic_id: id } }
+      assert_response :forbidden
+      delete collavre.creative_topic_path(@inbox, id)
+      assert_response :unprocessable_entity
+    end
+
+    test "the comments endpoint pages the owner's visible notices across equal timestamps" do
+      topic = @inbox.attention_topic
+      items = Array.new(21) { track("question") }
+      track("review")
+      hidden = track("question")
+      hidden.inbox_comment.update_columns(private: true)
+      path = collavre.creative_comments_path(@inbox)
+      params = { topic_id: topic.id, kind: "question" }
+      [ [ "pending", "oldest" ], [ "pending", "newest" ], [ "snoozed", "oldest" ], [ "done", "oldest" ] ].each do |state, sort|
+        InboxAttention.where(id: items).update_all(state: state, created_at: 1.day.ago,
+          snoozed_until: 1.day.from_now, resolved_at: Time.current)
+        get path, params: params.merge(state: state, sort: sort)
+        assert_response :success
+        assert_equal topic.id.to_s, response.headers["X-Topic-Id"]
+        expected = state == "done" || sort == "newest" ? items.reverse : items
+        assert_equal expected.first(20).map { |item| dom_id(item) }, css_select(".attention-item").pluck("id")
+        get css_select("turbo-frame[loading=lazy]").first["src"]
+        assert_equal [ dom_id(expected.last) ], css_select(".attention-item").pluck("id")
+        assert_select "turbo-frame[loading=lazy]", 0
+      end
+      get path, params: params.merge(cursor: "bad")
+      assert_select ".attention-item", 0
+      CreativeShare.create!(creative: @inbox, user: @agent, permission: :read, shared_by: @owner)
+      sign_in_as(@agent, password: "password")
+      get path, params: params
+      assert_response :forbidden
+    end
+
     private
 
     def dom_id(record)

@@ -22,6 +22,18 @@ module Collavre
         Collavre::CreativeShare.create!(creative: @creative, user: user, permission: permission, shared_by: @user)
       end
 
+      test "attention topics cannot be pinned or posted to" do
+        topic = Creative.inbox_for(@user).attention_topic
+        change = assert_raises(ArgumentError) do
+          TopicUpdateService.new.call(topic_id: topic.id, primary_agent: "none")
+        end
+        message = assert_raises(ArgumentError) do
+          TopicMessageCreateService.new.call(topic_id: topic.id, content: "No")
+        end
+        assert_equal topic.read_only_message, change.message
+        assert_equal topic.read_only_message, message.message
+      end
+
       test "renames a topic and reports what changed" do
         result = TopicUpdateService.new.call(topic_id: @topic.id, name: "Renamed")
 

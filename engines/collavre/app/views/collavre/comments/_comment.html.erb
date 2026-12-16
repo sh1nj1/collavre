@@ -37,22 +37,7 @@
     <% else %>
       <%= render Collavre::AvatarComponent.new(user: nil, size: 20, classes: 'avatar comment-avatar') %>
     <% end %>
-    <% display_name =
-         if comment.user.present?
-           comment.user.display_name
-         else
-           t('collavre.comments.system_user')
-         end %>
-    <% timestamp = comment.created_at.in_time_zone %>
-    <strong><%= display_name %></strong>
-    <span>
-      · <%= content_tag(
-        :time,
-        t('datetime.ago', time: time_ago_in_words(timestamp)),
-        title: l(timestamp, format: :chat_timestamp),
-        datetime: timestamp.iso8601
-      ) %>
-    </span>
+    <%= render "collavre/comments/author_time", author: comment.user, timestamp: comment.created_at.in_time_zone %>
     <span id="read_receipts_comment_<%= comment.id %>" class="read-receipt-wrapper">
       <% users_read = defined?(read_by_users) ? read_by_users : (defined?(read_receipts) ? read_receipts[comment.id] : nil) %>
       <% present_user_ids = defined?(present_user_ids) ? present_user_ids : nil %>
@@ -126,7 +111,7 @@
       <blockquote class="comment-quoted-text"><%= comment.quoted_text %></blockquote>
     </div>
   <% end %>
-  <div class="comment-content" data-comment-target="content"><%= comment.content %></div>
+  <%= render "collavre/comments/content", comment: comment %>
   <%= render "collavre/comments/question_card", comment: comment if comment.question_card.present? && !local_assigns.fetch(:streaming, false) %>
   <% if suspended_turn&.suspend_reason == "quota" %>
     <button type="button" class="quota-recheck" data-controller="quota-recheck" data-action="click->quota-recheck#check"
