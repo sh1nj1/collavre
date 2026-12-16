@@ -331,9 +331,7 @@ export default class extends Controller {
                 if (this.archivedAwayTopicId && String(this.currentTopicId) !== this.archivedAwayTopicId) {
                     this.archivedAwayTopicId = null
                 }
-                this.isInbox = !!data.is_inbox
-                this.systemTopicId = data.system_topic_id ? String(data.system_topic_id) : null
-                this.mainTopicId = data.main_topic_id ? String(data.main_topic_id) : null
+                Object.assign(this, sources.reservedTopics(data))
                 // Expose effective origin id so chat-context autofill (slash commands)
                 // and any other consumer can target the same creative the server uses
                 // (linked creatives resolve params[:creative_id] through effective_origin).
@@ -577,6 +575,7 @@ export default class extends Controller {
         return {
             topicId: id,
             isInbox: this.isInbox,
+            ...(this.attentionTopicId && { attentionTopicId: this.attentionTopicId, attentionCount: this.attentionCount }),
             ...(inboxFallback && { inboxFallback }),
             systemTopicId: this.systemTopicId,
             mainTopicId: this.mainTopicId,

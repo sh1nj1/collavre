@@ -11,7 +11,13 @@ module Collavre
         @topics = creative.topics.active.includes(primary_agent: { avatar_attachment: :blob }).order(:created_at).to_a
         @main_topic = ensure_topic(Creative::MAIN_TOPIC_NAME, :main_topic)
         @system_topic = ensure_topic(Creative::SYSTEM_TOPIC_NAME, :system_topic) if creative.inbox?
-        @topics = topics.partition { |topic| !topic.history? }.flatten
+        @topics = topics.reject(&:attention?).partition { |topic| !topic.history? }.flatten
+      end
+
+      def attention_payload
+        return { attention_count: 0 } unless @creative.inbox? && @creative.user_id == @user.id
+
+        { attention_topic_id: @creative.attention_topic.id, attention_count: InboxAttention.waiting_count_for(@user) }
       end
 
       private

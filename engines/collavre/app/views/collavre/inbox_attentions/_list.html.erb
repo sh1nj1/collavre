@@ -1,7 +1,7 @@
-<turbo-frame id="inbox-attention-list">
+<turbo-frame id="<%= frame_id %>">
   <%# Turbo copies a frame's children, not its attributes, so the count rides on a child. %>
   <div class="attention-rows" data-attention-count="<%= count %>">
-  <% if attentions.empty? %>
+  <% if attentions.empty? && params[:cursor].blank? %>
     <div class="attention-empty" role="status">
       <%= t(filtered ? "collavre.inbox_attention.empty.filtered" : "collavre.inbox_attention.empty.#{state}") %>
     </div>
@@ -10,4 +10,9 @@
           visible_ids: visible_approval_ids(attentions, Current.user) } %>
   <% end %>
   </div>
+  <% if next_cursor %>
+    <turbo-frame id="attention-after-<%= attentions.last.id %>" loading="lazy" target="_top"
+                 style="display:block;min-height:1px"
+                 src="<%= request.path %>?<%= request.query_parameters.slice("topic_id", "state", "kind", "sort").merge(cursor: next_cursor).to_query %>"></turbo-frame>
+  <% end %>
 </turbo-frame>

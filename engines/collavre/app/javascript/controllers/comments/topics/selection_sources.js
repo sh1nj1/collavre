@@ -4,6 +4,16 @@
 // property (not a Stimulus value) because it is transient per popup session
 // and should not survive connect/disconnect cycles.
 
+export function reservedTopics(data) {
+    return {
+        isInbox: !!data.is_inbox,
+        attentionTopicId: data.attention_topic_id,
+        attentionCount: data.attention_count,
+        systemTopicId: data.system_topic_id ? String(data.system_topic_id) : null,
+        mainTopicId: data.main_topic_id ? String(data.main_topic_id) : null,
+    }
+}
+
 export function urlTopicId() {
     return new URLSearchParams(window.location.search).get('topic_id')
 }

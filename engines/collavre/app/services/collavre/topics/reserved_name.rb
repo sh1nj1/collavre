@@ -16,7 +16,7 @@ module Collavre
       end
 
       def reserved_topic?(creative, topic)
-        topic.history? || topic.name == Creative::MAIN_TOPIC_NAME ||
+        topic.read_only_feed? || topic.name == Creative::MAIN_TOPIC_NAME ||
           (creative.inbox? && topic.name == Creative::SYSTEM_TOPIC_NAME)
       end
     end

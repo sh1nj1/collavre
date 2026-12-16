@@ -112,8 +112,8 @@ module Tools
       if topic.archived?
         raise ArgumentError, I18n.t("collavre.tools.topic_message_create.errors.archived_topic")
       end
-      if topic.history?
-        raise ArgumentError, I18n.t("collavre.tools.topic_message_create.errors.history_topic")
+      if topic.read_only_feed?
+        raise ArgumentError, topic.attention? ? topic.read_only_message : I18n.t("collavre.tools.topic_message_create.errors.history_topic")
       end
       return unless topic.creative.inbox? && topic.name == Creative::SYSTEM_TOPIC_NAME
 

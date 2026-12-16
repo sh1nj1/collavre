@@ -6,17 +6,13 @@
       <span class="inbox-chat-links"><%= source_link %></span>
     <% end %>
     <%= render Collavre::AvatarComponent.new(user: attention.actor, size: 20, classes: 'avatar comment-avatar') %>
-    <strong><%= attention.actor&.display_name || t('collavre.comments.system_user') %></strong>
-    <span>
-      · <%= content_tag(:time, t('datetime.ago', time: time_ago_in_words(created)),
-              title: l(created, format: :chat_timestamp), datetime: created.iso8601) %>
-    </span>
+    <%= render "collavre/comments/author_time", author: attention.actor, timestamp: created %>
     <span class="comment-status-label attention-label"><%= t("collavre.inbox_attention.kind.#{attention.kind}") %></span>
     <% if state == "pending" %>
       <span class="attention-age"><%= t('collavre.inbox_attention.waiting', time: time_ago_in_words(created)) %></span>
     <% end %>
   </div>
-  <div class="comment-content"><%= attention.inbox_comment.content %></div>
+  <%= render "collavre/comments/content", comment: attention.inbox_comment %>
   <% visible_approval = visible_ids.include?(attention.source_comment_id) && attention.kind == "approval" %>
   <% if visible_approval %>
     <%# What is being decided, so it can be decided from here. %>

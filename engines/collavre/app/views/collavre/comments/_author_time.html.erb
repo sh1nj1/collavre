@@ -1,0 +1,5 @@
+<strong><%= author&.display_name || t('collavre.comments.system_user') %></strong>
+<span>
+  · <%= content_tag(:time, t('datetime.ago', time: time_ago_in_words(timestamp)),
+          title: l(timestamp, format: :chat_timestamp), datetime: timestamp.iso8601) %>
+</span>

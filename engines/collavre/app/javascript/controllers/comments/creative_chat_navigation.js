@@ -53,9 +53,13 @@ function openCreativeChat(popup, button, { creativeId, highlightId, topicId }) {
 
 // A fresh open drops the previous session's deep link. An opener that names
 // the topic (the PDD kickoff) outranks the saved one the same way a link does.
-export function resetOpeningTopic(topics, topicId) {
+export function resetOpeningTopic(popup, { creativeId, highlightId, topicId }) {
+  const topics = popup.topicsController
   if (topicId) topics?.setOverrideTopicId(topicId)
   else topics?.clearOverrideTopicId()
+
+  const attention = popup.application.getControllerForElementAndIdentifier(popup.element, 'comments--attention')
+  attention?.onChatWillOpen({ creativeId, highlightId, topicId })
 }
 
 // The virtual inbox chip is server-rendered once and reused across chats.

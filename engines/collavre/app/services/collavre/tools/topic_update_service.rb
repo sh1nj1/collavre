@@ -114,6 +114,7 @@ module Tools
     end
 
     def reject_reserved_mutation!(topic, name, archived)
+      raise ArgumentError, topic.read_only_message if topic.attention?
       return unless name.present? || !archived.nil?
       return unless reserved_topic?(topic) || Topics::ReservedName.reserved?(topic.creative, name)
 

@@ -6,6 +6,18 @@ module Collavre
       find_or_create_reserved_topic(Creative::SYSTEM_TOPIC_NAME, fallback_user)
     end
 
+    def attention_topic
+      raise ArgumentError unless inbox?
+
+      topics.find_or_create_by!(system_kind: "attention") do |topic|
+        topic.name = "__collavre_attention__"
+        topic.name += SecureRandom.hex(6) if topics.exists?(name: topic.name)
+        topic.user = user
+      end
+    rescue ActiveRecord::RecordInvalid
+      topics.find_by(system_kind: "attention") || raise
+    end
+
     def main_topic(fallback_user: user)
       find_or_create_reserved_topic(Creative::MAIN_TOPIC_NAME, fallback_user)
     end

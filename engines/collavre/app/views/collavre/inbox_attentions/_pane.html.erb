@@ -2,7 +2,7 @@
 <section class="attention-pane" hidden data-comments--attention-target="pane"
          aria-label="<%= t('collavre.inbox_attention.title') %>">
   <div class="attention-filters" role="group" aria-label="<%= t('collavre.inbox_attention.filters_label') %>">
-    <% Collavre::InboxAttentionsController::STATES.each do |state| %>
+    <% Collavre::InboxAttention::STATES.each do |state| %>
       <button type="button" class="attention-filter" data-state="<%= state %>" aria-pressed="<%= state == 'pending' %>"
               data-comments--attention-target="state" data-action="click->comments--attention#pickState">
         <% if state == "done" %>
@@ -41,5 +41,5 @@
   </div>
   <turbo-frame id="inbox-attention-list" class="attention-list" target="_top"
                data-comments--attention-target="list"
-               data-action="turbo:frame-load->comments--attention#loaded click->comments--attention#act"></turbo-frame>
+               data-action="turbo:before-frame-render->comments--attention#beforeFrameRender click->comments--attention#act"></turbo-frame>
 </section>

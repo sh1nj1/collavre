@@ -393,7 +393,7 @@ export default class extends Controller {
 
   async notifyChildControllers({ creativeId, canComment, highlightId, topicId, openGeneration }) {
     const focusOptions = openingFocusOptions(this.currentButton)
-    resetOpeningTopic(this.topicsController, topicId)
+    resetOpeningTopic(this, { creativeId, highlightId, topicId })
     // Drop the previous creative's topic selection from the form controller
     // synchronously, BEFORE topics loadTopics() dispatches `comments--topics:change`
     // (which repopulates these via handleTopicChange). Doing it later — e.g. in

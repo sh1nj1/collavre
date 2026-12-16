@@ -13,9 +13,10 @@ module Collavre
 
       def reject_history_topic_comment!
         topic_id = params.dig(:comment, :topic_id).presence
-        return unless topic_id && @creative.topics.history.exists?(id: topic_id)
+        topic = @creative.topics.find_by(id: topic_id) if topic_id
+        return unless topic&.read_only_feed?
 
-        render json: { error: I18n.t("collavre.creative_history.read_only") }, status: :forbidden
+        render json: { error: topic.read_only_message }, status: :forbidden
       end
     end
   end

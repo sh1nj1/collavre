@@ -14,7 +14,10 @@ module Collavre
 
       def render
         response.headers["X-Creative-Progress"] = @history_scope_creative.progress.to_f.to_s
-        return render_history if history_topic?
+        case feed_kind
+        when "history" then return render_history
+        when "attention" then return render_attention
+        end
 
         comments, topic_id, all_messages = load_comments
         write_rendered_topic_headers(comments) if all_messages
@@ -27,9 +30,15 @@ module Collavre
 
       delegate :params, :response, to: :controller
 
-      def history_topic?
-        params[:topic_id].present? &&
-          creative.topics.history.exists?(id: params[:topic_id])
+      def feed_kind
+        creative.topics.where(id: params[:topic_id]).pick(:system_kind) if params[:topic_id].present?
+      end
+
+      def render_attention
+        return controller.head(:forbidden) unless creative.inbox? && creative.user_id == Current.user.id
+
+        response.headers["X-Topic-Id"] = params[:topic_id].to_s
+        controller.render(**AttentionPage.new(creative: creative, user: Current.user, params: params).render_options)
       end
 
       def render_history

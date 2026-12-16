@@ -74,7 +74,7 @@ module Tools
       creation_error = nil
       retained_created_topic = false
       task = topic.with_lock do
-        return { error: I18n.t("collavre.creative_history.read_only") } if topic.history?
+        return { error: topic.read_only_message } if topic.read_only_feed?
         unless topic.creative_id == creative.effective_origin.id
           return { error: I18n.t("collavre.comments.invalid_topic") }
         end
@@ -134,7 +134,7 @@ module Tools
       end
 
       topic = origin.topics.find_by(name: topic_name)
-      return [ { error: I18n.t("collavre.creative_history.read_only") }, false ] if topic&.history?
+      return [ { error: topic.read_only_message }, false ] if topic&.read_only_feed?
       return [ topic, false ] if topic
       return [ { error: I18n.t("collavre.topics.reserved_name") }, false ] if Topics::ReservedName.reserved?(origin, topic_name)
 

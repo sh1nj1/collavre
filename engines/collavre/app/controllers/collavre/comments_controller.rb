@@ -1,5 +1,6 @@
 module Collavre
   class CommentsController < ApplicationController
+    helper Collavre::InboxAttentionsHelper
     include Collavre::Comments::CommentScoping
     include Collavre::Comments::ApprovalActions
     include Collavre::Comments::Conversion

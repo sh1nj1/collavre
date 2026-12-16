@@ -38,7 +38,7 @@ const FIXTURE = `
       <select ${T}="kind" data-action="change->comments--attention#load">
         <option value=""></option><option value="approval">Approval</option></select>
       <turbo-frame id="inbox-attention-list" ${T}="list"
-                   data-action="turbo:frame-load->comments--attention#loaded click->comments--attention#act"></turbo-frame>
+                   data-action="turbo:before-frame-render->comments--attention#beforeFrameRender click->comments--attention#act"></turbo-frame>
     </section>
   </div>
   <button class="inbox-menu-btn"></button>`
@@ -68,9 +68,12 @@ describe('comments--attention', () => {
   const topicChange = (detail) => popup.dispatchEvent(new CustomEvent('comments--topics:change', { detail }))
   const fire = (name, detail) => popup.dispatchEvent(new CustomEvent(name, { detail }))
   const inboxClick = (button) => document.dispatchEvent(new CustomEvent('creative-comments-click', { detail: { button } }))
-  const frameLoad = (html) => {
-    list().innerHTML = html
-    list().dispatchEvent(new CustomEvent('turbo:frame-load', { bubbles: true }))
+  const frameLoad = (html, frame = list()) => {
+    const incoming = document.createElement('turbo-frame')
+    incoming.innerHTML = html
+    const detail = { render: (target, source) => target.replaceChildren(...source.childNodes) }
+    frame.dispatchEvent(new CustomEvent('turbo:before-frame-render', { bubbles: true, detail }))
+    detail.render(frame, incoming)
   }
   const enterInbox = async () => {
     topicChange({ topicId: 11, isInbox: true, inboxFallback: true })
@@ -239,6 +242,50 @@ describe('comments--attention', () => {
     expect(pane().hidden).toBe(true)
   })
 
+  const startOpening = (options = {}) => {
+    const controller = application.getControllerForElementAndIdentifier(popup, 'comments--attention')
+    controller.onChatWillOpen({ creativeId: '7', ...options })
+  }
+
+  test('paints the saved chip before topics arrive and loads the confirmed selection once', () => {
+    topicChange({ topicId: '12', isInbox: true })
+    chip().click()
+    fire('comments-popup:closed')
+    startOpening()
+    expect(chip().getAttribute('aria-pressed')).toBe('true')
+    expect(popup.classList.contains('attention-active')).toBe(true)
+    expect(list().reload).not.toHaveBeenCalled()
+    topicChange({ topicId: '12', isInbox: true, restoring: true })
+    fire('comments-popup:opened', { restoreSelection: true })
+    expect(pane().hidden).toBe(false)
+    expect(list().reload).toHaveBeenCalledTimes(1)
+  })
+
+  test('a changed server preference supersedes the temporary chip selection', () => {
+    topicChange({ topicId: '12', isInbox: true })
+    chip().click()
+    fire('comments-popup:closed')
+    startOpening()
+    topicChange({ topicId: '11', isInbox: true, restoring: true })
+    fire('comments-popup:opened', { restoreSelection: true })
+    expect(chip().classList.contains('active')).toBe(false)
+    expect(popup.classList.contains('attention-active')).toBe(false)
+    expect(list().reload).not.toHaveBeenCalled()
+  })
+
+  test.each([{ creativeId: '8' }, { highlightId: '42' }, { topicId: '12' }])(
+    'does not preview attention for another creative or direct link %j', (options) => {
+      startOpening()
+      expect(chip().classList.contains('active')).toBe(false)
+      topicChange({ topicId: '12', isInbox: true })
+      chip().click()
+      fire('comments-popup:closed')
+      startOpening()
+      startOpening(options)
+      expect(chip().classList.contains('active')).toBe(false)
+    }
+  )
+
   test('restores attention after reconnecting and clears it on a second click', async () => {
     topicChange({ topicId: '12', isInbox: true })
     chip().click()
@@ -309,6 +356,36 @@ describe('comments--attention', () => {
     q('[data-id="12"]').click()
     await tick()
     expect(pane().hidden).toBe(true)
+  })
+
+  test('uses the attention topic and removes a settled row without a reload', async () => {
+    topicChange({ topicId: 11, isInbox: true, attentionTopicId: 99, attentionCount: 4 })
+    chip().click()
+    expect(list().getAttribute('src')).toBe('/creatives/7/comments?state=pending&topic_id=99')
+    expect(global.fetch).not.toHaveBeenCalled()
+    expect(target('count').textContent).toBe('4')
+    frameLoad('<div class="attention-item" data-attention-id="1"></div><div class="attention-item"></div>')
+    const stream = document.createElement('turbo-stream')
+    stream.setAttribute('target', 'desktop-inbox-attention-badge')
+    stream.innerHTML = '<template><span data-count="3" data-changed-id="1" data-changed-state="done"></span></template>'
+    document.body.appendChild(stream)
+    stream.dispatchEvent(new CustomEvent('turbo:before-stream-render', { bubbles: true }))
+    expect(list().querySelectorAll('.attention-item')).toHaveLength(1)
+    expect(list().reload).not.toHaveBeenCalled()
+  })
+
+  test('formats the next page during insertion without resetting the list', async () => {
+    await enterInbox()
+    chip().click()
+    frameLoad(ROWS(5))
+    const next = document.createElement('turbo-frame')
+    list().append(next)
+    list().scrollTop = 180
+    frameLoad(ROWS(2), next)
+
+    expect(renderMarkdownInContainer).toHaveBeenLastCalledWith(next)
+    expect(list().scrollTop).toBe(180)
+    expect(target('count').textContent).toBe('5')
   })
 
   test('a loaded list renders markdown and updates the counts', async () => {
@@ -467,7 +544,12 @@ describe('comments--attention', () => {
     expect(target('count').textContent).toBe('4')
 
     chip().click()
+    jest.useFakeTimers()
+    stream('desktop-inbox-attention-badge', 5)
     stream('desktop-inbox-attention-badge', 3)
+    expect(list().reload).not.toHaveBeenCalled()
+    jest.advanceTimersByTime(150)
+    jest.useRealTimers()
     expect(list().reload).toHaveBeenCalledTimes(1)
 
     useComposer()

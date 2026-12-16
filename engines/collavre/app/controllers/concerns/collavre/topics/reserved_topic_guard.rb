@@ -29,12 +29,12 @@ module Collavre
 
       def reject_history_topic_deletion!
         topic = @creative.topics.find(params[:id])
-        reject_reserved_topic! if topic.history?
+        reject_reserved_topic! if topic.read_only_feed?
       end
 
       def reject_history_topic_pin_change!
         topic = @creative.topics.find(params[:id])
-        reject_reserved_topic! if topic.history?
+        reject_reserved_topic! if topic.read_only_feed?
       end
 
       def reject_reserved_topic!

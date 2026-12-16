@@ -8,9 +8,8 @@ const BADGE_ID = "desktop-inbox-attention-badge"
 // While set, the chat composer is shown under the list to write a reply.
 const REPLYING = "attention-replying"
 
-// The "Needs attention" chip of the viewer's own inbox and the list behind it.
-// The chip is not a topic: selecting it covers the message list with the
-// attention pane and leaves the topic selection underneath untouched.
+// The read-only attention topic keeps the chat selection underneath it so
+// replies, drafts and read pointers still belong to their original topics.
 export default class extends Controller {
     static targets = [ "chip", "count", "pendingCount", "pane", "list", "state", "kind", "sort" ]
     static values = { url: String, inboxId: String, failedText: String, replyPlaceholder: String }
@@ -36,6 +35,7 @@ export default class extends Controller {
     }
 
     disconnect() {
+        clearTimeout(this.refreshTimer)
         this.element.removeEventListener("comments--form:attention-reply-ended", this.onReplyEnded)
         this.element.removeEventListener("comments--topics:change", this.onTopicChange)
         this.element.removeEventListener("comments-popup:opened", this.onPopupOpened)
@@ -65,7 +65,7 @@ export default class extends Controller {
 
     // --- Following the popup and its topics
 
-    topicChanged({ topicId, isInbox = this.available, inboxFallback = false, restoring, userInitiated }) {
+    topicChanged({ topicId, attentionTopicId, attentionCount, isInbox = this.available, inboxFallback = false, restoring, userInitiated }) {
         this.inboxFallback = inboxFallback
         const selected = String(topicId ?? "")
         const moved = selected !== this.topicId
@@ -78,10 +78,32 @@ export default class extends Controller {
             if (restoring) this.selection.remember(selected)
             else this.close()
         }
-        if (this.available) this.refreshCount()
+        this.updateAttentionTopic(attentionTopicId, attentionCount)
+    }
+
+    updateAttentionTopic(attentionTopicId, attentionCount) {
+        if (!this.available) this.attentionTopicId = null
+        else if (attentionTopicId) {
+            if (this.attentionTopicId !== attentionTopicId) this.showCount(attentionCount)
+            this.attentionTopicId = attentionTopicId
+        } else if (!this.attentionTopicId) this.refreshCount()
+    }
+
+    // The popup reuses the previous chat DOM while topics load. Paint the
+    // saved chip now, but wait for the server preference before loading rows.
+    onChatWillOpen({ creativeId, highlightId, topicId }) {
+        if (this.previewingSelection) this.close()
+        if (!this.inboxIdValue || String(creativeId) !== this.inboxIdValue) return
+        if (highlightId || topicId || this.topicsController?.hasDeepLinkSelection) return
+        if (this.isOpen || this.selection.savedTopicId() === null) return
+
+        this.previewingSelection = true
+        this.chipTarget.hidden = false
+        this.activateChip()
     }
 
     popupOpened({ restoreSelection }) {
+        if (this.previewingSelection) this.close()
         const enter = this.enterOnOpen
         this.enterOnOpen = false
         if (!this.available) return
@@ -134,17 +156,23 @@ export default class extends Controller {
         this.topicsController?.selectTopic(this.topicId, { userInitiated: true })
     }
 
-    open() {
-        this.chatList?.getCommentReadTracker().cancelPendingRead()
+    activateChip() {
         this.element.classList.add("attention-active")
-        this.paneTarget.hidden = false
         this.chipTarget.classList.add("active")
         this.chipTarget.setAttribute("aria-pressed", "true")
+    }
+
+    open() {
+        this.chatList?.getCommentReadTracker().cancelPendingRead()
+        this.activateChip()
+        this.paneTarget.hidden = false
         this.topicsController?.scrollToActiveTopic?.()
         this.load()
     }
 
     close({ resume = false } = {}) {
+        this.previewingSelection = false
+        clearTimeout(this.refreshTimer)
         this.cancelReply()
         this.element.classList.remove("attention-active")
         this.paneTarget.hidden = true
@@ -161,6 +189,7 @@ export default class extends Controller {
     }
 
     load() {
+        clearTimeout(this.refreshTimer)
         this.cancelReply()
         this.stateTargets.forEach((button) => {
             button.setAttribute("aria-pressed", String(button.dataset.state === this.state))
@@ -169,13 +198,26 @@ export default class extends Controller {
         this.sortTarget.hidden = this.state !== "pending"
         if (!this.sortTarget.hidden && this.sortTarget.value === "newest") query.set("sort", "newest")
         if (this.kindTarget.value) query.set("kind", this.kindTarget.value)
-        const src = `${this.urlValue}?${query}`
+        if (this.attentionTopicId) query.set("topic_id", this.attentionTopicId)
+        const path = this.attentionTopicId ? `/creatives/${this.inboxIdValue}/comments` : this.urlValue
+        const src = `${path}?${query}`
         if (this.listTarget.getAttribute("src") === src) this.listTarget.reload()
         else this.listTarget.setAttribute("src", src)
     }
 
-    loaded() {
-        renderMarkdownInContainer(this.listTarget)
+    // Turbo waits two paints before frame-load. Format the inserted messages
+    // in the same render pass so raw Markdown never flashes on screen.
+    beforeFrameRender({ detail }) {
+        const render = detail.render
+        detail.render = (target, incoming) => {
+            render(target, incoming)
+            this.formatFrame(target)
+        }
+    }
+
+    formatFrame(target) {
+        renderMarkdownInContainer(target)
+        if (target !== this.listTarget) return
         const rows = this.listTarget.querySelector("[data-attention-count]")
         if (rows) this.showCount(Number(rows.dataset.attentionCount))
         this.listTarget.scrollTop = 0
@@ -189,7 +231,24 @@ export default class extends Controller {
 
         const badge = stream.querySelector("template")?.content.querySelector("[data-count]")
         if (badge) this.showCount(Number(badge.dataset.count))
-        if (this.isOpen && !this.replying) this.listTarget.reload()
+        if (!this.isOpen || this.replying) return
+
+        if (this.removeSettledRow(badge)) return
+        clearTimeout(this.refreshTimer)
+        this.refreshTimer = setTimeout(() => {
+            if (this.isOpen && !this.replying) this.listTarget.reload()
+        }, 150)
+    }
+
+    removeSettledRow(badge) {
+        // A notice leaving this filter can be removed without disturbing the
+        // scroll position or invalidating the next keyset cursor.
+        if (badge?.dataset.changedId && badge.dataset.changedState !== this.state) {
+            this.listTarget.querySelector(`[data-attention-id="${badge.dataset.changedId}"]`)?.remove()
+            return this.listTarget.querySelector(".attention-item") && !this.listTarget.querySelector("turbo-frame[busy]") &&
+                !this.listTarget.hasAttribute("busy")
+        }
+        return false
     }
 
     // --- The count on the chip

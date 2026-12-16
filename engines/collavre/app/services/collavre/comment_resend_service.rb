@@ -45,7 +45,7 @@ module Collavre
 
     def validate_topic!
       topic = @comment.topic&.reload
-      raise NotAllowed if topic&.archived? || topic&.history?
+      raise NotAllowed if topic&.archived? || topic&.read_only_feed?
       raise NotAllowed if @creative.inbox? && topic&.name == Creative::SYSTEM_TOPIC_NAME
       raise NotAllowed if @creative.github_markdown? && topic&.name == Creative::CONTENT_TOPIC_NAME
     end
