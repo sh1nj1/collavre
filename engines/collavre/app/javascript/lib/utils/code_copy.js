@@ -1,5 +1,8 @@
 import { copyTextToClipboard } from '../../utils/clipboard'
 
+// Turbo snapshots clone the markup but leave event listeners behind.
+const boundCode = new WeakMap()
+
 function bindCopy(button, code) {
   const label = button.getAttribute('aria-label')
   button.title = label
@@ -31,9 +34,13 @@ export function addCodeCopyButtons(container, selector = 'pre > code') {
   if (!template) return
   container.querySelectorAll(selector).forEach((code) => {
     const pre = code.parentElement
-    if (code.isContentEditable || pre.querySelector('.code-copy-button')) return
+    if (code.isContentEditable) return
+    const existing = pre.querySelector(':scope > .code-copy-button')
+    if (existing && boundCode.get(existing) === code) return
+    existing?.remove()
     const button = template.content.firstElementChild.cloneNode(true)
     bindCopy(button, code)
+    boundCode.set(button, code)
     pre.append(button)
   })
 }
