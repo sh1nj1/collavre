@@ -1,7 +1,7 @@
 import { highlightComment } from './comment_highlight'
 import { loadQuoteHistory } from '../../lib/quote_history'
 import { safeHtml } from '../../lib/html_escape.js'
-import { setMessageSelection, toggleSelectionFromMessage } from './message_selection'
+import { finishTextSelection, setMessageSelection, startsTextSelection, toggleSelectionFromMessage } from './message_selection'
 import { followTopicReference } from './topic_reference_navigation'
 import * as previousMessageNavigation from './previous_message_navigation'
 import { installSelectionActions } from './resend_action'
@@ -484,6 +484,10 @@ export default class extends Controller {
     if (!checkbox) return
     this.handleSelectionChange(checkbox)
   }
+
+  handleTextSelectionStart(event) { this.textSelectionStarted = startsTextSelection(this.listTarget, event) }
+
+  handleTextSelectionEnd(event) { finishTextSelection(this, event) }
 
   handleClick(event) {
     const target = event.target instanceof Element ? event.target : null

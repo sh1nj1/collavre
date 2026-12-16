@@ -33,9 +33,13 @@ beforeEach(() => {
   controller.updateSelectionActionBar = jest.fn()
   list.addEventListener('click', event => controller.handleClick(event))
   list.addEventListener('change', event => controller.handleChange(event))
+  document.body.onmousedown = event => controller.handleTextSelectionStart(event)
+  document.body.onmouseup = event => controller.handleTextSelectionEnd(event)
 })
 
 afterEach(() => {
+  document.body.onmousedown = null
+  document.body.onmouseup = null
   window.getSelection().removeAllRanges()
   document.body.innerHTML = ''
 })
@@ -75,16 +79,6 @@ test.each(['.comment-content', '.comment-content p', '[contenteditable]'])('clic
   expect(controller.selection.size).toBe(0)
 })
 
-test('selecting text in the body leaves message selection alone', () => {
-  const first = document.querySelector('#comment_7 p')
-  const last = document.querySelector('#comment_11 p')
-  window.getSelection().setBaseAndExtent(first.firstChild, 3, last.firstChild, 3)
-  for (const type of ['mousedown', 'mouseup', 'click']) {
-    last.dispatchEvent(new MouseEvent(type, { bubbles: true }))
-  }
-  expect(controller.selection.size).toBe(0)
-})
-
 test('dragging to select title bar text leaves message selection alone', () => {
   const text = document.querySelector('strong')
   window.getSelection().selectAllChildren(text)
@@ -100,6 +94,104 @@ test('a handled click or a title bar outside a message leaves selection alone', 
   document.querySelector('input').remove()
   text.parentElement.click()
   expect(controller.selection.size).toBe(0)
+})
+
+function mouse(target, type, options = {}) {
+  target.dispatchEvent(new MouseEvent(type, { bubbles: true, ...options }))
+}
+
+test.each([false, true])('selects each message in the range and preserves the text (backward: %s)', backward => {
+  const first = document.querySelector('#comment_7 p')
+  const last = document.querySelector('#comment_11 p')
+  const start = backward ? last.firstChild : first.firstChild
+  const end = backward ? first.firstChild : last.firstChild
+  const textSelection = window.getSelection()
+
+  document.querySelector('#comment_9 input').click()
+  controller.updateSelectionActionBar.mockClear()
+  mouse(start.parentElement, 'mousedown')
+  textSelection.setBaseAndExtent(start, 3, end, 3)
+  const selectedText = textSelection.toString()
+  mouse(end.parentElement, 'mouseup')
+  first.click()
+
+  expect([...controller.selection].sort()).toEqual(['11', '7', '9'])
+  expect(document.querySelector('#comment_13 input').checked).toBe(false)
+  expect(controller.updateSelectionActionBar).toHaveBeenCalledTimes(1)
+  expect(textSelection.toString()).toBe(selectedText)
+  expect(textSelection.anchorNode).toBe(start)
+  expect(textSelection.focusNode).toBe(end)
+})
+
+test('keeps a single-body drag as text selection only', () => {
+  const text = document.querySelector('p')
+  mouse(text, 'mousedown')
+  window.getSelection().selectAllChildren(text)
+  mouse(document.body, 'mouseup')
+
+  expect(controller.selection.size).toBe(0)
+  expect(window.getSelection().toString()).toBe('Message')
+})
+
+test('extends a range containing one previously selected message', () => {
+  const first = document.querySelector('#comment_7 p')
+  const second = document.querySelector('#comment_9 p')
+  document.querySelector('#comment_9 input').click()
+  mouse(first, 'mousedown')
+  window.getSelection().setBaseAndExtent(first.firstChild, 1, second.firstChild, 2)
+  mouse(second, 'mouseup')
+  expect([...controller.selection].sort()).toEqual(['7', '9'])
+
+  controller.updateSelectionActionBar.mockClear()
+  mouse(first, 'mousedown')
+  mouse(second, 'mouseup')
+  expect(controller.updateSelectionActionBar).not.toHaveBeenCalled()
+})
+
+test('only uses primary single-click gestures starting in the list outside editors', () => {
+  const text = document.querySelector('p')
+  const editor = document.querySelector('[contenteditable]')
+  window.getSelection().selectAllChildren(text)
+
+  mouse(document.body, 'mousedown')
+  mouse(text, 'mouseup')
+  mouse(editor, 'mousedown')
+  mouse(text, 'mouseup')
+  mouse(text, 'mousedown', { detail: 2 })
+  mouse(text, 'mouseup')
+  mouse(text, 'mousedown', { button: 2 })
+  mouse(text, 'mouseup', { button: 2 })
+  expect(controller.selection.size).toBe(0)
+
+  window.getSelection().collapse(text, 0)
+  mouse(text, 'mousedown')
+  mouse(text, 'mouseup')
+  expect(controller.selection.size).toBe(0)
+})
+
+test('ignores whitespace, text outside the message bodies, and already selected rows', () => {
+  const text = document.querySelector('p')
+  const textSelection = window.getSelection()
+  text.textContent = '  Message'
+  mouse(text, 'mousedown')
+  textSelection.setBaseAndExtent(text.firstChild, 0, text.firstChild, 2)
+  mouse(text, 'mouseup')
+  expect(controller.selection.size).toBe(0)
+
+  const outside = document.body.appendChild(document.createElement('p'))
+  outside.textContent = 'Outside the message list'
+  mouse(text, 'mousedown')
+  textSelection.selectAllChildren(outside)
+  mouse(outside, 'mouseup')
+  expect(controller.selection.size).toBe(0)
+
+  document.querySelector('#comment_7 input').click()
+  controller.updateSelectionActionBar.mockClear()
+  mouse(text, 'mousedown')
+  textSelection.selectAllChildren(text)
+  mouse(text, 'mouseup')
+  expect([...controller.selection]).toEqual(['7'])
+  expect(controller.updateSelectionActionBar).not.toHaveBeenCalled()
 })
 
 test('checkbox selection synchronizes even if the row is absent', () => {
