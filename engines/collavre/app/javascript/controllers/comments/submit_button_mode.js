@@ -1,5 +1,6 @@
 // The send button keeps its icon and size in every composer mode; the mode is
-// announced through the label and tooltip, and CSS swaps the icon for "add".
+// announced through the label and tooltip, and CSS swaps the icon for "add"
+// and "edit".
 export function setSubmitMode(button, mode, label) {
   if (!mode) {
     delete button.dataset.submitMode
