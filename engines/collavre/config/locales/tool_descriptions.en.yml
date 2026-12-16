@@ -16,6 +16,11 @@ en:
           The agent asks a concrete question; the approver defaults to the author of the triggering message.
           The agent receives approved or denied, the reason, and who decided. A denial is a normal result and the agent should reconsider its plan.
           Requests do not expire automatically.
+      question_card:
+        summary: Ask people several questions at once as a slide form.
+        details: |-
+          The agent posts typed questions (single choice, multiple choice, text, number, yes/no) with its recommended answers.
+          People page through one question per card, answer any of them, and the answers return as an ordinary message quoting each question.
       creative_attach_files_service:
         summary: Attach agent-written text (markdown, HTML, SVG) to a Creative.
         details: |-

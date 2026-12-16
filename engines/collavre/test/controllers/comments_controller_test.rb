@@ -10,6 +10,28 @@ class CommentsControllerTest < ActionDispatch::IntegrationTest
     post session_path, params: { email: @user.email, password: "password" }
   end
 
+  test "an agent's question card renders its form button with the questions and labels" do
+    card = Collavre::QuestionCard.normalize(title: "Plan", questions: [
+      { question: "Which database?", options: %w[PostgreSQL SQLite] }, { question: "Anything else?" }
+    ])
+    comment = @creative.comments.create!(user: users(:ai_bot), content: Collavre::QuestionCard.markdown(card),
+                                         question_card: card, skip_dispatch: true)
+    plain = @creative.comments.create!(user: @user, content: "No card", skip_dispatch: true)
+
+    get creative_comments_path(@creative)
+
+    assert_response :success
+    assert_select "##{dom_id(plain)} .question-card", count: 0
+    assert_select "##{dom_id(comment)} .question-card[data-controller='question-card']" do |(element)|
+      assert_equal comment.id.to_s, element["data-question-card-comment-id-value"]
+      assert_equal card, JSON.parse(element["data-question-card-card-value"])
+      labels = JSON.parse(element["data-question-card-labels-value"])
+      assert_equal I18n.t("collavre.question_card.done"), labels["done"]
+      assert_equal "%{current} / %{total}", labels["progress"]
+      assert_select element, "button.question-card-open", text: /#{Regexp.escape(I18n.t("collavre.question_card.open", count: 2))}/
+    end
+  end
+
   test "quote destination opens the source chat after a move" do
     source = Comment.create!(creative: @creative, user: @user, content: "Original")
     reply = Comment.create!(creative: @creative, user: @user, content: "> Original", quoted_comment: source)

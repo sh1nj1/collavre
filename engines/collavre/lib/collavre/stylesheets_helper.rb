@@ -30,6 +30,7 @@ module Collavre
       collavre/comment_versions
       collavre/mention_menu
       collavre/modal_dialog
+      collavre/question_card
       collavre/slide_view
       collavre/image_lightbox
       collavre/search_popup

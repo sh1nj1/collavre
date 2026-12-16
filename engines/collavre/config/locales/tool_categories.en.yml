@@ -6,7 +6,7 @@ en:
       source: Source Code
       cron: Scheduled Jobs
       preview: Preview
-      approval: Approval
+      approval: "Approval & Questions"
       custom: Custom Tools
       other: Other
       select_all_aria: "Select all %{category} tools"

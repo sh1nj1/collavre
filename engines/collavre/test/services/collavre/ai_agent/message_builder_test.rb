@@ -1067,6 +1067,23 @@ module Collavre
         assert_includes texts.call, identity
       end
 
+      test "codex task identity is offered for each granted task tool" do
+        gateway = AgentGateway.create!(name: "Test", owner: @user, base_url: "https://gateway.example.com",
+                                       admin_key: "test", completion_key: "test", tenant_id: "test")
+        @agent.update!(agent_gateway: gateway, llm_vendor: "cli_proxy", llm_model: "codex",
+                       created_by_id: @user.id, tools: [ "question_card" ])
+        task = Task.create!(name: "Codex", agent: @agent, creative: @creative, status: "running")
+        context = { "comment" => { "id" => @comment.id, "content" => @comment.content } }
+        approval = I18n.t("collavre.approval_gate.task_context", task_id: task.id)
+        question = I18n.t("collavre.question_card.task_context", task_id: task.id)
+        texts = -> { MessageBuilder.new(agent: @agent, context: context, original_comment: @comment, task: task)
+                       .build[:messages].last[:parts].map { |part| part[:text] } }
+
+        assert_equal [ question ], texts.call & [ approval, question ]
+        @agent.update!(tools: %w[approval_request question_card])
+        assert_equal [ approval, question ], texts.call.first(2)
+      end
+
       private
 
       def referenced_texts(content)
