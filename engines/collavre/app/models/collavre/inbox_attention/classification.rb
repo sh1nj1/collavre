@@ -24,15 +24,12 @@ module Collavre
           return unless inbox_comment && recipient && kind
 
           attention = create_or_find_by!(inbox_comment_id: inbox_comment.id) do |row|
-            if kind == "handoff" && !source_comment && !source_topic
-              source_topic = source_creative&.main_topic(fallback_user: recipient)
-            end
             row.assign_attributes(
               recipient_id: recipient.id,
               kind: kind,
               source_comment: source_comment,
               source_creative: source_creative || source_comment&.creative,
-              source_topic: source_topic || source_comment&.topic,
+              source_topic: source_topic || default_topic(kind, source_comment, source_creative, recipient),
               actor: actor || source_comment&.user,
               requested_permission: requested_permission
             )
@@ -45,6 +42,12 @@ module Collavre
           nil
         end
 
+        def default_topic(kind, comment, creative, recipient)
+          return comment.topic if comment
+
+          creative&.main_topic(fallback_user: recipient) if kind == "handoff"
+        end
+
         # Approval requests still waiting for a decision when the feature ships.
         def backfill_pending_approvals
           pending = Comment.where.not(action: [ nil, "" ]).where(action_executed_at: nil).where.not(approver_id: nil)
@@ -52,6 +55,7 @@ module Collavre
             inbox = Creative.where(user_id: source.approver_id).inboxes.first
             notice = inbox && Comment.where(creative_id: inbox.id, user_id: nil, quoted_comment_id: source.id).order(:id).last
             next unless notice
+            next if inactive_gate?(source)
 
             track!(inbox_comment: notice, recipient: source.approver, kind: "approval", source_comment: source)
           end

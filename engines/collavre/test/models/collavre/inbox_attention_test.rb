@@ -85,7 +85,7 @@ module Collavre
 
     test "deciding the approval resolves the attention with the decision" do
       approved = approval_request
-      denied = approval_request(action: "approval_gate", task_id: 1, tool_call_id: "gate")
+      denied = approval_request(action: "approval_gate", mode: "async", task_id: 1, tool_call_id: "gate")
 
       approved.update!(action_executed_at: Time.current, action_executed_by: @owner)
       payload = denied.approval_gate_action.merge("decision" => { "decision" => "denied" })
@@ -191,6 +191,33 @@ module Collavre
       assert_not InboxAttention.exists?(attention.id)
       other.source_comment.destroy!
       assert_not InboxAttention.exists?(other.id)
+    end
+
+    test "a cancelled native gate is settled even for late delivery and skipped by backfill" do
+      task = Task.create!(name: "Gate", agent: @agent, creative: @creative, topic_id: @topic.id,
+        status: "pending_approval", pending_tool_call: { kind: "approval_gate", tool_call_id: "gate" })
+      source = approval_request(action: "approval_gate", task_id: task.id, tool_call_id: "gate")
+      attention = InboxAttention.find_by!(source_comment: source)
+      assert attention.waiting?
+      attention.snooze!(1.hour.from_now)
+      task.update!(status: "cancelled")
+      assert_equal "cancelled", attention.reload.resolved_via
+      late = approval_request(action: "approval_gate", task_id: task.id, tool_call_id: "gate")
+      assert_equal "cancelled", InboxAttention.find_by!(source_comment: late).resolved_via
+      InboxAttention.delete_all
+      assert_no_difference -> { InboxAttention.count } do
+        InboxAttention.backfill_pending_approvals
+      end
+    end
+
+    test "tracking a permission request reconciles a grant already in effect" do
+      requester = users(:three)
+      CreativeShare.create!(creative: @creative, user: requester, permission: :read, shared_by: @owner)
+      notice = @inbox.comments.create!(topic: @inbox.system_topic, content: "Access requested", user: nil,
+        skip_default_user: true)
+      attention = InboxAttention.track!(inbox_comment: notice, recipient: @owner, kind: "review",
+        source_creative: @creative, actor: requester, requested_permission: "read")
+      assert_equal "granted", attention.reload.resolved_via
     end
 
     test "granting access resolves the permission request that asked for it" do
