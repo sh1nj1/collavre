@@ -188,6 +188,21 @@ module Collavre
       assert_equal [ 1, 1, 0, 0, 0, 0 ], badges.map { |_stream, options| options[:locals][:count] }
     end
 
+    test "deleting a question refreshes the recipient's badges even when the notification survives" do
+      draft = @topic.comments.create!(creative: @creative, user: @owner, content: "Draft")
+      question = mention(quoted_comment: draft, review_type: :question)
+      notice = InboxAttention.find_by!(source_comment: question).inbox_comment
+      counts = []
+      capture = lambda do |stream, **options|
+        counts << options[:locals][:count] if stream == [ "inbox", @owner ] && options[:partial] == InboxAttention::Broadcasting::BADGE_PARTIAL
+      end
+
+      Turbo::StreamsChannel.stub(:broadcast_replace_to, capture) { question.destroy! }
+
+      assert Comment.exists?(notice.id)
+      assert_equal [ 0, 0 ], counts
+    end
+
     test "a failing badge broadcast never fails the change" do
       attention = InboxAttention.find_by!(source_comment: approval_request)
 
