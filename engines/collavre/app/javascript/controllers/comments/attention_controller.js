@@ -186,7 +186,17 @@ export default class extends Controller {
         else this.listTarget.setAttribute("src", src)
     }
 
-    loaded({ target }) {
+    // Turbo waits two paints before frame-load. Format the inserted messages
+    // in the same render pass so raw Markdown never flashes on screen.
+    beforeFrameRender({ detail }) {
+        const render = detail.render
+        detail.render = (target, incoming) => {
+            render(target, incoming)
+            this.formatFrame(target)
+        }
+    }
+
+    formatFrame(target) {
         renderMarkdownInContainer(target)
         if (target !== this.listTarget) return
         const rows = this.listTarget.querySelector("[data-attention-count]")

@@ -38,7 +38,7 @@ const FIXTURE = `
       <select ${T}="kind" data-action="change->comments--attention#load">
         <option value=""></option><option value="approval">Approval</option></select>
       <turbo-frame id="inbox-attention-list" ${T}="list"
-                   data-action="turbo:frame-load->comments--attention#loaded click->comments--attention#act"></turbo-frame>
+                   data-action="turbo:before-frame-render->comments--attention#beforeFrameRender click->comments--attention#act"></turbo-frame>
     </section>
   </div>
   <button class="inbox-menu-btn"></button>`
@@ -68,9 +68,12 @@ describe('comments--attention', () => {
   const topicChange = (detail) => popup.dispatchEvent(new CustomEvent('comments--topics:change', { detail }))
   const fire = (name, detail) => popup.dispatchEvent(new CustomEvent(name, { detail }))
   const inboxClick = (button) => document.dispatchEvent(new CustomEvent('creative-comments-click', { detail: { button } }))
-  const frameLoad = (html) => {
-    list().innerHTML = html
-    list().dispatchEvent(new CustomEvent('turbo:frame-load', { bubbles: true }))
+  const frameLoad = (html, frame = list()) => {
+    const incoming = document.createElement('turbo-frame')
+    incoming.innerHTML = html
+    const detail = { render: (target, source) => target.replaceChildren(...source.childNodes) }
+    frame.dispatchEvent(new CustomEvent('turbo:before-frame-render', { bubbles: true, detail }))
+    detail.render(frame, incoming)
   }
   const enterInbox = async () => {
     topicChange({ topicId: 11, isInbox: true, inboxFallback: true })
@@ -325,6 +328,20 @@ describe('comments--attention', () => {
     stream.dispatchEvent(new CustomEvent('turbo:before-stream-render', { bubbles: true }))
     expect(list().querySelectorAll('.attention-item')).toHaveLength(1)
     expect(list().reload).not.toHaveBeenCalled()
+  })
+
+  test('formats the next page during insertion without resetting the list', async () => {
+    await enterInbox()
+    chip().click()
+    frameLoad(ROWS(5))
+    const next = document.createElement('turbo-frame')
+    list().append(next)
+    list().scrollTop = 180
+    frameLoad(ROWS(2), next)
+
+    expect(renderMarkdownInContainer).toHaveBeenLastCalledWith(next)
+    expect(list().scrollTop).toBe(180)
+    expect(target('count').textContent).toBe('5')
   })
 
   test('a loaded list renders markdown and updates the counts', async () => {

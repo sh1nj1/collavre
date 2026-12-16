@@ -41,5 +41,5 @@
   </div>
   <turbo-frame id="inbox-attention-list" class="attention-list" target="_top"
                data-comments--attention-target="list"
-               data-action="turbo:frame-load->comments--attention#loaded click->comments--attention#act"></turbo-frame>
+               data-action="turbo:before-frame-render->comments--attention#beforeFrameRender click->comments--attention#act"></turbo-frame>
 </section>
