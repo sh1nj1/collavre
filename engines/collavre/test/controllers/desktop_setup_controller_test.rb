@@ -49,8 +49,13 @@ class DesktopSetupControllerTest < ActionDispatch::IntegrationTest
     assert_equal "admin-key", gateway.admin_key
     assert_equal "completion-key", gateway.completion_key
     assert_equal %w[paperclip/claude_local paperclip/codex_local], owner.created_ai_users.order(:llm_model).pluck(:llm_model)
+    inbox = owner.inbox_creative
     owner.created_ai_users.each do |preset|
       assert_equal Collavre::AgentRegistration::AUTO_TRIGGER, preset.routing_expression
+      topic = inbox.topics.find_sole_by(primary_agent: preset)
+      assert_equal preset.name, topic.name
+      assert_equal owner, topic.user
+      assert Collavre::CreativeShare.find_by!(creative: inbox, user: preset).feedback?
     end
     assert_equal 2, Collavre::Contact.where(user: owner, contact_user: owner.created_ai_users).count
     assert_equal %w[claude codex], response.parsed_body.fetch("adapters")
@@ -72,6 +77,8 @@ class DesktopSetupControllerTest < ActionDispatch::IntegrationTest
     }, as: :json
 
     existing = owner.created_ai_users.find_by!(email: "collavre-desktop-claude-code@ai.local")
+    inbox = owner.inbox_creative
+    topic = inbox.topics.find_sole_by(primary_agent: existing)
     existing.update!(
       name: "Customized Claude", llm_model: "custom/model", searchable: true, tools: [ "web_search" ],
       routing_expression: Collavre::AgentRegistration::MENTION_TRIGGER
@@ -89,6 +96,7 @@ class DesktopSetupControllerTest < ActionDispatch::IntegrationTest
     }, as: :json
 
     assert_response :created
+    assert_equal topic, inbox.topics.find_sole_by(primary_agent: existing)
     existing.reload
     assert_equal Collavre::AgentRegistration::MENTION_TRIGGER, existing.routing_expression
     assert_equal "Customized Claude", existing.name

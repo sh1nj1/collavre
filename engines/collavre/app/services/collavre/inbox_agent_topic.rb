@@ -5,6 +5,13 @@ module Collavre
   module InboxAgentTopic
     module_function
 
+    def create_for_registration!(owner, agent)
+      return if agent.claude_channel_agent? || !agent.supports?(:chat)
+
+      inbox = owner.inbox_creative
+      inbox.with_lock { create!(inbox, agent) }
+    end
+
     def create!(inbox, agent)
       share = ensure_share(inbox, agent)
       return unless CreativeShare.permissions[share.permission] >= CreativeShare.permissions[:feedback]
