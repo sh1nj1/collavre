@@ -23,7 +23,7 @@ ko:
           meta_description: "Kollavy에게 Collavre 사용법을 질문하고 Creative, 토픽, 일정 관리를 도움받는 방법."
           sections:
             - heading: "대화 시작하기"
-              body: "인박스 → Main을 열고 질문하세요. Kollavy가 토픽의 주 담당 에이전트라면 멘션 없이도 답합니다. 주 담당 에이전트를 바꿨다면 @Kollavy:로 멘션하세요. System은 알림 토픽이므로 질문은 Main에서 시작하세요."
+              body: "인박스에서 Kollavy 토픽을 열고 질문하세요. Kollavy가 토픽의 주 담당 에이전트라면 멘션 없이도 답합니다. 주 담당 에이전트를 바꿨다면 @Kollavy:로 멘션하세요. Kollavy 토픽이 없다면 Main에서 @Kollavy:로 멘션하세요."
             - heading: "Collavre 사용법 묻기"
               body: "“Creative는 어떻게 공유하나요?”, “대화를 토픽으로 나누려면 어떻게 하나요?”처럼 물어보세요. Kollavy는 실행 중인 앱의 소스 코드를 확인해 현재 버전의 기능과 화면 조작 방법을 안내합니다."
             - heading: "작업 도움받기"

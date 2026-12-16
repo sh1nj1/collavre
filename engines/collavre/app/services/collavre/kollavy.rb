@@ -5,7 +5,7 @@ module Collavre
   # app's own source code and can carry out Collavre actions for the user.
   #
   # Seeded by engines/collavre/db/seeds.rb (idempotent, like the GitHub PR
-  # Analyzer). Every human Inbox is shared with it at :feedback and its Main
+  # Analyzer). Every human Inbox is shared with it at :feedback and a dedicated
   # topic gets Kollavy as primary agent — once per Inbox, so a user who later
   # picks another primary agent or removes Kollavy is not overridden. New users
   # are onboarded right after their Inbox is created (HasInboxCreative).
@@ -95,7 +95,7 @@ module Collavre
         kollavy
       end
 
-      # Shares the Inbox with Kollavy (:feedback) and makes it the Main topic's
+      # Shares the Inbox with Kollavy (:feedback) and makes it its own topic's
       # primary agent, once. Does nothing before Kollavy has been seeded.
       def onboard_inbox(inbox, kollavy = agent)
         return false unless Identity.agent?(kollavy)
@@ -103,8 +103,7 @@ module Collavre
         inbox.with_lock do
           return false unless onboardable?(inbox)
 
-          share = ensure_share(inbox, kollavy)
-          assign_primary_agent(inbox, kollavy) if share_allows_reply?(share)
+          InboxAgentTopic.create!(inbox, kollavy)
           inbox.update_columns(data: inbox.data.merge(ONBOARDED_KEY => Time.current.iso8601))
         end
         true
@@ -136,25 +135,6 @@ module Collavre
         owner = inbox.user
         inbox.inbox? && inbox.data[ONBOARDED_KEY].blank? && owner.present? &&
           !owner.ai_user? && owner.email != Channel::BOT_EMAIL
-      end
-
-      # An existing share is the owner's choice and is left as it is.
-      def ensure_share(inbox, kollavy)
-        CreativeShare.find_or_create_by!(creative: inbox, user: kollavy) do |share|
-          share.permission = :feedback
-          share.shared_by = inbox.user
-        end
-      rescue ActiveRecord::RecordNotUnique
-        CreativeShare.find_by!(creative: inbox, user: kollavy)
-      end
-
-      def share_allows_reply?(share)
-        CreativeShare.permissions[share.permission] >= CreativeShare.permissions[:feedback]
-      end
-
-      def assign_primary_agent(inbox, kollavy)
-        topic = inbox.main_topic
-        topic.set_primary_agent!(kollavy) if topic.primary_agent_id.nil?
       end
     end
   end

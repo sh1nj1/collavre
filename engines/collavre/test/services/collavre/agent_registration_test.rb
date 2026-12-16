@@ -3,6 +3,8 @@
 require "test_helper"
 
 class Collavre::AgentRegistrationTest < ActiveSupport::TestCase
+  include ActionCable::TestHelper
+
   setup do
     @owner = users(:one)
   end
@@ -44,6 +46,43 @@ class Collavre::AgentRegistrationTest < ActiveSupport::TestCase
       assert Collavre::LlmModel.exists?(llm_vendor: "google", name: "gemini-3.5-flash-lite")
       assert_nil registration.shared_creative_id
     end
+  end
+
+  test "registration pins the agent only in a dedicated ordinary inbox topic" do
+    inbox = @owner.inbox_creative
+    saved, registration = register({ name: "Helper" })
+    assert saved
+    agent = registration.agent
+    topic = inbox.topics.find_by!(name: "Helper")
+    assert_equal @owner, topic.user
+    assert_nil topic.parent_topic_id
+    assert_nil topic.session_id
+    assert_equal agent, topic.primary_agent
+    assert Collavre::CreativeShare.find_by!(creative: inbox, user: agent).feedback?
+    agent.update!(endpoint_health_status: :online, endpoint_health_checked_at: Time.current)
+    context = { "event_name" => "comment_created", "creative" => { "id" => inbox.id } }
+    match = ->(thread) { Collavre::Orchestration::Matcher.new(context.merge("topic" => { "id" => thread.id })).match }
+    assert_equal [ agent ], match.call(topic)
+    refute_includes match.call(inbox.main_topic), agent
+  end
+
+  test "the new inbox topic is announced without stealing the owner's topic selection" do
+    inbox = @owner.inbox_creative
+    stream = Collavre::TopicsChannel.broadcasting_for(inbox)
+    created = capture_broadcasts(stream) { assert register({ name: "Helper" }).first }
+                .select { |message| message["action"] == "created" }
+    assert_equal [ inbox.topics.find_by!(name: "Helper").id ], created.map { |message| message.dig("topic", "id") }
+    refute created.first.key?("user_id")
+  end
+
+  test "duplicate and reserved names never take over existing inbox topics" do
+    inbox = @owner.inbox_creative
+    %w[Main Main System History].zip([ "Main (2)", "Main (3)", "System (2)", "History (2)" ]).each do |name, expected|
+      saved, registration = register({ name: name })
+      assert saved
+      assert_equal registration.agent, inbox.topics.find_by!(name: expected).primary_agent
+    end
+    assert_nil inbox.main_topic.primary_agent
   end
 
   test "the system default provider follows the environment and maps gemini to google" do
@@ -181,7 +220,7 @@ class Collavre::AgentRegistrationTest < ActiveSupport::TestCase
       saved, registration = register({ name: "Outsider #{index}" }, creative_id: creative_id)
       assert saved
       assert_nil registration.shared_creative_id
-      refute Collavre::CreativeShare.exists?(user: registration.agent)
+      assert_equal [ @owner.inbox_creative.id ], Collavre::CreativeShare.where(user: registration.agent).pluck(:creative_id)
     end
   end
 

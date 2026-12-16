@@ -23,7 +23,7 @@ en:
           meta_description: "Learn how to ask Kollavy about Collavre features and get help organizing Creatives, topics, and schedules."
           sections:
             - heading: "Start a conversation"
-              body: "Open Inbox → Main and ask a question. When Kollavy is the topic’s primary agent, it replies without a mention. If you have changed the primary agent, use @Kollavy: instead. System is the notification topic, so use Main for questions."
+              body: "Open Inbox → Kollavy and ask a question. When Kollavy is the topic’s primary agent, it replies without a mention. If you have changed the primary agent, use @Kollavy: instead. If you don’t see a Kollavy topic, mention @Kollavy: in Main."
             - heading: "Ask about Collavre"
               body: "Try “How do I share a Creative?” or “How do I split a conversation into topics?” Kollavy checks the running app’s source code to explain the features and controls available in your version."
             - heading: "Get help with your work"
