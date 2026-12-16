@@ -115,15 +115,16 @@ export function allMessagesLabel(controller) {
 
 export function topicStripHtml(controller, topics, { canManage, canSetPrimaryAgent }) {
     const label = allMessagesLabel(controller)
-    const mainTopicId = controller.mainTopicId
-    const mainTopic = mainTopicId ? topics.find(t => String(t.id) === String(mainTopicId)) : null
     // Sub-topics stay out of the strip; the chip of their topic lists them.
     const { roots, children } = groupSubTopics(topics)
-    const otherTopics = roots.filter(t => !mainTopic || String(t.id) !== String(mainTopicId))
+    const systemTopic = controller.isInbox && roots.find(t => String(t.id) === String(controller.systemTopicId))
+    const mainTopic = roots.find(t => String(t.id) === String(controller.mainTopicId))
+    const otherTopics = roots.filter(t => t !== systemTopic && t !== mainTopic)
     const chipOptions = { canManage, canSetPrimaryAgent }
     const familyHtml = topic => topicChipHtml(controller, topic, chipOptions, children.get(String(topic.id)) || [])
 
     let html = ''
+    if (systemTopic) html += familyHtml(systemTopic)
     if (mainTopic) html += familyHtml(mainTopic)
     otherTopics.forEach(topic => { html += familyHtml(topic) })
 

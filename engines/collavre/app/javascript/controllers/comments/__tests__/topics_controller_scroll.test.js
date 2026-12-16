@@ -61,11 +61,12 @@ describe('TopicsController topic strip scrolling', () => {
         chip.className = 'topic-tag topic-attention active'
         list.append(chip)
         const scroll = jest.spyOn(controller, 'scrollTopicIntoView').mockImplementation(() => {})
-        const topics = [{ id: 1, name: 'Main' }, { id: 2, name: 'System' }]
+        Object.assign(controller, { isInbox: true, mainTopicId: '1', systemTopicId: '2' })
+        const topics = [{ id: 3, name: 'Other' }, { id: 1, name: 'Main' }, { id: 2, name: 'System' }]
         controller.renderTopics(topics)
         controller.renderTopics(topics)
         expect(list.firstElementChild).toBe(chip)
-        expect(chip.nextElementSibling?.dataset.id).toBe('1')
+        expect([...list.querySelectorAll('.topic-tag[data-id]')].map(el => el.dataset.id)).toEqual(['2', '1', '3', ''])
         controller.updateSelectionUI('1', { persist: false, pick: false })
         expect(chip.classList.contains('active')).toBe(true)
         expect(scroll).toHaveBeenLastCalledWith(chip)
