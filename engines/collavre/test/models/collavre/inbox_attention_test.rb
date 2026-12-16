@@ -1,0 +1,263 @@
+# frozen_string_literal: true
+
+require "test_helper"
+
+module Collavre
+  class InboxAttentionTest < ActiveSupport::TestCase
+    setup do
+      @owner = users(:one)
+      @agent = users(:two)
+      @agent.update!(llm_vendor: "openai")
+      @creative = Creative.create!(user: @owner, description: "Release planning")
+      @topic = @creative.topics.create!(name: "Work", user: @owner)
+      @inbox = Creative.inbox_for(@owner)
+      @previous_adapter = ActiveJob::Base.queue_adapter
+      ActiveJob::Base.queue_adapter = :test
+    end
+
+    teardown do
+      ActiveJob::Base.queue_adapter = @previous_adapter
+    end
+
+    test "an approval request becomes a pending approval attention for the approver" do
+      source = approval_request
+      attention = InboxAttention.find_by!(source_comment: source)
+
+      assert_equal "approval", attention.kind
+      assert_equal "pending", attention.state
+      assert_equal @owner, attention.recipient
+      assert_equal @agent, attention.actor
+      assert_equal @creative, attention.source_creative
+      assert_equal @topic, attention.source_topic
+      assert_equal @inbox, attention.inbox_comment.creative
+      assert_equal attention, attention.inbox_comment.inbox_attention
+      assert_equal 1, InboxAttention.waiting_count_for(@owner)
+      assert_equal 0, InboxAttention.waiting_count_for(nil)
+    end
+
+    test "a mention that quotes its subject is a question or a review" do
+      subject = @topic.comments.create!(creative: @creative, user: @owner, content: "Draft")
+
+      question = mention(quoted_comment: subject, review_type: :question)
+      review = mention(quoted_comment: subject)
+
+      assert_equal "question", InboxAttention.find_by!(source_comment: question).kind
+      assert_equal "review", InboxAttention.find_by!(source_comment: review).kind
+    end
+
+    test "a plain mention stays an ordinary notification" do
+      report = nil
+      assert_no_difference -> { InboxAttention.count } do
+        report = mention
+      end
+
+      assert @inbox.comments.exists?(quoted_comment_id: report.id)
+    end
+
+    test "an AI recipient is never given an attention" do
+      reviewer = User.create!(name: "Reviewer Bot", email: "reviewer-bot@test.test", password: "password123",
+        llm_vendor: "openai", searchable: true)
+      CreativeShare.create!(creative: @creative, user: reviewer, permission: :feedback, shared_by: @owner)
+      subject = @topic.comments.create!(creative: @creative, user: @owner, content: "Draft")
+
+      assert_no_difference -> { InboxAttention.count } do
+        perform_enqueued_jobs(only: CommentNotificationJob) do
+          @topic.comments.create!(creative: @creative, user: @owner, quoted_comment: subject,
+            review_type: :question, content: "@Reviewer Bot: thoughts?", skip_dispatch: true)
+        end
+      end
+    end
+
+    test "tracking twice keeps one row and a failure does not raise" do
+      source = approval_request
+      attention = InboxAttention.find_by!(source_comment: source)
+
+      again = InboxAttention.track!(inbox_comment: attention.inbox_comment, recipient: @owner, kind: "question")
+      assert_equal attention, again
+      assert_equal "approval", again.reload.kind
+      assert_nil InboxAttention.track!(inbox_comment: nil, recipient: @owner, kind: "question")
+      assert_nil InboxAttention.track!(inbox_comment: attention.inbox_comment, recipient: @owner, kind: nil)
+
+      InboxAttention.stub(:create_or_find_by!, ->(*) { raise ActiveRecord::StatementInvalid, "boom" }) do
+        assert_nil InboxAttention.track!(inbox_comment: attention.inbox_comment, recipient: @owner, kind: "review")
+      end
+    end
+
+    test "deciding the approval resolves the attention with the decision" do
+      approved = approval_request
+      denied = approval_request(action: "approval_gate", task_id: 1, tool_call_id: "gate")
+
+      approved.update!(action_executed_at: Time.current, action_executed_by: @owner)
+      payload = denied.approval_gate_action.merge("decision" => { "decision" => "denied" })
+      denied.update!(action: payload.to_json, action_executed_at: Time.current, action_executed_by: @owner)
+
+      assert_equal %w[done approved], InboxAttention.find_by!(source_comment: approved).slice(:state, :resolved_via).values
+      resolved = InboxAttention.find_by!(source_comment: denied)
+      assert_equal "denied", resolved.resolved_via
+      assert resolved.done?
+      assert_not_nil resolved.resolved_at
+      assert_equal 0, InboxAttention.waiting_count_for(@owner)
+    end
+
+    test "editing an undecided approval leaves the attention pending" do
+      source = approval_request
+      source.update!(content: "Publish the release notes now?")
+
+      assert_equal "pending", InboxAttention.find_by!(source_comment: source).state
+    end
+
+    test "answering in the source topic resolves questions raised before the reply" do
+      subject = @topic.comments.create!(creative: @creative, user: @owner, content: "Draft")
+      question = mention(quoted_comment: subject, review_type: :question)
+      elsewhere = @creative.topics.create!(name: "Other", user: @owner)
+
+      elsewhere.comments.create!(creative: @creative, user: @owner, content: "Unrelated", skip_dispatch: true)
+      @topic.comments.create!(creative: @creative, user: @agent, content: "Agent note", skip_dispatch: true)
+      attention = InboxAttention.find_by!(source_comment: question)
+      assert_equal "pending", attention.reload.state
+
+      @topic.comments.create!(creative: @creative, user: @owner, content: "Go with nine", skip_dispatch: true)
+      assert_equal %w[done replied], attention.reload.slice(:state, :resolved_via).values
+    end
+
+    test "an inline inbox reply resolves the question it answers" do
+      subject = @topic.comments.create!(creative: @creative, user: @owner, content: "Draft")
+      question = mention(quoted_comment: subject, review_type: :question)
+      attention = InboxAttention.find_by!(source_comment: question)
+      reply = @inbox.comments.build(topic: @inbox.system_topic, user: @owner, content: "Nine", skip_dispatch: true)
+
+      assert InboxReplyService.save(reply, alarm_id: attention.inbox_comment_id)
+      assert_equal "replied", attention.reload.resolved_via
+    end
+
+    test "a failing auto-resolution never fails the message" do
+      InboxAttention.stub(:resolve_for_reply, ->(*) { raise "boom" }) do
+        assert @topic.comments.create!(creative: @creative, user: @owner, content: "Still saved", skip_dispatch: true)
+      end
+      source = approval_request
+      InboxAttention.stub(:resolve_for_decision, ->(*) { raise "boom" }) do
+        assert source.update!(action_executed_at: Time.current)
+      end
+    end
+
+    test "a snooze hides the attention until it expires at read time" do
+      attention = InboxAttention.find_by!(source_comment: approval_request)
+
+      attention.snooze!(1.hour.from_now)
+      assert_not attention.waiting?
+      assert_equal [ attention ], InboxAttention.for_recipient(@owner).snoozed.to_a
+      assert_empty InboxAttention.for_recipient(@owner).waiting
+
+      travel 2.hours do
+        assert attention.waiting?
+        assert_equal [ attention ], InboxAttention.for_recipient(@owner).waiting.to_a
+        assert_empty InboxAttention.for_recipient(@owner).snoozed
+      end
+    end
+
+    test "resolve and reopen move between done and pending" do
+      attention = InboxAttention.find_by!(source_comment: approval_request)
+      attention.snooze!(1.hour.from_now)
+
+      attention.resolve!(via: :manual)
+      assert_equal [ attention ], InboxAttention.done.of_kind("approval").to_a
+      assert_empty InboxAttention.done.of_kind("question")
+      assert_equal 1, InboxAttention.of_kind(nil).count
+      assert_nil attention.snoozed_until
+      assert_empty InboxAttention.unresolved
+
+      attention.reopen!
+      assert attention.waiting?
+      assert_nil attention.resolved_at
+      assert_nil attention.resolved_via
+    end
+
+    test "kind and state are restricted" do
+      attention = InboxAttention.new(kind: "other", state: "open")
+
+      assert_not attention.valid?
+      assert attention.errors.key?(:kind)
+      assert attention.errors.key?(:state)
+    end
+
+    test "an attention is removed with its notification or its source" do
+      source = approval_request
+      attention = InboxAttention.find_by!(source_comment: source)
+      other = InboxAttention.find_by!(source_comment: approval_request)
+
+      attention.inbox_comment.destroy!
+      assert_not InboxAttention.exists?(attention.id)
+      other.source_comment.destroy!
+      assert_not InboxAttention.exists?(other.id)
+    end
+
+    test "granting access resolves the permission request that asked for it" do
+      requester = users(:three)
+      notice = @inbox.comments.create!(topic: @inbox.system_topic, content: "Access requested", user: nil,
+        skip_default_user: true)
+      attention = InboxAttention.track!(inbox_comment: notice, recipient: @owner, kind: "review",
+        source_creative: @creative, actor: requester)
+
+      @topic.comments.create!(creative: @creative, user: @owner, content: "Looking", skip_dispatch: true)
+      CreativeShare.create!(creative: @creative, user: @agent, permission: :read, shared_by: @owner)
+      assert_equal "pending", attention.reload.state
+
+      CreativeShare.create!(creative: @creative, user: requester, permission: :read, shared_by: @owner)
+      assert_equal %w[done granted], attention.reload.slice(:state, :resolved_via).values
+    end
+
+    test "a failing share resolution never fails the share" do
+      InboxAttention.stub(:resolve_for_share, ->(*) { raise "boom" }) do
+        assert CreativeShare.create!(creative: @creative, user: users(:three), permission: :read, shared_by: @owner)
+      end
+    end
+
+    test "a handoff without a source comment resolves when the owner writes in its topic" do
+      notice = @inbox.comments.create!(topic: @inbox.system_topic, content: "Stuck", user: nil, skip_default_user: true)
+      attention = InboxAttention.track!(inbox_comment: notice, recipient: @owner, kind: "handoff",
+        source_creative: @creative, source_topic: @topic, actor: @agent)
+
+      @topic.comments.create!(creative: @creative, user: @owner, content: "Retry please", skip_dispatch: true)
+      assert_equal "replied", attention.reload.resolved_via
+    end
+
+    test "backfill tracks undecided approval requests once" do
+      pending_request = approval_request
+      decided = approval_request
+      decided.update!(action_executed_at: Time.current)
+      unnotified = @topic.comments.create!(creative: @creative, user: @agent, approver: users(:three),
+        content: "Other approver", action: { action: "execute_tool", tool_name: "x" }.to_json,
+        skip_create_notifications: true, skip_dispatch: true)
+      InboxAttention.delete_all
+
+      assert_difference -> { InboxAttention.count }, 1 do
+        2.times { InboxAttention.backfill_pending_approvals }
+      end
+      attention = InboxAttention.find_by!(source_comment: pending_request)
+      assert_equal [ "approval", "pending", @owner.id ], attention.slice(:kind, :state, :recipient_id).values
+      assert_not InboxAttention.exists?(source_comment: [ decided, unnotified ])
+    end
+
+    private
+
+    def approval_request(payload = { action: "execute_tool", tool_name: "creative_update" })
+      deliver do
+        @topic.comments.create!(creative: @creative, user: @agent, approver: @owner,
+          content: "Publish the release notes?", action: payload.to_json, skip_dispatch: true)
+      end
+    end
+
+    def mention(attributes = {})
+      deliver do
+        @topic.comments.create!(creative: @creative, user: @agent, content: "@#{@owner.name}: please look",
+          skip_dispatch: true, **attributes)
+      end
+    end
+
+    def deliver(&block)
+      comment = nil
+      perform_enqueued_jobs(only: CommentNotificationJob) { comment = block.call }
+      comment
+    end
+  end
+end

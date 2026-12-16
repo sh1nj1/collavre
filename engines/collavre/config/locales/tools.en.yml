@@ -53,6 +53,8 @@ en:
           history_topic: History topics are read-only.
           current_topic: An agent cannot dispatch a topic message to its own current topic.
           self_route: An agent cannot route an unpinned topic message back to itself.
+          review_type: review_type must be question or review, together with quoted_comment_id.
+          quoted_comment: quoted_comment_id must be a public message in the same creative.
       topic_move:
         errors:
           current_user_required: Current.user is required.

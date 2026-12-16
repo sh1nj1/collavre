@@ -59,11 +59,13 @@ module Collavre
                        I18n.t("collavre.ai_agent.a2a.completion_instruction",
                               sender_name: @sender["name"]))
           sections << (collab["a2a_followup_instruction"] || I18n.t("collavre.ai_agent.a2a.followup_instruction"))
+          sections << I18n.t("collavre.ai_agent.a2a.attention_instruction")
           sections << ""
         elsif @sender
           # Human-triggered request: instruct agent to report back
           sections << I18n.t("collavre.ai_agent.a2a.human_completion_instruction",
                              sender_name: @sender["name"])
+          sections << I18n.t("collavre.ai_agent.a2a.attention_instruction")
           sections << ""
         end
 

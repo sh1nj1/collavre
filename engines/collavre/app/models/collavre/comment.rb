@@ -185,6 +185,7 @@ module Collavre
     after_commit :enqueue_link_preview, on: [ :create, :update ], if: :link_preview_enqueue_required?
     after_create_commit :dispatch_to_orchestration
     include TriggerLoopResume
+    include AttentionTracking
 
     validates :content, presence: true, unless: -> { images.attached? }
     validate :creative_must_be_origin_creative

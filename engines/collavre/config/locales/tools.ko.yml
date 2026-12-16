@@ -53,6 +53,8 @@ ko:
           history_topic: History 토픽은 읽기 전용입니다.
           current_topic: 에이전트는 현재 처리 중인 토픽에 토픽 메시지를 전달할 수 없습니다.
           self_route: 에이전트는 고정되지 않은 토픽 메시지를 자신에게 다시 라우팅할 수 없습니다.
+          review_type: review_type은 quoted_comment_id와 함께 question 또는 review여야 합니다.
+          quoted_comment: quoted_comment_id는 같은 크리에이티브의 공개 메시지여야 합니다.
       topic_move:
         errors:
           current_user_required: Current.user가 필요합니다.

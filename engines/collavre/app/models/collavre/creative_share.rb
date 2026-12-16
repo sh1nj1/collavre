@@ -51,6 +51,7 @@ module Collavre
     after_commit :broadcast_share_change, on: [ :create, :update ]
     after_commit :assign_public_id, on: [ :create, :update ], if: :public_grant?
     after_destroy_commit :remove_cache
+    after_commit :resolve_permission_attentions, on: [ :create, :update ], unless: :no_access?
     after_destroy_commit :broadcast_share_destroy
 
     # Given ancestor_ids and ancestor_shares, returns the closest CreativeShare
@@ -99,6 +100,13 @@ module Collavre
         c.touch
         c.descendants.update_all(updated_at: timestamp)
       end
+    end
+
+    # Granting access answers the permission request that asked for it.
+    def resolve_permission_attentions
+      InboxAttention.resolve_for_share(self)
+    rescue StandardError => e
+      Rails.logger.error("[InboxAttention] auto-resolve failed for share #{id}: #{e.class} #{e.message}")
     end
 
     def notify_recipient

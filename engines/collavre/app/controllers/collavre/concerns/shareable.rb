@@ -27,13 +27,15 @@ module Collavre
           short_title: creative_link,
           locale: creative.user.locale || "en"
         )
-        Comment.create!(
+        notice = Comment.create!(
           creative: inbox_creative,
           topic: system_topic,
           content: msg,
           user: nil,
           skip_default_user: true
         )
+        InboxAttention.track!(inbox_comment: notice, recipient: creative.user, kind: "review",
+          source_creative: creative, actor: Current.user)
 
         head :ok
       end
