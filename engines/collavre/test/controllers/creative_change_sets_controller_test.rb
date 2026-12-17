@@ -445,7 +445,7 @@ module Collavre
       refute_includes @creative.reload.description, "Proposed"
     end
 
-    test "unlink approval rejects revoked admin access while the permission cache is stale" do
+    test "unlink approval rejects admin access downgraded after the draft was made" do
       source = Creative.create!(user: users(:two), description: "Shared source")
       grant = CreativeShare.create!(creative: source, user: @user, permission: :admin)
       @creative.update!(data: { "ai_write_policy" => "review" })
@@ -457,9 +457,9 @@ module Collavre
       assert result[:pending_review], result.inspect
       draft = CreativeChangeSet.find(result.fetch(:change_set_id))
 
-      # Preserve the old cached admin grant while downgrading the current share.
+      # Downgrade the share without callbacks: live shares must deny at once.
       grant.update_column(:permission, CreativeShare.permissions.fetch("read"))
-      assert shell.reload.destroyable_by?(@user)
+      refute shell.reload.destroyable_by?(@user)
       refute Creatives::PermissionChecker.current_allowed?(shell.id, @user, :admin)
 
       assert_no_difference "Creative.count" do

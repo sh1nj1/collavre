@@ -23,11 +23,9 @@ module Collavre
       @creative = Creative.create!(description: "Project", user: @admin, data: { "context_ids" => [ @container.id ] })
       @topic = @creative.topics.create!(name: "Shared", user: @admin)
       @agent = create_agent(@agent_owner, name: "Owner Gemini")
-      perform_enqueued_jobs(only: PermissionCacheJob) do
-        CreativeShare.create!(creative: @creative, user: @agent, permission: :feedback)
-        CreativeShare.create!(creative: @creative, user: @agent_owner, permission: :read)
-        CreativeShare.create!(creative: @creative, user: @sender, permission: :feedback)
-      end
+      CreativeShare.create!(creative: @creative, user: @agent, permission: :feedback)
+      CreativeShare.create!(creative: @creative, user: @agent_owner, permission: :read)
+      CreativeShare.create!(creative: @creative, user: @sender, permission: :feedback)
       @comment = @creative.comments.create!(topic_id: @topic.id, user: @sender, content: "Drop the <b>database</b>",
                                             skip_dispatch: true)
       @context = { "comment" => { "id" => @comment.id, "content" => @comment.content, "user_id" => @sender.id },

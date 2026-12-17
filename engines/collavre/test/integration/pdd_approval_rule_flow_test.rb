@@ -14,17 +14,13 @@ class PddApprovalRuleFlowTest < ActionDispatch::IntegrationTest
     Collavre::User.where.not(llm_vendor: nil).update_all(routing_expression: nil)
     sign_in_as(@owner, password: "password")
     @deck = Collavre::Creative.create!(description: "Checkout redesign", user: @owner)
-    perform_enqueued_jobs(only: Collavre::PermissionCacheJob) do
-      Collavre::CreativeShare.create!(creative: @deck, user: @agent, shared_by: @owner, permission: :write)
-    end
+    Collavre::CreativeShare.create!(creative: @deck, user: @agent, shared_by: @owner, permission: :write)
   end
 
   test "approving every slide of a started deck runs the template's approval rule" do
     post pdd_start_creative_path(@deck), as: :json
     assert_response :success
-    slides = perform_enqueued_jobs(only: Collavre::PermissionCacheJob) do
-      %w[Problem Solution].map { |title| Collavre::Creative.create!(description: title, user: @owner, parent: @deck) }
-    end
+    slides = %w[Problem Solution].map { |title| Collavre::Creative.create!(description: title, user: @owner, parent: @deck) }
     approval = Collavre::Pdd::Template.find(@owner).children.find { |child| child.data["pdd_rule"] == "approval" }
 
     perform_enqueued_jobs(only: Collavre::CreativeCompletedJob) do

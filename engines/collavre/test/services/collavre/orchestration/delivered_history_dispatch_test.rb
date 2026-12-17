@@ -23,9 +23,6 @@ module Collavre
 
         share = CreativeShare.find_or_create_by!(creative: @creative, user: @agent)
         share.update!(permission: "feedback")
-        CreativeSharesCache.find_or_create_by!(
-          creative_id: @creative.id, user_id: @agent.id, permission: :feedback
-        )
 
         @topic = Topic.create!(name: "Burst topic", creative: @creative, user: @user)
         ResourceTracker.for(@agent).reset!
@@ -48,9 +45,6 @@ module Collavre
           )
           share = CreativeShare.find_or_create_by!(creative: @creative, user: agent)
           share.update!(permission: "feedback")
-          CreativeSharesCache.find_or_create_by!(
-            creative_id: @creative.id, user_id: agent.id, permission: :feedback
-          )
           agent
         end
       end
@@ -297,9 +291,6 @@ module Collavre
         )
         share = CreativeShare.find_or_create_by!(creative: @creative, user: agent)
         share.update!(permission: "feedback")
-        CreativeSharesCache.find_or_create_by!(
-          creative_id: @creative.id, user_id: agent.id, permission: :feedback
-        )
         agent
       end
 
@@ -1560,7 +1551,7 @@ module Collavre
 
       def revoke_creative_permission!
         CreativeShare.where(creative: @creative, user: @agent).destroy_all
-        CreativeSharesCache.where(creative_id: @creative.id, user_id: @agent.id).destroy_all
+        CreativeShare.where(creative_id: @creative.id, user_id: @agent.id).destroy_all
       end
 
       # ─────────────────────────────────────────────

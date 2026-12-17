@@ -160,9 +160,8 @@ module Collavre
       allowed.update_columns(llm_vendor: "google", llm_model: "test")
       CreativeShare.create!(creative: @parent, user: allowed, permission: :feedback)
       share = CreativeShare.create!(creative: @child, user: @ai_bot, permission: :feedback)
-      PermissionCacheJob.perform_now(:propagate_share, creative_share_id: share.id)
       share.update_columns(permission: :no_access)
-      assert @child.has_permission?(@ai_bot, :read)
+      assert_not @child.has_permission?(@ai_bot, :read)
       merge_child_loop!("source" => "keep", "generation" => 1, "current_comment_id" => 999)
       @child.comments.create!(content: "Work needs input", user: @ai_bot, task: @task, topic: @topic, skip_dispatch: true)
       selected = []
@@ -195,7 +194,6 @@ module Collavre
 
     test "dropped current keep dispatch retains ownership until restored work completes" do
       share = CreativeShare.create!(creative: @child, user: @ai_bot, permission: :feedback)
-      PermissionCacheJob.perform_now(:propagate_share, creative_share_id: share.id)
       turn = @child.comments.create!(content: "Keep working", user: @human, topic: @topic, skip_dispatch: true)
       config = TriggerLoopConfig.build(@topic.id, source: "keep", current_comment_id: turn.id, start_comment_id: turn.id, cooldown_seconds: 0)
       seed_child_loop!(config)
@@ -281,9 +279,8 @@ module Collavre
         assert_equal other, job.send(:pick_fallback_agent, @parent, @child, @ai_bot.id)
       end
       CreativeShare.where(creative: @child, user: other).delete_all
-      PermissionCacheJob.perform_now(:propagate_share, creative_share_id: share.id)
       share.update_columns(permission: :no_access)
-      assert @child.has_permission?(@ai_bot, :read)
+      assert_not @child.has_permission?(@ai_bot, :read)
       assert_nil job.send(:pick_fallback_agent, @parent, @child, @ai_bot.id)
       assert_nil job.send(:pick_fallback_agent, @parent, @child, -1)
     end
@@ -337,10 +334,9 @@ module Collavre
     test "keep evaluator never sends loop content to a denied or revoked verifier" do
       share = CreativeShare.create!(creative: @child, user: @ai_bot, permission: :feedback)
       CreativeShare.create!(creative: @child, user: nil, permission: :read)
-      PermissionCacheJob.perform_now(:propagate_share, creative_share_id: share.id)
       assert @child.has_permission?(@ai_bot, :read)
       share.update_columns(permission: :no_access)
-      assert @child.has_permission?(@ai_bot, :read), "Cached grant must remain stale for this regression"
+      assert_not @child.has_permission?(@ai_bot, :read)
       merge_child_loop!("source" => "keep", "generation" => 1, "current_comment_id" => 999, "goal" => "Private keep goal")
       job = loop_job
       AiClient.stub(:new, ->(*) { flunk "Denied verifier received loop content" }) do
@@ -359,10 +355,8 @@ module Collavre
       CreativeShare.create!(creative: visible, user: verifier, permission: :read)
       share = CreativeShare.create!(creative: revoked, user: verifier, permission: :read)
       CreativeShare.create!(creative: revoked, user: nil, permission: :read)
-      PermissionCacheJob.perform_now(:propagate_share, creative_share_id: share.id)
-      # Emulate revocation before the asynchronous cache invalidation runs.
       share.update_columns(permission: :no_access)
-      assert revoked.has_permission?(verifier, :read), "The asynchronous cache still grants the revoked share"
+      assert_not revoked.has_permission?(verifier, :read)
       @parent.update!(data: @parent.data.merge("context_ids" => [ visible.id, hidden.id ]))
       @child.update!(data: @child.data.merge("context_ids" => [ visible.id, revoked.id ]))
       merge_child_loop!("source" => "keep", "generation" => 1, "current_comment_id" => 999, "goal" => "Keep goal")
@@ -947,7 +941,7 @@ module Collavre
       }
       job = loop_job
       job.stub(:pick_fallback_agent, verifier) do
-        AiClient.stub(:new, factory) { job.perform(@task.id) }
+        TriggerLoopVerifyJob.stub(:perform_later, true) { AiClient.stub(:new, factory) { job.perform(@task.id) } }
       end
       usage = LlmUsage.last
       assert_equal verifier.id, usage.agent_id
@@ -1920,7 +1914,7 @@ module Collavre
       end
 
       AiClient.stub(:new, ->(*_args) { fake_client }) do
-        TriggerLoopCheckJob.perform_now(@task.id)
+        AiAgentJob.stub(:perform_later, true) { TriggerLoopCheckJob.perform_now(@task.id) }
       end
 
       @child.reload
@@ -1942,7 +1936,7 @@ module Collavre
       end
 
       AiClient.stub(:new, ->(*_args) { fake_client }) do
-        TriggerLoopCheckJob.perform_now(@task.id)
+        AiAgentJob.stub(:perform_later, true) { TriggerLoopCheckJob.perform_now(@task.id) }
       end
 
       @child.reload
@@ -1959,7 +1953,7 @@ module Collavre
 
       # Stub AiClient to raise an error
       AiClient.stub(:new, ->(*_args) { raise StandardError, "LLM unavailable" }) do
-        TriggerLoopCheckJob.perform_now(@task.id)
+        AiAgentJob.stub(:perform_later, true) { TriggerLoopCheckJob.perform_now(@task.id) }
       end
 
       @child.reload

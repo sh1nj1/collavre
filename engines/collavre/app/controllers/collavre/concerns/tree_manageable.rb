@@ -65,7 +65,7 @@ module Collavre
         state_user_id = Current.user&.id || effective.user_id
 
         # HTTP caching disabled for children endpoint:
-        # Response depends on child updates, permission changes (CreativeSharesCache),
+        # Response depends on child updates, permission changes,
         # and UserCreativePreference. Tracking all dependencies reliably is expensive
         # (requires descendant_ids query). Stale 304 responses could leak data after
         # permission revocation. Re-enable when a cheap version key mechanism exists.
@@ -130,18 +130,41 @@ module Collavre
         ::Creatives::PermissionFilter.new(user: Current.user).readable_ids(ancestor_ids)
       end
 
+      PAGE_SIZE = 50
+
+      def child_page(scope)
+        if params[:cursor].present?
+          cursor = /\A(-?\d{1,19}),([0-9]{1,19})\z/.match(params[:cursor].to_s)
+          raise ActionController::BadRequest unless cursor
+
+          scope = scope.where("(creatives.sequence, creatives.id) > (?, ?)", cursor[1].to_i, cursor[2].to_i)
+        end
+
+        rows = scope.limit(PAGE_SIZE + 1).to_a
+        return [ rows, {} ] if rows.size <= PAGE_SIZE
+
+        rows.pop
+        [ rows, { next_cursor: "#{rows.last.sequence},#{rows.last.id}", more_label: t("collavre.creatives.more_children") } ]
+      end
+
       def render_children_json(parent, user_id, allowed_ids, progress_map)
         expanded_state_map = UserCreativePreference
                                 .where(user_id: user_id, creative_id: parent.id)
                                 .first&.expanded_status || {}
-        children = parent.children_with_permission(Current.user)
-        children = children.reject(&:archived?) unless params[:show_archived] == "true"
+        children = parent.visible_children(Current.user)
+        children = children.active unless params[:show_archived] == "true"
+        children = children.where(id: allowed_ids.to_a) if allowed_ids
+        page = {}
+        if request.headers["X-Tree-Page"] == "1" || params[:cursor].present?
+          children, page = child_page(children)
+        end
 
         level = params[:level].to_i
         json_level = level.zero? ? 1 : level
         render json: {
+          **page,
           creatives: build_tree(
-            children,
+            children.to_a,
             params: params,
             expanded_state_map: expanded_state_map,
             level: json_level,

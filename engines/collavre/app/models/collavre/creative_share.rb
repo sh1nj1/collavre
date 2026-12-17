@@ -19,38 +19,18 @@ module Collavre
     validates :permission, presence: true
     validates :user_id, uniqueness: { scope: :creative_id }, allow_nil: true
 
-    # Single declarative registry mirroring Creative::Permissible: which
-    # persisted CreativeShare attributes affect the permission cache, and how.
-    # Every create and update re-propagates the share unconditionally (see
-    # dispatch_share_cache_invalidation) — a fail-closed refresh that matches
-    # the prior propagate_cache and survives a multi-save transaction clobbering
-    # an earlier permission change out of the final saved_changes. This map
-    # governs the *extra* cleanup a move or reassignment needs on top of that
-    # base refresh, so a new share-mutation path still can't silently skip it:
-    #
-    #   :relocate    -> creative_id moved: purge this share's rows and rebuild
-    #                   the vacated (old creative, old user) subtree
-    #   :reassign    -> user_id changed: purge this share's rows and rebuild the
-    #                   old user's subtree at the current creative
-    #   :repropagate -> permission changed: covered by the unconditional
-    #                   re-propagate above (listed to document the invariant)
-    PERMISSION_INVALIDATING_ATTRIBUTES = {
-      "creative_id" => :relocate,
-      "user_id"     => :reassign,
-      "permission"  => :repropagate
-    }.freeze
-
     after_create_commit :notify_recipient, unless: :no_access?
-    after_save :touch_creative_subtree
-    after_destroy :touch_creative_subtree
+    after_save :touch_share_roots
+    after_destroy :touch_share_roots
 
-    after_commit :dispatch_share_cache_invalidation, on: [ :create, :update ]
+    before_update :track_public_revocation, if: :permission_will_change_context?
+    after_commit :expire_unpublished_assets
+    after_rollback { @expire_public_assets = false }
     after_create :reconcile_topic_read_pointers_for_permission_change
     after_update :reconcile_topic_read_pointers_for_permission_change, if: :permission_context_changed?
     after_destroy :reconcile_topic_read_pointers_for_permission_change
     after_commit :broadcast_share_change, on: [ :create, :update ]
     after_commit :assign_public_id, on: [ :create, :update ], if: :public_grant?
-    after_destroy_commit :remove_cache
     after_commit :resolve_permission_attentions
     after_destroy_commit :broadcast_share_destroy
 
@@ -71,8 +51,20 @@ module Collavre
 
     private
 
-    def public_grant_before_last_save?
-      user_id_before_last_save.nil? && permission_before_last_save.to_s != "no_access"
+    def permission_will_change_context?
+      will_save_change_to_permission? || will_save_change_to_user_id? || will_save_change_to_creative_id?
+    end
+
+    def track_public_revocation
+      @expire_public_assets ||= user_id_in_database.nil? && permission_in_database != "no_access" &&
+        (will_save_change_to_user_id? || will_save_change_to_creative_id? || no_access?)
+    end
+
+    def expire_unpublished_assets
+      return unless @expire_public_assets || (user_id.nil? && (destroyed? || no_access?))
+
+      @expire_public_assets = false
+      CdnInvalidation.invalidate_all_public_assets
     end
 
     # Give a newly published creative its public address up front, so the
@@ -81,7 +73,7 @@ module Collavre
       creative&.effective_origin&.ensure_public_id!
     end
 
-    def touch_creative_subtree
+    def touch_share_roots
       creatives_to_touch = []
 
       # Current creative
@@ -96,9 +88,7 @@ module Collavre
       end
 
       creatives_to_touch.compact.uniq.each do |c|
-        timestamp = Time.current
         c.touch
-        c.descendants.update_all(updated_at: timestamp)
       end
     end
 
@@ -130,79 +120,6 @@ module Collavre
         content: msg,
         user: nil,
         skip_default_user: true
-      )
-    end
-
-    # Single dispatch point for permission-cache invalidation on share writes.
-    # Every create and update re-propagates the share unconditionally — a
-    # fail-closed refresh matching the prior propagate_cache, correct even when
-    # a multi-save transaction clobbers an earlier permission change out of the
-    # final saved_changes. On an update, a move (creative_id) or reassignment
-    # (user_id) additionally purges the stale rows this share left behind — the
-    # purge is carried on the same propagate_share job (purge_stale:) rather than
-    # deleted synchronously, so timing is uniform and it no longer blocks commit.
-    def dispatch_share_cache_invalidation
-      propagate_args = { creative_share_id: id }
-
-      unless previously_new_record?
-        operations = (saved_changes.keys & PERMISSION_INVALIDATING_ATTRIBUTES.keys)
-          .map { |attr| PERMISSION_INVALIDATING_ATTRIBUTES[attr] }
-          .uniq
-
-        # A move (creative_id) or reassignment (user_id) leaves stale rows keyed
-        # to this share. The purge rides ON the propagate_share job (purge_stale:
-        # true), which deletes those rows immediately before re-propagating — in
-        # one job, never as a standalone enqueue. The authz queue runs two
-        # threads, so a separate purge could otherwise run AFTER propagate and
-        # delete the freshly written rows (both key on source_share_id), dropping
-        # the share's access until an unrelated rebuild. Folding it in keeps the
-        # work async (off the commit path) so the revoke of the vacated access is
-        # merely deferred by the queue latency (~1-2s) — it only PROLONGS an
-        # already-granted permission by that window, never grants a new one,
-        # which the CTO judged acceptable for the perf win. Then rebuild the
-        # vacated subtree. creative_id takes precedence when both change,
-        # preserving the prior branch order.
-        if operations.include?(:relocate) || operations.include?(:reassign)
-          propagate_args[:purge_stale] = true
-          # The old placement was a public grant: once purged, its subtree may
-          # be private, so the job must also evict publicly cached assets.
-          propagate_args[:flush_public_cdn] = true if public_grant_before_last_save?
-          rebuild_vacated_subtree(relocated: operations.include?(:relocate))
-        end
-      end
-
-      PermissionCacheJob.perform_later(:propagate_share, **propagate_args)
-    end
-
-    # Rebuild the cache the moved/reassigned share vacated, for the old user in
-    # the old location, so an ancestor share (or its absence) is re-applied.
-    def rebuild_vacated_subtree(relocated:)
-      if relocated
-        old_creative_id = creative_id_before_last_save
-        old_user_id = user_id_before_last_save || user_id
-        return unless old_creative_id
-
-        PermissionCacheJob.perform_later(:rebuild_user_cache_for_subtree,
-          creative_id: old_creative_id,
-          user_id: old_user_id
-        )
-      else
-        old_user_id = user_id_before_last_save
-        return unless old_user_id
-
-        PermissionCacheJob.perform_later(:rebuild_user_cache_for_subtree,
-          creative_id: creative_id,
-          user_id: old_user_id
-        )
-      end
-    end
-
-    def remove_cache
-      # Capture IDs before destroy (after_destroy still has access to attributes)
-      PermissionCacheJob.perform_later(:remove_share,
-        creative_share_id: id,
-        creative_id: creative_id,
-        user_id: user_id
       )
     end
 
@@ -241,9 +158,6 @@ module Collavre
     # inherited, or public grant restores the pointer to its topic's Creative.
     # Pointers remain durable across revocations; read-receipt rendering filters
     # them by current access, so a later grant can restore the exact cursor.
-    #
-    # Permission caches are refreshed asynchronously, so this resolves the
-    # persisted share hierarchy directly rather than consulting has_permission?.
     def reconcile_topic_read_pointers_for_permission_change
       self.class.reconcile_topic_read_pointers(
         reconciliation_creative_ids,
@@ -256,12 +170,10 @@ module Collavre
     # It intentionally leaves revoked readers' cursors in place: receipt
     # rendering filters access, and a later grant can then restore the cursor.
     def self.reconcile_topic_read_pointers(destination_ids, user_ids: nil)
-      destination_ids = Array(destination_ids).compact.uniq
-      return if destination_ids.empty?
-
       access_by_destination_and_user = {}
 
       pointers = CommentReadPointer.joins(:topic).where(topics: { creative_id: destination_ids })
+      pointers = pointers.where("comment_read_pointers.creative_id <> topics.creative_id OR comment_read_pointers.creative_id IS NULL")
       pointers = pointers.where(user_id: user_ids) if user_ids
 
       pointers
@@ -283,13 +195,12 @@ module Collavre
     # vacated. Keep both in the reconciliation set so the permission transition
     # is evaluated symmetrically.
     def reconciliation_creative_ids
-      ids = creative.effective_origin.self_and_descendants.pluck(:id)
-      return ids unless saved_change_to_creative_id?
+      roots = [ creative.effective_origin.id ]
+      if saved_change_to_creative_id? && creative_id_before_last_save
+        roots << Creative.find_by(id: creative_id_before_last_save)&.effective_origin&.id
+      end
 
-      previous_creative = Creative.find_by(id: creative_id_before_last_save)
-      return ids unless previous_creative
-
-      ids | previous_creative.effective_origin.self_and_descendants.pluck(:id)
+      CreativeHierarchy.where(ancestor_id: roots.compact).select(:descendant_id)
     end
 
     # A named share can change access only for its prior or current recipient.

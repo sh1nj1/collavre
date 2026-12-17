@@ -290,13 +290,12 @@ module Collavre
         assert_equal @payload, rule.data["workflow_rule"]
       end
 
-      test "approval replay judges rule admin from current shares, not a stale cache" do
+      test "approval replay judges rule admin from current shares" do
         rule = create_workflow_rule(parent: @container)
         downgraded = share(@container, users(:two), :admin)
-        # Revoked to write, but the permission cache still holds admin.
         CreativeShare.find_by!(creative: @container, user: downgraded)
                      .update_columns(permission: CreativeShare.permissions[:write])
-        assert Workflow::RuleSettings.new(rule, downgraded).manageable?, "The stale cache still grants admin"
+        assert_not Workflow::RuleSettings.new(rule, downgraded).manageable?
 
         result = Current.set(user: downgraded, authoritative_permissions: true) do
           CreativeUpdateService.new.call(id: rule.id, rule: @payload)
@@ -341,9 +340,7 @@ module Collavre
       end
 
       def share(creative, user, permission)
-        perform_enqueued_jobs(only: PermissionCacheJob) do
-          CreativeShare.create!(creative: creative, user: user, shared_by: @user, permission: permission)
-        end
+        CreativeShare.create!(creative: creative, user: user, shared_by: @user, permission: permission)
         user
       end
 

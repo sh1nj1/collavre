@@ -161,7 +161,7 @@ class Collavre::KollavyAccessScopeTest < ActiveSupport::TestCase
   test "multi-hop links cannot read or mutate an external origin" do
     inner = Collavre::Creative.create!(user: @alice, parent: @alice_inbox, origin: @bob_child)
     outer = Collavre::Creative.create!(user: @alice, parent: @alice_inbox, origin: inner)
-    Collavre::CreativeSharesCache.find_by!(creative: inner, user: @agent).update!(permission: :admin)
+    Collavre::CreativeShare.find_or_initialize_by(creative: inner, user: @agent).update!(permission: :admin)
     assert_equal @bob_child, outer.effective_origin
     assert_empty Collavre::Kollavy::AccessScope.filter([ inner.id, outer.id ])
     assert_empty @retrieval.call(id: outer.id, format: "json")
@@ -246,7 +246,7 @@ class Collavre::KollavyAccessScopeTest < ActiveSupport::TestCase
   test "scope never grants write permission and blocks foreign mutations even when shared for write" do
     assert Collavre::Tools::CreativeCreateService.new.call(description: "No parent")[:error]
     assert Collavre::Tools::CreativeCreateService.new.call(description: "No write", parent_id: @alice_inbox.id)[:error]
-    Collavre::CreativeSharesCache.find_by!(creative: @bob_inbox, user: @agent).update!(permission: :admin)
+    Collavre::CreativeShare.find_by!(creative: @bob_inbox, user: @agent).update!(permission: :admin)
     assert Collavre::Tools::CreativeUpdateService.new.call(id: @bob_inbox.id, description: "changed")[:error]
     refute @bob_inbox.has_permission?(@agent, :admin)
   end

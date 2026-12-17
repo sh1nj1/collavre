@@ -9,7 +9,6 @@ class Collavre::Comments::ApprovedToolInvocationTest < ActiveSupport::TestCase
     @share.update!(permission: :write)
     @child = Collavre::Creative.create!(user: @owner, parent: @root, description: "Original")
     @destination = Collavre::Creative.create!(user: @owner, parent: @root, description: "Destination")
-    Collavre::Creatives::PermissionCacheBuilder.rebuild_for_creative(@root)
     @task = Collavre::Task.create!(agent: @agent, creative: @root, status: "pending_approval", name: "Approve mutation",
       trigger_event_payload: { "workspace_user_id" => @owner.id })
   end
@@ -27,7 +26,7 @@ class Collavre::Comments::ApprovedToolInvocationTest < ActiveSupport::TestCase
   test "revoked conversation share blocks dispatch even if the target retains a grant" do
     Collavre::CreativeShare.create!(creative: @child, user: @agent, permission: :write)
     @share.delete
-    assert_stale_write(@root)
+    assert_revoked_write(@root)
     ::Tools::MetaToolService.stub(:new, -> { flunk "Revoked conversation must not dispatch" }) do
       assert invoke.key?(:error)
     end
@@ -35,9 +34,9 @@ class Collavre::Comments::ApprovedToolInvocationTest < ActiveSupport::TestCase
   end
 
   %i[read feedback no_access].each do |permission|
-    test "#{permission} downgrade blocks approved writes despite stale cached write permission" do
+    test "#{permission} downgrade blocks approved writes immediately" do
       @share.update_columns(permission: Collavre::CreativeShare.permissions[permission])
-      assert_stale_write(@child)
+      assert_revoked_write(@child)
       result = invoke
       assert result.key?(:error), result.inspect
       assert_equal "Original", @child.reload.description
@@ -47,7 +46,7 @@ class Collavre::Comments::ApprovedToolInvocationTest < ActiveSupport::TestCase
   test "nested meta calls use current target shares instead of the task root grant" do
     share = Collavre::CreativeShare.create!(creative: @child, user: @agent, permission: :write)
     share.update_columns(permission: Collavre::CreativeShare.permissions[:read])
-    assert_stale_write(@child)
+    assert_revoked_write(@child)
     @agent.update!(tools: @agent.tools + [ "meta_tool" ])
     arguments = { action: "run", tool_name: "meta_tool", arguments: {
       action: "call", tool_name: "creative_update_service", arguments: { id: @child.id, description: "Changed" }
@@ -60,7 +59,7 @@ class Collavre::Comments::ApprovedToolInvocationTest < ActiveSupport::TestCase
   test "move checks the current destination grant as well as the source" do
     share = Collavre::CreativeShare.create!(creative: @destination, user: @agent, permission: :write)
     share.update_columns(permission: Collavre::CreativeShare.permissions[:read])
-    assert_stale_write(@destination)
+    assert_revoked_write(@destination)
     result = invoke("creative_update_service", { id: @child.id, parent_id: @destination.id })
     assert result.key?(:error), result.inspect
     assert_equal @root.id, @child.reload.parent_id
@@ -69,7 +68,7 @@ class Collavre::Comments::ApprovedToolInvocationTest < ActiveSupport::TestCase
   test "reorder checks the current grant of every child" do
     share = Collavre::CreativeShare.create!(creative: @child, user: @agent, permission: :write)
     share.update_columns(permission: Collavre::CreativeShare.permissions[:read])
-    assert_stale_write(@child)
+    assert_revoked_write(@child)
     original = @root.children.order(:sequence).pluck(:id)
     result = invoke("creative_reorder_service", { parent_id: @root.id, ordered_ids: original.reverse.join(",") })
     assert_equal I18n.t("collavre.tools.creative_reorder.errors.child_write_permission"), result[:error]
@@ -80,20 +79,18 @@ class Collavre::Comments::ApprovedToolInvocationTest < ActiveSupport::TestCase
     origin = Collavre::Creative.create!(user: @owner, parent: @destination, description: "Origin")
     link = Collavre::Creative.create!(user: @owner, parent: @root, origin_id: origin.id)
     placement = Collavre::CreativeShare.create!(creative: link, user: @agent, permission: :write)
-    Collavre::Creatives::PermissionCacheBuilder.rebuild_for_creative(@root)
     placement.update_columns(permission: Collavre::CreativeShare.permissions[:read])
-    assert_includes Collavre::Creatives::PermissionFilter.new(user: @agent).readable_ids([ link.id ], min_permission: :write), link.id
+    assert_not_includes Collavre::Creatives::PermissionFilter.new(user: @agent).readable_ids([ link.id ], min_permission: :write), link.id
     original = @root.children.order(:sequence).pluck(:id)
     result = invoke("creative_reorder_service", { parent_id: @root.id, ordered_ids: original.reverse.join(",") })
     assert_equal I18n.t("collavre.tools.creative_reorder.errors.child_write_permission"), result[:error]
     assert_equal original, @root.children.order(:sequence).pluck(:id)
   end
 
-  test "reorder honours a child grant the cache has not caught up with" do
+  test "reorder honours a child grant immediately" do
     share = Collavre::CreativeShare.create!(creative: @child, user: @agent, permission: :read)
-    Collavre::Creatives::PermissionCacheBuilder.rebuild_for_creative(@root)
     share.update_columns(permission: Collavre::CreativeShare.permissions[:write])
-    assert_not_includes Collavre::Creatives::PermissionFilter.new(user: @agent).readable_ids([ @child.id ], min_permission: :write), @child.id
+    assert_includes Collavre::Creatives::PermissionFilter.new(user: @agent).readable_ids([ @child.id ], min_permission: :write), @child.id
     original = @root.children.order(:sequence).pluck(:id)
     result = invoke("creative_reorder_service", { parent_id: @root.id, ordered_ids: original.reverse.join(",") })
     refute result.key?(:error), result.inspect
@@ -126,7 +123,7 @@ class Collavre::Comments::ApprovedToolInvocationTest < ActiveSupport::TestCase
       resume: { task_id: @task.id, tool_call_id: "approved-write" }
     }.to_json)
     @share.update_columns(permission: Collavre::CreativeShare.permissions[:read])
-    assert_stale_write(@child)
+    assert_revoked_write(@child)
 
     Collavre::AiAgentJob.stub(:perform_later, nil) do
       Collavre::Comments::ActionExecutor.new(comment: comment, executor: @owner).call
@@ -206,9 +203,9 @@ class Collavre::Comments::ApprovedToolInvocationTest < ActiveSupport::TestCase
     result
   end
 
-  def assert_stale_write(creative)
+  def assert_revoked_write(creative)
     Collavre::Current.set(user: @agent, agent_turn: { task: @task, user: @owner }) do
-      assert creative.has_permission?(@agent, :write), "The cache must still grant write access"
+      assert_not creative.has_permission?(@agent, :write)
     end
   end
 end

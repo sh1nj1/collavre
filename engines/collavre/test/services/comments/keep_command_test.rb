@@ -68,7 +68,6 @@ module Collavre
         other.save!
         [ agent, other ].each do |user|
           CreativeShare.find_or_create_by!(creative: @creative, user: user).update!(permission: :feedback)
-          CreativeSharesCache.find_or_create_by!(creative: @creative, user: user).update!(permission: :feedback)
         end
         comment = command("/keep @#{agent.name}: compare with @#{other.name}: output")
         KeepCommand.new(comment: comment, user: @user).call
@@ -622,7 +621,7 @@ module Collavre
         original = response.method(:post_loop_resume)
         revoke = lambda do |*args|
           CreativeShare.where(creative: @creative, user: agent).destroy_all
-          CreativeSharesCache.where(creative: @creative, user: agent).delete_all
+          CreativeShare.where(creative: @creative, user: agent).delete_all
           original.call(*args)
         end
         SystemEvents::Dispatcher.stub(:dispatch, ->(*) { flunk "Unavailable agent must not dispatch" }) do

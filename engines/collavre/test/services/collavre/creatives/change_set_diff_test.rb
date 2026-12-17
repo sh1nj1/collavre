@@ -198,7 +198,7 @@ module Collavre
           ChangeSetDiff.new(@change_set, user: @user).groups
         end
 
-        bulk_queries = descendant_queries.select { |sql| sql.match?(/ancestor_id.*IN/i) }
+        bulk_queries = descendant_queries.select { |sql| sql.match?(/ancestor_id"? IN\s*\(/i) }
         assert_equal 1, bulk_queries.size, descendant_queries.join("\n")
       end
 
@@ -241,8 +241,6 @@ module Collavre
         deny = CreativeShare.create!(
           creative: @child, user: reader, shared_by: @user, permission: :no_access
         )
-        PermissionCacheBuilder.propagate_share(root_share)
-        PermissionCacheBuilder.propagate_share(deny)
         change = @change_set.creative_changes.sole
         change.update!(
           operation: "destroy",
@@ -266,8 +264,6 @@ module Collavre
         deny = CreativeShare.create!(
           creative: @child, user: reader, shared_by: @user, permission: :no_access
         )
-        PermissionCacheBuilder.propagate_share(root_share)
-        PermissionCacheBuilder.propagate_share(deny)
         @change_set.update!(status: "draft", user: users(:ai_bot), actor_kind: "agent", origin: "tool")
         change = @change_set.creative_changes.sole
         change.update!(previous_parent_id: @root.id)
@@ -285,14 +281,12 @@ module Collavre
         public_share = CreativeShare.create!(
           creative: public_root, user: reader, shared_by: @user, permission: :read
         )
-        PermissionCacheBuilder.propagate_share(public_share)
         moved = Creative.create!(description: "Private secret", user: @user, parent: @root)
         change_set = nil
         History.track(actor: @user, origin: :editor, anchor: moved) do
           moved.update!(parent: public_root, description: "Public replacement")
           change_set = Current.change_set
         end
-        PermissionCacheBuilder.rebuild_for_creative(moved)
 
         reader_diff = ChangeSetDiff.new(change_set, user: reader)
         rendered = reader_diff.groups.to_json
@@ -319,11 +313,9 @@ module Collavre
         public_share = CreativeShare.create!(
           creative: public_root, user: reader, shared_by: @user, permission: :read
         )
-        PermissionCacheBuilder.propagate_share(public_share)
         History.track(actor: @user, origin: :editor, anchor: moved) do
           moved.update!(parent: public_root, description: "Public replacement")
         end
-        PermissionCacheBuilder.rebuild_for_creative(moved)
 
         reader_diff = ChangeSetDiff.new(private_edit, user: reader)
         rendered = reader_diff.groups.to_json
@@ -343,7 +335,6 @@ module Collavre
         share = CreativeShare.create!(
           creative: @root, user: reader, shared_by: @user, permission: :read
         )
-        PermissionCacheBuilder.propagate_share(share)
         change_set = nil
         History.track(actor: @user, origin: :editor, anchor: @child) do
           @child.update!(description: "Shared update")
@@ -369,15 +360,12 @@ module Collavre
         placement_share = CreativeShare.create!(
           creative: public_parent, user: reader, shared_by: @user, permission: :read
         )
-        PermissionCacheBuilder.propagate_share(origin_share)
-        PermissionCacheBuilder.propagate_share(placement_share)
         linked = Creative.create!(origin: origin, user: @user, parent: private_parent)
         change_set = nil
         History.track(actor: @user, origin: :editor, anchor: linked) do
           linked.update!(parent: public_parent)
           change_set = Current.change_set
         end
-        PermissionCacheBuilder.rebuild_for_creative(linked)
 
         diff = ChangeSetDiff.new(change_set, user: reader)
         group = diff.groups.sole

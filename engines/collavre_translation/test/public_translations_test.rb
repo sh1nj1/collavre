@@ -11,7 +11,7 @@ module CollavreTranslation
       @author = users(:one)
       @author.update!(locale: "en", auto_translation_enabled: true)
       @creative = Collavre::Creative.create!(user: @author, description: "A public English document title.")
-      Collavre::CreativeSharesCache.create!(creative: @creative, user: nil, permission: :read)
+      Collavre::CreativeShare.find_or_create_by!(creative: @creative, user: nil, permission: :read)
       comment_author = users(:two)
       comment_author.update!(auto_translation_enabled: true)
       @comment = @creative.comments.create!(user: comment_author, content: "A public English comment for translation.")
@@ -168,7 +168,7 @@ module CollavreTranslation
         assert_includes render.call, "data-comment-translation-template data-comment-translation-reader-gated"
 
         @comment.update!(private: false)
-        Collavre::CreativeSharesCache.where(creative: @creative, user: nil).destroy_all
+        Collavre::CreativeShare.where(creative: @creative, user: nil).destroy_all
         assert_includes render.call, "data-comment-translation-template data-comment-translation-reader-gated"
       end
     end
@@ -199,7 +199,7 @@ module CollavreTranslation
     test "private comments and explicit reader denials remain inaccessible" do
       @comment.update!(private: true)
       reader = users(:three)
-      Collavre::CreativeSharesCache.create!(creative: @creative, user: reader, permission: :no_access)
+      Collavre::CreativeShare.find_or_create_by!(creative: @creative, user: reader, permission: :no_access)
       sign_in_as reader, password: "password"
       [ @creative_url, @comment_url ].each do |url|
         assert_no_enqueued_jobs only: TranslateJob do

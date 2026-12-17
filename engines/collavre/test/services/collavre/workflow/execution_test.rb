@@ -20,7 +20,6 @@ module Collavre
         @creative = create_workflow_creative(description: "Execution", data: { "context_ids" => [ @workflow.id ] })
         @topic = Topic.create!(creative: @creative, name: "Workflow execution", user: @owner)
         CreativeShare.create!(creative: @creative, user: @agent, shared_by: @owner, permission: :feedback)
-        CreativeSharesCache.find_or_create_by!(creative: @creative, user: @agent, permission: :feedback)
         @comment = Comment.create!(creative: @creative, topic: @topic, user: @owner, content: "Start", skip_dispatch: true)
         @rule = create_workflow_rule(parent: @workflow, handler: { "type" => "agent", "agent_ids" => [ @agent.id ] })
         @rule.update!(data: @rule.data.deep_merge("workflow_rule" => { "topic_name" => @topic.name }))
@@ -86,7 +85,6 @@ module Collavre
         task = materialize(execute, status: "pending")
         pin_other_agent
         CreativeShare.where(creative: @creative, user: @agent).delete_all
-        CreativeSharesCache.where(creative: @creative, user: @agent).delete_all
         assert_not TaskAdmission.validate_start!(task)
         assert_equal "cancelled", task.reload.status
       end
@@ -1040,7 +1038,6 @@ module Collavre
         second.assign_attributes(email: "fallback-second@example.test", name: "Fallback second")
         second.save!
         CreativeShare.create!(creative: @creative, user: second, shared_by: @owner, permission: :feedback)
-        CreativeSharesCache.create!(creative: @creative, user: second, permission: :feedback)
         OrchestratorPolicy.create!(policy_type: "arbitration", config: { "strategy" => "all", "max_responders" => 2 })
         OrchestratorPolicy.create!(policy_type: "scheduling", config: { "topic_max_concurrent_jobs" => 2 })
         adapter = AiAgentJob.queue_adapter
@@ -1084,7 +1081,6 @@ module Collavre
         second.assign_attributes(email: "round-robin-fallback@example.test", name: "Round robin fallback")
         second.save!
         CreativeShare.create!(creative: @creative, user: second, shared_by: @owner, permission: :feedback)
-        CreativeSharesCache.create!(creative: @creative, user: second, permission: :feedback)
         OrchestratorPolicy.create!(policy_type: "arbitration", config: { "strategy" => "round_robin", "max_responders" => 1 })
         AiAgentJob.stub(:perform_later, nil) { deliver_child(child) }
         frozen_ids = child.reload.ordinary_delivery.keys.map(&:to_i)
@@ -1111,12 +1107,10 @@ module Collavre
         recipient.assign_attributes(email: "revoked-fallback@example.test", name: "Revoked fallback")
         recipient.save!
         CreativeShare.create!(creative: @creative, user: recipient, shared_by: @owner, permission: :feedback)
-        CreativeSharesCache.create!(creative: @creative, user: recipient, permission: :feedback)
         @agent.update!(routing_expression: "false")
         AiAgentJob.stub(:perform_later, nil) { deliver_child(child) }
         assert_equal({ recipient.id.to_s => "pending" }, child.reload.ordinary_delivery)
         CreativeShare.where(creative: @creative, user: recipient).delete_all
-        # Deliberately leave the cached share behind: the journal uses current permission.
         assert_no_difference -> { enqueued_jobs.count { |job| job[:job] == AiAgentJob } } do
           deliver_child(child)
         end
@@ -1424,7 +1418,6 @@ module Collavre
         second.assign_attributes(email: "workflow-second@example.test", name: "Second workflow agent")
         second.save!
         CreativeShare.create!(creative: @creative, user: second, shared_by: @owner, permission: :feedback)
-        CreativeSharesCache.create!(creative: @creative, user: second, permission: :feedback)
         OrchestratorPolicy.create!(policy_type: "arbitration", config: { "strategy" => "all", "max_responders" => 2 })
         data = @rule.data.deep_dup
         data["workflow_rule"]["handler"]["agent_ids"] << second.id
@@ -1480,7 +1473,6 @@ module Collavre
         other.update!(llm_vendor: "google", llm_model: "gemini-1.5-flash")
         other.update!(endpoint_health_status: :online, endpoint_health_checked_at: Time.current)
         CreativeShare.create!(creative: @creative, user: other, shared_by: @owner, permission: :feedback)
-        CreativeSharesCache.find_or_create_by!(creative: @creative, user: other, permission: :feedback)
         @topic.set_primary_agent!(other)
       end
 

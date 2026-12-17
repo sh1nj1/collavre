@@ -14,7 +14,7 @@ class Collavre::KollavyHandoffTest < ActiveSupport::TestCase
   teardown { Collavre::Current.reset }
 
   [ :destroy, :deny, :read ].each do |change|
-    test "#{change} before execution cancels before building any prompt despite a stale grant" do
+    test "#{change} before execution cancels before building any prompt" do
       revoke_share(change)
       @service.stub(:build_messages, -> { flunk "Revoked context must not be assembled" }) do
         assert_raises(Collavre::CancelledError) { @service.call }
@@ -103,13 +103,11 @@ class Collavre::KollavyHandoffTest < ActiveSupport::TestCase
   private
 
   def revoke_share(change)
-    # Bypass callbacks to model the interval before the authz worker runs.
     if change == :destroy
       @share.delete
     else
       @share.update_columns(permission: Collavre::CreativeShare.permissions[change == :read ? :read : :no_access])
     end
-    assert Collavre::CreativeSharesCache.where(creative: @creative, user: @agent)
-      .where.not(permission: :no_access).exists?, "Keep the stale grant to exercise authoritative reads"
+    assert_not @creative.has_permission?(@agent, :feedback)
   end
 end

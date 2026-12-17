@@ -14,7 +14,6 @@ class InlineAgentLoginsControllerTest < ActionDispatch::IntegrationTest
     Collavre::Contact.ensure(user: @requester, contact_user: @agent)
     @creative = Collavre::Creative.create!(user: @requester, description: "Inline test")
     Collavre::CreativeShare.create!(creative: @creative, user: @agent, permission: :feedback)
-    Collavre::CreativeSharesCache.find_or_create_by!(creative: @creative, user: @agent, permission: :feedback)
     @original = @creative.comments.create!(user: @requester, content: "Hello", skip_dispatch: true)
     @workspace = Collavre::AgentWorkspace.resolve!(agent: @agent, user: @requester)
     @task = Collavre::Task.create!(name: "Login turn", agent: @agent, status: :done, creative: @creative,
@@ -832,7 +831,7 @@ class InlineAgentLoginsControllerTest < ActionDispatch::IntegrationTest
   test "removed agent access prevents replay even after login succeeds" do
     set_data("authorized" => true, "session_user_id" => @requester.id)
     Collavre::CreativeShare.where(creative: @creative, user: @agent).destroy_all
-    Collavre::CreativeSharesCache.where(creative: @creative, user: @agent).delete_all
+    Collavre::CreativeShare.where(creative: @creative, user: @agent).delete_all
     assert_no_enqueued_jobs(only: Collavre::InlineAgentReplayJob) do
       post inline_agent_login_resume_path(comment_id: @reply.id), as: :json
     end
@@ -862,7 +861,7 @@ class InlineAgentLoginsControllerTest < ActionDispatch::IntegrationTest
       when :moved then @original.update!(topic_id: @creative.topics.create!(name: "Moved later", user: @requester).id)
       when :agent_access
         Collavre::CreativeShare.where(creative: @creative, user: @agent).destroy_all
-        Collavre::CreativeSharesCache.where(creative: @creative, user: @agent).delete_all
+        Collavre::CreativeShare.where(creative: @creative, user: @agent).delete_all
       when :gateway then @gateway.update!(active: false)
       when :authorization then set_data("authorized" => false)
       when :session_owner then set_data("session_user_id" => @owner.id)
@@ -978,7 +977,7 @@ class InlineAgentLoginsControllerTest < ActionDispatch::IntegrationTest
         when :moved then @original.update!(topic_id: @creative.topics.create!(name: "Moved at dispatch", user: @requester).id)
         when :agent_access
           Collavre::CreativeShare.where(creative: @creative, user: @agent).destroy_all
-          Collavre::CreativeSharesCache.where(creative: @creative, user: @agent).delete_all
+          Collavre::CreativeShare.where(creative: @creative, user: @agent).delete_all
         when :edited then @original.update!(content: "Current dispatch text")
         when :card then @reply.destroy!
         when :task then @task.destroy!
@@ -1078,7 +1077,6 @@ class InlineAgentLoginsControllerTest < ActionDispatch::IntegrationTest
         @requester = Collavre::User.create!(name: "Deleted manager", email: "deleted-manager@example.com",
           password: "password123", system_admin: true)
         Collavre::CreativeShare.create!(creative: @creative, user: @requester, permission: :feedback)
-        Collavre::CreativeSharesCache.find_or_create_by!(creative: @creative, user: @requester, permission: :feedback)
         sign_in_as(@requester, password: "password123")
       end
       queue_delayed_replay
@@ -1400,9 +1398,7 @@ class InlineAgentLoginsControllerTest < ActionDispatch::IntegrationTest
       @original.update!(content: "@#{@agent.name}: Updated anchor request") if change == :anchor_retained
       if change == :revoked
         assert @creative.reload.has_permission?(@agent, :feedback)
-        perform_enqueued_jobs(only: Collavre::PermissionCacheJob) do
-          Collavre::CreativeShare.find_by!(creative: @creative, user: @agent).update!(permission: :read)
-        end
+        Collavre::CreativeShare.find_by!(creative: @creative, user: @agent).update!(permission: :read)
         assert @creative.reload.has_permission?(@agent, :read)
         assert_not @creative.has_permission?(@agent, :feedback)
         # Losing permission does not itself cancel the admitted task.
@@ -1614,9 +1610,8 @@ class InlineAgentLoginsControllerTest < ActionDispatch::IntegrationTest
     end
   end
 
-  %i[feedback read no_access removed gateway base_url tenant mode inactive].product([ true, false ]).each do |permission, drain_cache|
-    test "replay rechecks #{permission} permission before handoff with cache drained #{drain_cache}" do
-      perform_enqueued_jobs(only: Collavre::PermissionCacheJob)
+  %i[feedback read no_access removed gateway base_url tenant mode inactive].each do |permission|
+    test "replay rechecks #{permission} permission before handoff" do
       ancestor = @task
       advance_reauthentication
       logins = [ ancestor, @task ]
@@ -1642,8 +1637,7 @@ class InlineAgentLoginsControllerTest < ActionDispatch::IntegrationTest
         else
           share = Collavre::CreativeShare.find_by!(creative: @creative, user: @agent)
           permission == :removed ? share.destroy! : share.update!(permission: permission)
-          perform_enqueued_jobs(only: Collavre::PermissionCacheJob) if drain_cache
-          assert_equal !drain_cache || permission == :feedback, @creative.reload.has_permission?(@agent, :feedback)
+          assert_equal permission == :feedback, @creative.reload.has_permission?(@agent, :feedback)
         end
         assert replay.reload.running?, "Permission revocation does not cancel the task itself"
         client

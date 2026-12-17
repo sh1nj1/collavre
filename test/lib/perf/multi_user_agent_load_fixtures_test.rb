@@ -23,11 +23,11 @@ module Perf
     end
 
     test "builds permission grants before returning, without the authz queue" do
-      fixtures = Collavre::PermissionCacheJob.stub(:perform_later, nil) { prepare }
+      fixtures = prepare
 
       fixtures.workspaces.each do |creative|
-        granted = Collavre::CreativeSharesCache.where(creative_id: creative.id).pluck(:user_id)
-        assert_includes granted, creative.user_id
+        granted = Collavre::CreativeShare.where(creative_id: creative.id).pluck(:user_id)
+        assert creative.has_permission?(creative.user, :admin)
         fixtures.agents.each { |agent| assert_includes granted, agent.id }
       end
     end

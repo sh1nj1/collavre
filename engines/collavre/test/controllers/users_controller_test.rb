@@ -354,7 +354,7 @@ class UsersControllerTest < ActionDispatch::IntegrationTest
     assert_match(/IN \(SELECT/, queries.last)
 
     creative.update!(user: agent)
-    CreativeSharesCache.where(creative: creative, user: agent).update_all(permission: :no_access)
+    CreativeShare.where(creative: creative, user: agent).update_all(permission: :no_access)
     assert_includes Collavre::Creatives::KeepAgentScope.new(creative).apply(User.ai_agents).pluck(:id), agent.id
   end
 
@@ -560,7 +560,6 @@ class UsersControllerTest < ActionDispatch::IntegrationTest
 
     creative = Collavre::Creative.create!(user: @regular_user, description: "TestProject")
     Collavre::CreativeShare.create!(creative: creative, user: ai_user, shared_by: @regular_user, permission: :feedback)
-    Collavre::Creatives::PermissionCacheBuilder.rebuild_for_creative(creative)
 
     get collavre.user_path(@regular_user, tab: "contacts")
     assert_response :success
@@ -592,7 +591,6 @@ class UsersControllerTest < ActionDispatch::IntegrationTest
 
     creative = Collavre::Creative.create!(user: @regular_user, description: "TestProject2")
     Collavre::CreativeShare.create!(creative: creative, user: ai_user, shared_by: @regular_user, permission: :feedback)
-    Collavre::Creatives::PermissionCacheBuilder.rebuild_for_creative(creative)
 
     get collavre.user_path(@regular_user, tab: "contacts")
     assert_response :success

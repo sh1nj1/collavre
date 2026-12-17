@@ -106,7 +106,7 @@ module CollavreTranslation
 
     test "persisted reader preference gates private cache requests while controller stays mounted" do
       Translation.request!(@creative, "ko").update!(status: "completed", content: "[]")
-      Collavre::CreativeSharesCache.create!(creative: @creative, user: users(:two), permission: :read)
+      Collavre::CreativeShare.find_or_create_by!(creative: @creative, user: users(:two), permission: :read)
       @user.update!(auto_translation_enabled: false)
       assert_no_enqueued_jobs only: TranslateJob do
         get @url
@@ -153,7 +153,7 @@ module CollavreTranslation
     test "explicit requests need a signed-in reader and still require read permission" do
       Collavre::SystemSetting.where(key: "creatives_login_required").destroy_all
       @user.update!(auto_translation_enabled: false)
-      Collavre::CreativeSharesCache.create!(creative: @creative, user: nil, permission: :read)
+      Collavre::CreativeShare.find_or_create_by!(creative: @creative, user: nil, permission: :read)
       private_creative = Collavre::Creative.create!(user: @user, description: "Private original")
       sign_out
       assert_no_enqueued_jobs only: TranslateJob do

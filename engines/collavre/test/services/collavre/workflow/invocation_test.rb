@@ -20,7 +20,6 @@ module Collavre
         @creative = create_workflow_creative(description: "Feed", data: { "context_ids" => [ @workflow.id ] })
         @source_topic = @creative.topics.create!(name: "Feed input", user: @owner)
         CreativeShare.create!(creative: @creative, user: @agent, shared_by: @owner, permission: :feedback)
-        CreativeSharesCache.find_or_create_by!(creative: @creative, user: @agent, permission: :feedback)
         @source = @creative.comments.create!(topic: @source_topic, user: @owner, content: "Article to analyze", skip_dispatch: true)
         @rule = create_workflow_rule(parent: @workflow, description: "Analyze the article and save the result.",
           handler: { "type" => "agent", "agent_ids" => [ @agent.id ] })
@@ -112,7 +111,6 @@ module Collavre
         rejected.update!(name: @agent.name, llm_vendor: @agent.llm_vendor, llm_model: @agent.llm_model)
         [ human, rejected ].each do |recipient|
           CreativeShare.create!(creative: @creative, user: recipient, shared_by: @owner, permission: :feedback)
-          CreativeSharesCache.find_or_create_by!(creative: @creative, user: recipient, permission: :feedback)
         end
         scheduler = Object.new
         decisions = [ { agent: @agent, timing: :immediate }, { agent: rejected, timing: :rejected } ]
@@ -380,9 +378,8 @@ module Collavre
         @agent.define_singleton_method(:creative_children_level) { 2 }
         linked = create_workflow_creative(description: "Linked project contents")
         CreativeShare.create!(creative: linked, user: @agent, shared_by: @owner, permission: :read)
-        CreativeSharesCache.find_or_create_by!(creative: linked, user: @agent, permission: :read)
         child = create_workflow_creative(parent: linked, description: "Linked child contents")
-        CreativeSharesCache.find_or_create_by!(creative: child, user: @agent, permission: :read)
+        CreativeShare.find_or_create_by!(creative: child, user: @agent, permission: :read)
         Current.user = @agent
         @source.update!(content: "[Project](/creatives/#{linked.id})")
         @context["comment"]["content"] = @source.content
@@ -403,7 +400,7 @@ module Collavre
         assert_empty references.call
         @source.update!(private: false)
         CreativeShare.where(creative: linked, user: @agent).destroy_all
-        CreativeSharesCache.where(creative: linked, user: @agent).delete_all
+        CreativeShare.where(creative: linked, user: @agent).delete_all
         assert_empty references.call
       end
 

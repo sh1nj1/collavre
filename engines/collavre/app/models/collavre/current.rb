@@ -3,7 +3,6 @@
 module Collavre
   class Current < ActiveSupport::CurrentAttributes
     attribute :session
-    attribute :creative_share_cache
     attribute :mcp_request
     attribute :mcp_agent_workspace
     attribute :mcp_task_id

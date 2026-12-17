@@ -16,9 +16,7 @@ module Collavre
       @agent.update!(endpoint_health_status: :online, endpoint_health_checked_at: Time.current)
       @rules = create_rule_container(description: "Rules")
       @parent = create_workflow_creative(description: "Inbox stage", data: { "context_ids" => [ @rules.id ] })
-      perform_enqueued_jobs(only: PermissionCacheJob) do
-        CreativeShare.create!(creative: @parent, user: @agent, shared_by: @owner, permission: :write)
-      end
+      CreativeShare.create!(creative: @parent, user: @agent, shared_by: @owner, permission: :write)
       @child = create_workflow_creative(description: "<p>New <b>task</b></p>", parent: @parent)
     end
 
@@ -39,10 +37,10 @@ module Collavre
       assert_nil LoopState.read(@child, topic: message.topic)
     end
 
-    test "an inherited agent is eligible before the new child's permission cache is built" do
+    test "an inherited agent is eligible immediately on child creation" do
       child_added_rule
       child = Creative.create!(user: @owner, description: "Fresh", progress: 0.0, parent: @parent)
-      assert_not child.has_permission?(@agent, :feedback)
+      assert child.has_permission?(@agent, :feedback)
 
       execution = perform(child)
 
@@ -107,9 +105,7 @@ module Collavre
     test "a linked creative placed under the parent runs the parent's rule, as Drop Trigger did" do
       child_added_rule("when" => { "scope" => "direct" })
       origin = create_workflow_creative(description: "Origin elsewhere")
-      perform_enqueued_jobs(only: PermissionCacheJob) do
-        CreativeShare.create!(creative: origin, user: @agent, shared_by: @owner, permission: :write)
-      end
+      CreativeShare.create!(creative: origin, user: @agent, shared_by: @owner, permission: :write)
       link = create_workflow_creative(description: "Link", parent: @parent, origin:, user: users(:two))
 
       execution = perform(link)
@@ -149,7 +145,7 @@ module Collavre
       assert KeepLoop.turn?(Task.new(trigger_event_name: "workflow_step_completed"))
 
       CreativeShare.where(creative: @parent, user: @agent).destroy_all
-      CreativeSharesCache.where(creative: @parent, user: @agent).delete_all
+      CreativeShare.where(creative: @parent, user: @agent).delete_all
       assert_nil @child.reload.trigger_loop_agent(topic: topic)
     end
 
@@ -236,7 +232,6 @@ module Collavre
 
     test "an auto rule without a write agent on the parent has no responder" do
       CreativeShare.where(creative: @parent, user: @agent).update_all(permission: CreativeShare.permissions[:feedback])
-      CreativeSharesCache.where(creative: @parent, user: @agent).update_all(permission: CreativeSharesCache.permissions[:feedback])
       child_added_rule("handler" => { "type" => "agent" })
 
       assert_equal "no_eligible_agent", perform.reason
@@ -277,10 +272,6 @@ module Collavre
 
     private
 
-    # Permission caches of new creatives are built by PermissionCacheJob.
-    def create_workflow_creative(**attributes)
-      perform_enqueued_jobs(only: PermissionCacheJob) { super }
-    end
 
     def child_added_rule(extra = {})
       payload = { "on" => "child_added", "handler" => { "type" => "agent", "agent_ids" => [ @agent.id ] } }.deep_merge(extra)

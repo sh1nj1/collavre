@@ -141,12 +141,10 @@ module Collavre
       assert first.id < second.id
     end
 
-    test "sitemap lists a new public root before the permission cache is built" do
+    test "sitemap lists a new public root immediately" do
       creative = Creative.create!(user: @owner, description: "Fresh")
       CreativeShare.create!(creative: creative, user: nil, permission: :read)
       creative.reload
-      # Simulate the authz job not having propagated the share yet.
-      CreativeSharesCache.where(creative_id: creative.id).delete_all
 
       get "/sitemap.xml"
 

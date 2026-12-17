@@ -22,11 +22,11 @@ module Collavre
     private
 
     def candidate_users(ids)
-      cache_scope = CreativeSharesCache.where(creative_id: ids)
-      return User.all if cache_scope.where(user_id: nil).where.not(permission: :no_access).exists?
+      entries = Creatives::PermissionResolver.entries(ids)
+      return User.all if entries.where(user_id: nil).where.not(permission: :no_access).exists?
 
       user_ids = Creative.unscoped.where(id: ids).pluck(:user_id)
-      user_ids.concat(cache_scope.where.not(user_id: nil).pluck(:user_id))
+      user_ids.concat(entries.where.not(user_id: nil).pluck(:user_id))
       User.where(id: user_ids.compact.uniq)
     end
   end

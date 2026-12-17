@@ -368,7 +368,7 @@ module Collavre
             when "version" then LoopState.update!(@creative, topic: topic) { |config| config["control_version"] += 1 }
             when "permission"
               share.destroy!
-              CreativeSharesCache.where(creative: @creative, user: agent).delete_all
+              CreativeShare.where(creative: @creative, user: agent).delete_all
             end
             original.call
           end

@@ -51,13 +51,12 @@ module Collavre
         assert_not PermissionChecker.current_tree_allowed?(-1, @agent)
       end
 
-      test "all_readable? reads current shares only on authoritative replay" do
-        cached = share(@child, @agent, :read)
-        PermissionCacheBuilder.rebuild_for_creative(@root)
-        cached.update_columns(permission: CreativeShare.permissions[:write])
+      test "all_readable? reads current shares both normally and on authoritative replay" do
+        direct = share(@child, @agent, :read)
+        direct.update_columns(permission: CreativeShare.permissions[:write])
         filter = PermissionFilter.new(user: @agent)
         ids = [ @child.id, @child.id ]
-        assert_not filter.all_readable?(ids, min_permission: :write), "The cache still reads :read"
+        assert filter.all_readable?(ids, min_permission: :write)
         Current.set(authoritative_permissions: true) do
           assert filter.all_readable?(ids, min_permission: :write)
           assert_not filter.all_readable?([ @child.id, @root.id ], min_permission: :write)
@@ -90,9 +89,8 @@ module Collavre
       end
 
       %i[read no_access removed reassigned relocated].each do |change|
-        test "reads #{change} inherited share before its permission cache job runs" do
-          inherited = nil
-          perform_enqueued_jobs(only: PermissionCacheJob) { inherited = share(@root, @agent, :feedback) }
+        test "reads #{change} inherited share immediately" do
+          inherited = share(@root, @agent, :feedback)
           assert @child.has_permission?(@agent, :feedback)
           case change
           when :read, :no_access then inherited.update!(permission: change)
@@ -102,16 +100,16 @@ module Collavre
             inherited.update!(creative: Creative.create!(user: @owner, description: "Elsewhere"))
           end
 
-          assert @child.has_permission?(@agent, :feedback), "The asynchronous cache must still be stale"
+          assert_not @child.has_permission?(@agent, :feedback)
           assert_not allowed?
         end
       end
 
-      test "a moved creative reads its current ancestors before cache rebuilding" do
-        perform_enqueued_jobs(only: PermissionCacheJob) { share(@root, @agent, :feedback) }
+      test "a moved creative reads its current ancestors immediately" do
+        share(@root, @agent, :feedback)
         assert allowed?
         @child.update!(parent: Creative.create!(user: @owner, description: "Private tree"))
-        assert @child.has_permission?(@agent, :feedback)
+        assert_not @child.has_permission?(@agent, :feedback)
         assert_not allowed?
       end
 

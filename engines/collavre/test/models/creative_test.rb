@@ -8,6 +8,18 @@ class CreativeTest < ActiveSupport::TestCase
   include ActiveJob::TestHelper
 
 
+  test "subtree move rejects a cycle even when validations are skipped" do
+    root = Creative.create!(user: users(:one), description: "Root")
+    child = Creative.create!(user: root.user, parent: root, description: "Child")
+
+    assert_raises(ActiveRecord::RecordInvalid) do
+      root.update_attribute!(:parent_id, child.id)
+    end
+    assert root.errors.added?(:parent_id, :invalid)
+    assert_nil root.reload.parent_id
+    assert_equal [ root.id ], child.reload.ancestor_ids
+  end
+
   test "progress_for_tags averages tagged descendants" do
     user = users(:one)
     Current.session = OpenStruct.new(user: user)

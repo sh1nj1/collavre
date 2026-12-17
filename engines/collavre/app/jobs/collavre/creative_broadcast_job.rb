@@ -101,9 +101,7 @@ module Collavre
         # Existing rows already have this from server render; only new rows need it.
         if action == "created"
           user_data[:templates] ||= {}
-          # target_user already passed find_broadcast_users permission check,
-          # so we can skip the expensive permission_via_ancestors walk.
-          user_data[:templates][:progress_html] = render_progress_html(creative, target_user, skip_permission_check: true)
+          user_data[:templates][:progress_html] = render_progress_html(creative, target_user)
         elsif action == "updated"
           # Keep unrelated row-end markup (such as comment badges) intact while
           # replacing the progress control with the recipient-specific version.
@@ -180,20 +178,15 @@ module Collavre
     # - turbo-cable-stream-source (per-user subscription for badge updates)
     # - comment button (hidden via no-comments class — 0 comments initially)
     # - the same progress control used by normal server rendering
-    def render_progress_html(creative, user, skip_permission_check: false)
+    def render_progress_html(creative, user)
       I18n.with_locale(user.locale.presence || I18n.default_locale) do
         origin = creative.effective_origin
         can_write = creative.has_permission?(user, :write) && !origin.read_only_source?
         progress_part = render_progress_control_html(creative, user, effective: origin, can_write: can_write)
 
         # Comment part — only render if user has feedback permission (matching helper behavior)
-        # When skip_permission_check is true, the user was already verified by find_broadcast_users
-        # (which checks :read permission on target + ancestors). Feedback permission is a subset
-        # of read permission in practice, so we can safely render the comment button.
         comment_part = ""
-        has_feedback = skip_permission_check ||
-                       creative.has_permission?(user, :feedback) ||
-                       permission_via_ancestors(creative, user, :feedback)
+        has_feedback = creative.has_permission?(user, :feedback)
         if has_feedback
           # Generate signed stream name for turbo-cable-stream-source
           stream_name = Turbo::StreamsChannel.signed_stream_name([ user, origin, :comment_badge ])
@@ -290,7 +283,7 @@ module Collavre
       return {} if effective_ids.empty?
 
       user_ids = users.map(&:id)
-      permission_rows = CreativeSharesCache.where(creative_id: effective_ids, user_id: [ nil, *user_ids ])
+      permission_rows = Creatives::PermissionResolver.entries(effective_ids, recipients: [ nil, *user_ids ])
                                            .pluck(:creative_id, :user_id, :permission)
       public_permissions = {}
       user_permissions = Hash.new { |hash, key| hash[key] = {} }
@@ -322,16 +315,6 @@ module Collavre
           can_write: (can_write.nil? ? creative.has_permission?(user, :write) : can_write) && !effective.read_only_source?
         )
       end
-    end
-
-    # Check permission via ancestor chain (fallback when creative_shares_caches is not yet populated)
-    def permission_via_ancestors(creative, user, permission)
-      current = creative.parent
-      while current
-        return true if current.has_permission?(user, permission)
-        current = current.parent
-      end
-      false
     end
 
     def read_svg(name, options = {})

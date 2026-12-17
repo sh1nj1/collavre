@@ -258,7 +258,7 @@ class ApprovalGateTest < ActiveSupport::TestCase
         assert_raises(ArgumentError) { Collavre::Tools::ApprovalRequestService.approver!(@task, "Proceed?", other.id) }
       end
     end
-    Collavre::CreativeSharesCache.find_or_initialize_by(creative: @creative, user: other).update!(permission: :read)
+    Collavre::CreativeShare.find_or_initialize_by(creative: @creative, user: other).update!(permission: :read)
     call = RubyLLM::ToolCall.new(id: "explicit", name: "approval_request",
       arguments: { "question" => "Proceed?", "approver_user_id" => other.id })
     comment = pause(call)

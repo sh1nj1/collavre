@@ -23,9 +23,7 @@ module Collavre
       Current.user = @owner
       @deck = create_workflow_creative(description: "Checkout deck", data: { "kind" => "deck" })
       Current.user = nil
-      perform_enqueued_jobs(only: PermissionCacheJob) do
-        CreativeShare.create!(creative: @deck, user: @agent, shared_by: @owner, permission: :write)
-      end
+      CreativeShare.create!(creative: @deck, user: @agent, shared_by: @owner, permission: :write)
       @slides = [ "Problem", "Solution" ].map { |title| create_workflow_creative(description: title, parent: @deck) }
       @template = Pdd::Template.find(@owner)
     end
@@ -68,9 +66,7 @@ module Collavre
     end
 
     test "the approval rule falls back to an agent that only has feedback on the deck" do
-      perform_enqueued_jobs(only: PermissionCacheJob) do
-        CreativeShare.find_by!(creative: @deck, user: @agent).update!(permission: :feedback)
-      end
+      CreativeShare.find_by!(creative: @deck, user: @agent).update!(permission: :feedback)
       approve_all
 
       execution = perform
@@ -79,7 +75,7 @@ module Collavre
     end
 
     test "the approval rule is sealed when no agent is shared on the deck" do
-      perform_enqueued_jobs(only: PermissionCacheJob) { CreativeShare.find_by!(creative: @deck, user: @agent).destroy! }
+      CreativeShare.find_by!(creative: @deck, user: @agent).destroy!
       approve_all
 
       execution = perform
@@ -170,11 +166,6 @@ module Collavre
 
     def pdd_rule(key)
       @template.children.find { |child| child.data["pdd_rule"] == key }
-    end
-
-    # Permission caches of new creatives are built by PermissionCacheJob.
-    def create_workflow_creative(**attributes)
-      perform_enqueued_jobs(only: PermissionCacheJob) { super }
     end
   end
 end

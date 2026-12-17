@@ -221,7 +221,6 @@ module Collavre
 
       test "unauthorized agents block fallback and warn" do
         agent_rule
-        CreativeSharesCache.where(creative: @creative, user: @other).delete_all
         CreativeShare.where(creative: @creative, user: @other).delete_all
         warnings = []
         Rails.logger.stub(:warn, ->(line) { warnings << line }) { assert_exclusive_empty }
@@ -287,7 +286,6 @@ module Collavre
         pin_session
         agent_rule
         @other.update!(routing_expression: "true")
-        CreativeSharesCache.where(creative: @creative, user: @agent).delete_all
         CreativeShare.where(creative: @creative, user: @agent).delete_all
         assert_empty match
       end
@@ -344,7 +342,6 @@ module Collavre
         rule.data["workflow_rule"]["when"] = { "body_contains" => [ "absent" ] }
         rule.save!
         assert_equal [ @agent ], match
-        CreativeSharesCache.where(creative: @creative, user: @agent).delete_all
         CreativeShare.where(creative: @creative, user: @agent).delete_all
         @other.update!(routing_expression: "true")
         assert_empty match
@@ -451,7 +448,6 @@ module Collavre
 
       def grant_feedback(agent)
         CreativeShare.create!(creative: @creative, user: agent, permission: "feedback")
-        CreativeSharesCache.find_or_create_by!(creative: @creative, user: agent, permission: :feedback)
       end
 
       def agent_rule(agent: @other, **attributes)

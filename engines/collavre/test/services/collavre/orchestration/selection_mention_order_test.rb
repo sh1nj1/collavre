@@ -84,9 +84,6 @@ module Collavre
       def grant_feedback(agent, creative: @creative)
         share = CreativeShare.find_or_create_by!(creative: creative, user: agent)
         share.update!(permission: "feedback")
-        CreativeSharesCache.find_or_create_by!(
-          creative_id: creative.id, user_id: agent.id, permission: :feedback
-        )
       end
     end
   end

@@ -8,7 +8,7 @@ class PublicCreativeTranslationSystemTest < ApplicationSystemTestCase
     parent = Collavre::Creative.create!(user: author, description: "Public document")
     child = Collavre::Creative.create!(user: author, parent: parent, description: "<p>Public English content</p>")
     [ parent, child ].each do |creative|
-      Collavre::CreativeSharesCache.create!(creative: creative, user: nil, permission: :read)
+      Collavre::CreativeShare.find_or_create_by!(creative: creative, user: nil, permission: :read)
     end
     # Cache every visible source, including the parent title and breadcrumb.
     [ [ parent, "Public document", "공개 문서" ], [ child, "Public English content", "공개 글 번역" ] ].each do |creative, original, translated|

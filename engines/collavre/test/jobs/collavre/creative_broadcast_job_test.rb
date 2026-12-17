@@ -127,7 +127,7 @@ module Collavre
       assert_includes payload.dig("creative", "progress_control_html"), "0%"
       refute_includes payload.dig("creative", "progress_control_html"), "data-progress-toggle"
 
-      html = CreativeBroadcastJob.new.send(:render_progress_html, leaf, @shared_user, skip_permission_check: true)
+      html = CreativeBroadcastJob.new.send(:render_progress_html, leaf, @shared_user)
       refute_includes html, "data-progress-toggle"
     end
 
@@ -202,12 +202,12 @@ module Collavre
         )
       end
 
-      per_ancestor_queries = queries.grep(/(?:FROM "creatives"|FROM "creative_shares_caches").*LIMIT 1/i)
+      per_ancestor_queries = queries.grep(/FROM "creatives".*WHERE "creatives"."id" = .*LIMIT/i)
       assert_empty per_ancestor_queries, "expected batched ancestor-control reads, got:\n#{per_ancestor_queries.join("\n")}"
     end
 
-    test "batch write permissions recognizes enum write cache values" do
-      permission = CreativeSharesCache.where(creative: @child, user: @shared_user).pick(:permission)
+    test "batch write permissions recognizes inherited write grants" do
+      permission = Creatives::PermissionResolver.entries([ @child.id ]).where(user: @shared_user).pick(:permission)
       assert_equal "write", permission
 
       permissions = CreativeBroadcastJob.new.send(
@@ -280,7 +280,7 @@ module Collavre
 
     test "render_progress_html returns html with creative-row-end wrapper" do
       job = CreativeBroadcastJob.new
-      html = job.send(:render_progress_html, @child, @shared_user, skip_permission_check: true)
+      html = job.send(:render_progress_html, @child, @shared_user)
 
       assert_not_nil html
       assert_includes html, "creative-row-end"
@@ -288,7 +288,7 @@ module Collavre
 
     test "broadcast rows do not reintroduce per-row move buttons" do
       job = CreativeBroadcastJob.new
-      html = job.send(:render_progress_html, @child, @shared_user, skip_permission_check: true)
+      html = job.send(:render_progress_html, @child, @shared_user)
 
       assert_not_includes html, "data-creative-move-id"
     end
@@ -301,7 +301,7 @@ module Collavre
       end
 
       job = CreativeBroadcastJob.new
-      html = job.send(:render_progress_html, leaf, @shared_user, skip_permission_check: true)
+      html = job.send(:render_progress_html, leaf, @shared_user)
 
       assert_includes html, "50%"
     end
@@ -313,7 +313,7 @@ module Collavre
       end
 
       job = CreativeBroadcastJob.new
-      html = job.send(:render_progress_html, leaf, @shared_user, skip_permission_check: true)
+      html = job.send(:render_progress_html, leaf, @shared_user)
 
       assert_includes html, 'data-progress-toggle="true"'
       assert_includes html, 'type="checkbox"'
@@ -327,15 +327,15 @@ module Collavre
       @shared_user.update!(locale: "ko")
 
       html = I18n.with_locale(:en) do
-        CreativeBroadcastJob.new.send(:render_progress_html, leaf, @shared_user, skip_permission_check: true)
+        CreativeBroadcastJob.new.send(:render_progress_html, leaf, @shared_user)
       end
 
       assert_includes html, "완료로 표시"
     end
 
-    test "render_progress_html includes comment button when skip_permission_check" do
+    test "render_progress_html includes comment button with feedback permission" do
       job = CreativeBroadcastJob.new
-      html = job.send(:render_progress_html, @child, @shared_user, skip_permission_check: true)
+      html = job.send(:render_progress_html, @child, @shared_user)
 
       assert_includes html, "show-comments-btn"
       assert_includes html, "turbo-cable-stream-source"
@@ -346,7 +346,7 @@ module Collavre
       @child.reload
 
       job = CreativeBroadcastJob.new
-      html = job.send(:render_progress_html, @child, @shared_user, skip_permission_check: true)
+      html = job.send(:render_progress_html, @child, @shared_user)
 
       assert_includes html, "0%"
       assert_includes html, "creative-progress-incomplete"
@@ -357,21 +357,21 @@ module Collavre
       @child.reload
 
       job = CreativeBroadcastJob.new
-      html = job.send(:render_progress_html, @child, @shared_user, skip_permission_check: true)
+      html = job.send(:render_progress_html, @child, @shared_user)
 
       assert_includes html, "creative-progress-complete"
     end
 
     test "render_progress_html includes no-comments class for new creative" do
       job = CreativeBroadcastJob.new
-      html = job.send(:render_progress_html, @child, @shared_user, skip_permission_check: true)
+      html = job.send(:render_progress_html, @child, @shared_user)
 
       assert_includes html, "no-comments"
     end
 
     test "render_progress_html includes signed stream name" do
       job = CreativeBroadcastJob.new
-      html = job.send(:render_progress_html, @child, @shared_user, skip_permission_check: true)
+      html = job.send(:render_progress_html, @child, @shared_user)
 
       assert_includes html, "signed-stream-name="
     end
@@ -381,7 +381,7 @@ module Collavre
       @child.reload
 
       job = CreativeBroadcastJob.new
-      html = job.send(:render_progress_html, @child, @shared_user, skip_permission_check: true)
+      html = job.send(:render_progress_html, @child, @shared_user)
 
       # Should be HTML escaped, not raw script tag
       refute_includes html, '<script>'
@@ -419,27 +419,10 @@ module Collavre
       assert_equal CreativeBroadcastJob.svg_cache.key?("comment.svg"), true
     end
 
-    # --- permission_via_ancestors ---
-
-    test "permission_via_ancestors returns true when ancestor has permission" do
-      job = CreativeBroadcastJob.new
-      # grandchild → child → root (which has share with shared_user)
-      result = job.send(:permission_via_ancestors, @grandchild, @shared_user, :read)
-      assert result
-    end
-
-    test "permission_via_ancestors returns false when no ancestor has permission" do
-      unshared_user = users(:three)
-      job = CreativeBroadcastJob.new
-      result = job.send(:permission_via_ancestors, @grandchild, unshared_user, :read)
-      refute result
-    end
-
-    test "permission_via_ancestors returns false for root creative without parent" do
-      job = CreativeBroadcastJob.new
-      # Root has no parent, so the while loop doesn't execute
-      result = job.send(:permission_via_ancestors, @root, @shared_user, :admin)
-      refute result
+    test "explicit denial cannot inherit the ancestor comment button" do
+      CreativeShare.create!(creative: @child, user: @shared_user, permission: :no_access)
+      html = CreativeBroadcastJob.new.send(:render_progress_html, @grandchild, @shared_user)
+      refute_includes html, "comment-badge-"
     end
 
     # --- linked creative remapping ---

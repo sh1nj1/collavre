@@ -176,12 +176,10 @@ class CreativeToolAuthoringTest < ActiveSupport::TestCase
     assert @meta.call(action: "run", tool_name: @name, arguments: { name: "Soonoh" })[:error]
     reader = users(:two)
     share = nil
-    perform_enqueued_jobs(only: Collavre::PermissionCacheJob) do
-      share = CreativeShare.create!(creative: creative, user: reader, permission: :read)
-    end
+    share = CreativeShare.create!(creative: creative, user: reader, permission: :read)
     Current.user = reader
     assert @meta.call(action: "get", tool_name: @name)[:error]
-    perform_enqueued_jobs(only: Collavre::PermissionCacheJob) { share.update!(permission: :write) }
+    share.update!(permission: :write)
     assert_equal({ name: "Soonoh" }, run_tool)
   end
 
@@ -246,9 +244,7 @@ class CreativeToolAuthoringTest < ActiveSupport::TestCase
     creative = create_tool
     approve(creative)
     reader = users(:two)
-    perform_enqueued_jobs(only: Collavre::PermissionCacheJob) do
-      CreativeShare.create!(creative: creative, user: reader, permission: :read)
-    end
+    CreativeShare.create!(creative: creative, user: reader, permission: :read)
     tool = creative.mcp_tools.sole
     original_source = tool.source_code
     [ nil, reader ].each_with_index do |caller, index|
@@ -288,12 +284,10 @@ class CreativeToolAuthoringTest < ActiveSupport::TestCase
     assert_equal({ name: "Soonoh" }, @meta.call(action: "call", tool_name: @name, arguments: { name: "Soonoh" }).fetch(:result))
     reader = users(:two)
     share = nil
-    perform_enqueued_jobs(only: Collavre::PermissionCacheJob) do
-      share = CreativeShare.create!(creative: creative, user: reader, permission: :write)
-    end
+    share = CreativeShare.create!(creative: creative, user: reader, permission: :write)
     Current.user = reader
     assert_equal({ name: "Soonoh" }, @meta.call(action: "call", tool_name: @name, arguments: { name: "Soonoh" }).fetch(:result))
-    perform_enqueued_jobs(only: Collavre::PermissionCacheJob) { share.update!(permission: :read) }
+    share.update!(permission: :read)
     assert_equal I18n.t("collavre.mcp_tools.unavailable"), @meta.call(action: "call", tool_name: @name, arguments: { name: "Soonoh" })[:error]
     Current.user = nil
     assert_equal I18n.t("collavre.mcp_tools.unavailable"), @meta.call(action: "call", tool_name: @name)[:error]
@@ -303,20 +297,16 @@ class CreativeToolAuthoringTest < ActiveSupport::TestCase
   end
 
   %i[downgrade delete].each do |revocation|
-    test "#{revocation} of an inherited share blocks execution before cache propagation" do
+    test "#{revocation} of an inherited share blocks execution immediately" do
       creative = create_tool
       approve(creative)
       writer = users(:two)
       share = nil
-      perform_enqueued_jobs(only: Collavre::PermissionCacheJob) do
-        share = CreativeShare.create!(creative: @parent, user: writer, permission: :write)
-      end
+      share = CreativeShare.create!(creative: @parent, user: writer, permission: :write)
       Current.user = writer
       assert_equal({ name: "Soonoh" }, run_tool)
-      Collavre::PermissionCacheJob.stub(:perform_later, nil) do
-        revocation == :delete ? share.destroy! : share.update!(permission: :read)
-      end
-      assert creative.has_permission?(writer, :write), "the asynchronous cache must still grant write"
+      revocation == :delete ? share.destroy! : share.update!(permission: :read)
+      assert_not creative.has_permission?(writer, :write)
       service = @meta.find_schema(@name).fetch(:service_class)
       service.stub(:new, -> { flunk "tool executed using revoked cached access" }) do
         %w[run call].each do |action|
@@ -334,14 +324,12 @@ class CreativeToolAuthoringTest < ActiveSupport::TestCase
     approve(creative)
     reader = users(:two)
     share = nil
-    perform_enqueued_jobs(only: Collavre::PermissionCacheJob) do
-      share = CreativeShare.create!(creative: creative, user: reader, permission: :write)
-    end
+    share = CreativeShare.create!(creative: creative, user: reader, permission: :write)
     comment = Comment.create!(creative: Creative.create!(user: reader, description: "Execution approval"),
                               user: reader, approver: reader, content: "Run tool",
                               action: { action: "execute_tool", tool_name: @name, arguments: { name: "Soonoh" } }.to_json)
-    Collavre::PermissionCacheJob.stub(:perform_later, nil) { share.update!(permission: :read) }
-    assert creative.has_permission?(reader, :write), "the asynchronous cache must still grant write"
+    share.update!(permission: :read)
+    assert_not creative.has_permission?(reader, :write)
     Current.user = reader
     service = @meta.find_schema(@name).fetch(:service_class)
     service.stub(:new, -> { flunk "tool executed after access was revoked" }) do

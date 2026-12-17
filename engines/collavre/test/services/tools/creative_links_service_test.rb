@@ -325,16 +325,16 @@ module Collavre
         assert_empty @parent.children
       end
 
-      test "link approval rejects revoked source access while the permission cache is stale" do
+      test "link approval rejects source access revoked after the draft was made" do
         source = Creative.create!(user: users(:two), description: "Shared source")
         grant = CreativeShare.create!(creative: source, user: @user, permission: :read)
         @parent.update!(data: { "ai_write_policy" => "review" })
         result = Current.set(mcp_request: true) { link(source) }
         draft = CreativeChangeSet.find(result.fetch(:change_set_id))
 
-        # Keep the asynchronous cache at its old grant while revoking the share.
+        # Skip callbacks: live shares must deny without any follow-up work.
         grant.update_column(:permission, CreativeShare.permissions.fetch("no_access"))
-        assert Creatives::PermissionFilter.new(user: @user).all_readable?([ source.id ])
+        refute Creatives::PermissionFilter.new(user: @user).all_readable?([ source.id ])
         refute Creatives::PermissionChecker.current_tree_allowed?(source.id, @user)
 
         assert_no_difference "Creative.count" do
@@ -345,15 +345,16 @@ module Collavre
         assert_empty @parent.children
       end
 
-      test "link approval rejects revoked destination writes while the permission cache is stale" do
+      test "link approval rejects destination writes downgraded after the draft was made" do
         @parent.update!(user: users(:two), data: { "ai_write_policy" => "review" })
         grant = CreativeShare.create!(creative: @parent, user: @user, permission: :write)
         result = Current.set(mcp_request: true) { link(@a) }
         draft = CreativeChangeSet.find(result.fetch(:change_set_id))
 
-        # Retain read access and the stale write cache while downgrading the share.
+        # Retain read access while downgrading the share, skipping callbacks.
         grant.update_column(:permission, CreativeShare.permissions.fetch("read"))
-        assert_includes Creatives::PermissionFilter.new(user: @user).readable_ids([ @parent.id ], min_permission: :write), @parent.id
+        assert_empty Creatives::PermissionFilter.new(user: @user).readable_ids([ @parent.id ], min_permission: :write)
+        assert_includes Creatives::PermissionFilter.new(user: @user).readable_ids([ @parent.id ]), @parent.id
         refute Creatives::PermissionChecker.current_tree_allowed?(@parent.id, @user, :write)
 
         assert_no_difference "Creative.count" do

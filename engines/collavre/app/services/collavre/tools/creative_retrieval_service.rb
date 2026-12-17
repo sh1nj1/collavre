@@ -78,7 +78,7 @@ module Tools
       sanitized = Creative.sanitize_sql_like(query)
       pattern = "%#{sanitized}%"
 
-      # Scope search to user's own + shared creatives via permission cache
+      # Scope search to user's own + shared creatives
       accessible_ids = accessible_creative_ids
 
       desc_ids = Creative.where(id: accessible_ids)
@@ -97,13 +97,9 @@ module Tools
     end
 
     def accessible_creative_ids
-      # User's own creatives + those shared via permission cache
-      own_ids = Creative.where(user: Current.user).pluck(:id)
-      shared_ids = CreativeSharesCache
-                     .where(user_id: Current.user.id)
-                     .where.not(permission: :no_access)
-                     .pluck(:creative_id)
-      Kollavy::AccessScope.filter(own_ids | shared_ids)
+      # User's own creatives + those shared
+      resolver = Creatives::PermissionResolver.new(Current.user)
+      resolver.scoped(resolver.granted(Creative.all, minimum: :read, public_access: false)).select(:id)
     end
 
     def apply_filters(creatives, tags:, progress_min:, progress_max:, updated_since:)

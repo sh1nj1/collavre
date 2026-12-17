@@ -1,22 +1,12 @@
 require "test_helper"
 
-# Characterization tests (rot-remediation ②, PR 0) — NO production change.
-#
-# Five read sites re-implement the permission deny-invariant by querying
-# CreativeSharesCache directly instead of going through the canonical
-# PermissionChecker / PermissionFilter:
-#
+# Keep the same deny and ownership cases across all five read paths.
 #   1. Creative#children_with_permission
 #   2. Concerns::SlideViewable#accessible_child_ids
 #   3. Creatives::TreeBuilder#preload_permissions
 #   4. AttachmentsController#editable_creative_reference?
 #   5. Tools::CreativeRetrievalService#accessible_creative_ids
 #
-# Convergence PRs 2–5 will rewrite each site as a thin PermissionFilter caller.
-# These tests pin the CURRENT observable behavior of every site — including the
-# deliberate posture divergence of site 5 — so convergence can prove it either
-# preserved behavior or changed it on purpose. Assertions capture what the code
-# actually does today, not what it ideally should.
 class PermissionReadCharacterizationTest < ActiveSupport::TestCase
   include ActiveJob::TestHelper
 
@@ -49,6 +39,24 @@ class PermissionReadCharacterizationTest < ActiveSupport::TestCase
 
     @children = [ @owned_by_user, @user_read, @user_write, @deny_over_public, @public_read, @none ]
     @child_ids = @children.map(&:id)
+  end
+
+  test "single and batch decisions match the closest named share before public fallback" do
+    CreativeShare.create!(creative: @root, user: @user, permission: :feedback)
+    CreativeShare.create!(creative: @root, permission: :write)
+    [ @owner, @user, @stranger, nil ].each do |reader|
+      filter = Collavre::Creatives::PermissionFilter.new(user: reader)
+      grants = CreativeShare.where(creative_id: [ @root.id, *@child_ids ]).index_by { |s| [ s.creative_id, s.user_id ] }
+      %i[read feedback write admin].each do |minimum|
+        expected = @children.select do |child|
+          grant = grants[[ child.id, reader&.id ]] || grants[[ @root.id, reader&.id ]] ||
+            grants[[ child.id, nil ]] || grants[[ @root.id, nil ]]
+          child.user_id == reader&.id || CreativeShare.permissions.fetch(grant.permission) >= CreativeShare.permissions.fetch(minimum)
+        end
+        assert_equal expected.map(&:id), filter.readable_ids(@child_ids, min_permission: minimum)
+        assert_equal expected, @children.select { |child| child.has_permission?(reader, minimum) }
+      end
+    end
   end
 
   def ids(collection)
@@ -248,14 +256,14 @@ class PermissionReadCharacterizationTest < ActiveSupport::TestCase
   # ---------------------------------------------------------------------------
   # Site 5 — Tools::CreativeRetrievalService#accessible_creative_ids
   # NOTE: this site diverges by design — it counts a user's OWN creatives plus
-  # its user-specific (non-no_access) cache entries, and ignores public shares
+  # its user-specific (non-no_access) shares, and ignores public shares
   # entirely. PR 5 will converge it; this pins the pre-convergence posture.
   # ---------------------------------------------------------------------------
 
   def accessible_ids_for(user)
     service = Collavre::Tools::CreativeRetrievalService.new
     Collavre::Current.user = user
-    service.send(:accessible_creative_ids)
+    service.send(:accessible_creative_ids).pluck(:id)
   ensure
     Collavre::Current.user = nil
   end

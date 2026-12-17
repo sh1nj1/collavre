@@ -490,9 +490,6 @@ class AiAgentJobTest < ActiveJob::TestCase
     topic = Topic.create!(name: "Stop topic", creative: @creative, user: @owner)
     share = Collavre::CreativeShare.find_or_create_by!(creative: @creative, user: @agent)
     share.update!(permission: "feedback")
-    Collavre::CreativeSharesCache.find_or_create_by!(
-      creative_id: @creative.id, user_id: @agent.id, permission: :feedback
-    )
     swallowed = Comment.create!(
       creative: @creative, user: @owner, topic: topic,
       content: "@#{@agent.name}: swallowed", skip_dispatch: true

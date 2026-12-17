@@ -17,12 +17,6 @@ module Collavre
         # (searchable only affects discoverability, not response permission)
         share = CreativeShare.find_or_create_by!(creative: @creative, user: @ai_agent)
         share.update!(permission: "feedback")
-        # Manually create cache entry (after_commit doesn't run in test transaction)
-        CreativeSharesCache.find_or_create_by!(
-          creative_id: @creative.id,
-          user_id: @ai_agent.id,
-          permission: :feedback
-        )
 
         # Clear any existing routing expressions
         User.where.not(llm_vendor: nil).update_all(routing_expression: nil)
@@ -742,9 +736,6 @@ module Collavre
         )
         share = CreativeShare.find_or_create_by!(creative: @creative, user: agent)
         share.update!(permission: "feedback")
-        CreativeSharesCache.find_or_create_by!(
-          creative_id: @creative.id, user_id: agent.id, permission: :feedback
-        )
         agent
       end
 

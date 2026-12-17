@@ -1,7 +1,7 @@
 import { Controller } from '@hotwired/stimulus'
 import { reserveExpansionIntent } from '../../lib/api/expansion_intent'
 import { queueExpansionSave } from '../../lib/api/expansion_save_queue'
-import { renderCreativeTree, dispatchCreativeTreeUpdated } from '../../creatives/tree_renderer'
+import { appendCreativeNodes, renderCreativeTree, dispatchCreativeTreeUpdated } from '../../creatives/tree_renderer'
 import { latestBranchRead, readBranch } from '../../creatives/branch_reads'
 
 export default class extends Controller {
@@ -162,7 +162,7 @@ export default class extends Controller {
       return has
     })
 
-    return readBranch(childrenDiv, (isLatest) => fetch(url, { headers: { Accept: 'application/json' } })
+    return readBranch(childrenDiv, (isLatest) => fetch(url, { headers: { Accept: 'application/json', 'X-Tree-Page': '1' } })
       .then((response) => {
         if (!response.ok) throw new Error(`Failed to load children: ${response.status}`)
         return response.json()
@@ -171,6 +171,7 @@ export default class extends Controller {
         if (!isLatest()) return superseded()
         const nodes = Array.isArray(data?.creatives) ? data.creatives : []
         renderCreativeTree(childrenDiv, nodes)
+        this.addNextPage(childrenDiv, data, isLatest)
         childrenDiv.dataset.loaded = 'true'
         dispatchCreativeTreeUpdated(childrenDiv)
         const has = !!childrenDiv.querySelector('creative-tree-row')
@@ -187,6 +188,35 @@ export default class extends Controller {
       .finally(() => {
         row.loadingChildren = false
       }))
+  }
+
+  addNextPage(container, data, isLatest) {
+    if (!data?.next_cursor) return
+
+    const button = document.createElement('button')
+    button.type = 'button'
+    button.textContent = data.more_label
+    button.addEventListener('click', async () => {
+      button.disabled = true
+      try {
+        const url = new URL(container.dataset.loadUrl, window.location.href)
+        url.searchParams.set('cursor', data.next_cursor)
+        const response = await fetch(url.href, { headers: { Accept: 'application/json' } })
+        if (!response.ok) throw new Error(`Failed to load children: ${response.status}`)
+        const page = await response.json()
+        if (!container.contains(button) || !isLatest()) return
+
+        button.remove()
+        appendCreativeNodes(container, page.creatives)
+        this.addNextPage(container, page, isLatest)
+        dispatchCreativeTreeUpdated(container)
+      } catch (error) {
+        console.error(error)
+      } finally {
+        button.disabled = false
+      }
+    })
+    container.appendChild(button)
   }
 
   initializeRows(container) {

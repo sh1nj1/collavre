@@ -32,6 +32,55 @@ describe('creative expansion persistence', () => {
       : toggleFetch(url, options)
   })
 
+  test('appends the next authorized child page while preserving filters', async () => {
+    children.dataset.loaded = 'false'
+    children.dataset.loadUrl = '/creatives/1/children.json?level=2'
+    toggleFetch.mockResolvedValueOnce({ ok: true, json: async () => ({
+      creatives: [{ id: 2 }], next_cursor: '3,2', more_label: 'More'
+    }) }).mockResolvedValueOnce({ ok: true, json: async () => ({ creatives: [{ id: 3 }] }) })
+    await controller.ensureLoaded(row, children)
+    const more = Array.from(children.querySelectorAll('button')).find(button => button.textContent === 'More')
+    more.click()
+    await flush()
+    const url = new URL(toggleFetch.mock.calls[1][0])
+    expect(url.searchParams.get('level')).toBe('2')
+    expect(url.searchParams.get('cursor')).toBe('3,2')
+    expect(children.querySelectorAll('creative-tree-row')).toHaveLength(2)
+    expect(more.isConnected).toBe(false)
+  })
+
+  test('keeps the next page button usable when loading the page fails', async () => {
+    children.dataset.loaded = 'false'
+    children.dataset.loadUrl = '/creatives/1/children.json'
+    toggleFetch.mockResolvedValueOnce({ ok: true, json: async () => ({
+      creatives: [{ id: 2 }], next_cursor: '3,2', more_label: 'More'
+    }) }).mockResolvedValueOnce({ ok: false, status: 500 })
+    const logError = jest.spyOn(console, 'error').mockImplementation(() => {})
+    await controller.ensureLoaded(row, children)
+    const more = Array.from(children.querySelectorAll('button')).find(button => button.textContent === 'More')
+    more.click()
+    await flush()
+    expect(logError).toHaveBeenCalledWith(expect.objectContaining({ message: 'Failed to load children: 500' }))
+    expect(more.isConnected).toBe(true)
+    expect(more.disabled).toBe(false)
+    expect(children.querySelectorAll('creative-tree-row')).toHaveLength(1)
+    logError.mockRestore()
+  })
+
+  test('ignores a next page that resolves after its button was replaced', async () => {
+    children.dataset.loaded = 'false'
+    children.dataset.loadUrl = '/creatives/1/children.json'
+    toggleFetch.mockResolvedValueOnce({ ok: true, json: async () => ({
+      creatives: [{ id: 2 }], next_cursor: '3,2', more_label: 'More'
+    }) }).mockResolvedValueOnce({ ok: true, json: async () => ({ creatives: [{ id: 3 }] }) })
+    await controller.ensureLoaded(row, children)
+    const more = Array.from(children.querySelectorAll('button')).find(button => button.textContent === 'More')
+    more.click()
+    more.remove()
+    await flush()
+    expect(children.querySelectorAll('creative-tree-row')).toHaveLength(1)
+  })
+
   test('expand all persists branches including asynchronously inserted descendants', async () => {
     controller.toggleAll({ preventDefault() {} })
     await flush()
