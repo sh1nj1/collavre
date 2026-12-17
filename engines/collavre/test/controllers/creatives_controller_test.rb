@@ -8,6 +8,14 @@ class CreativesControllerTest < ActionDispatch::IntegrationTest
     sign_in_as(users(:one), password: "password")
   end
 
+  test "show preserves open_share when redirecting to the creative index" do
+    creative = Creative.create!(user: users(:one), description: "Shared parent")
+
+    get creative_path(creative, open_share: true)
+
+    assert_redirected_to creatives_path(id: creative.id, open_share: true)
+  end
+
   test "index provides engine owned document loading labels in both locales" do
     %w[en ko].each do |locale|
       users(:one).update!(locale: locale)
