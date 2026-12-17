@@ -1,3 +1,5 @@
+import { alertDialog } from "./utils/dialog"
+
 export function showShareMessage(text, type) {
     if (!text) return
     const modal = document.getElementById("share-creative-modal")
@@ -25,11 +27,50 @@ export function initializePublicLink() {
     const urlInput = document.getElementById("share-public-url")
     if (!copyBtn || !urlInput) return
 
-    copyBtn.onclick = () => {
-      const plan42Copy = window.Plan42 && window.Plan42.copyTextToClipboard
-      const copyPromise = plan42Copy
-        ? plan42Copy(urlInput.value)
-        : navigator.clipboard?.writeText(urlInput.value)
-      copyPromise?.then(() => showShareMessage(copyBtn.dataset.copiedMessage, "success"))
+    copyBtn.onclick = () => copyLink(urlInput.value, copyBtn.dataset.copiedMessage)
+}
+
+function copyLink(url, message) {
+    const copy = window.Plan42?.copyTextToClipboard
+    const result = copy ? copy(url) : navigator.clipboard?.writeText?.(url)
+    result?.then(() => showShareMessage(message, "success"))
+}
+
+export function initializeInviteLink(refresh) {
+    const inviteLinkBtn = document.getElementById("creative-invite-link")
+    if (!inviteLinkBtn) return
+
+    inviteLinkBtn.onclick = () => {
+      const creativeId = inviteLinkBtn.dataset.creativeId
+      const permissionSelect = document.getElementById("share-permission")
+      const permission = permissionSelect ? permissionSelect.value : "read"
+      const permissionLabel = permissionSelect ? permissionSelect.options[permissionSelect.selectedIndex].text : ""
+      const noAccessMessage = inviteLinkBtn.dataset.noAccessMessage
+      const copiedTemplate = inviteLinkBtn.dataset.copiedTemplate
+
+      if (permission === "no_access") {
+        alertDialog(noAccessMessage)
+        return
+      }
+
+      const emailInput = document.getElementById("share-user-email")
+      const email = emailInput ? emailInput.value.trim() : ""
+
+      fetch("/invite", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "X-CSRF-Token": document.querySelector("meta[name='csrf-token']")?.content
+        },
+        body: JSON.stringify({ creative_id: creativeId, permission, email: email || undefined })
+      })
+        .then(r => r.json())
+        .then(data => {
+          copyLink(data.url, copiedTemplate.replace("__PERMISSION__", permissionLabel))
+          refresh()
+        })
+        .catch(err => {
+          console.error("Failed to create invite link", err)
+        })
     }
 }

@@ -51,6 +51,22 @@ describe('share modal public link', () => {
     await new Promise((resolve) => setTimeout(resolve, 0))
   }
 
+  test('refreshes the current creative after creating an invite link', async () => {
+    const invite = '<button id="creative-invite-link" data-creative-id="1" data-copied-template="Copied"></button>'
+    fetch.mockResolvedValueOnce({ ok: true, text: async () => MODAL_HTML + invite })
+    await openModal()
+    jest.useFakeTimers()
+    try {
+      fetch.mockResolvedValueOnce({ json: async () => ({ url: '/invite/abc' }) })
+      document.getElementById('creative-invite-link').click()
+      await jest.advanceTimersByTimeAsync(300)
+      expect(fetch).toHaveBeenCalledTimes(3)
+      expect(fetch).toHaveBeenLastCalledWith('/creatives/1/creative_shares', expect.any(Object))
+    } finally {
+      jest.useRealTimers()
+    }
+  })
+
   test('copies the public URL with the app clipboard helper and confirms', async () => {
     const copy = jest.fn(() => Promise.resolve())
     window.Plan42 = { copyTextToClipboard: copy }

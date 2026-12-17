@@ -1,7 +1,7 @@
-import { initializePublicLink, showShareMessage } from "../lib/share_modal_links"
+import { initializeInviteLink, initializePublicLink, showShareMessage } from "../lib/share_modal_links"
 import { updatePermission } from "../lib/permission_update"
 import { Controller } from "@hotwired/stimulus"
-import { confirmDialog, alertDialog } from "../lib/utils/dialog"
+import { confirmDialog } from "../lib/utils/dialog"
 
 export default class extends Controller {
   static targets = ["container"]
@@ -126,7 +126,7 @@ export default class extends Controller {
     this.#initializeForm()
     this.#initializePermissionSelects()
     this.#initializeDeleteButtons()
-    this.#initializeInviteLink()
+    initializeInviteLink(() => this.#debouncedRefresh())
     initializePublicLink()
   }
 
@@ -178,15 +178,15 @@ export default class extends Controller {
           if (pendingEl) pendingEl.remove()
 
           if (status >= 200 && status < 300) {
-            this.#showMessage(data.notice, "success")
+            showShareMessage(data.notice, "success")
             this.#debouncedRefresh()
           } else {
-            this.#showMessage(data.error, "error")
+            showShareMessage(data.error, "error")
           }
         })
         .catch(() => {
           if (pendingEl) pendingEl.remove()
-          this.#showMessage(this.#errorFallbackMessage, "error")
+          showShareMessage(this.#errorFallbackMessage, "error")
         })
     })
   }
@@ -252,7 +252,7 @@ export default class extends Controller {
       select.addEventListener("change", () => {
         updatePermission(select, {
           classes: ["share-modal-permission-select"],
-          onFailure: () => this.#showMessage(this.#errorFallbackMessage, "error")
+          onFailure: () => showShareMessage(this.#errorFallbackMessage, "error")
         })
       })
     })
@@ -298,7 +298,7 @@ export default class extends Controller {
                 listItem.style.pointerEvents = ""
               }
               return r.json().then(data => {
-                this.#showMessage(data.error, "error")
+                showShareMessage(data.error, "error")
               })
             }
           })
@@ -307,7 +307,7 @@ export default class extends Controller {
               listItem.style.opacity = "1"
               listItem.style.pointerEvents = ""
             }
-            this.#showMessage(this.#errorFallbackMessage, "error")
+            showShareMessage(this.#errorFallbackMessage, "error")
           })
       })
     })
@@ -336,61 +336,6 @@ export default class extends Controller {
         this.#initializeModal()
         return true
       })
-  }
-
-  #showMessage(text, type) {
-    showShareMessage(text, type)
-  }
-
-  #initializeInviteLink() {
-    const inviteLinkBtn = document.getElementById("creative-invite-link")
-    if (!inviteLinkBtn) return
-
-    inviteLinkBtn.onclick = () => {
-      const creativeId = inviteLinkBtn.dataset.creativeId
-      const permissionSelect = document.getElementById("share-permission")
-      const permission = permissionSelect ? permissionSelect.value : "read"
-      const permissionLabel = permissionSelect ? permissionSelect.options[permissionSelect.selectedIndex].text : ""
-      const noAccessMessage = inviteLinkBtn.dataset.noAccessMessage
-      const copiedTemplate = inviteLinkBtn.dataset.copiedTemplate
-
-      if (permission === "no_access") {
-        alertDialog(noAccessMessage)
-        return
-      }
-
-      const emailInput = document.getElementById("share-user-email")
-      const email = emailInput ? emailInput.value.trim() : ""
-
-      fetch("/invite", {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          "X-CSRF-Token": document.querySelector("meta[name='csrf-token']")?.content
-        },
-        body: JSON.stringify({ creative_id: creativeId, permission, email: email || undefined })
-      })
-        .then(r => r.json())
-        .then(data => {
-          const plan42Copy = window.Plan42 && window.Plan42.copyTextToClipboard
-          let copyPromise = null
-          if (plan42Copy) {
-            copyPromise = plan42Copy(data.url)
-          } else if (navigator.clipboard && navigator.clipboard.writeText) {
-            copyPromise = navigator.clipboard.writeText(data.url)
-          }
-          if (copyPromise) {
-            copyPromise.then(() => {
-              this.#showMessage(copiedTemplate.replace("__PERMISSION__", permissionLabel), "success")
-            })
-          }
-          // Refresh modal to show the new invitation in the list
-          this.#debouncedRefresh()
-        })
-        .catch(err => {
-          console.error("Failed to create invite link", err)
-        })
-    }
   }
 
   #dispatchEvent(eventName) {
