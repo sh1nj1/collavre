@@ -39,6 +39,59 @@ module Collavre
       end
     end
 
+    test "a gateway reached directly, like the desktop app's, needs no proxy setup step" do
+      user = users(:two)
+      connect = NoticeRegistry.find(:local_agent_connect_proxy)
+      assert connect.visible_to?(user)
+      refute connect.visible_to?(users(:ai_bot))
+
+      gateway = create_desktop_gateway(user)
+      refute connect.visible_to?(user)
+      Notices::OnboardingReplay.call(user, group: :local_agent)
+      assert_includes Notices::Feed.new(user).items.map { |item| item[:key] }, "local_agent_register"
+      assert_equal @routes.new_ai_users_path(agent_gateway_id: gateway.id), OnboardingNotices.agent_registration_path(@routes, user)
+
+      gateway.update!(active: false)
+      assert connect.visible_to?(user)
+      assert_equal @routes.new_ai_users_path, OnboardingNotices.agent_registration_path(@routes, user)
+    end
+
+    test "an agent on any gateway the user owns counts as their local agent" do
+      user = users(:two)
+      refute OnboardingNotices.local_agent_created?(user)
+
+      gateway = create_desktop_gateway(user)
+      agent = User.create!(name: "Desktop Claude", email: "desktop-claude-#{SecureRandom.hex(4)}@ai.local", password: SecureRandom.hex(36),
+                           llm_vendor: "cli_proxy", llm_model: "paperclip/claude_local", agent_gateway: gateway, created_by_id: user.id)
+      assert OnboardingNotices.local_agent_created?(user)
+      assert OnboardingNotices.local_agent?(agent, user)
+      refute OnboardingNotices.local_agent?(agent, users(:one))
+      refute OnboardingNotices.local_agent?(users(:ai_bot), user)
+    end
+
+    test "restarting the guide skips the proxy step while a gateway is connected" do
+      user = users(:two)
+      Turbo::StreamsChannel.stub(:broadcast_replace_to, nil) do
+        Notices::OnboardingReplay.call(user, group: :local_agent)
+        assert_equal "pending", UserNotice.find_by!(user: user, notice_key: "local_agent_connect_proxy").status
+
+        gateway = create_reverse_gateway(owner: user)
+        UserNotice.where(user: user).delete_all
+        Notices::OnboardingReplay.call(user, group: :local_agent)
+        connect = UserNotice.find_by!(user: user, notice_key: "local_agent_connect_proxy")
+        assert connect.completed?
+        assert connect.completed_at.present?
+        assert UserNotice.find_by!(user: user, notice_key: "local_agent_register").pending?
+        steps = Notices::Feed.new(user).items.find { |item| item[:key] == "local_agent_register" }.fetch(:steps)
+        assert_equal %w[done current], steps.first(2).map { |step| step[:state] }
+
+        gateway.revoke_tunnel_credential!
+        Notices::OnboardingReplay.call(user, group: :local_agent)
+        assert connect.reload.pending?
+        assert_nil connect.completed_at
+      end
+    end
+
     test "FCM counts as configured with a project and a service account key" do
       with_fcm_settings(firebase_project_id: "demo") do |values|
         refute OnboardingNotices.fcm_configured?
@@ -91,6 +144,11 @@ module Collavre
     end
 
     private
+
+    def create_desktop_gateway(owner)
+      AgentGateway.create!(owner: owner, name: "Collavre Desktop", base_url: "http://127.0.0.1:34567", admin_key: "desktop-admin",
+                           completion_key: "desktop-completion", identity_secret: "d" * 32, desktop_managed: true)
+    end
 
     def with_fcm_settings(initial = {}, credentials = {})
       values = initial.dup

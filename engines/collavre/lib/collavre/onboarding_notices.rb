@@ -58,6 +58,7 @@ module Collavre
     # The feature card's "follow along" button restarts it (OnboardingReplay).
     def register_local_agent
       register_local_mission(:local_agent_connect_proxy, icon: "🔌", target: "#local-agent-setup-generate, #local-agent-setup-copy",
+        audience: method(:gateway_needed?), skip_replay_when_done: true,
         cta_path: ->(routes, _user) { routes.local_agent_setup_path },
         done_when: method(:gateway_connected?), completes_on: { GATEWAY_CONNECTED => true })
       register_local_mission(:local_agent_register, icon: "🤖", target: "#create-ai-agent-submit",
@@ -80,20 +81,32 @@ module Collavre
       user.owned_agent_gateways.active.tunnel_credentialed.exists?
     end
 
-    # Opens the agent form on the gateway the user connected most recently.
+    # A gateway Collavre reaches directly needs no proxy setup prompt: the
+    # desktop app registers its bundled proxy that way. The step is not offered
+    # at all, rather than completed, because the user never has to do it.
+    def gateway_needed?(user)
+      !user.ai_user? && !direct_gateways(user).exists?
+    end
+
+    def direct_gateways(user)
+      user.owned_agent_gateways.active.where(connection_mode: :direct)
+    end
+
+    # Opens the agent form on the gateway the user connected most recently,
+    # or else on the gateway they already reach directly.
     def agent_registration_path(routes, user)
-      gateway = user.owned_agent_gateways.active.tunnel_credentialed.order(tunnel_registered_at: :desc).first
+      gateway = user.owned_agent_gateways.active.tunnel_credentialed.order(tunnel_registered_at: :desc).first ||
+        direct_gateways(user).order(:id).last
       routes.new_ai_users_path(agent_gateway_id: gateway&.id)
     end
 
     def local_agent_created?(user)
       user.created_ai_users.ai_agents.with_llm_vendors([ "cli_proxy" ])
-          .where(agent_gateway_id: user.owned_agent_gateways.reverse_tunnel.select(:id)).exists?
+          .where(agent_gateway_id: user.owned_agent_gateways.select(:id)).exists?
     end
 
     def local_agent?(agent, user)
-      gateway = agent.agent_gateway
-      agent.llm_vendor == "cli_proxy" && gateway&.reverse? && gateway.owner_id == user.id
+      agent.llm_vendor == "cli_proxy" && agent.agent_gateway&.owner_id == user.id
     end
 
     # Server push needs the project and one credential source that
