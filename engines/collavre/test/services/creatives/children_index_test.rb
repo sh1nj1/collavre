@@ -2,6 +2,28 @@ require "test_helper"
 
 module Creatives
   class ChildrenIndexTest < ActiveSupport::TestCase
+    test "Kollavy presence only reveals children inside the current task tree" do
+      user = users(:one)
+      root, outside = Array.new(2) do
+        parent = Creative.create!(user: user, description: "Parent")
+        Creative.create!(user: user, parent: parent, description: "Child")
+        parent
+      end
+      user.email = Collavre::Kollavy::EMAIL
+      task = Task.new(agent_id: user.id, creative_id: root.id)
+      Current.set(session: OpenStruct.new(user: user), agent_turn: { task: task }) do
+        index = Collavre::Creatives::ChildrenIndex.new(user: user, show_archived: false)
+        index.index_presence([ root, outside ])
+        assert index.has_children?(root)
+        refute index.has_children?(outside)
+
+        index.index([ root, outside ])
+        index.load([ root, outside ])
+        assert_equal root.children.ids, index.children_for(root).map(&:id)
+        assert_empty index.children_for(outside)
+      end
+    end
+
     test "candidate budget reserves later parent probes and bounds SQL rows across batches" do
       user = users(:one)
       roots = Array.new(4) { Creative.create!(user: user, description: "Root") }
