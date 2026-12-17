@@ -69,6 +69,7 @@ module Collavre
       end
 
       def observe_chunk(chunk)
+        ActivityRecordingError.record!
         observe_usage(chunk)
         dispatch_cli_tool_events(chunk, timed: true)
       end

@@ -440,6 +440,79 @@ class CliProxyToolUsageTest < ActiveSupport::TestCase
     assert_equal 1, Collavre::ToolUsage.where(source: "cli_proxy").count
   end
 
+  test "direct SSE comments signal activity without emitting text" do
+    WebMock.disable_net_connect!
+    stub_request(:get, "https://gateway.example.com/stream").to_return(body: ": ping\n\n")
+    lifecycle = Minitest::Mock.new
+    lifecycle.expect(:record_activity!, nil)
+    data = []
+    Collavre::Current.set(agent_lifecycle: lifecycle) do
+      client = Collavre::AiClient.new(vendor: "openai", model: "gpt-test", system_prompt: nil, llm_api_key: "key")
+      adapter = client.send(:build_llm_context).config.faraday_adapter
+      connection = Faraday.new("https://gateway.example.com") { |f| f.adapter adapter }
+      connection.get("/stream") { |req| req.options.on_data = ->(chunk, *) { data << chunk } }
+    end
+    lifecycle.verify
+    assert_equal [ ": ping\n\n" ], data
+  ensure
+    WebMock.allow_net_connect!
+  end
+
+  test "an activity recording failure propagates out of chat instead of becoming AI Error text" do
+    client, = client_with([ stream_chunk(content: "partial"), stream_chunk(content: " rest") ])
+    lifecycle = Object.new
+    lifecycle.define_singleton_method(:record_activity!) { raise ActiveRecord::ConnectionNotEstablished, "db down" }
+    deltas = []
+
+    error = Collavre::Current.set(agent_lifecycle: lifecycle) do
+      assert_raises(ActiveRecord::ConnectionNotEstablished) { client.chat([]) { |delta| deltas << delta } }
+    end
+
+    assert_equal "db down", error.message
+    assert_empty deltas, "no AI Error delta is emitted for an application failure"
+  end
+
+  test "an activity recording failure wrapped by a transport error still propagates" do
+    client, = client_with([ stream_chunk(content: "partial") ])
+    original = ActiveRecord::ConnectionNotEstablished.new("db down")
+    client.define_singleton_method(:observe_chunk) do |_chunk|
+      raise Collavre::AiClient::ActivityRecordingError.new(original)
+    rescue Collavre::AiClient::ActivityRecordingError
+      raise Faraday::ConnectionFailed, "stream broke"
+    end
+
+    error = assert_raises(ActiveRecord::ConnectionNotEstablished) { client.chat([]) }
+
+    assert_same original, error
+  end
+
+  test "cancellation raised while recording activity is not wrapped" do
+    lifecycle = Object.new
+    lifecycle.define_singleton_method(:record_activity!) { raise Collavre::CancelledError }
+
+    Collavre::Current.set(agent_lifecycle: lifecycle) do
+      assert_raises(Collavre::CancelledError) { Collavre::AiClient::ActivityRecordingError.record! }
+    end
+  end
+
+  test "direct SSE activity recording failures are wrapped for chat to restore" do
+    WebMock.disable_net_connect!
+    stub_request(:get, "https://gateway.example.com/stream").to_return(body: ": ping\n\n")
+    lifecycle = Object.new
+    lifecycle.define_singleton_method(:record_activity!) { raise ActiveRecord::ConnectionNotEstablished, "db down" }
+    error = Collavre::Current.set(agent_lifecycle: lifecycle) do
+      client = Collavre::AiClient.new(vendor: "openai", model: "gpt-test", system_prompt: nil, llm_api_key: "key")
+      adapter = client.send(:build_llm_context).config.faraday_adapter
+      connection = Faraday.new("https://gateway.example.com") { |f| f.adapter adapter }
+      assert_raises(Collavre::AiClient::ActivityRecordingError) do
+        connection.get("/stream") { |req| req.options.on_data = ->(*) { } }
+      end
+    end
+    assert_kind_of ActiveRecord::ConnectionNotEstablished, error.original
+  ensure
+    WebMock.allow_net_connect!
+  end
+
   test "the real OpenAI provider sends x_cli_events to cli_proxy only" do
     WebMock.disable_net_connect!
     owner = users(:one)

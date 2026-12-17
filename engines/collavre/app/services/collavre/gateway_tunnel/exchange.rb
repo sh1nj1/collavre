@@ -78,6 +78,10 @@ module Collavre
         now = @clock.call
         @job.touch_caller!(now)
         @job.reload if @job.expiry_reason(now) && @job.fail_if_expired!(now)
+        if @job.running? && !@job.expiry_reason(now) && @job.last_event_at != @last_event_at
+          @last_event_at = @job.last_event_at
+          AiClient::ActivityRecordingError.record!
+        end
         @job
       end
 

@@ -9,6 +9,9 @@ module Collavre
       # stay isolated between concurrent agent requests.
       def build_llm_context
         @ruby_llm_context = RubyLLM.context do |config|
+          if Current.agent_lifecycle && config.faraday_adapter == :net_http
+            config.faraday_adapter = StreamingAdapter
+          end
           configure_provider(config)
           config.request_timeout = effective_request_timeout_seconds
         end

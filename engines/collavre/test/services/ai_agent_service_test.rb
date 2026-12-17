@@ -262,6 +262,35 @@ class AiAgentServiceTest < ActiveSupport::TestCase
     end
   end
 
+  test "a day of keepalives without text preserves the task and saves the final reply" do
+    client = Object.new
+    def client.last_handoff_failed? = false
+    def client.handed_off? = true
+    advance = lambda do |lifecycle|
+      travel 10.minutes
+      lifecycle.record_activity!
+      assert_equal Time.current, @task.reload.updated_at
+    end
+    client.define_singleton_method(:chat) do |*, &stream|
+      lifecycle = Collavre::Current.agent_lifecycle
+      start = lifecycle.send(:monotonic_time)
+      now = start
+      lifecycle.stub(:monotonic_time, -> { now }) do
+        144.times do
+          now += 10.minutes.to_i
+          advance.call(lifecycle)
+        end
+        stream.call("Finished")
+      end
+    end
+
+    freeze_time do
+      AiClient.stub(:new, client) { AiAgentService.new(@task).call }
+      assert_nil Collavre::Current.agent_lifecycle
+      assert_equal "Finished", @creative.comments.where(user: @agent).last.content
+    end
+  end
+
   test "creates placeholder and streams content into it" do
     mock_client = Minitest::Mock.new
 

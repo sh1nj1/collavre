@@ -7,6 +7,7 @@ module Collavre
     # - Cancellation checking
     # - Heartbeat management
     class AgentLifecycleManager
+      TASK_TOUCH_INTERVAL = 1.minute
       # Minimum interval (in seconds) between cancellation checks to avoid excessive DB queries
       CANCEL_CHECK_INTERVAL = 1.0
       # Interval (in seconds) between agent_status heartbeats during streaming
@@ -36,7 +37,8 @@ module Collavre
         # but stamps a new generation, so the row's status alone cannot tell
         # this worker that the turn it sees running is no longer its own.
         @attempt_generation = Orchestration::ExecutionFence.generation(task)
-        @last_cancel_check_at = Process.clock_gettime(Process::CLOCK_MONOTONIC)
+        @last_cancel_check_at = monotonic_time
+        @last_task_touch_at = @last_cancel_check_at
         @last_heartbeat_at = @last_cancel_check_at
         # Captured once so a setting changed mid-turn cannot make the deadline
         # and the message that reports crossing it disagree about what fired.
@@ -63,7 +65,7 @@ module Collavre
       # Check if task reached a terminal status or overran its turn deadline,
       # raise Collavre::CancelledError / Collavre::TurnDeadlineError if so
       def check_cancelled!(force: false)
-        now = Process.clock_gettime(Process::CLOCK_MONOTONIC)
+        now = monotonic_time
         return if !force && (now - @last_cancel_check_at) < CANCEL_CHECK_INTERVAL
 
         @last_cancel_check_at = now
@@ -108,13 +110,28 @@ module Collavre
       # budget. Keep a tiny positive floor for transport APIs that reject zero;
       # check_cancelled! remains the authority once that request returns.
       def remaining_deadline_seconds
-        remaining = @deadline_at - Process.clock_gettime(Process::CLOCK_MONOTONIC)
+        remaining = @deadline_at - monotonic_time
         [ remaining, 0.001 ].max
       end
 
-      # Send heartbeat if interval passed
+      # Only inbound activity counts. A local cancellation poll can continue
+      # indefinitely after the remote worker has stopped responding.
+      def record_activity!
+        now = monotonic_time
+        return if now - @last_task_touch_at < TASK_TOUCH_INTERVAL
+
+        check_cancelled!(force: true)
+        @last_task_touch_at = now
+        @task.with_lock do
+          next unless @task.status == "running" && Orchestration::ExecutionFence.generation(@task) == @attempt_generation
+
+          @task.touch if @task.updated_at <= TASK_TOUCH_INTERVAL.ago
+        end
+      end
+
       def heartbeat_if_needed
-        now = Process.clock_gettime(Process::CLOCK_MONOTONIC)
+        record_activity!
+        now = monotonic_time
         if (now - @last_heartbeat_at) >= AGENT_STATUS_HEARTBEAT_INTERVAL
           broadcast_status("streaming")
           @last_heartbeat_at = now
@@ -143,6 +160,10 @@ module Collavre
       end
 
       private
+
+      def monotonic_time
+        Process.clock_gettime(Process::CLOCK_MONOTONIC)
+      end
 
       def superseded?
         Orchestration::ExecutionFence.superseded?(@task, @attempt_generation)

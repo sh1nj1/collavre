@@ -55,10 +55,12 @@ module Collavre
       # Auto-recover stuck items: fail-and-drain for live tasks, self-heal for
       # orphaned queued waiters.
       def auto_recover_stuck_tasks(stuck_items)
-        stuck_items.each do |stuck_item|
+        stuck_items.reject! do |stuck_item|
           case stuck_item.type
-          when :task          then recover_stuck_task(stuck_item)
-          when :queued_orphan then recover_orphaned_queued_task(stuck_item)
+          when :task then recover_stuck_task(stuck_item) == :stale
+          when :queued_orphan
+            recover_orphaned_queued_task(stuck_item)
+            false
           end
         end
       end
@@ -128,15 +130,18 @@ module Collavre
       # Fail a stuck running/delegated task and drain the topic queue.
       def recover_stuck_task(stuck_item)
         task = stuck_item.item
-        return unless %w[running delegated].include?(task.status)
+        status = task.status
+        generation = ExecutionFence.generation(task)
+        recovered = task.with_lock do
+          next unless task.status == status && task.updated_at == stuck_item.stuck_since
+          next unless ExecutionFence.generation(task) == generation
 
-        recovered = if task.status == "running"
-          DeliveryRecord.fail_while_worker_settles!(task)
-        else
-          task.update!(status: "failed")
-          true
+          case status
+          when "running" then DeliveryRecord.fail_while_worker_settles!(task)
+          when "delegated" then task.update!(status: "failed")
+          end
         end
-        return unless recovered
+        return :stale unless recovered
 
         Rails.logger.info(
           "[StuckDetector] Auto-recovered task #{task.id} (agent=#{task.agent_id}): " \
@@ -151,6 +156,7 @@ module Collavre
 
         # Drain the queue for the topic so waiting tasks can execute
         AgentOrchestrator.dequeue_next_for_topic(task.topic_id, task.creative_id)
+        true
       rescue StandardError => e
         Rails.logger.error("[StuckDetector] Auto-recovery failed for task #{stuck_item.item.id}: #{e.message}")
       end

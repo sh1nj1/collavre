@@ -78,6 +78,28 @@ module Collavre
         policy&.destroy
       end
 
+      test "rechecks activity, status and generation before recovery and notification" do
+        create_policy_with_stuck_detection
+        payload = ExecutionFence.stamp({ "creative" => { "id" => @creative.id } })
+        tasks = %w[running delegated running].map do |status|
+          Task.create!(name: status, agent: @ai_agent, status: status, trigger_event_payload: payload,
+                       topic_id: @topic.id, updated_at: 1.hour.ago)
+        end
+        detector = StuckDetector.new
+        items = detector.detect
+        assert_equal 3, items.size
+        tasks.first.touch
+        tasks.second.update_columns(status: "cancelled")
+        tasks.last.update_columns(trigger_event_payload: ExecutionFence.stamp(payload))
+
+        detector.stub(:detect_stuck_tasks, items) do
+          result = detector.detect_and_escalate
+          assert_empty result.stuck_items
+          assert_equal 0, result.escalated_count
+        end
+        assert_equal %w[running cancelled running], tasks.map { |task| task.reload.status }
+      end
+
       test "detects stuck running task" do
         policy = create_policy_with_stuck_detection(enabled: true, task_threshold: 30)
 

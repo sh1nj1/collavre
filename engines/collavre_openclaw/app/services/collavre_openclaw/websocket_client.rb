@@ -248,15 +248,14 @@ module CollavreOpenclaw
         # deltas only. Terminal events (final, error, aborted) must NEVER
         # be skipped — they break the loop and unblock the caller.
         seq = event[:seq]
-        event_state = event[:state]
-        is_terminal = event_state == "final" || event_state == "error" || event_state == "aborted"
+        is_terminal = terminal_chat_event?(event)
 
         if !is_terminal && seq && last_seq && seq <= last_seq
           next
         end
         last_seq = seq if seq
 
-        case event_state
+        case event[:state]
         when "delta"
           text = extract_event_text(event)
           if text.present?
@@ -751,6 +750,7 @@ module CollavreOpenclaw
 
       event = wait_with_lifecycle_poll(queue, timeout_seconds, "chat response", lifecycle_check)
       force_lifecycle_check(lifecycle_check) if terminal_chat_event?(event)
+      OpenclawAdapter::LifecycleCheckError.wrap { Collavre::Current.agent_lifecycle&.record_activity! }
       event
     end
 

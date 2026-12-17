@@ -1045,9 +1045,10 @@ module Collavre
       end
 
       def fail_as_stuck(turn)
+        turn.update_columns(updated_at: 1.hour.ago)
         item = StuckDetector::StuckItem.new(
           type: :task, item: turn.reload, reason: :no_progress,
-          stuck_since: 1.hour.ago, escalation_targets: []
+          stuck_since: turn.updated_at, escalation_targets: []
         )
         AgentOrchestrator.stub(:dequeue_next_for_topic, ->(*) { }) do
           StuckDetector.new.send(:recover_stuck_task, item)

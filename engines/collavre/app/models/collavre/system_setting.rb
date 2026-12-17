@@ -45,7 +45,7 @@ module Collavre
     # Default wall-clock deadline for one AI agent turn (seconds).
     # A turn is the full LLM -> tools -> LLM loop; llm_request_timeout_seconds
     # bounds only a single request inside it.
-    DEFAULT_AI_AGENT_TURN_DEADLINE_SECONDS = 3600
+    DEFAULT_AI_AGENT_TURN_DEADLINE_SECONDS = 26.hours.to_i
 
     # Default creative history retention settings
     DEFAULT_CREATIVE_HISTORY_RETENTION_COUNT = 50

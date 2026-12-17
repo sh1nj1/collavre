@@ -101,6 +101,44 @@ module Collavre
         assert_equal "cancelled", task.reload.status
       end
 
+      test "activity is throttled and never extends the 26 hour deadline" do
+        task = Task.create!(name: "Long turn", status: "running", agent: @agent)
+        lifecycle = AgentLifecycleManager.new(task: task, agent: @agent, creative: @creative)
+        assert_in_delta 26.hours.to_i, lifecycle.remaining_deadline_seconds, 1
+        start = lifecycle.send(:monotonic_time)
+        now = start + 24.hours.to_i
+        lifecycle.stub(:monotonic_time, -> { now }) do
+          travel 24.hours do
+            lifecycle.record_activity!
+            assert_equal Time.current, task.reload.updated_at
+            assert_no_changes -> { task.reload.updated_at } do
+              now += 5
+              travel 5.seconds
+              lifecycle.record_activity!
+            end
+            assert_in_delta 2.hours.to_i - 5, lifecycle.remaining_deadline_seconds, 1
+          end
+          now = start + 26.hours.to_i
+          assert_raises(TurnDeadlineError) { lifecycle.record_activity! }
+          assert_equal "failed", task.reload.status
+        end
+      end
+
+      test "late activity cannot touch a cancelled or resumed attempt" do
+        task = Task.create!(name: "Old turn", status: "running", agent: @agent,
+                            trigger_event_payload: Orchestration::ExecutionFence.stamp({}))
+        lifecycle = AgentLifecycleManager.new(task: task, agent: @agent, creative: @creative)
+        lifecycle.instance_variable_set(:@last_task_touch_at, -Float::INFINITY)
+        old = Task.find(task.id)
+        task.update_columns(status: "cancelled", updated_at: 1.hour.ago)
+        assert_no_changes -> { task.reload.updated_at } do
+          assert_raises(CancelledError) { lifecycle.record_activity! }
+          task.update_columns(status: "running", trigger_event_payload: Orchestration::ExecutionFence.stamp({}))
+          assert_raises(TaskSuspendedError) { lifecycle.record_activity! }
+          assert_not Orchestration::DeliveryRecord.fail_while_worker_settles!(old)
+        end
+      end
+
       test "reports a positive request budget bounded by the turn deadline" do
         task = Task.create!(
           name: "Deadline budget",

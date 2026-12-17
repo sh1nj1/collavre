@@ -137,6 +137,8 @@ module Collavre
         tracker = ResourceTracker.for(@agent)
         tracker.reset!
         tracker.reserve!(@task.id)
+        @task.update!(status: "done")
+        assert_equal 1, tracker.active_jobs, "the reservation remains until the worker settles"
 
         AiAgentJob.new.send(:settle_attempt!, @task, ExecutionFence.generation(@task), tracker)
         assert_equal 0, tracker.active_jobs

@@ -69,7 +69,7 @@ ko:
       llm_request_timeout_seconds: "요청 타임아웃 (초)"
       llm_request_timeout_seconds_hint: "LLM 응답 대기 최대 시간입니다. 모든 AI 프로바이더에 적용됩니다. 기본값: 1800 (30분). 최소: 30초."
       ai_agent_turn_deadline_seconds: "에이전트 턴 데드라인 (초)"
-      ai_agent_turn_deadline_seconds_hint: "AI 에이전트 턴 1회(턴에 포함된 모든 LLM 호출과 툴 실행)의 최대 실행 시간입니다. 초과 시 턴은 실패 처리되며 부분 응답은 보존됩니다. 기본값: 3600 (1시간). 최소: 60초."
+      ai_agent_turn_deadline_seconds_hint: "AI 에이전트 턴 1회(턴에 포함된 모든 LLM 호출과 툴 실행)의 최대 실행 시간입니다. 초과 시 턴은 실패 처리되며 부분 응답은 보존됩니다. 기본값: 93600 (26시간). 최소: 60초."
       creative_history: "크리에이티브 이력"
       creative_history_retention_count: "크리에이티브별 최근 변경 수"
       creative_history_retention_count_hint: "각 크리에이티브의 최근 변경을 이 개수 이상 항상 보존합니다. 기본값: 50. 최소: 10."

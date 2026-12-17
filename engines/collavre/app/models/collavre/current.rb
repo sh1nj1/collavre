@@ -8,6 +8,7 @@ module Collavre
     attribute :mcp_agent_workspace
     attribute :mcp_task_id
     attribute :user
+    attribute :agent_lifecycle
     attribute :agent_turn
     attribute :authoritative_permissions
     attribute :draft_capture_turn
