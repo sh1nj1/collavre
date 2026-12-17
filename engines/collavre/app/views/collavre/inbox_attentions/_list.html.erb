@@ -1,6 +1,6 @@
 <turbo-frame id="<%= frame_id %>">
   <%# Turbo copies a frame's children, not its attributes, so the count rides on a child. %>
-  <div class="attention-rows" data-attention-count="<%= count %>">
+  <div class="attention-rows" <%= tag.attributes(data: { attention_count: count }) %>>
   <% if attentions.empty? && params[:cursor].blank? %>
     <div class="attention-empty" role="status">
       <%= t(filtered ? "collavre.inbox_attention.empty.filtered" : "collavre.inbox_attention.empty.#{state}") %>

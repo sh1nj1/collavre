@@ -1,7 +1,9 @@
+import { snapshotUrl } from './visible_counts'
+
 // Membership stays available while the archive is collapsed. Never expose
 // those ID-only records as choices in the strip or the search popup.
 export async function fetchArchive(creativeId) {
-    const response = await fetch(`/creatives/${creativeId}/topics?archive=only`)
+    const response = await fetch(snapshotUrl(creativeId, 'only'))
     if (!response.ok) throw new Error(`Archive request failed (${response.status})`)
     return (await response.json()).archived_topics
 }

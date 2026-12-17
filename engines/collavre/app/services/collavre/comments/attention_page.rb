@@ -21,13 +21,18 @@ module Collavre
           partial: "collavre/inbox_attentions/list",
           locals: {
             attentions: items, state: @state, filtered: @kind.present?,
-            count: InboxAttention.waiting_count_for(@user), frame_id: frame_id,
+            count: waiting_count, frame_id: frame_id,
             next_cursor: more ? cursor_for(items.last) : nil
           }
         }
       end
 
       private
+
+      # The topic snapshot supplies the total and badge streams keep it current.
+      def waiting_count
+        InboxAttention.waiting_count_for(@user) unless @params[:topic_id].present? || @params[:cursor].present?
+      end
 
       def page
         notices = @creative.comments.visible_to(@user)

@@ -76,8 +76,8 @@ module Creatives
     # The topic strip needs the same display-ready unread state as the creative
     # badge, split by topic. A topic watermark wins; a legacy creative-wide
     # watermark is only the fallback for a topic without its own row.
-    def unread_counts_by_topic(origin)
-      counts = unread_counts_by_topic_without_presence(origin)
+    def unread_counts_by_topic(origin, topic_ids: nil)
+      counts = unread_counts_by_topic_without_presence(origin, topic_ids: topic_ids)
       suppress_viewing_topics!(counts, origin) if user
       counts
     end
@@ -121,16 +121,13 @@ module Creatives
 
     # `user_id: nil` for an anonymous visitor is the lookup the un-batched path
     # made too, so the two agree on which pointer (if any) applies.
-    def read_watermarks(origin_ids)
-      return {} if origin_ids.empty?
-
+    def read_watermarks(origin_ids, topic_ids: nil)
       origin_ids.each_slice(QUERY_BATCH_SIZE).each_with_object({}) do |origin_id_batch, watermarks|
-        watermarks.merge!(CommentReadPointer
-          .where(user_id: user&.id, creative_id: origin_id_batch)
-          .pluck(:creative_id, :topic_id, :last_read_comment_id)
-          .each_with_object({}) do |(creative_id, topic_id, last_read_id), rows|
-            (rows[creative_id] ||= {})[topic_id] = last_read_id || 0
-          end)
+        pointers = CommentReadPointer.where(user_id: user&.id, creative_id: origin_id_batch)
+        pointers = pointers.where(topic_id: [ nil, *topic_ids ]) if topic_ids
+        pointers.pluck(:creative_id, :topic_id, :last_read_comment_id).each do |creative_id, topic_id, last_read_id|
+          (watermarks[creative_id] ||= {})[topic_id] = last_read_id || 0
+        end
       end
     end
 
@@ -165,9 +162,11 @@ module Creatives
       ([ fallback_scope ] + topic_scopes).reduce { |combined, scope| combined.or(scope) }
     end
 
-    def unread_counts_by_topic_without_presence(origin)
-      watermarks = read_watermarks([ origin.id ]).fetch(origin.id, {})
-      visible_comments.merge(unread_scope(origin.id, watermarks)).group(:topic_id).count
+    def unread_counts_by_topic_without_presence(origin, topic_ids: nil)
+      watermarks = read_watermarks([ origin.id ], topic_ids: topic_ids).fetch(origin.id, {})
+      comments = visible_comments
+      comments = comments.where(topic_id: topic_ids) if topic_ids
+      comments.merge(unread_scope(origin.id, watermarks)).group(:topic_id).count
     end
 
     def visible_counts(origin_ids)

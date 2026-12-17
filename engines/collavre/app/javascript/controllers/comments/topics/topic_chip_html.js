@@ -72,7 +72,7 @@ export function topicChipHtml(controller, topic, { canManage, canSetPrimaryAgent
     const branchIcon = topic.source_topic_id ? '<span class="topic-branch-icon" title="Branched">↗</span>' : ''
     const unreadBadge = topicUnreadBadgeHtml(topic)
     const cronBadge = cronBadgeHtml(topic)
-    const s = `<span class="topic-tag topic-drop-target ${isActive}" draggable="true" data-topic-reorderable="${reorderable}"
+    const s = `<span class="topic-tag topic-drop-target ${isActive}" data-comments--topics-target="countRow" draggable="true" data-topic-reorderable="${reorderable}"
                           data-action="click->comments--topics#select" data-dnd-read-only="${!!topic.read_only}"
                           data-id="${escapeAttr(String(topic.id))}"${topic.source_topic_id ? ` data-source-topic-id="${escapeAttr(String(topic.source_topic_id))}"` : ''}>
                         ${agentAvatar}${branchIcon}${topicMarkerHtml(topic, controller.listTarget)}<span class="topic-drag-label">${escapeHtmlText(topic.display_name || topic.name || "")}</span>${cronBadge}${unreadBadge}${subTopicCountHtml(controller, topic.id, subTopics)}`
@@ -84,7 +84,7 @@ export function archivedTopicChipHtml(controller, topic, canManage) {
     const hasNew = controller.archivedWithNewMessages.has(String(topic.id)) ? ' has-new-messages' : ''
     const unreadBadge = topicUnreadBadgeHtml(topic)
     const cronBadge = cronBadgeHtml(topic)
-    return `<span class="topic-tag topic-archived${isActive}${hasNew}" draggable="true"
+    return `<span class="topic-tag topic-archived${isActive}${hasNew}" data-comments--topics-target="countRow" draggable="true"
                                    data-action="click->comments--topics#select"
                                    data-id="${escapeAttr(String(topic.id))}">
                               ${topicMarkerHtml(topic, controller.listTarget)}<span class="topic-drag-label">${escapeHtmlText(topic.name || "")}</span>${cronBadge}${unreadBadge}

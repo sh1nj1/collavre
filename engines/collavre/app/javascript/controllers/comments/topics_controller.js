@@ -35,11 +35,9 @@ import { topicI18n } from './topics/topic_i18n'
 // Methods other controllers, views or tests call stay on the controller,
 // most of them as one-line delegations into those modules.
 export default class extends Controller {
-    static targets = ["list", "creationContainer", "topicListButton", "subTopicCrumb"]
+    static targets = ["list", "creationContainer", "topicListButton", "subTopicCrumb", "countRow"]
 
-    get selectionState() {
-        return this._selectionState || (this._selectionState = new TopicSelectionRestoreState())
-    }
+    get selectionState() { return this._selectionState ||= new TopicSelectionRestoreState() }
 
     get saveOrderState() {
         return this._saveOrderState || (this._saveOrderState = new LastTopicSaveOrderState())
@@ -487,7 +485,9 @@ export default class extends Controller {
 
     // --- Unread counts (./topics/unread_counts)
 
-    scheduleUnreadCountRefresh() { unread.scheduleUnreadCountRefresh(this) }
+    countRowTargetConnected(row) { this.visibleCounts?.observer.observe(row) }
+    countRowTargetDisconnected(row) { this.visibleCounts?.remove(row) }
+    scheduleUnreadCountRefresh(visibleOnly = false) { unread.scheduleUnreadCountRefresh(this, visibleOnly) }
     refreshUnreadCounts() { return unread.refreshUnreadCounts(this) }
 
     handleNewMessage(event) { listUpdates.handleNewMessage(this, event) }
