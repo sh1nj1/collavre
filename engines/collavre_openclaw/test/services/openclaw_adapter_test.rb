@@ -1015,6 +1015,24 @@ module CollavreOpenclaw
       end
     end
 
+    test "HTTP keepalive activity failure propagates instead of returning provider text" do
+      user = build_test_user(gateway_url: "https://test-gateway.com", llm_api_key: "test-key")
+      adapter = OpenclawAdapter.new(user: user, system_prompt: "Test", lifecycle_check: -> { })
+      adapter.define_singleton_method(:stream_response) do |_payload, &block|
+        process_sse_buffer(+": ping\n\n", &block)
+      end
+      error = ActiveRecord::StatementInvalid.new("task touch failed")
+      lifecycle = Object.new
+      lifecycle.define_singleton_method(:record_activity!) { raise error }
+
+      CollavreOpenclaw.config.stub(:transport, "http") do
+        Collavre::Current.set(agent_lifecycle: lifecycle) do
+          raised = assert_raises(ActiveRecord::StatementInvalid) { adapter.chat(messages_data) { |_| } }
+          assert_same error, raised
+        end
+      end
+    end
+
     # The HTTP transport has no event loop to poll from; its checkpoint is the
     # SSE parser, which runs for every received chunk — including comment/tool
     # events that never yield text to the caller's block.

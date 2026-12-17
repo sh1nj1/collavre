@@ -657,7 +657,7 @@ module CollavreOpenclaw
         # without claiming the agent received anything.
         @handed_off = true if sse_data_event?(event_data)
         @lifecycle_check&.call
-        Collavre::Current.agent_lifecycle&.record_activity!
+        LifecycleCheckError.wrap { Collavre::Current.agent_lifecycle&.record_activity! }
         parse_sse_event(event_data, &block)
       end
     end
