@@ -723,6 +723,13 @@ class UsersControllerTest < ActionDispatch::IntegrationTest
     assert_select "small", text: description, count: 0
   end
 
+  test "invalid timezone keeps the display tab active" do
+    sign_in_as(@regular_user, password: "password")
+    patch collavre.user_path(@regular_user), params: { tab: "display", user: { timezone: "Invalid/Zone" } }
+    assert_response :unprocessable_entity
+    assert_select ".tab-panel.active[data-tab-name=display]"
+  end
+
   test "security tab explains token usage and password change links" do
     sign_in_as(@regular_user, password: "password")
 
