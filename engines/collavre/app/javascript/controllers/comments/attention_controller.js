@@ -77,8 +77,13 @@ export default class extends Controller {
         this.available = Boolean(isInbox) && this.ownInbox
         this.chipTarget.hidden = !this.available
         if (this.available && userInitiated) this.selection.remember(null)
-        if (!this.available || userInitiated) this.close()
-        else if (this.isOpen && moved) {
+        if (!this.available) this.close()
+        else if (userInitiated) {
+            // The topic list bypasses chip clicks. Presence has already handled
+            // this event under Attention, but the old rows may still be visible.
+            const leavingAttention = this.element.classList.contains("attention-active")
+            this.close({ reportPresence: leavingAttention, resume: leavingAttention && !moved })
+        } else if (this.isOpen && moved) {
             if (restoring) this.selection.remember(selected)
             else this.close()
         }
@@ -180,7 +185,7 @@ export default class extends Controller {
         this.load()
     }
 
-    close({ resume = false } = {}) {
+    close({ resume = false, reportPresence = resume } = {}) {
         this.previewingSelection = false
         clearTimeout(this.refreshTimer)
         this.cancelReply()
@@ -188,7 +193,7 @@ export default class extends Controller {
         this.paneTarget.hidden = true
         this.chipTarget.classList.remove("active")
         this.chipTarget.setAttribute("aria-pressed", "false")
-        if (resume) this.presence?.reportViewingTopic()
+        if (reportPresence) this.presence?.reportViewingTopic()
         if (resume && this.chatList?.allNewerLoaded && !this.chatList.manualSearchQuery) {
             this.chatList.markCommentsRead()
         }

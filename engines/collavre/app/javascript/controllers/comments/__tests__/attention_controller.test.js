@@ -526,6 +526,23 @@ describe('comments--attention', () => {
     expect(pane().hidden).toBe(false)
   })
 
+  test.each(['11', '12'])('reports the visible conversation after picking topic %s from the list', async (topicId) => {
+    await enterInbox()
+    chip().click()
+    const controller = application.getControllerForElementAndIdentifier(popup, 'comments--attention')
+    const reported = []
+    jest.spyOn(controller, 'presence', 'get').mockReturnValue({
+      reportViewingTopic: () => reported.push(popup.classList.contains('attention-active') ? 'attention' : controller.topicId),
+    })
+    const markCommentsRead = jest.fn()
+    jest.spyOn(controller, 'chatList', 'get').mockReturnValue({ allNewerLoaded: true, markCommentsRead })
+
+    topicChange({ topicId, isInbox: true, userInitiated: true })
+
+    expect(reported).toEqual([topicId])
+    expect(markCommentsRead).toHaveBeenCalledTimes(topicId === '11' ? 1 : 0)
+  })
+
   test('a topic change to another topic closes the pane, a repeat does not', async () => {
     await enterInbox()
     chip().click()
