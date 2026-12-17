@@ -141,6 +141,15 @@ ko:
       profile: 프로파일
       avatar: 아바타
       avatar_url: 아바타 URL
+      usage:
+        claude: Claude
+        codex: Codex
+        title: "%{gateway} 잔여 사용량"
+        fiveHour: "5시간"
+        weekly: "주간"
+        updated: "%{time} 기준"
+        reset: "%{time} 초기화"
+        unavailable: "정보 없음"
       current_avatar: 현재 아바타
       new_avatar_preview: 새 아바타 미리보기
       update_profile: 프로파일 업데이트

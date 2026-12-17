@@ -1,0 +1,26 @@
+<% usage = gateway.runtime.fetch("subscriptionUsage", {}) %>
+<section class="subscription-usage">
+  <h3><%= t("collavre.users.usage.title", gateway: gateway.name) %></h3>
+  <% if usage["collectedAt"] %>
+    <small><%= t("collavre.users.usage.updated", time: l(Time.iso8601(usage["collectedAt"]).in_time_zone, format: :short)) %></small>
+  <% end %>
+  <% Collavre::CliProxy::SubscriptionUsage::PROVIDERS.each do |provider| %>
+    <h4><%= t("collavre.users.usage.#{provider}") %></h4>
+    <% Collavre::CliProxy::SubscriptionUsage::PERIODS.each do |period| %>
+      <% window = usage.dig(provider, period) %>
+      <div class="subscription-period">
+        <span><%= t("collavre.users.usage.#{period}") %></span>
+        <% if window %>
+          <progress max="100" value="<%= window["remaining"] %>"
+                    aria-label="<%= t("collavre.users.usage.#{provider}") %> · <%= t("collavre.users.usage.#{period}") %>"></progress>
+          <strong><%= window["remaining"] %>%</strong>
+          <% if window["resetsAt"] %>
+            <small><%= t("collavre.users.usage.reset", time: l(Time.iso8601(window["resetsAt"]).in_time_zone, format: :short)) %></small>
+          <% end %>
+        <% else %>
+          <span class="subscription-unavailable"><%= t("collavre.users.usage.unavailable") %></span>
+        <% end %>
+      </div>
+    <% end %>
+  <% end %>
+</section>

@@ -146,6 +146,15 @@ en:
       profile: Profile
       avatar: Avatar
       avatar_url: Avatar URL
+      usage:
+        claude: Claude
+        codex: Codex
+        title: "Remaining usage · %{gateway}"
+        fiveHour: "5 hours"
+        weekly: "Weekly"
+        updated: "Updated %{time}"
+        reset: "Resets %{time}"
+        unavailable: "Unavailable"
       current_avatar: Current avatar
       new_avatar_preview: New avatar preview
       update_profile: Update Profile

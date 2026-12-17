@@ -104,3 +104,24 @@ class CliProxyRuntimeManifestTest < ActiveSupport::TestCase
     assert_not Manifest.version?(213)
   end
 end
+
+class SubscriptionUsageTest < ActiveSupport::TestCase
+  test "filters unexpected fields, invalid values and expired windows" do
+    now = Time.current.utc.iso8601(3)
+    usage = {
+      "collectedAt" => now, "secret" => "private",
+      "claude" => { "weekly" => { "remaining" => 38, "account" => "private" }, "extra" => {} },
+      "codex" => { "fiveHour" => { "remaining" => 15, "resetsAt" => 1.minute.ago.iso8601 } }
+    }
+    expected = { "collectedAt" => now, "claude" => { "weekly" => { "remaining" => 38 } } }
+    manifest = Collavre::CliProxy::RuntimeManifest.normalize("subscriptionUsage" => usage)
+    assert_equal expected, manifest["subscriptionUsage"]
+    [ nil, "38", 101, -1, 38.5 ].each do |value|
+      usage["claude"]["weekly"]["remaining"] = value
+      assert_nil Collavre::CliProxy::SubscriptionUsage.normalize(usage)
+    end
+    [ "bad", 1.hour.from_now.iso8601, 31.minutes.ago.iso8601 ].each do |time|
+      assert_nil Collavre::CliProxy::SubscriptionUsage.normalize(expected.merge("collectedAt" => time))
+    end
+  end
+end

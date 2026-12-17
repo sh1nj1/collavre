@@ -44,6 +44,7 @@ module Collavre
       def to_h
         facts = {
           "os" => os, "cpuCount" => cpu_count, "memoryGb" => memory, "engines" => engines,
+          "subscriptionUsage" => SubscriptionUsage.normalize(@raw["subscriptionUsage"]),
           "gpus" => gpus, "tools" => tools, "labels" => labels, "slots" => slots
         }.compact_blank
         return {} if facts.empty?
