@@ -27,26 +27,38 @@ git -C "$APP_ROOT" ls-files -z | \
 mkdir -p "$STAGING/.bundle"
 printf '%s\n' '---' 'BUNDLE_VERSION: "system"' > "$STAGING/.bundle/config"
 
-# assets:precompile deliberately writes these two directories outside Git.
-# They must be included after the tracked-file export: Propshaft serves the
-# manifest/digested assets from public/assets, and the generated JavaScript is
-# an asset input that must remain available to the packaged Rails app.
-for generated_assets in public/assets app/assets/builds; do
-  source_dir="$APP_ROOT/$generated_assets"
-  destination_dir="$STAGING/$generated_assets"
-  if [[ ! -d "$source_dir" ]]; then
-    echo "[stage-app-tree] missing generated asset directory: $source_dir" >&2
-    exit 1
-  fi
-  mkdir -p "$destination_dir"
-  rsync -a --delete "$source_dir/" "$destination_dir/"
-done
+# Desktop uses Propshaft's static manifest. Keep only the digested assets,
+# leaving the intermediate app/assets/builds output in the build checkout.
+mkdir -p "$STAGING/public/assets"
+rsync -a --exclude '*.map' "$APP_ROOT/public/assets/" "$STAGING/public/assets/"
+node - "$STAGING/public/assets" <<'JS'
+const fs = require("node:fs");
+const path = require("node:path");
+const assets = process.argv[2];
+const file = path.join(assets, ".manifest.json");
+const manifest = JSON.parse(fs.readFileSync(file, "utf8"));
+for (const [name, entry] of Object.entries(manifest)) {
+  if (entry.digested_path.endsWith(".map")) {
+    delete manifest[name];
+  } else if (!fs.existsSync(path.join(assets, entry.digested_path))) {
+    throw new Error("Missing desktop asset: " + name);
+  }
+}
+fs.writeFileSync(file, JSON.stringify(manifest));
+JS
 
-# The generated Ruby/gem tree is the sole other intentional untracked input;
-# the immutable proxy is copied separately below after its runtime is bundled.
+# Installed gems are already present. Skip downloaded archives and RI docs.
 mkdir -p "$STAGING/tools/desktop-app/vendor"
-rsync -a --delete --exclude 'proxy/***' \
+rsync -a --exclude '/proxy/' --exclude '/bundle/ruby/*/cache/*.gem' \
+  --exclude '/ruby/share/ri/' \
   "$DESKTOP_DIR/vendor/" "$STAGING/tools/desktop-app/vendor/"
+
+# Native modules are built before staging. Keep the runtime and macOS
+# prebuilds, without Node headers, Windows binaries or JS source maps.
+mkdir -p "$STAGING/proxy"
+rsync -a --exclude '/node/include/' --exclude 'node-pty/prebuilds/win32-*/' \
+  --exclude '*.js.map' --exclude '*.d.ts.map' \
+  "$DESKTOP_DIR/vendor/proxy/" "$STAGING/proxy/"
 
 # Rails creates runtime files below Rails.root/tmp when starting the server.
 # The app bundle is read-only once distributed, so the directory itself must

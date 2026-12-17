@@ -91,12 +91,6 @@ echo "[build-macos] 4/7 precompiling assets (desktop env)"
 echo "[build-macos] 5/7 staging app tree into $STAGING"
 "$SCRIPT_DIR/stage-app-tree.sh" "$APP_ROOT" "$DESKTOP_DIR"
 
-# The proxy is a separate Tauri resource rather than part of the Rails source
-# tree. Its Node runtime and exact npm dependency tree are immutable after this
-# point and are covered by the same code signature as the final .app.
-mkdir -p "$STAGING/proxy"
-rsync -a --delete "$DESKTOP_DIR/vendor/proxy/" "$STAGING/proxy/"
-
 # Generate the Tauri icon set from the existing app icon. tauri.conf.json points
 # at src-tauri/icons/, which is .gitignored (generated, not committed) — without
 # this step `cargo tauri build` fails on a missing icon. Source of truth is the
