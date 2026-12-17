@@ -231,6 +231,7 @@ ko:
       batch_delete_confirm: 선택한 메시지를 삭제하시겠습니까?
       batch_delete_no_selection: 삭제할 메시지를 선택해주세요.
       batch_delete_not_found: 일부 선택한 메시지를 찾을 수 없습니다.
+      more_topics: 토픽 더 보기
       topic_search_placeholder: 토픽 검색...
       topic_reference: "토픽 %{id}"
       topic_main: 전체 메세지

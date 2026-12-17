@@ -168,3 +168,24 @@ describe('prepareTopicListToggle', () => {
         expect(c.topicListToggleGuard.prepare).toHaveBeenLastCalledWith(event, true)
     })
 })
+
+test('search opens with active topics and updates when archived names arrive', async () => {
+    const previous = global.fetch
+    const popup = popupController(false)
+    const c = controller({ popup, overrides: {
+        creativeId: '42', archiveDeferred: true, _loadTopicsVersion: 1,
+        pruneArchivedBadges: jest.fn(), refreshOpenTopicListPopup: () => refreshOpenTopicListPopup(c),
+    } })
+    const modal = document.createElement('div')
+    modal.id = 'topic-list-modal'
+    c.element.appendChild(modal)
+    const archived = [{ id: 2, name: 'Past' }]
+    global.fetch = jest.fn().mockResolvedValue({ ok: true, json: async () => ({ archived_topics: archived }) })
+    try {
+        openTopicListPopup(c, clickEvent())
+        expect(popup.openForTopics.mock.calls[0][0].archivedTopics).toEqual([])
+        popup.popup.isOpen = () => true
+        await c.archiveRequest.promise
+        expect(popup.updateTopics).toHaveBeenCalledWith(expect.objectContaining({ archivedTopics: archived }))
+    } finally { global.fetch = previous }
+})

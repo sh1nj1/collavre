@@ -93,6 +93,13 @@
 }
 
 /* Archive topic styles */
+.topic-more {
+    flex: none;
+    white-space: nowrap;
+    color: inherit;
+    background: transparent;
+}
+.topic-more,
 .topic-archived-toggle {
     display: inline-flex;
     align-items: center;
@@ -104,6 +111,7 @@
     opacity: 0.6;
     border: 1px dashed var(--border-color);
 }
+.topic-more:hover,
 .topic-archived-toggle:hover {
     opacity: 1;
 }

@@ -1,3 +1,4 @@
+import { loadArchive } from './deferred_archive'
 import { allMessagesLabel, topicListModalHtml } from './topic_chip_html'
 import { groupSubTopics } from './sub_topics'
 
@@ -11,7 +12,7 @@ export function topicListData(controller) {
     return {
         // Sub-topics are listed behind their topic's "↳ N" badge instead.
         topics: groupSubTopics(controller.topics || []).roots,
-        archivedTopics: controller.archivedTopics || [],
+        archivedTopics: controller.archiveDeferred ? [] : controller.archivedTopics || [],
         mainTopicId: controller.mainTopicId,
         allMessagesLabel: allMessagesLabel(controller)
     }
@@ -46,6 +47,7 @@ export function openTopicListPopup(controller, event) {
     const btnRect = event.currentTarget.getBoundingClientRect()
 
     const openWith = (popup) => {
+        loadArchive(controller)
         popup.openForTopics(
             topicListData(controller),
             btnRect,
@@ -73,6 +75,10 @@ export function openTopicListPopup(controller, event) {
         if (popup) openWith(popup)
         else console.error('topic-list controller not found after creation')
     })
+}
+
+export function topicListOpen(controller) {
+    return topicListPopupFor(controller, controller.element.querySelector(`#${MODAL_ID}`))?.popup?.isOpen()
 }
 
 export function refreshOpenTopicListPopup(controller) {
