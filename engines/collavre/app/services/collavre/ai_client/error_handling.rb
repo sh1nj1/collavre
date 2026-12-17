@@ -9,6 +9,12 @@ module Collavre
         # Log only the error class so sensitive content never leaks. error_message
         # stays intact for the gated ensure log and streamed yield to the caller.
         Rails.logger.error "AI Client error: #{@log_interactions ? error_message : "[#{e.class.name}]"}"
+        # An application failure while recording liveness, not a provider
+        # error: returning it as "AI Error" text would let the job mark the
+        # interrupted turn done.
+        activity_error = error_in_chain(e, ActivityRecordingError)
+        raise activity_error.original if activity_error
+
         quota_error = session_quota_error(e)
         raise quota_error if quota_error
         raise GatewayInterruptedError, e.message if gateway_interrupted?(e)
@@ -33,14 +39,18 @@ module Collavre
       # RubyLLM wraps the adapter's error (as the cause of its own
       # ConnectionError), so the whole cause chain is searched.
       def gateway_interrupted?(error)
+        error_in_chain(error, GatewayTunnel::Interrupted).present?
+      end
+
+      def error_in_chain(error, klass)
         seen = 0
         while error && seen < 10
-          return true if error.is_a?(GatewayTunnel::Interrupted)
+          return error if error.is_a?(klass)
 
           error = error.cause
           seen += 1
         end
-        false
+        nil
       end
 
       def raise_cli_proxy_login_error(error)

@@ -12,7 +12,7 @@ module Collavre
 
         env.request.on_data = lambda do |data, *args|
           result = callback.call(data, *args)
-          Current.agent_lifecycle&.record_activity! unless data.empty?
+          ActivityRecordingError.record! unless data.empty?
           result
         end
         super

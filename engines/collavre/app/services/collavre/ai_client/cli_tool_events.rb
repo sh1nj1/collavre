@@ -69,7 +69,7 @@ module Collavre
       end
 
       def observe_chunk(chunk)
-        Current.agent_lifecycle&.record_activity!
+        ActivityRecordingError.record!
         observe_usage(chunk)
         dispatch_cli_tool_events(chunk, timed: true)
       end
