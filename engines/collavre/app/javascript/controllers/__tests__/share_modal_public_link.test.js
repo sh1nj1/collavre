@@ -33,7 +33,7 @@ describe('share modal public link', () => {
         <div data-share-modal-target="container"></div>
       </div>
     `
-    global.fetch = jest.fn(() => Promise.resolve({ text: () => Promise.resolve(MODAL_HTML) }))
+    global.fetch = jest.fn(() => Promise.resolve({ ok: true, text: () => Promise.resolve(MODAL_HTML) }))
     application = Application.start()
     application.register('share-modal', ShareModalController)
     await new Promise((resolve) => setTimeout(resolve, 0))
@@ -74,7 +74,7 @@ describe('share modal public link', () => {
     expect(writeText).toHaveBeenCalledWith('https://example.test/p/AbCdEf1234/plan')
   })
   test('permission failure restores styling and displays the modal error', async () => {
-    fetch.mockResolvedValueOnce({ text: async () => MODAL_HTML.replace('<h2>Share</h2>', '<h2>Share</h2><select class="share-modal-permission-select org-chart-permission-read" data-update-url="/shares/1"><option value="write">Write</option></select>') })
+    fetch.mockResolvedValueOnce({ ok: true, text: async () => MODAL_HTML.replace('<h2>Share</h2>', '<h2>Share</h2><select class="share-modal-permission-select org-chart-permission-read" data-update-url="/shares/1"><option value="write">Write</option></select>') })
     await openModal()
     const select = document.querySelector('select')
     const original = select.className
@@ -89,7 +89,7 @@ describe('share modal public link', () => {
   test('refresh reloads and initializes modal without another opened event', async () => {
     const opened = jest.fn()
     document.addEventListener('share-modal:opened', opened)
-    fetch.mockResolvedValueOnce({ text: async () => MODAL_HTML.replace('<h2>Share</h2>', '<h2>Share</h2><form action="/shares/1"><input name="_method" value="delete"><button type="submit">Delete</button></form>') })
+    fetch.mockResolvedValueOnce({ ok: true, text: async () => MODAL_HTML.replace('<h2>Share</h2>', '<h2>Share</h2><form action="/shares/1"><input name="_method" value="delete"><button type="submit">Delete</button></form>') })
     await openModal()
     expect(opened).toHaveBeenCalledTimes(1)
     fetch.mockResolvedValueOnce({ ok: true })

@@ -81,7 +81,7 @@
               <span>
                 <%= share.user&.display_name || t('collavre.creatives.index.public_share') %>
                 <% source_name = source.creative_snippet %>
-                <%= link_to collavre.creative_path(source), class: 'share-inherited-link' do %>
+                <%= link_to collavre.creative_path(source, open_share: true), class: 'share-inherited-link', data: { turbo_frame: '_top' } do %>
                   <span class="share-inherited-short"><%= t('collavre.creatives.share.inherited_short') %></span>
                   <span class="share-inherited-full"><%= t('collavre.creatives.share.inherited_from', name: source_name) %></span>
                 <% end %>

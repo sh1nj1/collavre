@@ -44,6 +44,7 @@
 <% document_view_locked = !authenticated? %>
 <% document_view = document_view_locked || (params[:view].presence || cookies[:creative_view]) == "document" %>
 <div data-controller="creatives--import creatives--select-mode creatives--drag-drop creatives--expansion creatives--row-editor creatives--document-view creatives--document-selection share-modal creative-image-lightbox"
+     data-share-modal-auto-open-value="true"
      class="<%= 'creative-document-view' if document_view %>"
      data-creatives--document-view-active-value="<%= document_view %>"
      data-creatives--document-view-locked-value="<%= document_view_locked %>"

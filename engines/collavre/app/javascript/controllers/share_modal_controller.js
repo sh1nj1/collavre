@@ -6,6 +6,8 @@ import { confirmDialog, alertDialog } from "../lib/utils/dialog"
 export default class extends Controller {
   static targets = ["container"]
 
+  static values = { autoOpen: Boolean }
+
   connect() {
     if (!this.hasContainerTarget) {
       this.globalContainer = document.createElement("div")
@@ -17,10 +19,16 @@ export default class extends Controller {
     document.addEventListener("keydown", this.handleKeydown)
     this.refreshTimer = null
 
-    this.checkOpenShareParam()
+    this.beforeCache = () => {
+      if (this.container.querySelector("#share-creative-modal")) this.close()
+    }
+    document.addEventListener("turbo:before-cache", this.beforeCache)
+    if (this.autoOpenValue) this.checkOpenShareParam()
   }
 
   disconnect() {
+    document.removeEventListener("turbo:before-cache", this.beforeCache)
+    this.currentSharesUrl = null
     document.removeEventListener("keydown", this.handleKeydown)
     if (this.refreshTimer) clearTimeout(this.refreshTimer)
     if (this.globalContainer) {
@@ -44,13 +52,17 @@ export default class extends Controller {
     this.currentSharesUrl = sharesUrl
 
     return this.#loadModal(sharesUrl)
-      .then(() => this.#dispatchEvent("share-modal:opened"))
+      .then(loaded => {
+        if (loaded) this.#dispatchEvent("share-modal:opened")
+      })
       .catch(err => {
         console.error("share-modal: Failed to load modal", err)
       })
   }
 
   close() {
+    this.currentSharesUrl = null
+    clearTimeout(this.refreshTimer)
     const modal = document.getElementById("share-creative-modal")
     if (modal) {
       modal.style.display = "none"
@@ -72,13 +84,12 @@ export default class extends Controller {
   }
 
   checkOpenShareParam() {
-    const params = new URLSearchParams(window.location.search)
-    if (params.get("open_share") === "true") {
-      const shareBtn = document.getElementById("share-creative-btn")
-      if (shareBtn) {
-        shareBtn.click()
-      }
-    }
+    const url = new URL(window.location.href)
+    if (url.searchParams.get("open_share") !== "true" || document.documentElement.hasAttribute("data-turbo-preview")) return
+
+    url.searchParams.delete("open_share")
+    window.history.replaceState(window.history.state, "", url)
+    this.element.querySelector("#share-creative-btn")?.click()
   }
 
   // Private
@@ -318,10 +329,12 @@ export default class extends Controller {
 
   #loadModal(url) {
     return fetch(url, { headers: { "Accept": "text/html" } })
-      .then(response => response.text())
+      .then(response => response.ok ? response.text() : null)
       .then(html => {
+        if (!html || this.currentSharesUrl !== url) return false
         this.container.innerHTML = html
         this.#initializeModal()
+        return true
       })
   }
 
