@@ -1,0 +1,27 @@
+<% if field.type == :providers %>
+  <%= hidden_field_tag "auth_providers[]", "", id: nil %>
+  <% Rails.application.config.auth_providers.sort_by { |p| p[:priority] }.each do |provider| %>
+    <label class="checkbox-label">
+      <%= check_box_tag "auth_providers[]", provider[:key], value.include?(provider[:key].to_s), id: "auth_provider_#{provider[:key]}" %>
+      <%= t(provider[:name], default: provider[:name].to_s.humanize) %>
+    </label>
+  <% end %>
+<% elsif field.type == :boolean %>
+  <%= f.label name, class: "checkbox-label" do %>
+    <%= f.check_box name, checked: [true, "1"].include?(value) %>
+    <%= t("admin.settings.#{name}") %>
+  <% end %>
+<% else %>
+  <%= f.label name, t("admin.settings.#{name}") %>
+  <% case field.type %>
+  <% when :policy %>
+    <%= f.select name, field.range.map { |policy| [t("admin.settings.screening_error_policies.#{policy}"), policy] }, selected: value %>
+  <% when :text, :path, :markers %>
+    <%= f.text_field name, value: value %>
+  <% when :model %>
+    <%= f.text_field name, value: value, required: true, maxlength: field.range.end %>
+  <% else %>
+    <%= f.number_field name, value: value, min: field.range.begin, max: field.range.end,
+                       step: field.type == :probability ? "any" : 1, required: true %>
+  <% end %>
+<% end %>

@@ -14,8 +14,7 @@ module Collavre
     private
 
     def grace
-      seconds = SystemSetting.cached_value("keep_loop_reconcile_grace_seconds", 900).to_i
-      seconds.positive? ? seconds.seconds : 15.minutes
+      SystemSetting.keep_loop_reconcile_grace_seconds.seconds
     end
 
     def reconcile(creative, topic_id)

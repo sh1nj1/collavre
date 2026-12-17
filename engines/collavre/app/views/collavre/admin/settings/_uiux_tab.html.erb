@@ -8,14 +8,14 @@
         <div style="flex: 1; min-width: 250px;">
           <%= label_tag :display_level, t('admin.settings.display_level') %>
           <%= number_field_tag :display_level, @display_level, min: 1, style: "width: 100%;" %>
-          <div class="help-text" style="font-size: 0.85em; color: var(--color-text-muted); margin-top: 0.25em;">
+          <div class="setting-hint">
             <%= t('admin.settings.display_level_hint') %>
           </div>
         </div>
         <div style="flex: 1; min-width: 250px;">
           <%= label_tag :completion_mark, t('admin.settings.completion_mark') %>
           <%= text_field_tag :completion_mark, @completion_mark, style: "width: 100%;" %>
-          <div class="help-text" style="font-size: 0.85em; color: var(--color-text-muted); margin-top: 0.25em;">
+          <div class="setting-hint">
             <%= t('admin.settings.completion_mark_hint') %>
           </div>
         </div>
@@ -24,7 +24,7 @@
 
     <div style="margin-top: 2em; border-top: 1px solid var(--color-border); padding-top: 1.5em;">
       <h3 style="font-size: 1.1em; margin-bottom: 1em;"><%= t('admin.settings.default_themes') %></h3>
-      <div class="help-text" style="font-size: 0.85em; color: var(--color-text-muted); margin-bottom: 1.5em;">
+      <div class="setting-hint">
         <%= t('admin.settings.default_themes_hint') %>
       </div>
 
@@ -38,7 +38,7 @@
                   @default_light_theme_id.to_s
                 ),
                 style: "width: 100%;" %>
-          <div class="help-text" style="font-size: 0.85em; color: var(--color-text-muted); margin-top: 0.25em;">
+          <div class="setting-hint">
             <%= t('admin.settings.default_light_theme_hint') %>
           </div>
         </div>
@@ -52,7 +52,7 @@
                   @default_dark_theme_id.to_s
                 ),
                 style: "width: 100%;" %>
-          <div class="help-text" style="font-size: 0.85em; color: var(--color-text-muted); margin-top: 0.25em;">
+          <div class="setting-hint">
             <%= t('admin.settings.default_dark_theme_hint') %>
           </div>
         </div>
