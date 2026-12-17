@@ -113,6 +113,19 @@ describe('TopicsController archived topic messages', () => {
       expect(controller.archivedTopics).toEqual([])
     })
 
+    test('keeps a topic deleted while its archive request is in flight out of the list', async () => {
+      global.fetch = jest.fn().mockResolvedValueOnce(response(snapshot))
+        .mockResolvedValueOnce(response({ archived_topics: ARCHIVED }))
+      await controller.loadTopics()
+      const pending = toggle()
+      controller.removeTopic(3)
+      await pending
+      expect(controller.archivedTopics).toEqual([ARCHIVED[1]])
+      expect(controller.listTarget.querySelector('.topic-archived-toggle').textContent).toContain('1')
+      expect(controller.listTarget.querySelectorAll('.topic-archived')).toHaveLength(1)
+      expect(controller.listTarget.querySelector('.topic-archived').textContent).toContain('Omega')
+    })
+
     test('allows retry after an archive failure', async () => {
       const error = jest.spyOn(console, 'error').mockImplementation(() => {})
       try {

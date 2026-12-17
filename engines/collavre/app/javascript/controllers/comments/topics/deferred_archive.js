@@ -13,7 +13,12 @@ export function loadArchive(controller) {
 
     const promise = fetchArchive(controller.creativeId).then(topics => {
         if (version !== controller._loadTopicsVersion) return
-        controller.archivedTopics = topics
+        // The ID-only cache keeps following "deleted" broadcasts while this
+        // request is in flight, and removeTopic() does not bump the load
+        // version. Keep only what is still a member so an older response
+        // cannot bring a deleted topic back.
+        const members = new Set((controller.archivedTopics || []).map(topic => String(topic.id)))
+        controller.archivedTopics = topics.filter(topic => members.has(String(topic.id)))
         controller.archiveDeferred = false
         controller.pruneArchivedBadges()
         if (controller.showingArchived) {
