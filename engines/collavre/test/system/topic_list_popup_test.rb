@@ -130,6 +130,58 @@ class TopicListPopupTest < ApplicationSystemTestCase
     assert_selector "#comment-topics .topic-tag.active[data-id='#{@active_topic.id}']", wait: 5
   end
 
+  def ensure_csrf_meta
+    # Rails omits the CSRF meta tag when forgery protection is disabled in tests.
+    page.execute_script(<<~JS)
+      if (!document.querySelector('meta[name="csrf-token"]')) {
+        const meta = document.createElement('meta')
+        meta.name = 'csrf-token'
+        document.head.appendChild(meta)
+      }
+    JS
+  end
+
+  def open_topic_list
+    open_comments_popup
+    ensure_csrf_meta
+    find("#comments-popup .topic-list-btn").click
+    assert_selector "#topic-list-modal", visible: :visible, wait: 5
+  end
+
+  test "a topic is archived and restored from its row without leaving the list" do
+    open_topic_list
+
+    within "#topic-list-modal" do
+      find("li.common-popup-item", text: "Alpha").find(".archive-topic-btn").click
+      assert_selector ".topic-list-item--archived", text: "Alpha", wait: 5
+    end
+    assert @active_topic.reload.archived?
+    # Pressing the control neither selected the topic nor closed the list.
+    assert_no_selector "#comment-topics .topic-tag.active[data-id='#{@active_topic.id}']"
+
+    within "#topic-list-modal" do
+      find("li.common-popup-item", text: "Zeta").find(".unarchive-topic-btn").click
+      assert_no_selector ".topic-list-item--archived", text: "Zeta", wait: 5
+      assert_selector ".topic-list-item", text: "Zeta"
+    end
+    assert_not @archived_topic.reload.archived?
+  end
+
+  test "a topic is deleted from its row after confirming" do
+    open_topic_list
+
+    within "#topic-list-modal" do
+      find("li.common-popup-item", text: "Zeta").find(".delete-topic-btn").click
+    end
+    assert_selector "dialog[role='alertdialog'] .confirm-dialog-message",
+                    text: I18n.t("collavre.topics.delete_confirm")
+    find("dialog[role='alertdialog'] .modal-dialog-btn-danger").click
+
+    assert_no_selector "#comment-topics .topic-tag[data-id='#{@archived_topic.id}']", visible: :all, wait: 5
+    assert_not Collavre::Topic.exists?(@archived_topic.id)
+    assert Collavre::Topic.exists?(@active_topic.id)
+  end
+
   test "an immediate browser reload restores the selected topic" do
     visit collavre.creative_path(@creative, open_comments: true)
     topic_tag = "#comment-topics .topic-tag[data-id='#{@active_topic.id}']"

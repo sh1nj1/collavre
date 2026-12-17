@@ -2,15 +2,24 @@ import { escapeHtmlAttribute, escapeHtmlText } from '../lib/html_escape'
 import { topicMarkerHtml } from '../lib/topic_markers'
 import SearchableListController from './searchable_list_controller'
 
-const ICON_ARCHIVE = `<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="3" width="20" height="5" rx="1"/><path d="M4 8v11a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8"/><path d="M10 12h4"/></svg>`
+import { ICON_ARCHIVE, ICON_RESTORE } from './comments/topics/topic_chip_html'
+
+// The controls of a topic row, in the order they are shown: archive (or
+// restore) sits left of delete, as on a topic chip. Each one is handled by the
+// topics controller the popup lives in.
+const ROW_ACTIONS = {
+    archive: { className: 'archive-topic-btn', handler: 'archiveTopic', icon: ICON_ARCHIVE },
+    unarchive: { className: 'unarchive-topic-btn', handler: 'unarchiveTopic', icon: ICON_RESTORE },
+    remove: { className: 'delete-topic-btn', handler: 'deleteTopic', icon: '&times;' },
+}
 
 export default class extends SearchableListController {
     static targets = ['input', 'list', 'close']
 
-    openForTopics({ topics = [], archivedTopics = [], mainTopicId = null, allMessagesLabel = 'All Messages' }, anchorRect, onSelectCallback, boundsElement = null) {
+    openForTopics(data, anchorRect, onSelectCallback, boundsElement = null) {
         this.onSelectCallback = onSelectCallback
         this.inputTarget.value = ''
-        this.updateTopics({ topics, archivedTopics, mainTopicId, allMessagesLabel })
+        this.updateTopics(data)
         this._openList(anchorRect, boundsElement)
     }
 
@@ -47,8 +56,10 @@ export default class extends SearchableListController {
         requestAnimationFrame(() => this.inputTarget.focus())
     }
 
-    updateTopics({ topics = [], archivedTopics = [], mainTopicId = null, allMessagesLabel = 'All Messages' }) {
-        this.updateListItems(this._buildItems({ topics, archivedTopics, mainTopicId, allMessagesLabel }))
+    // `canManage` adds the row controls; `reservedTopicIds` are the topics the
+    // server recreates (Main, the inbox's System), which are never restored.
+    updateTopics({ topics = [], archivedTopics = [], mainTopicId = null, allMessagesLabel = 'All Messages', canManage = false, reservedTopicIds = [], labels = {} } = {}) {
+        this.updateListItems(this._buildItems({ topics, archivedTopics, mainTopicId, allMessagesLabel, canManage, reservedTopicIds, labels }))
     }
 
     isMobile() {
@@ -60,7 +71,16 @@ export default class extends SearchableListController {
         if (active && active !== document.body && typeof active.blur === 'function') active.blur()
     }
 
-    _buildItems({ topics, archivedTopics, mainTopicId, allMessagesLabel }) {
+    // Mirrors the chips of the strip: Main is never archived, and an archived
+    // topic is restored unless it is a reserved one.
+    _topicActions(topic, archived, { canManage, mainTopicId, reservedTopicIds }) {
+        if (!canManage || topic.read_only) return []
+        const id = String(topic.id)
+        if (!archived) return String(mainTopicId || '') === id ? ['remove'] : ['archive', 'remove']
+        return reservedTopicIds.some(reserved => String(reserved) === id) ? ['remove'] : ['unarchive', 'remove']
+    }
+
+    _buildItems({ topics, archivedTopics, mainTopicId, allMessagesLabel, canManage, reservedTopicIds, labels }) {
         const main = mainTopicId ? topics.find(t => String(t.id) === String(mainTopicId)) : null
         const others = topics.filter(t => !main || String(t.id) !== String(mainTopicId))
         const topicItem = (topic, archived) => {
@@ -71,7 +91,9 @@ export default class extends SearchableListController {
                 name: topic.name,
                 marker: topicMarkerHtml(topic, this.element),
                 archived,
-                unreadCount: Number.isFinite(unreadCount) ? unreadCount : 0
+                unreadCount: Number.isFinite(unreadCount) ? unreadCount : 0,
+                actions: this._topicActions(topic, archived, { canManage, mainTopicId, reservedTopicIds }),
+                labels
             }
         }
         const items = []
@@ -125,6 +147,17 @@ export default class extends SearchableListController {
             `<span class="sub-topic-list-item-count" title="${countTitle}" aria-label="${countTitle}">💬 ${count}</span>${unreadBadge}${archive}${remove}</span>`
     }
 
+    _rowActionsHtml({ id, actions = [], labels = {} }) {
+        if (!actions.length) return ''
+        const topicId = escapeHtmlAttribute(String(id))
+        const buttons = actions.map(action => {
+            const { className, handler, icon } = ROW_ACTIONS[action]
+            const label = escapeHtmlAttribute(labels[action] || '')
+            return `<button type="button" class="${className}" data-popup-row-control data-action="click->comments--topics#${handler}" data-id="${topicId}" title="${label}" aria-label="${label}">${icon}</button>`
+        })
+        return `<span class="topic-list-item-actions">${buttons.join('')}</span>`
+    }
+
     renderItem(item) {
         if (item.subTopic) return this._subTopicItemHtml(item)
 
@@ -136,10 +169,11 @@ export default class extends SearchableListController {
         const unreadBadge = item.unreadCount > 0
             ? `<span class="topic-unread-badge">${item.unreadCount}</span>`
             : ''
+        const actions = this._rowActionsHtml(item)
         if (item.archived) {
-            return `<span class="topic-list-item topic-list-item--archived">${ICON_ARCHIVE}<span class="topic-list-item-label">${escaped}</span>${unreadBadge}</span>`
+            return `<span class="topic-list-item topic-list-item--archived">${ICON_ARCHIVE}<span class="topic-list-item-label">${escaped}</span>${unreadBadge}${actions}</span>`
         }
-        return `<span class="topic-list-item"><span class="topic-list-item-label">${escaped}</span>${unreadBadge}</span>`
+        return `<span class="topic-list-item"><span class="topic-list-item-label">${escaped}</span>${unreadBadge}${actions}</span>`
     }
 
     dispatchClose(reason) {
