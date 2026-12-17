@@ -1,7 +1,9 @@
 module Collavre
 module Creatives
   class TreeBuilder
-    FILTER_IGNORED_KEYS = %w[id controller action format level select_mode].freeze
+    # Request plumbing, not filters: a page cursor only says where the next
+    # page of children starts and must leave collapsed rows lazy.
+    FILTER_IGNORED_KEYS = %w[id controller action format level select_mode cursor].freeze
 
     def initialize(user:, params:, view_context:, expanded_state_map:, select_mode:, max_level:, allowed_creative_ids: nil, progress_map: nil)
       @user = user

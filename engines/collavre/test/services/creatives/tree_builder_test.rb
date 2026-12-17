@@ -241,6 +241,26 @@ module Creatives
       assert_nil nodes[leaf.id][:children_container]
     end
 
+    test "a page cursor leaves collapsed nodes lazy" do
+      collapsed = Creative.create!(user: @user, description: "Collapsed")
+      Creative.create!(user: @user, parent: collapsed, description: "Hidden child")
+
+      node = build_tree_builder(params: { cursor: "10,20" }).build([ collapsed ]).first
+
+      assert node[:has_children]
+      assert_not node[:children_container][:loaded]
+      assert_empty node[:children_container][:nodes]
+    end
+
+    test "a real filter still loads the children of collapsed nodes" do
+      collapsed = Creative.create!(user: @user, description: "Collapsed")
+      child = Creative.create!(user: @user, parent: collapsed, description: "Shown child")
+
+      node = build_tree_builder(params: { cursor: "10,20", tags: [ "1" ] }).build([ collapsed ]).first
+
+      assert_equal [ child.id ], node[:children_container][:nodes].pluck(:id)
+    end
+
     private
 
     def build_tree_builder(allowed_creative_ids: nil, params: {})
