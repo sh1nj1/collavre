@@ -1084,6 +1084,28 @@ module Collavre
         assert_equal [ approval, question ], texts.call.first(2)
       end
 
+      test "prompt text follows the agent's locale, not the locale of whoever resumed the turn" do
+        gateway = AgentGateway.create!(name: "Test", owner: @user, base_url: "https://gateway.example.com",
+                                       admin_key: "test", completion_key: "test", tenant_id: "test")
+        @agent.update!(agent_gateway: gateway, llm_vendor: "cli_proxy", llm_model: "codex",
+                       created_by_id: @user.id, tools: [ "approval_request" ])
+        task = Task.create!(name: "Codex", agent: @agent, creative: @creative, status: "running")
+        context = { "comment" => { "id" => @comment.id, "content" => @comment.content } }
+        hint = ->(ambient) {
+          I18n.with_locale(ambient) do
+            MessageBuilder.new(agent: @agent, context: context, original_comment: @comment, task: task)
+                          .build[:messages].last[:parts].first[:text]
+          end
+        }
+
+        english = I18n.t("collavre.approval_gate.task_context", task_id: task.id, locale: :en)
+        assert_equal [ english, english ], [ hint.call(:en), hint.call(:ko) ]
+
+        @agent.update!(locale: "ko")
+        korean = I18n.t("collavre.approval_gate.task_context", task_id: task.id, locale: :ko)
+        assert_equal [ korean, korean ], [ hint.call(:en), hint.call(:ko) ]
+      end
+
       private
 
       def referenced_texts(content)
