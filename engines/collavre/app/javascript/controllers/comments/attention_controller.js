@@ -95,7 +95,7 @@ export default class extends Controller {
             this.close({ reportPresence: leavingAttention, resume: leavingAttention && !moved })
         } else if (this.isOpen && moved) {
             if (restoring) this.selection.remember(this.topicId)
-            else this.close()
+            else this.close({ reportPresence: true })
         }
     }
 

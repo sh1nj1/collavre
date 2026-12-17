@@ -526,7 +526,11 @@ describe('comments--attention', () => {
     expect(pane().hidden).toBe(false)
   })
 
-  test.each(['11', '12'])('reports the visible conversation after picking topic %s from the list', async (topicId) => {
+  test.each([
+    ['11', true],
+    ['12', true],
+    ['12', undefined],
+  ])('reports the visible conversation after selecting topic %s (userInitiated=%s)', async (topicId, userInitiated) => {
     await enterInbox()
     chip().click()
     const controller = application.getControllerForElementAndIdentifier(popup, 'comments--attention')
@@ -537,7 +541,7 @@ describe('comments--attention', () => {
     const markCommentsRead = jest.fn()
     jest.spyOn(controller, 'chatList', 'get').mockReturnValue({ allNewerLoaded: true, markCommentsRead })
 
-    topicChange({ topicId, isInbox: true, userInitiated: true })
+    topicChange({ topicId, isInbox: true, userInitiated })
 
     expect(reported).toEqual([topicId])
     expect(markCommentsRead).toHaveBeenCalledTimes(topicId === '11' ? 1 : 0)
