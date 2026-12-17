@@ -1,0 +1,37 @@
+require_relative "../application_system_test_case"
+
+class AdminSettingsTabsTest < ApplicationSystemTestCase
+  test "each section saves independently and remains selected" do
+    admin = users(:one)
+    admin.update!(password: SystemHelpers::PASSWORD, email_verified_at: Time.current)
+    sign_in_via_ui(admin)
+    visit collavre.admin_settings_path
+    assert_selector ".tab-list .tab-button", count: 7
+    check "creatives_login_required"
+    save_section(collavre.admin_settings_path)
+
+    find(".tab-list a[href='#{collavre.admin_ai_path}']").click
+    check "screening_enabled"
+    fill_in "screening_model", with: "jev-test", fill_options: { clear: :backspace }
+    save_section(collavre.admin_ai_path)
+
+    find(".tab-list a[href='#{collavre.admin_security_path}']").click
+    fill_in "password_min_length", with: "14", fill_options: { clear: :backspace }
+    save_section(collavre.admin_security_path)
+    assert_equal 14, SystemSetting.password_min_length
+    assert SystemSetting.creatives_login_required?
+    assert SystemSetting.screening_enabled?
+    assert_equal "jev-test", SystemSetting.screening_model
+  end
+
+  private
+
+  def save_section(path)
+    page.execute_script("document.body.dataset.beforeSave = 1")
+    find('.tab-panel input[type="submit"]').click
+    assert_no_selector "body[data-before-save]"
+    assert_selector ".tab-list .active[href='#{path}']"
+    assert_no_selector ".flash-alert"
+    assert_no_selector "html[aria-busy=true]"
+  end
+end

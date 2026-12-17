@@ -141,21 +141,5 @@ Collavre::Engine.routes.draw do
     end
   end
 
-  # Admin settings & orchestration
-  scope "/admin", as: :admin do
-    get "/", to: "admin/settings#index", as: :settings
-    patch "/", to: "admin/settings#update"
-    get "/uiux", to: "admin/settings#uiux", as: :uiux
-    patch "/uiux", to: "admin/settings#update_uiux"
-    resource :orchestration, only: [ :show, :update ], controller: "admin/orchestration"
-
-    resources :integrations, only: [ :index ], param: :key, controller: "admin/integrations" do
-      collection do
-        patch :bulk_update
-      end
-      member do
-        delete :reset
-      end
-    end
-  end
+  draw :admin
 end

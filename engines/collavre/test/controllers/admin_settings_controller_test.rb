@@ -21,18 +21,18 @@ class AdminSettingsControllerTest < ActionDispatch::IntegrationTest
 
   test "an administrator can configure screening" do
     sign_in_as(@admin, password: "password")
-    patch collavre.admin_settings_path, params: { auth_providers: [ "email" ], screening_enabled: "1", screening_owner_turns: "1",
+    patch collavre.admin_ai_path, params: { auth_providers: [ "email" ], screening_enabled: "1", screening_owner_turns: "1",
       screening_threshold: "0.4", screening_block_threshold: "0.8" }
 
-    assert_redirected_to collavre.admin_settings_path
+    assert_redirected_to collavre.admin_ai_path
     assert SystemSetting.screening_enabled?
     assert SystemSetting.screening_owner_turns?
     assert_equal 0.4, SystemSetting.screening_threshold
     assert_equal 0.8, SystemSetting.screening_block_threshold
 
-    patch collavre.admin_settings_path, params: { auth_providers: [ "email" ], screening_enabled: "0", screening_owner_turns: "0",
+    patch collavre.admin_ai_path, params: { auth_providers: [ "email" ], screening_enabled: "0", screening_owner_turns: "0",
       screening_threshold: "0.5", screening_block_threshold: "0.9" }
-    assert_redirected_to collavre.admin_settings_path
+    assert_redirected_to collavre.admin_ai_path
     refute SystemSetting.screening_enabled?
     refute SystemSetting.screening_owner_turns?
   end
@@ -66,22 +66,22 @@ class AdminSettingsControllerTest < ActionDispatch::IntegrationTest
   test "an administrator can choose the screening error policy" do
     sign_in_as(@admin, password: "password")
     params = { auth_providers: [ "email" ], screening_enabled: "1", screening_threshold: "0.5", screening_block_threshold: "0.9" }
-    patch collavre.admin_settings_path, params: params.merge(screening_error_policy: "pass")
-    assert_redirected_to collavre.admin_settings_path
+    patch collavre.admin_ai_path, params: params.merge(screening_error_policy: "pass")
+    assert_redirected_to collavre.admin_ai_path
     assert_equal "pass", SystemSetting.screening_error_policy
 
     follow_redirect!
     assert_select "select[name='screening_error_policy'] option[selected][value='pass']"
 
-    patch collavre.admin_settings_path, params: params.merge(screening_error_policy: "allow")
+    patch collavre.admin_ai_path, params: params.merge(screening_error_policy: "allow")
     assert_equal "pass", SystemSetting.screening_error_policy
-    patch collavre.admin_settings_path, params: params
+    patch collavre.admin_ai_path, params: params
     assert_equal "pass", SystemSetting.screening_error_policy
   end
 
   test "invalid screening thresholds do not change settings" do
     sign_in_as(@admin, password: "password")
-    patch collavre.admin_settings_path, params: { auth_providers: [ "email" ], screening_enabled: "1",
+    patch collavre.admin_ai_path, params: { auth_providers: [ "email" ], screening_enabled: "1",
       screening_threshold: "0.8", screening_block_threshold: "0.3" }
 
     assert_response :unprocessable_entity
@@ -91,16 +91,16 @@ class AdminSettingsControllerTest < ActionDispatch::IntegrationTest
 
   test "an administrator can configure Jev routing thresholds" do
     sign_in_as(@admin, password: "password")
-    get collavre.admin_settings_path
+    get collavre.admin_ai_path
     assert_select "input[name='jev_routing_high_confidence'][value='0.9']"
     assert_select "input[name='jev_routing_action_threshold'][value='0.5']"
     assert_select "input[name='jev_routing_timeout_ms'][value='500']"
     assert_includes response.body, I18n.t("admin.settings.jev_routing_action_threshold_hint")
 
-    patch collavre.admin_settings_path, params: { auth_providers: [ "email" ], jev_routing_high_confidence: "0.8",
+    patch collavre.admin_ai_path, params: { auth_providers: [ "email" ], jev_routing_high_confidence: "0.8",
       jev_routing_action_threshold: "0.85", jev_routing_timeout_ms: "1500" }
 
-    assert_redirected_to collavre.admin_settings_path
+    assert_redirected_to collavre.admin_ai_path
     assert_equal I18n.t("admin.settings.updated"), flash[:notice]
     assert_equal 0.8, SystemSetting.jev_routing_high_confidence
     assert_equal 0.85, SystemSetting.jev_routing_action_threshold
@@ -111,27 +111,27 @@ class AdminSettingsControllerTest < ActionDispatch::IntegrationTest
     sign_in_as(@admin, password: "password")
     routing = { auth_providers: [ "email" ], jev_routing_high_confidence: "0.9", jev_routing_action_threshold: "0.5",
                 jev_routing_timeout_ms: "500" }
-    get collavre.admin_settings_path
+    get collavre.admin_ai_path
     assert_select "input[type='checkbox'][name='routing_auto_reroute'][checked]"
 
-    patch collavre.admin_settings_path, params: routing.merge(routing_auto_reroute: "0")
-    assert_redirected_to collavre.admin_settings_path
+    patch collavre.admin_ai_path, params: routing.merge(routing_auto_reroute: "0")
+    assert_redirected_to collavre.admin_ai_path
     refute SystemSetting.routing_auto_reroute?
-    get collavre.admin_settings_path
+    get collavre.admin_ai_path
     assert_select "input[type='checkbox'][name='routing_auto_reroute']:not([checked])"
 
-    patch collavre.admin_settings_path, params: { auth_providers: [ "email" ] }
+    patch collavre.admin_ai_path, params: { auth_providers: [ "email" ] }
     refute SystemSetting.routing_auto_reroute?
 
-    patch collavre.admin_settings_path, params: routing.merge(routing_auto_reroute: "1")
+    patch collavre.admin_ai_path, params: routing.merge(routing_auto_reroute: "1")
     assert SystemSetting.routing_auto_reroute?
   end
 
   test "Jev routing settings are left alone when the form omits them" do
     sign_in_as(@admin, password: "password")
-    patch collavre.admin_settings_path, params: { auth_providers: [ "email" ] }
+    patch collavre.admin_ai_path, params: { auth_providers: [ "email" ] }
 
-    assert_redirected_to collavre.admin_settings_path
+    assert_redirected_to collavre.admin_ai_path
     assert_nil SystemSetting.find_by(key: "jev_routing_high_confidence")
   end
 
@@ -139,7 +139,7 @@ class AdminSettingsControllerTest < ActionDispatch::IntegrationTest
     sign_in_as(@admin, password: "password")
     help_link = SystemSetting.help_menu_link
     [ [ "0.4", "1.1" ], [ "0", "0.6" ], [ "1.2", "0.5" ], [ "0.9", "0" ], [ "high", "0.5" ] ].each do |high, low|
-      patch collavre.admin_settings_path, params: { auth_providers: [ "email" ], help_link: "https://changed.example.com",
+      patch collavre.admin_ai_path, params: { auth_providers: [ "email" ], help_link: "https://changed.example.com",
         jev_routing_high_confidence: high, jev_routing_action_threshold: low, jev_routing_timeout_ms: "500" }
 
       assert_response :unprocessable_entity
@@ -152,7 +152,7 @@ class AdminSettingsControllerTest < ActionDispatch::IntegrationTest
   test "invalid Jev routing timeouts do not change settings" do
     sign_in_as(@admin, password: "password")
     [ "99", "10001", "1.5", "" ].each do |timeout|
-      patch collavre.admin_settings_path, params: { auth_providers: [ "email" ], jev_routing_high_confidence: "0.9",
+      patch collavre.admin_ai_path, params: { auth_providers: [ "email" ], jev_routing_high_confidence: "0.9",
         jev_routing_action_threshold: "0.5", jev_routing_timeout_ms: timeout }
 
       assert_response :unprocessable_entity
@@ -163,22 +163,22 @@ class AdminSettingsControllerTest < ActionDispatch::IntegrationTest
 
   test "an administrator can configure the routing tier markers" do
     sign_in_as(@admin, password: "password")
-    get collavre.admin_settings_path
+    get collavre.admin_ai_path
     assert_select "input[name='llm_tier_light_markers'][value='haiku, mini, flash, nano, lite']"
     assert_select "input[name='llm_tier_deep_markers']" do |inputs|
       assert_includes inputs.first["value"], "fable"
     end
     assert_includes response.body, I18n.t("admin.settings.llm_tier_deep_markers")
 
-    patch collavre.admin_settings_path, params: { auth_providers: [ "email" ], llm_tier_deep_markers: " Sonnet,  GPT-7 sonnet" }
+    patch collavre.admin_ai_path, params: { auth_providers: [ "email" ], llm_tier_deep_markers: " Sonnet,  GPT-7 sonnet" }
 
-    assert_redirected_to collavre.admin_settings_path
+    assert_redirected_to collavre.admin_ai_path
     assert_equal "sonnet, gpt-7", SystemSetting.llm_tier_markers(:deep)
     assert_nil SystemSetting.find_by(key: "llm_tier_light_markers")
     assert_equal :deep, Collavre::Orchestration::LlmTier.for("claude-sonnet-5-5")
     assert_equal :standard, Collavre::Orchestration::LlmTier.for("claude-opus-5-5")
 
-    patch collavre.admin_settings_path, params: { auth_providers: [ "email" ], llm_tier_deep_markers: " " }
+    patch collavre.admin_ai_path, params: { auth_providers: [ "email" ], llm_tier_deep_markers: " " }
 
     assert_nil SystemSetting.llm_tier_markers(:deep)
     assert_equal :deep, Collavre::Orchestration::LlmTier.for("claude-opus-5-5")
@@ -187,9 +187,9 @@ class AdminSettingsControllerTest < ActionDispatch::IntegrationTest
   test "password_min_length is clamped to floor of 8" do
     sign_in_as(@admin, password: "password")
 
-    patch collavre.admin_settings_path, params: { password_min_length: 1, auth_providers: [ "email" ] }
+    patch collavre.admin_security_path, params: { password_min_length: 1, auth_providers: [ "email" ] }
 
-    assert_redirected_to collavre.admin_settings_path
+    assert_redirected_to collavre.admin_security_path
     Rails.cache.clear
     assert_equal SystemSetting::DEFAULT_PASSWORD_MIN_LENGTH, SystemSetting.password_min_length,
       "password_min_length should be clamped to floor of #{SystemSetting::DEFAULT_PASSWORD_MIN_LENGTH}"
@@ -198,9 +198,9 @@ class AdminSettingsControllerTest < ActionDispatch::IntegrationTest
   test "password_min_length is clamped to ceiling of 72" do
     sign_in_as(@admin, password: "password")
 
-    patch collavre.admin_settings_path, params: { password_min_length: 100, auth_providers: [ "email" ] }
+    patch collavre.admin_security_path, params: { password_min_length: 100, auth_providers: [ "email" ] }
 
-    assert_redirected_to collavre.admin_settings_path
+    assert_redirected_to collavre.admin_security_path
     Rails.cache.clear
     assert_equal 72, SystemSetting.password_min_length,
       "password_min_length should be clamped to ceiling of 72"
@@ -209,9 +209,9 @@ class AdminSettingsControllerTest < ActionDispatch::IntegrationTest
   test "password_min_length accepts valid value within range" do
     sign_in_as(@admin, password: "password")
 
-    patch collavre.admin_settings_path, params: { password_min_length: 15, auth_providers: [ "email" ] }
+    patch collavre.admin_security_path, params: { password_min_length: 15, auth_providers: [ "email" ] }
 
-    assert_redirected_to collavre.admin_settings_path
+    assert_redirected_to collavre.admin_security_path
     Rails.cache.clear
     assert_equal 15, SystemSetting.password_min_length
   end
@@ -219,7 +219,7 @@ class AdminSettingsControllerTest < ActionDispatch::IntegrationTest
   test "password_min_length form field has correct min attribute" do
     sign_in_as(@admin, password: "password")
 
-    get collavre.admin_settings_path
+    get collavre.admin_security_path
 
     assert_response :success
     assert_select "input[name='password_min_length'][min='#{SystemSetting::DEFAULT_PASSWORD_MIN_LENGTH}'][max='72']"
@@ -228,13 +228,13 @@ class AdminSettingsControllerTest < ActionDispatch::IntegrationTest
   test "ai_agent_turn_deadline_seconds persists and floors at 60" do
     sign_in_as(@admin, password: "password")
 
-    patch collavre.admin_settings_path, params: { ai_agent_turn_deadline_seconds: 900, auth_providers: [ "email" ] }
-    assert_redirected_to collavre.admin_settings_path
+    patch collavre.admin_ai_path, params: { ai_agent_turn_deadline_seconds: 900, auth_providers: [ "email" ] }
+    assert_redirected_to collavre.admin_ai_path
     Rails.cache.clear
     assert_equal 900, SystemSetting.ai_agent_turn_deadline_seconds
 
-    patch collavre.admin_settings_path, params: { ai_agent_turn_deadline_seconds: 10, auth_providers: [ "email" ] }
-    assert_redirected_to collavre.admin_settings_path
+    patch collavre.admin_ai_path, params: { ai_agent_turn_deadline_seconds: 10, auth_providers: [ "email" ] }
+    assert_redirected_to collavre.admin_ai_path
     Rails.cache.clear
     assert_equal SystemSetting::DEFAULT_AI_AGENT_TURN_DEADLINE_SECONDS,
                  SystemSetting.ai_agent_turn_deadline_seconds,
@@ -329,5 +329,50 @@ class AdminSettingsControllerTest < ActionDispatch::IntegrationTest
     assert_response :success
     assert_select "input[name='home_page_path']"
     assert_select "input[name='home_page_path_authenticated']"
+  end
+  test "the UI tab keeps theme and display hints" do
+    sign_in_as(@admin, password: "password")
+    get collavre.admin_uiux_path
+    assert_select ".setting-hint", count: 5
+  end
+
+  test "all sections have localized field hints" do
+    SystemSetting::Field::FIELDS.each do |field|
+      %i[en ko].each do |locale|
+        assert_predicate I18n.t!("admin.settings.#{field.name}_hint", locale: locale, fallback: false), :present?
+      end
+    end
+  end
+
+  test "section comes from the route and unrelated keys are ignored" do
+    sign_in_as(@admin, password: "password")
+    patch collavre.admin_settings_path, params: { section: "ai", screening_enabled: "1", creatives_login_required: "1" }
+    assert_redirected_to collavre.admin_settings_path
+    assert SystemSetting.creatives_login_required?
+    refute SystemSetting.screening_enabled?
+    patch collavre.admin_security_path, params: { auth_providers: [ "" ], creatives_login_required: "0" }
+    assert_response :unprocessable_entity
+    assert SystemSetting.creatives_login_required?
+    assert_select ".flash-alert", text: I18n.t("admin.settings.auth_provider_required")
+  end
+
+  test "model and grace period are validated and saved atomically" do
+    sign_in_as(@admin, password: "password")
+    assert_equal 900, SystemSetting.keep_loop_reconcile_grace_seconds
+    patch collavre.admin_ai_path, params: { screening_model: "vendor/model", keep_loop_reconcile_grace_seconds: "60" }
+    assert_redirected_to collavre.admin_ai_path
+
+    [ "", "two words", "a" * 256 ].each do |model|
+      patch collavre.admin_ai_path, params: { screening_model: model }
+      assert_response :unprocessable_entity
+      assert_select ".flash-alert", text: I18n.t("admin.settings.invalid_screening_model")
+    end
+    %w[0 86401 1.5 invalid].each do |grace|
+      patch collavre.admin_ai_path, params: { screening_model: "changed", keep_loop_reconcile_grace_seconds: grace }
+      assert_response :unprocessable_entity
+      assert_select "input[name=screening_model][value=changed]"
+    end
+    assert_equal "vendor/model", SystemSetting.screening_model
+    assert_equal 60, SystemSetting.keep_loop_reconcile_grace_seconds
   end
 end

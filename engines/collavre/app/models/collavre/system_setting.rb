@@ -47,6 +47,8 @@ module Collavre
     # bounds only a single request inside it.
     DEFAULT_AI_AGENT_TURN_DEADLINE_SECONDS = 26.hours.to_i
 
+    DEFAULT_KEEP_LOOP_RECONCILE_GRACE_SECONDS = 900
+
     # Default creative history retention settings
     DEFAULT_CREATIVE_HISTORY_RETENTION_COUNT = 50
     DEFAULT_CREATIVE_HISTORY_RETENTION_DAYS = 90
@@ -93,7 +95,7 @@ module Collavre
         password_reset_rate_limit password_reset_rate_period_minutes
         api_rate_limit api_rate_period_minutes auth_providers_disabled
         creatives_login_required home_page_path home_page_path_authenticated default_light_theme_id default_dark_theme_id
-        display_level completion_mark llm_request_timeout_seconds ai_agent_turn_deadline_seconds
+        display_level completion_mark keep_loop_reconcile_grace_seconds llm_request_timeout_seconds ai_agent_turn_deadline_seconds
         creative_history_retention_count creative_history_retention_days
         screening_enabled screening_model screening_threshold screening_block_threshold screening_owner_turns
         screening_error_policy jev_routing_high_confidence jev_routing_action_threshold jev_routing_timeout_ms
@@ -238,6 +240,11 @@ module Collavre
 
     def self.screening_owner_turns?
       cached_value("screening_owner_turns") == "true"
+    end
+
+    def self.keep_loop_reconcile_grace_seconds
+      value = cached_value("keep_loop_reconcile_grace_seconds").to_i
+      value.positive? ? value : DEFAULT_KEEP_LOOP_RECONCILE_GRACE_SECONDS
     end
 
     def self.screening_model
