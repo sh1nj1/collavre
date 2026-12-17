@@ -2,6 +2,9 @@ require_relative "../application_system_test_case"
 
 class QuestionCardTest < ApplicationSystemTestCase
   test "answering an agent's question card fills the chat input with quoted answers to send as text" do
+    # At this breakpoint the chat popup is narrower than the mobile dialog.
+    original_size = page.current_window.size
+    resize_window_to(767, 800)
     user = User.create!(email: "question-card@example.com", password: SystemHelpers::PASSWORD,
                         name: "Planner", email_verified_at: Time.current, notifications_enabled: false)
     creative = Creative.create!(description: "Question card chat", user: user)
@@ -47,5 +50,7 @@ class QuestionCardTest < ApplicationSystemTestCase
     reply = creative.comments.where(user: user).last
     assert_equal "#{expected}Ship it on Friday.", reply.content.gsub("\r\n", "\n")
     assert_nil reply.review_type
+  ensure
+    resize_window_to(*original_size) if original_size
   end
 end
