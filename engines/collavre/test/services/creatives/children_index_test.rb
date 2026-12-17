@@ -124,13 +124,13 @@ module Creatives
       insert_children(root, user, 1_000)
       empty = Creative.create!(user: user, description: "Empty")
       rows = 0
-      subscriber = ->(event) { rows += event.payload[:row_count].to_i if event.payload[:sql].include?("presence_probe_") }
+      subscriber = ->(event) { rows += event.payload[:row_count].to_i if event.payload[:sql].include?("EXISTS") }
       index = presence_index(user)
       ActiveSupport::Notifications.subscribed(subscriber, "sql.active_record") { index.index_presence([ root, empty ]) }
 
       assert index.has_children?(root)
       assert_not index.has_children?(empty)
-      assert_operator rows, :<=, Collavre::Creatives::ChildrenIndex::PRESENCE_PROBE_SIZE
+      assert_equal 1, rows
       assert_empty index.child_ids(root), "presence must not materialize the child list"
     end
 

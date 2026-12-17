@@ -75,6 +75,20 @@ class CreativesHasChildrenParityTest < ActionDispatch::IntegrationTest
     assert_equal false, has_children?(node)
   end
 
+  test "a page skips denied children and resumes within a sequence tie" do
+    hidden = Creative.create!(user: @other, parent: @root, description: "Hidden")
+    children = Array.new(52) { Creative.create!(user: @user, parent: @root, description: "Visible") }
+    Creative.where(parent_id: @root.id).update_all(sequence: 2)
+    get collavre.children_creative_path(@root, format: :json), headers: { "X-Tree-Page" => "1" }
+    assert_response :success
+    page = response.parsed_body
+    assert_equal children.first(50).map(&:id), page.fetch("creatives").pluck("id")
+    assert_equal children.last(2).map(&:id), expand(@root, cursor: page.fetch("next_cursor")).pluck("id")
+    refute response.parsed_body.key?("next_cursor")
+    assert_equal 52, @root.children_with_permission(@user).size
+    refute hidden.has_permission?(@user)
+  end
+
   private
 
   # Reads the flag off the browse tree the same way the client does.

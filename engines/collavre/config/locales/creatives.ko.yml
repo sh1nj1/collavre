@@ -2,6 +2,7 @@
 ko:
   collavre:
     creatives:
+      more_children: 하위 항목 더 보기
       code_copy:
         copy: 코드 복사
         copied: 코드를 복사했습니다
