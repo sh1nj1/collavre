@@ -65,3 +65,12 @@ test("fail packaging on missing runtime assets", t => {
   put(join(root, "public/assets/.manifest.json"), '{"app.js":{"digested_path":"missing.js"}}')
   assert.throws(() => stageWindows(root), /Missing desktop asset: app.js/)
 })
+
+test("Windows builds refresh the latest proxy and save the exact version", () => {
+  const script = readFileSync(new URL("./build-windows.ps1", import.meta.url), "utf8")
+  const install = script.split(/\r?\n/).find(line => line.startsWith("npm install "))
+  const args = install.split(/\s+/)
+  for (const arg of ["--prefer-online", "--save-exact", "cli-openai-proxy@latest"]) {
+    assert.ok(args.includes(arg), arg)
+  }
+})

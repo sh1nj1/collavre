@@ -101,7 +101,7 @@ All mutable state lives under the OS app-data dir (the `.app` is read-only):
 
 ## cli-openai-proxy
 
-The desktop release embeds one Apple-Silicon Node runtime and one exact
+The macOS release embeds one Apple-Silicon Node runtime and one exact
 published `cli-openai-proxy` version. It does not use Homebrew, a global npm
 install, or the user's `node` binary at runtime.
 
@@ -282,6 +282,10 @@ The build copies the Ruby distribution, so use a dedicated build environment.
 ridk exec pacman -S --needed --noconfirm mingw-w64-ucrt-x86_64-openssl
 pwsh -File tools/desktop-app/scripts/build-windows.ps1
 ```
+
+Each Windows build resolves `cli-openai-proxy@latest` from npm and records the
+exact version and integrity in `proxy/manifest.json`. Installed apps keep that
+version until the next installer update.
 
 The unsigned NSIS installer under `src-tauri/target/release/bundle/nsis`
 installs per user. The embedded bootstrapper needs network access if WebView2

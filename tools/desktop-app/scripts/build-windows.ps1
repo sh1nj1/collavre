@@ -55,7 +55,7 @@ New-Item -ItemType Directory -Force "$proxy/node/bin" | Out-Null
 Copy-Item (Get-Command node.exe).Source "$proxy/node/bin"
 Push-Location $proxy
 '{"name":"collavre-desktop-proxy-runtime","private":true}' | Set-Content package.json
-npm install --omit=dev --save-exact cli-openai-proxy@0.5.0
+npm install --omit=dev --save-exact --prefer-online cli-openai-proxy@latest
 node -e 'const p=require("./package-lock.json").packages["node_modules/cli-openai-proxy"]; require("fs").writeFileSync("manifest.json", JSON.stringify({package:"cli-openai-proxy",version:p.version,integrity:p.integrity,platform:process.platform+"-"+process.arch}))'
 if (!(Test-Path 'node_modules/cli-openai-proxy/dist/server/standalone.js')) { throw 'Missing proxy' }
 Pop-Location
