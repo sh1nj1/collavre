@@ -36,4 +36,45 @@ class InboxReplyTest < ApplicationSystemTestCase
   ensure
     page.driver.browser.execute_cdp("Emulation.clearDeviceMetricsOverride")
   end
+
+  test "a message's Reply button keeps the answer on that message after a newer notification" do
+    user = User.create!(email: "inbox-pin@example.com", password: SystemHelpers::PASSWORD,
+                        name: "Inbox owner", email_verified_at: Time.current, notifications_enabled: false)
+    creative = Creative.create!(description: "Source chat", user: user)
+    inbox = Creative.inbox_for(user)
+    notify = lambda do |text|
+      source = creative.comments.create!(user: user, content: text)
+      inbox.comments.create!(topic: inbox.system_topic, content: "Notice: #{text}", skip_default_user: true,
+                             quoted_comment: source)
+    end
+    older = notify.call("Older question")
+    latest = notify.call("Latest question")
+    sign_in_via_ui(user)
+    visit collavre.creatives_path(id: inbox.id, comment_id: latest.id)
+    indicator = '#comments-popup [data-comments--form-target="quoteIndicatorText"]'
+    assert_selector indicator, text: "Notice: Latest question"
+    assert_no_selector "#comment_#{older.id} .sub-topic-comment-btn", visible: :all
+
+    find("#comment_#{older.id}").hover
+    find("#comment_#{older.id} .inbox-reply-comment-btn").click
+    assert_selector indicator, text: "Notice: Older question"
+    assert_selector '#comments-popup [data-comments--form-target="quoteCancelButton"]'
+
+    newest = notify.call("Newest question")
+    assert_selector "#comment_#{newest.id}"
+    assert_selector indicator, text: "Notice: Older question"
+    page.execute_script(<<~JS)
+      if (!document.querySelector('meta[name="csrf-token"]')) {
+        document.head.appendChild(Object.assign(document.createElement("meta"), { name: "csrf-token" }))
+      }
+    JS
+    find('#comments-popup textarea[name="comment[content]"]').set("Answer to the older one")
+    find('#comments-popup [data-comments--form-target="submit"]').click
+    assert_selector ".inbox-reply-sent", count: 1
+    assert_equal older.quoted_comment, creative.comments.find_by!(content: "Answer to the older one").quoted_comment
+    # The pin outlives the send; cancelling it returns to the latest notification.
+    assert_selector indicator, text: "Notice: Older question"
+    find('#comments-popup [data-comments--form-target="quoteCancelButton"]').click
+    assert_selector indicator, text: "Notice: Newest question"
+  end
 end

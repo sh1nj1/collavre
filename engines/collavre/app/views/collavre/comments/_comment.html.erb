@@ -2,7 +2,9 @@
 <% inbox_system = comment.creative.inbox? && comment_topic&.name == Collavre::Creative::SYSTEM_TOPIC_NAME %>
 <% current_topic_id = local_assigns[:current_topic_id] %>
 <% has_pending_action = comment.approval_action? && comment.action_executed_at.blank? %>
-<% sub_topic_startable = comment_topic.present? && !comment_topic.sub_topic? && !comment_topic.history? && !has_pending_action && !comment.private? %>
+<%# An inbox System message is answered in the chat it came from, so its Reply button takes the sub-topic slot. %>
+<% inbox_destination = inbox_system ? (comment.user_id ? comment.inbox_reply : comment.quoted_comment) : nil %>
+<% sub_topic_startable = comment_topic.present? && !inbox_system && !comment_topic.sub_topic? && !comment_topic.history? && !has_pending_action && !comment.private? %>
 <% sub_topic_reference = local_assigns[:reference_comment_id].present? && local_assigns[:reference_comment_id] == comment.id %>
 <% approver_id = comment.approver_id %>
 <% has_engine_login = comment.task&.trigger_event_payload&.key?("engine_login") %>
@@ -20,17 +22,14 @@
     </div>
   <% end %>
   <div class="comment-byline">
-    <% if inbox_system %>
-      <% destination = comment.user_id ? comment.inbox_reply : comment.quoted_comment %>
-      <% if destination %>
-        <span class="inbox-chat-links">
-          <% if comment.inbox_reply_id %>
-            <span class="inbox-reply-sent">✓ <%= t("collavre.comments.inbox_reply_sent") %></span>
-          <% end %>
-          <%= link_to t(comment.inbox_reply_id ? "collavre.comments.inbox_view_chat" : "collavre.comments.inbox_view_original"),
-                      collavre.creatives_path(id: destination.creative_id, comment_id: destination.id) %>
-        </span>
-      <% end %>
+    <% if (destination = inbox_destination) %>
+      <span class="inbox-chat-links">
+        <% if comment.inbox_reply_id %>
+          <span class="inbox-reply-sent">✓ <%= t("collavre.comments.inbox_reply_sent") %></span>
+        <% end %>
+        <%= link_to t(comment.inbox_reply_id ? "collavre.comments.inbox_view_chat" : "collavre.comments.inbox_view_original"),
+                    collavre.creatives_path(id: destination.creative_id, comment_id: destination.id) %>
+      </span>
     <% end %>
     <% if comment.user.present? %>
       <%= render Collavre::CommentUserMenuComponent.new(user: comment.user, menu_id: dom_id(comment, :user_menu)) %>
@@ -91,7 +90,11 @@
       <button class="edit-comment-btn comment-action-btn comment-owner-only" data-comment-target="ownerButton" data-comment-id="<%= comment.id %>" data-comment-content="<%= comment.content %>" data-comment-private="<%= comment.private? %>" title="<%= t('collavre.comments.update_comment') %>">
         <%= t('collavre.comments.edit_button') %>
       </button>
-      <% if sub_topic_startable %>
+      <% if inbox_destination %>
+        <button type="button" class="inbox-reply-comment-btn comment-action-btn" data-action="click->comment#replyInInbox" title="<%= t('collavre.comments.inbox_reply_button') %>">
+          <%= t('collavre.comments.inbox_reply_button') %>
+        </button>
+      <% elsif sub_topic_startable %>
         <button type="button" class="sub-topic-comment-btn comment-action-btn" data-action="click->comment#startSubTopic" title="<%= t('collavre.topics.sub_topic.start_button') %>">
           <%= t('collavre.topics.sub_topic.start_button') %>
         </button>

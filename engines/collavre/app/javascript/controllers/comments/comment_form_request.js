@@ -38,7 +38,8 @@ function refreshInboxReplyTarget(controller) {
   if (!controller._isInboxSystemTopic || controller._attentionReply) return
   const id = controller._inboxAlarmId
   if (id && document.getElementById(`comment_${id}`)) return
-  controller._showInboxReplyTarget(controller._findLatestAlarm())
+  controller._inboxReplyPin = null
+  controller._updateInboxReplyMode()
 }
 
 export function buildCommentRequest(creativeId, body, editingId) {

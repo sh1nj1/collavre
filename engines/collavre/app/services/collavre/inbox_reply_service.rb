@@ -32,10 +32,10 @@ module Collavre
     def call(alarm_id: nil)
       return unless eligible?
 
-      alarm = reply_target(alarm_id)
-      return unless alarm&.quoted_comment_id
+      destination_id = destination_id_for(reply_target(alarm_id))
+      return unless destination_id
 
-      original = Comment.visible_to(@comment.user).find_by(id: alarm.quoted_comment_id)
+      original = Comment.visible_to(@comment.user).find_by(id: destination_id)
       posted = cross_post(original) if original && !original.creative.archived?
       raise DeliveryError unless posted
 
@@ -52,16 +52,17 @@ module Collavre
         !@comment.user&.ai_user?
     end
 
-    # The notification this reply answers. The form names the one it displayed
-    # (alarm_id), and that one stays the target even when newer notifications
-    # arrived while the user was typing. A blank alarm_id means the form showed
-    # no target; saving then is refused while a notification exists, so a reply
-    # never goes to a notification the user was not shown. Callers that name
-    # nothing (alarm_id nil) answer the most recent notification.
+    # The message this reply answers. The form names the one it displayed
+    # (alarm_id): the latest notification, or any message of the topic the user
+    # picked with its Reply button. That one stays the target even when newer
+    # notifications arrived while the user was typing. A blank alarm_id means
+    # the form showed no target; saving then is refused while a notification
+    # exists, so a reply never goes to a notification the user was not shown.
+    # Callers that name nothing (alarm_id nil) answer the most recent notification.
     def reply_target(alarm_id)
       return latest_alarm if alarm_id.nil?
 
-      alarm = alarm_id.present? ? alarms.find_by(id: alarm_id) : nil
+      alarm = alarm_id.present? ? earlier_messages.find_by(id: alarm_id) : nil
       raise DeliveryError if alarm.nil? && (alarm_id.present? || latest_alarm)
 
       alarm
@@ -71,12 +72,24 @@ module Collavre
       alarms.order(id: :desc).first
     end
 
+    # Where an answer to this System topic message goes: a notification points at
+    # the comment it reported, an earlier reply at the comment it was posted as.
+    def destination_id_for(target)
+      return unless target
+
+      target.user_id ? target.inbox_reply_id : target.quoted_comment_id
+    end
+
     # System notifications in this topic before the user's comment. They have
     # user_id: nil and often a quoted_comment pointing to the original comment
     # that triggered the notification.
     def alarms
+      earlier_messages.where(user_id: nil)
+    end
+
+    def earlier_messages
       @creative.comments
-        .where(topic: @comment.topic, user_id: nil)
+        .where(topic: @comment.topic)
         .where("comments.id < ?", @comment.id)
     end
 
