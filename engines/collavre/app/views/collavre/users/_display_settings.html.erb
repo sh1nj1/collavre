@@ -1,0 +1,39 @@
+<%= form_with model: @user, url: collavre.user_path(@user, tab: "display"), method: :patch, class: "profile-form" do |f| %>
+  <%= render "collavre/shared/setting_field", hint: t("collavre.users.hints.theme") do %>
+    <%= f.label :theme, t('collavre.users.theme') %>
+    <%
+       theme_options = [[t('app.system_mode'), nil], [t('app.light_mode'), 'light'], [t('app.dark_mode'), 'dark']]
+       theme_options += @user.user_themes.map { |ut| [ut.name, ut.id.to_s] }
+    %>
+    <%= f.select :theme, options_for_select(theme_options, @user.theme) %>
+    <%= link_to t("collavre.themes.manage"), collavre.user_themes_path %>
+  <% end %>
+  <%= render "collavre/shared/setting_field", hint: t("collavre.users.hints.locale") do %>
+    <%= f.label :locale, t('collavre.users.locale') %>
+    <%= f.select :locale, I18n.available_locales.map { |loc| [t("collavre.users.locales.#{loc}"), loc] } %>
+  <% end %>
+  <%= render "collavre/shared/setting_field", hint: t("collavre.users.hints.timezone") do %>
+    <%= f.label :timezone, t('collavre.users.timezone') %>
+    <%= f.select :timezone, ActiveSupport::TimeZone.all.map { |tz| [tz.to_s, tz.tzinfo.name] } %>
+  <% end %>
+  <% creative_workspace_hint = t('collavre.users.creative_workspace.description') %>
+  <%= render "collavre/shared/setting_field", hint: creative_workspace_hint do %>
+    <div class="checkbox-field">
+      <%= f.check_box :creative_workspace_enabled, title: creative_workspace_hint %>
+      <%= f.label :creative_workspace_enabled, t('collavre.users.creative_workspace.enabled'), title: creative_workspace_hint %>
+    </div>
+  <% end %>
+  <%= render "collavre/shared/setting_field", hint: t("collavre.users.hints.justify_creative_descriptions") do %>
+    <div class="checkbox-field">
+      <%= f.check_box :justify_creative_descriptions %>
+      <%= f.label :justify_creative_descriptions, t('collavre.users.justify_creative_descriptions') %>
+    </div>
+  <% end %>
+  <%= render_extension_slot(:profile_preferences, form: f) %>
+  <%= f.submit t("collavre.users.update_profile"), class: "primary-action-button" %>
+<% end %>
+<% if @user == Current.user %>
+  <%= render "collavre/shared/setting_field", hint: t("collavre.users.hints.replay") do %>
+    <%= link_to t("collavre.notices.replay.link"), collavre.onboarding_replay_path, data: { turbo_method: :post } %>
+  <% end %>
+<% end %>

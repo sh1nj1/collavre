@@ -1,0 +1,16 @@
+<%= form_with model: @user, url: collavre.user_path(@user, tab: "notifications"), method: :patch, class: "profile-form" do |f| %>
+  <%= render "collavre/shared/setting_field", hint: t("collavre.users.hints.notifications_enabled") do %>
+    <div class="checkbox-field">
+      <%= f.check_box :notifications_enabled %>
+      <%= f.label :notifications_enabled, t('collavre.users.notifications_enabled') %>
+    </div>
+  <% end %>
+  <%= render "collavre/shared/setting_field", hint: t("collavre.users.hints.calendar_id") do %>
+    <%= f.label :calendar_id, t('collavre.users.calendar_id') %>
+    <%= f.text_field :calendar_id, placeholder: t('collavre.users.calendar_id') %>
+  <% end %>
+  <%= f.submit t("collavre.users.update_profile"), class: "primary-action-button" %>
+<% end %>
+<%= render "collavre/shared/setting_field", hint: t("collavre.users.hints.oauth") do %>
+  <%= link_to t("doorkeeper.my_applications"), main_app.oauth_applications_path %>
+<% end %>

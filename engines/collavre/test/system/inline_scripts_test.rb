@@ -129,7 +129,7 @@ class InlineScriptsTest < ApplicationSystemTestCase
     assert_selector ".creative-workspace-shell"
     assert_selector "#comments-popup[data-docked='true']", visible: :visible
 
-    visit collavre.user_path(@user)
+    visit collavre.user_path(@user, tab: "display")
     workspace_toggle = find("#user_creative_workspace_enabled")
     assert workspace_toggle.checked?
     workspace_toggle.uncheck
@@ -140,7 +140,7 @@ class InlineScriptsTest < ApplicationSystemTestCase
     assert_no_selector ".creative-workspace-shell"
     assert_selector "#comments-popup[data-docked='false']", visible: :all
 
-    visit collavre.user_path(@user)
+    visit collavre.user_path(@user, tab: "display")
     find("#user_creative_workspace_enabled").check
     click_button I18n.t("collavre.users.update_profile")
 

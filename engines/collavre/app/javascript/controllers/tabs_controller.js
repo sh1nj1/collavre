@@ -6,7 +6,7 @@ export default class extends Controller {
 
   connect() {
     if (!this.hasActiveTabValue) {
-      this.activeTabValue = "profile"
+      this.activeTabValue = this.panelTargets[0]?.dataset.tabName
     }
     this.showActive()
   }
@@ -35,9 +35,11 @@ export default class extends Controller {
     if (typeof window === "undefined") return
     const url = new URL(window.location)
     url.searchParams.set("tab", tab)
-    if (tab !== "contacts") {
-      url.searchParams.delete("contact_page")
-    }
+    this.panelTargets.forEach((panel) => {
+      if (panel.dataset.tabName !== tab && panel.dataset.tabPageParam) {
+        url.searchParams.delete(panel.dataset.tabPageParam)
+      }
+    })
     // Keep the entry's existing state: Turbo Drive stores its
     // restorationIdentifier there and only restores a popped entry that still
     // carries one. Dropping it makes back navigation change the URL while the

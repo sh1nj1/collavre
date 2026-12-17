@@ -723,15 +723,24 @@ class UsersControllerTest < ActionDispatch::IntegrationTest
     assert_select "small", text: description, count: 0
   end
 
-  test "profile separates token usage and password change links with a line break" do
+  test "invalid timezone keeps the display tab active" do
+    sign_in_as(@regular_user, password: "password")
+    patch collavre.user_path(@regular_user), params: { tab: "display", user: { timezone: "Invalid/Zone" } }
+    assert_response :unprocessable_entity
+    assert_select ".tab-panel.active[data-tab-name=display]"
+  end
+
+  test "security tab explains token usage and password change links" do
     sign_in_as(@regular_user, password: "password")
 
     get collavre.user_path(@regular_user)
 
     assert_response :success
-    assert_select ".profile-actions > a[href=?] + br + a[href=?]",
-                  collavre.llm_usages_path, collavre.edit_password_user_path(@regular_user),
-                  text: I18n.t("collavre.users.change_password")
+    assert_select "[data-tab-name=security]" do
+      assert_select "a[href=?] + .setting-hint", collavre.llm_usages_path, text: I18n.t("collavre.users.hints.usage")
+      assert_select "a[href=?] + .setting-hint", collavre.edit_password_user_path(@regular_user),
+                    text: I18n.t("collavre.users.hints.password")
+    end
   end
 
   test "profile opens agent gateway settings outside Turbo navigation" do

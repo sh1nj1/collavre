@@ -1,157 +1,23 @@
-<% active_tab = @active_tab || "profile" %>
+<h1 class="no-top-margin"><%= t("collavre.users.details") %></h1>
+<% if Current.user&.system_admin? %>
+  <%= link_to t("admin.title"), collavre.admin_settings_path %>
+<% end %>
 
-<h1 class="no-top-margin"><%= t('collavre.users.details') %></h1>
-
-<div data-controller="tabs" data-tabs-active-tab-value="<%= active_tab %>">
+<div data-controller="tabs" data-tabs-active-tab-value="<%= @active_tab %>">
   <div class="tab-list">
-    <button class="tab-button <%= 'active' if active_tab == 'profile' %>" data-action="click->tabs#switch" data-tabs-tab-param="profile" data-tabs-target="tabButton">
-      <%= t('collavre.users.tabs.profile') %>
-    </button>
-    <button class="tab-button <%= 'active' if active_tab == 'contacts' %>" data-action="click->tabs#switch" data-tabs-tab-param="contacts" data-tabs-target="tabButton">
-      <%= t('collavre.users.tabs.user_management') %>
-    </button>
+    <% Collavre::UsersController::ProfileAndSettings::SETTINGS_TABS.each do |tab| %>
+      <button class="tab-button <%= 'active' if @active_tab == tab %>" data-action="click->tabs#switch"
+              data-tabs-tab-param="<%= tab %>" data-tabs-target="tabButton">
+        <%= t("collavre.users.tabs.#{tab == 'contacts' ? 'user_management' : tab}") %>
+      </button>
+    <% end %>
   </div>
-
-<div class="tab-panels">
-  <section class="tab-panel <%= 'active' if active_tab == 'profile' %>" data-tabs-target="panel" data-tab-name="profile">
-
-      <div data-controller="avatar-preview">
-
-        <div class="avatar-preview-row">
-          <div class="avatar-preview-pane avatar-preview-current">
-            <span class="avatar-preview-label"><%= t('collavre.users.current_avatar') %></span>
-            <%= render Collavre::AvatarComponent.new(user: @user, size: 80, classes: 'avatar') %>
-          </div>
-
-          <div class="avatar-preview-pane avatar-preview-container" data-avatar-preview-target="previewContainer">
-            <span class="avatar-preview-label"><%= t('collavre.users.new_avatar_preview') %></span>
-            <div class="avatar-preview-frame">
-              <%= image_tag '',
-                            alt: t('collavre.users.new_avatar_preview'),
-                            class: 'avatar-preview-image avatar-preview-hidden',
-                            data: { avatar_preview_target: 'previewImage' } %>
-            </div>
-          </div>
-        </div>
-
-      <%= form_with model: @user, url: collavre.user_path(@user), method: :patch, local: true, html: { multipart: true, class: 'profile-form' } do |f| %>
-        <div>
-          <%= f.label :avatar, t('collavre.users.avatar') %>
-          <%= f.file_field :avatar, data: { avatar_preview_target: 'input', action: 'change->avatar-preview#update' } %>
-        </div>
-        <div>
-          <%= f.label :name, t('collavre.users.name') %>
-          <%= f.text_field :name, required: true %>
-        </div>
-        <div>
-          <%= f.label :email, t('collavre.users.email') %>
-          <%= f.text_field :email, required: true, disabled: true %>
-        </div>
-        <div>
-          <%= f.label :avatar_url, t('collavre.users.avatar_url') %>
-          <%= f.text_field :avatar_url, placeholder: t('collavre.users.avatar_url'), data: { avatar_preview_target: 'urlInput', action: 'input->avatar-preview#updateFromUrl' } %>
-        </div>
-        <div>
-        <div>
-          <%= f.label :theme, t('collavre.users.theme') %>
-          <%
-             theme_options = [[t('app.system_mode'), nil], [t('app.light_mode'), 'light'], [t('app.dark_mode'), 'dark']]
-             theme_options += @user.user_themes.map { |ut| [ut.name, ut.id.to_s] }
-          %>
-          <%= f.select :theme, options_for_select(theme_options, @user.theme), {}, style: "width: 100%; display: block;" %>
-          <div style="margin-top: 5px;">
-            <a href="<%= collavre.user_themes_path %>" style="font-size: 0.9em;"><%= t("collavre.themes.manage") %></a>
-          </div>
-        </div>
-        <div>
-          <%= f.label :calendar_id, t('collavre.users.calendar_id') %>
-          <%= f.text_field :calendar_id, placeholder: t('collavre.users.calendar_id') %>
-        </div>
-        <div class="checkbox-field">
-          <%= f.check_box :notifications_enabled %>
-          <%= f.label :notifications_enabled, t('collavre.users.notifications_enabled') %>
-        </div>
-        <%= render_extension_slot(:profile_preferences, form: f) %>
-        <% creative_workspace_hint = t('collavre.users.creative_workspace.description') %>
-        <div class="checkbox-field">
-          <%= f.check_box :creative_workspace_enabled, title: creative_workspace_hint %>
-          <%= f.label :creative_workspace_enabled, t('collavre.users.creative_workspace.enabled'), title: creative_workspace_hint %>
-        </div>
-        <div class="checkbox-field">
-          <%= f.check_box :justify_creative_descriptions %>
-          <%= f.label :justify_creative_descriptions, t('collavre.users.justify_creative_descriptions') %>
-        </div>
-        <div>
-          <%= f.label :locale, t('collavre.users.locale') %>
-          <%= f.select :locale, I18n.available_locales.map { |loc| [t("collavre.users.locales.#{loc}"), loc] } %>
-        </div>
-        <div>
-          <%= f.label :timezone, t('collavre.users.timezone') %>
-          <%= f.select :timezone, ActiveSupport::TimeZone.all.map { |tz| [tz.to_s, tz.tzinfo.name] } %>
-        </div>
-
-        <%= f.submit t('collavre.users.update_profile'), class: "primary-action-button" %>
-      <% end %>
-
-      <div class="profile-actions">
-        <%= link_to t("collavre.llm_usages.title"), collavre.llm_usages_path %>
-        <br>
-        <%= link_to t('collavre.users.change_password'), collavre.edit_password_user_path(@user) %>
-        <br>
-        <%= link_to t('collavre.users.webauthn.manage'), collavre.passkeys_user_path(@user) %>
-        <br>
-        <%= link_to t('collavre.agent_gateways.manage'), collavre.agent_gateways_path,
-                    data: { turbo: false } %>
-        <br>
-        <%= link_to t('doorkeeper.my_applications'), main_app.oauth_applications_path %>
-        <% if @user.system_admin? %>
-          <br>
-          <%= link_to t('admin.title'), collavre.admin_settings_path %>
-        <% end %>
-        <% if @user == Current.user %>
-          <br>
-          <%= link_to t('collavre.notices.replay.link'), collavre.onboarding_replay_path,
-                      data: { turbo_method: :post } %>
-        <% end %>
-      </div>
-
-
-      </div>
-  </section>
-
-    <section class="tab-panel <%= 'active' if active_tab == 'contacts' %>" data-tabs-target="panel" data-tab-name="contacts">
-      <div class="flex-row-center-between">
-        <div class="contacts-view-switcher">
-        <%= link_to t('collavre.contacts.views.list'),
-            collavre.user_path(Current.user, tab: 'contacts', contacts_view: 'list'),
-            class: "btn btn-xs #{@contacts_view == 'list' ? 'btn-primary' : 'btn-secondary'}" %>
-        <%= link_to t('collavre.contacts.views.org_chart'),
-            collavre.user_path(Current.user, tab: 'contacts', contacts_view: 'org_chart'),
-            class: "btn btn-xs #{@contacts_view == 'org_chart' ? 'btn-primary' : 'btn-secondary'}" %>
-        </div>
-        <div>
-          <p class="text-muted contacts-description"><%= t('collavre.contacts.description') %></p>
-          <%= link_to t('collavre.users.add_ai_user'), collavre.new_ai_users_path, class: "primary-action-button" %>
-        </div>
-      </div>
-
-      <% if @contacts_view == 'org_chart' %>
-        <%= render partial: 'collavre/users/org_chart', locals: {
-          org_chart_roots: @org_chart_roots,
-          org_chart_shares: @org_chart_shares,
-          org_chart_invitations: @org_chart_invitations,
-          org_chart_children: @org_chart_children,
-          org_chart_unassigned: @org_chart_unassigned
-        } %>
-      <% else %>
-        <%= render partial: 'collavre/users/contact_list', locals: {
-          contacts: @contacts,
-          shared_by_me: @shared_by_me,
-          shared_with_me: @shared_with_me,
-          contact_page: @contact_page,
-          total_contact_pages: @total_contact_pages
-        } %>
-      <% end %>
-    </section>
+  <div class="tab-panels">
+    <% Collavre::UsersController::ProfileAndSettings::SETTINGS_TABS.each do |tab| %>
+      <section class="tab-panel <%= 'active' if @active_tab == tab %>" data-tabs-target="panel"
+               data-tab-name="<%= tab %>" data-tab-page-param="<%= 'contact_page' if tab == 'contacts' %>">
+        <%= render "collavre/users/#{tab}_settings" %>
+      </section>
+    <% end %>
   </div>
 </div>

@@ -15,6 +15,7 @@ class LlmUsagesSystemTest < ApplicationSystemTestCase
 
   test "profile opens usage with working grouping and filters on mobile" do
     visit collavre.user_path(@user)
+    find('[data-tabs-tab-param="security"]').click
     click_link I18n.t("collavre.llm_usages.title")
     assert_selector ".usage-report > .usage-report__table tbody tr", count: 1
     select "Monthly", from: "period"

@@ -1,0 +1,38 @@
+<div data-controller="avatar-preview">
+  <div class="avatar-preview-row">
+    <div class="avatar-preview-pane avatar-preview-current">
+      <span class="avatar-preview-label"><%= t('collavre.users.current_avatar') %></span>
+      <%= render Collavre::AvatarComponent.new(user: @user, size: 80, classes: 'avatar') %>
+    </div>
+
+    <div class="avatar-preview-pane avatar-preview-container" data-avatar-preview-target="previewContainer">
+      <span class="avatar-preview-label"><%= t('collavre.users.new_avatar_preview') %></span>
+      <div class="avatar-preview-frame">
+        <%= image_tag '',
+                      alt: t('collavre.users.new_avatar_preview'),
+                      class: 'avatar-preview-image avatar-preview-hidden',
+                      data: { avatar_preview_target: 'previewImage' } %>
+      </div>
+    </div>
+  </div>
+
+  <%= form_with model: @user, url: collavre.user_path(@user, tab: "profile"), method: :patch, class: "profile-form" do |f| %>
+    <%= render "collavre/shared/setting_field", hint: t("collavre.users.hints.avatar") do %>
+      <%= f.label :avatar, t('collavre.users.avatar') %>
+      <%= f.file_field :avatar, data: { avatar_preview_target: 'input', action: 'change->avatar-preview#update' } %>
+    <% end %>
+    <%= render "collavre/shared/setting_field", hint: t("collavre.users.hints.name") do %>
+      <%= f.label :name, t('collavre.users.name') %>
+      <%= f.text_field :name, required: true %>
+    <% end %>
+    <%= render "collavre/shared/setting_field", hint: t("collavre.users.hints.email") do %>
+      <%= f.label :email, t('collavre.users.email') %>
+      <%= f.text_field :email, required: true, disabled: true %>
+    <% end %>
+    <%= render "collavre/shared/setting_field", hint: t("collavre.users.hints.avatar_url") do %>
+      <%= f.label :avatar_url, t('collavre.users.avatar_url') %>
+      <%= f.text_field :avatar_url, placeholder: t('collavre.users.avatar_url'), data: { avatar_preview_target: 'urlInput', action: 'input->avatar-preview#updateFromUrl' } %>
+    <% end %>
+    <%= f.submit t("collavre.users.update_profile"), class: "primary-action-button" %>
+  <% end %>
+</div>

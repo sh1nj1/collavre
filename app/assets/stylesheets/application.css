@@ -340,6 +340,16 @@ input[type="password"] {
     margin-top: 0.25em;
 }
 
+.setting-hint {
+    color: var(--text-muted);
+    font-size: 0.875em;
+    margin: 0.25em 0 1em;
+}
+
+.profile-form .setting-field .checkbox-field {
+    margin-bottom: 0;
+}
+
 /* Tabs */
 .tab-list {
     display: flex;
