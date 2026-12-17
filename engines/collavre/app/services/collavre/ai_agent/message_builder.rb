@@ -27,6 +27,12 @@ module Collavre
       end
 
       def build
+        PromptLocale.with(@agent) { build_prompt }
+      end
+
+      private
+
+      def build_prompt
         messages = []
         @injected_creative_ids = Set.new
 
@@ -50,8 +56,6 @@ module Collavre
           context_changed: had_history && context_changed_since_last_reply?
         }.merge(@history_notice ? @history_notice.stats(messages) : HistoryNotice::NO_STATS)
       end
-
-      private
 
       def append_task_identity(messages)
         return unless @task && @agent.cli_proxy_agent?
