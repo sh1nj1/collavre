@@ -29,10 +29,6 @@ New-Item -ItemType Directory -Force $vendor | Out-Null
 Copy-Item $env:BUNDLE_PATH "$vendor/bundle" -Recurse
 git archive --format=tar -o "$desktop/staging/source.tar" HEAD
 tar --exclude=test/fixtures -xf "$desktop/staging/source.tar" -C $stage
-foreach ($dir in @('public/assets','app/assets/builds')) {
-    New-Item -ItemType Directory -Force "$stage/$dir" | Out-Null
-    Copy-Item "$dir/*" "$stage/$dir" -Recurse -Force
-}
 foreach ($dir in @('bin','lib','share')) {
     if (Test-Path "$ruby/$dir") {
         New-Item -ItemType Directory -Force "$vendor/ruby" | Out-Null
@@ -63,6 +59,8 @@ npm install --omit=dev --save-exact cli-openai-proxy@0.5.0
 node -e 'const p=require("./package-lock.json").packages["node_modules/cli-openai-proxy"]; require("fs").writeFileSync("manifest.json", JSON.stringify({package:"cli-openai-proxy",version:p.version,integrity:p.integrity,platform:process.platform+"-"+process.arch}))'
 if (!(Test-Path 'node_modules/cli-openai-proxy/dist/server/standalone.js')) { throw 'Missing proxy' }
 Pop-Location
+
+node "$PSScriptRoot/stage-windows.mjs"
 
 $icon = (Get-Item public/icon-*.png).FullName
 Set-Location "$desktop/src-tauri"
