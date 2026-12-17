@@ -2,6 +2,8 @@ module Collavre
   module Topics
     module TopicListing
       def index
+        return render_counts if params.key?(:count_ids)
+
         is_owner = @creative.user == Current.user
         can_manage = @creative.has_permission?(Current.user, :admin) || is_owner
         # Mirrors require_creative_write! — the gate on #create and
@@ -10,8 +12,7 @@ module Collavre
         # need :admin.
         can_write = can_manage || @creative.has_permission?(Current.user, :write)
 
-        unread_counts_by_topic = Creatives::CommentBadgeIndex.new(user: Current.user)
-          .unread_counts_by_topic(@creative)
+        unread_counts_by_topic = badge_index.unread_counts_by_topic(@creative) unless defer_counts?
 
         return render_archive(can_write, unread_counts_by_topic) if params[:archive] == "only"
 
@@ -19,6 +20,27 @@ module Collavre
       end
 
       private
+
+      def badge_index
+        Creatives::CommentBadgeIndex.new(user: Current.user)
+      end
+
+      def defer_counts?
+        @creative.inbox? && params[:counts] == "defer"
+      end
+
+      def render_counts
+        ids = params[:count_ids].to_s.split(",")
+        return head :bad_request if ids.size > 100
+
+        topics = @creative.topics.where(id: ids).select(:id, :parent_topic_id)
+        counts = badge_index.unread_counts_by_topic(@creative, topic_ids: topics.map(&:id))
+        messages = Topics::Serializer.sub_topic_message_counts(topics)
+        rows = topics.map do |topic|
+          { id: topic.id, unread_count: counts.fetch(topic.id, 0), message_count: messages[topic.id] }.compact
+        end
+        render json: { topics: rows }
+      end
 
       def render_archive(can_write, counts)
         main_id = @creative.main_topic(fallback_user: Current.user).id
@@ -32,6 +54,7 @@ module Collavre
         @cron_badge_decorator = Topics::CronBadgeDecorator.new(@creative, main_topic_id, can_write, view_context)
 
         render json: {
+          counts_deferred: defer_counts?,
           topics: listed_topics_json(snapshot.topics, unread_counts_by_topic),
           **archived_payload(unread_counts_by_topic),
           can_manage: can_manage,
@@ -59,8 +82,8 @@ module Collavre
       # The sidebar entries, each with its unread count and its loop (⚡ marker).
       def listed_topics_json(topics, unread_counts)
         loop_runs = LoopRun.live.where(topic_id: topics.map(&:id)).index_by(&:topic_id)
-        message_counts = Topics::Serializer.sub_topic_message_counts(topics)
-        topics.map { |t| topic_json(t, unread_count: unread_counts.fetch(t.id, 0), loop_run: loop_runs[t.id], message_count: message_counts[t.id]) }
+        message_counts = unread_counts ? Topics::Serializer.sub_topic_message_counts(topics) : {}
+        topics.map { |t| topic_json(t, unread_count: unread_counts&.fetch(t.id, 0), loop_run: loop_runs[t.id], message_count: message_counts[t.id]) }
       end
 
       # Delegated to Topics::Serializer so the topic MCP tools, which broadcast the

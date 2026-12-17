@@ -77,6 +77,35 @@ describe('TopicsController archived topic messages', () => {
 
     afterEach(() => { global.fetch = originalFetch })
 
+    test('visible inbox chips receive counts without fetching the full snapshot again', async () => {
+      const original = global.IntersectionObserver
+      const observed = new Set()
+      let notify
+      global.IntersectionObserver = class {
+        constructor(callback) { notify = callback }
+        observe(row) { observed.add(row) }
+        unobserve(row) { observed.delete(row) }
+        disconnect() { observed.clear() }
+      }
+      try {
+        global.fetch = jest.fn().mockResolvedValueOnce(response({ ...snapshot, counts_deferred: true }))
+          .mockResolvedValueOnce(response({ topics: [{ id: 2, unread_count: 7 }] }))
+        await controller.loadTopics()
+        await renderAndBind()
+        const chip = controller.listTarget.querySelector('.topic-tag[data-id="2"]')
+        expect(observed.has(chip)).toBe(true)
+        notify([{ target: chip, isIntersecting: true }])
+        await new Promise(resolve => setTimeout(resolve, 0))
+        expect(fetch).toHaveBeenCalledWith('/creatives/42/topics?archive=ids&counts=defer')
+        expect(fetch).toHaveBeenLastCalledWith('/creatives/42/topics?count_ids=2')
+        expect(chip.querySelector('.topic-unread-badge').textContent).toBe('7')
+        await renderAndBind()
+        expect(observed.has(chip)).toBe(false)
+      } finally {
+        global.IntersectionObserver = original
+      }
+    })
+
     test('loads details once on expansion and never renders placeholders', async () => {
       global.fetch = jest.fn().mockResolvedValueOnce(response(snapshot))
         .mockResolvedValueOnce(response({ archived_topics: ARCHIVED }))

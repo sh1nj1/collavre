@@ -281,10 +281,12 @@ module Collavre
           snoozed_until: 1.day.from_now, resolved_at: Time.current)
         get path, params: params.merge(state: state, sort: sort)
         assert_response :success
+        assert_select "[data-attention-count]", 0
         assert_equal topic.id.to_s, response.headers["X-Topic-Id"]
         expected = state == "done" || sort == "newest" ? items.reverse : items
         assert_equal expected.first(20).map { |item| dom_id(item) }, css_select(".attention-item").pluck("id")
         get css_select("turbo-frame[loading=lazy]").first["src"]
+        assert_select "[data-attention-count]", 0
         assert_equal [ dom_id(expected.last) ], css_select(".attention-item").pluck("id")
         assert_select "turbo-frame[loading=lazy]", 0
       end

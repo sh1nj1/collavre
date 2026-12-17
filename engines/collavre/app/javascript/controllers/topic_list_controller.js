@@ -142,7 +142,7 @@ export default class extends SearchableListController {
         const remove = canManage
             ? `<button type="button" class="delete-topic-btn sub-topic-list-item-delete" data-popup-row-control data-action="click->comments--topics#deleteTopic" data-id="${escapeHtmlAttribute(String(subTopic.id))}" title="${escapeHtmlAttribute(labels.remove || '')}" aria-label="${escapeHtmlAttribute(labels.remove || '')}">&times;</button>`
             : ''
-        return `<span class="topic-list-item sub-topic-list-item${current ? ' sub-topic-list-item--current' : ''}">` +
+        return `<span class="topic-list-item sub-topic-list-item${current ? ' sub-topic-list-item--current' : ''}" ${this._countTarget(subTopic.id)}>` +
             `<span class="sub-topic-list-item-text"><span class="topic-list-item-label"><span aria-hidden="true">↳</span> ${escapeHtmlText(String(subTopic.name || ''))}</span>${quote}</span>` +
             `<span class="sub-topic-list-item-count" title="${countTitle}" aria-label="${countTitle}">💬 ${count}</span>${unreadBadge}${archive}${remove}</span>`
     }
@@ -158,6 +158,10 @@ export default class extends SearchableListController {
         return `<span class="topic-list-item-actions">${buttons.join('')}</span>`
     }
 
+    _countTarget(id) {
+        return id ? `data-comments--topics-target="countRow" data-id="${escapeHtmlAttribute(String(id))}"` : ''
+    }
+
     renderItem(item) {
         if (item.subTopic) return this._subTopicItemHtml(item)
 
@@ -171,9 +175,9 @@ export default class extends SearchableListController {
             : ''
         const actions = this._rowActionsHtml(item)
         if (item.archived) {
-            return `<span class="topic-list-item topic-list-item--archived">${ICON_ARCHIVE}<span class="topic-list-item-label">${escaped}</span>${unreadBadge}${actions}</span>`
+            return `<span class="topic-list-item topic-list-item--archived" ${this._countTarget(item.id)}>${ICON_ARCHIVE}<span class="topic-list-item-label">${escaped}</span>${unreadBadge}${actions}</span>`
         }
-        return `<span class="topic-list-item"><span class="topic-list-item-label">${escaped}</span>${unreadBadge}${actions}</span>`
+        return `<span class="topic-list-item" ${this._countTarget(item.id)}><span class="topic-list-item-label">${escaped}</span>${unreadBadge}${actions}</span>`
     }
 
     dispatchClose(reason) {

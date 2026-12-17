@@ -1,3 +1,4 @@
+import { snapshotUrl, VisibleCounts } from './visible_counts'
 import { fetchArchive } from './deferred_archive'
 import { topicListOpen } from './topic_list_popup'
 import { hasDeepLinkSelection } from './selection_sources'
@@ -5,7 +6,7 @@ import { applyUnreadCounts } from './unread_counts'
 
 export async function fetchTopicSnapshot(controller, creativeId, version) {
     const defer = !controller.showingArchived && !topicListOpen(controller)
-    const response = await fetch(`/creatives/${creativeId}/topics${defer ? '?archive=ids' : ''}`)
+    const response = await fetch(snapshotUrl(creativeId, defer ? 'ids' : null))
     if (version !== controller._loadTopicsVersion) return
     if (response.status === 404) throw new Error(`Creative ${creativeId} not found`)
     if (!response.ok) return
@@ -24,7 +25,13 @@ function needsArchive(controller, data) {
         data.archived_topic_ids.some(id => String(id) === String(selected))
 }
 
+function resetVisibleCounts(controller, deferred) {
+    controller.visibleCounts?.observer.disconnect()
+    controller.visibleCounts = deferred ? new VisibleCounts(controller) : null
+}
+
 export function applyTopicSnapshot(controller, data, version) {
+    resetVisibleCounts(controller, data.counts_deferred)
     const ids = data.archived_topic_ids || []
     controller.archiveDeferred = ids.length > 0 && !data.archived_topics
     const overlay = controller._unreadCountsOverlay?.loadVersion === version

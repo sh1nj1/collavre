@@ -88,7 +88,8 @@ export function refreshRenderedUnreadCounts(listEl, topics, archivedTopics) {
 
 // One refresh at a time; a request arriving while one is in flight queues a
 // single follow-up instead of piling up fetches.
-export function scheduleUnreadCountRefresh(controller) {
+export function scheduleUnreadCountRefresh(controller, visibleOnly = false) {
+    if (!visibleOnly) controller.visibleCounts?.invalidate()
     if (controller._unreadCountRefreshInFlight) {
         controller._unreadCountRefreshQueued = true
         return
@@ -105,15 +106,23 @@ export function scheduleUnreadCountRefresh(controller) {
                 if (!controller._unreadCountRefreshQueued) return
 
                 controller._unreadCountRefreshQueued = false
-                scheduleUnreadCountRefresh(controller)
+                scheduleUnreadCountRefresh(controller, true)
             })
-    }, UNREAD_COUNT_REFRESH_DELAY)
+    }, visibleOnly ? 0 : UNREAD_COUNT_REFRESH_DELAY)
 }
 
 export function cancelUnreadCountRefresh(controller) {
+    controller.visibleCounts?.observer.disconnect()
+    controller.visibleCounts = null
     clearTimeout(controller._unreadCountRefreshTimer)
     controller._unreadCountRefreshTimer = null
     controller._unreadCountRefreshQueued = false
+}
+
+async function fetchCounts(controller, creativeId) {
+    if (controller.visibleCounts) return controller.visibleCounts.fetch(creativeId)
+    const response = await fetch(`/creatives/${creativeId}/topics${controller.archiveDeferred ? '?archive=ids' : ''}`)
+    if (response.ok) return response.json()
 }
 
 export async function refreshUnreadCounts(controller) {
@@ -121,10 +130,8 @@ export async function refreshUnreadCounts(controller) {
 
     const creativeId = String(controller.creativeId)
     const loadVersion = controller._loadTopicsVersion
-    const response = await fetch(`/creatives/${creativeId}/topics${controller.archiveDeferred ? '?archive=ids' : ''}`)
-    if (!response.ok) return
-
-    const data = await response.json()
+    const data = await fetchCounts(controller, creativeId)
+    if (!data) return
     if (String(controller.creativeId) !== creativeId || controller._loadTopicsVersion !== loadVersion) return
 
     const counts = unreadCountsFrom(data)

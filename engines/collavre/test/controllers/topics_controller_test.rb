@@ -350,6 +350,30 @@ class TopicsControllerTest < ActionDispatch::IntegrationTest
     assert response.parsed_body.key?("archived_topics")
   end
 
+  test "inbox can request counts for visible topics only, respecting read pointers and creative boundaries" do
+    inbox = Collavre::Creative.inbox_for(@user)
+    parent = inbox.main_topic
+    child = inbox.topics.create!(name: "Child", parent_topic: parent, user: @user)
+    old = inbox.comments.create!(topic: parent, user: users(:two), content: "Old")
+    reply = inbox.comments.create!(topic: child, user: users(:two), content: "Read")
+    inbox.comments.create!(topic: child, user: users(:two), content: "New")
+    Collavre::CommentReadPointer.create!(user: @user, creative: inbox, last_read_comment_id: old.id)
+    Collavre::CommentReadPointer.create!(user: @user, creative: inbox, topic: child, last_read_comment_id: reply.id)
+    url = collavre.creative_topics_url(inbox)
+    get url, params: { counts: "defer", archive: "ids" }, as: :json
+    assert response.parsed_body["counts_deferred"]
+    assert response.parsed_body.fetch("topics").none? { |row| row.key?("unread_count") || row.key?("message_count") }
+
+    get url, params: { count_ids: [ parent.id, child.id, @topic.id ].join(",") }, as: :json
+    assert_equal [
+      { "id" => parent.id, "unread_count" => 0 },
+      { "id" => child.id, "unread_count" => 1, "message_count" => 2 }
+    ], response.parsed_body.fetch("topics").sort_by { |row| row["id"] }
+
+    get url, params: { count_ids: (1..101).to_a.join(",") }, as: :json
+    assert_response :bad_request
+  end
+
   test "index includes unread counts for active and archived topics" do
     archived_topic = @creative.topics.create!(name: "Archived", user: @user)
     archived_topic.archive!
