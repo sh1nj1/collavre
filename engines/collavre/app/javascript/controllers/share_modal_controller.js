@@ -1,10 +1,12 @@
-import { initializePublicLink, showShareMessage } from "../lib/share_modal_links"
+import { initializeInviteLink, initializePublicLink, showShareMessage } from "../lib/share_modal_links"
 import { updatePermission } from "../lib/permission_update"
 import { Controller } from "@hotwired/stimulus"
-import { confirmDialog, alertDialog } from "../lib/utils/dialog"
+import { confirmDialog } from "../lib/utils/dialog"
 
 export default class extends Controller {
   static targets = ["container"]
+
+  static values = { autoOpen: Boolean }
 
   connect() {
     if (!this.hasContainerTarget) {
@@ -17,10 +19,16 @@ export default class extends Controller {
     document.addEventListener("keydown", this.handleKeydown)
     this.refreshTimer = null
 
-    this.checkOpenShareParam()
+    this.beforeCache = () => {
+      if (this.container.querySelector("#share-creative-modal")) this.close()
+    }
+    document.addEventListener("turbo:before-cache", this.beforeCache)
+    if (this.autoOpenValue) this.checkOpenShareParam()
   }
 
   disconnect() {
+    document.removeEventListener("turbo:before-cache", this.beforeCache)
+    this.currentSharesUrl = null
     document.removeEventListener("keydown", this.handleKeydown)
     if (this.refreshTimer) clearTimeout(this.refreshTimer)
     if (this.globalContainer) {
@@ -44,13 +52,17 @@ export default class extends Controller {
     this.currentSharesUrl = sharesUrl
 
     return this.#loadModal(sharesUrl)
-      .then(() => this.#dispatchEvent("share-modal:opened"))
+      .then(loaded => {
+        if (loaded) this.#dispatchEvent("share-modal:opened")
+      })
       .catch(err => {
         console.error("share-modal: Failed to load modal", err)
       })
   }
 
   close() {
+    this.currentSharesUrl = null
+    clearTimeout(this.refreshTimer)
     const modal = document.getElementById("share-creative-modal")
     if (modal) {
       modal.style.display = "none"
@@ -72,13 +84,12 @@ export default class extends Controller {
   }
 
   checkOpenShareParam() {
-    const params = new URLSearchParams(window.location.search)
-    if (params.get("open_share") === "true") {
-      const shareBtn = document.getElementById("share-creative-btn")
-      if (shareBtn) {
-        shareBtn.click()
-      }
-    }
+    const url = new URL(window.location.href)
+    if (url.searchParams.get("open_share") !== "true" || document.documentElement.hasAttribute("data-turbo-preview")) return
+
+    url.searchParams.delete("open_share")
+    window.history.replaceState(window.history.state, "", url)
+    this.element.querySelector("#share-creative-btn")?.click()
   }
 
   // Private
@@ -115,7 +126,7 @@ export default class extends Controller {
     this.#initializeForm()
     this.#initializePermissionSelects()
     this.#initializeDeleteButtons()
-    this.#initializeInviteLink()
+    initializeInviteLink(() => this.#debouncedRefresh())
     initializePublicLink()
   }
 
@@ -167,15 +178,15 @@ export default class extends Controller {
           if (pendingEl) pendingEl.remove()
 
           if (status >= 200 && status < 300) {
-            this.#showMessage(data.notice, "success")
+            showShareMessage(data.notice, "success")
             this.#debouncedRefresh()
           } else {
-            this.#showMessage(data.error, "error")
+            showShareMessage(data.error, "error")
           }
         })
         .catch(() => {
           if (pendingEl) pendingEl.remove()
-          this.#showMessage(this.#errorFallbackMessage, "error")
+          showShareMessage(this.#errorFallbackMessage, "error")
         })
     })
   }
@@ -241,7 +252,7 @@ export default class extends Controller {
       select.addEventListener("change", () => {
         updatePermission(select, {
           classes: ["share-modal-permission-select"],
-          onFailure: () => this.#showMessage(this.#errorFallbackMessage, "error")
+          onFailure: () => showShareMessage(this.#errorFallbackMessage, "error")
         })
       })
     })
@@ -287,7 +298,7 @@ export default class extends Controller {
                 listItem.style.pointerEvents = ""
               }
               return r.json().then(data => {
-                this.#showMessage(data.error, "error")
+                showShareMessage(data.error, "error")
               })
             }
           })
@@ -296,7 +307,7 @@ export default class extends Controller {
               listItem.style.opacity = "1"
               listItem.style.pointerEvents = ""
             }
-            this.#showMessage(this.#errorFallbackMessage, "error")
+            showShareMessage(this.#errorFallbackMessage, "error")
           })
       })
     })
@@ -318,66 +329,13 @@ export default class extends Controller {
 
   #loadModal(url) {
     return fetch(url, { headers: { "Accept": "text/html" } })
-      .then(response => response.text())
+      .then(response => response.ok ? response.text() : null)
       .then(html => {
+        if (!html || this.currentSharesUrl !== url) return false
         this.container.innerHTML = html
         this.#initializeModal()
+        return true
       })
-  }
-
-  #showMessage(text, type) {
-    showShareMessage(text, type)
-  }
-
-  #initializeInviteLink() {
-    const inviteLinkBtn = document.getElementById("creative-invite-link")
-    if (!inviteLinkBtn) return
-
-    inviteLinkBtn.onclick = () => {
-      const creativeId = inviteLinkBtn.dataset.creativeId
-      const permissionSelect = document.getElementById("share-permission")
-      const permission = permissionSelect ? permissionSelect.value : "read"
-      const permissionLabel = permissionSelect ? permissionSelect.options[permissionSelect.selectedIndex].text : ""
-      const noAccessMessage = inviteLinkBtn.dataset.noAccessMessage
-      const copiedTemplate = inviteLinkBtn.dataset.copiedTemplate
-
-      if (permission === "no_access") {
-        alertDialog(noAccessMessage)
-        return
-      }
-
-      const emailInput = document.getElementById("share-user-email")
-      const email = emailInput ? emailInput.value.trim() : ""
-
-      fetch("/invite", {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          "X-CSRF-Token": document.querySelector("meta[name='csrf-token']")?.content
-        },
-        body: JSON.stringify({ creative_id: creativeId, permission, email: email || undefined })
-      })
-        .then(r => r.json())
-        .then(data => {
-          const plan42Copy = window.Plan42 && window.Plan42.copyTextToClipboard
-          let copyPromise = null
-          if (plan42Copy) {
-            copyPromise = plan42Copy(data.url)
-          } else if (navigator.clipboard && navigator.clipboard.writeText) {
-            copyPromise = navigator.clipboard.writeText(data.url)
-          }
-          if (copyPromise) {
-            copyPromise.then(() => {
-              this.#showMessage(copiedTemplate.replace("__PERMISSION__", permissionLabel), "success")
-            })
-          }
-          // Refresh modal to show the new invitation in the list
-          this.#debouncedRefresh()
-        })
-        .catch(err => {
-          console.error("Failed to create invite link", err)
-        })
-    }
   }
 
   #dispatchEvent(eventName) {

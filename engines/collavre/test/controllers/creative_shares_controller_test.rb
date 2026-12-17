@@ -61,6 +61,7 @@ class CreativeSharesControllerTest < ActionDispatch::IntegrationTest
     assert_select "form[action=?]", collavre.creative_invitation_path(origin, invitation)
     assert_includes response.body, invitation.email
     assert_includes response.body, inherited_user.display_name
+    assert_select "a.share-inherited-link[data-turbo-frame=_top][href=?]", collavre.creative_path(parent, open_share: true)
   end
 
   test "granting destination access keeps a moved topic pointer at its destination" do

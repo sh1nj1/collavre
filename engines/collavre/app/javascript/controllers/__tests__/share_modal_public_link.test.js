@@ -33,7 +33,7 @@ describe('share modal public link', () => {
         <div data-share-modal-target="container"></div>
       </div>
     `
-    global.fetch = jest.fn(() => Promise.resolve({ text: () => Promise.resolve(MODAL_HTML) }))
+    global.fetch = jest.fn(() => Promise.resolve({ ok: true, text: () => Promise.resolve(MODAL_HTML) }))
     application = Application.start()
     application.register('share-modal', ShareModalController)
     await new Promise((resolve) => setTimeout(resolve, 0))
@@ -50,6 +50,22 @@ describe('share modal public link', () => {
     await new Promise((resolve) => setTimeout(resolve, 0))
     await new Promise((resolve) => setTimeout(resolve, 0))
   }
+
+  test('refreshes the current creative after creating an invite link', async () => {
+    const invite = '<button id="creative-invite-link" data-creative-id="1" data-copied-template="Copied"></button>'
+    fetch.mockResolvedValueOnce({ ok: true, text: async () => MODAL_HTML + invite })
+    await openModal()
+    jest.useFakeTimers()
+    try {
+      fetch.mockResolvedValueOnce({ json: async () => ({ url: '/invite/abc' }) })
+      document.getElementById('creative-invite-link').click()
+      await jest.advanceTimersByTimeAsync(300)
+      expect(fetch).toHaveBeenCalledTimes(3)
+      expect(fetch).toHaveBeenLastCalledWith('/creatives/1/creative_shares', expect.any(Object))
+    } finally {
+      jest.useRealTimers()
+    }
+  })
 
   test('copies the public URL with the app clipboard helper and confirms', async () => {
     const copy = jest.fn(() => Promise.resolve())
@@ -74,7 +90,7 @@ describe('share modal public link', () => {
     expect(writeText).toHaveBeenCalledWith('https://example.test/p/AbCdEf1234/plan')
   })
   test('permission failure restores styling and displays the modal error', async () => {
-    fetch.mockResolvedValueOnce({ text: async () => MODAL_HTML.replace('<h2>Share</h2>', '<h2>Share</h2><select class="share-modal-permission-select org-chart-permission-read" data-update-url="/shares/1"><option value="write">Write</option></select>') })
+    fetch.mockResolvedValueOnce({ ok: true, text: async () => MODAL_HTML.replace('<h2>Share</h2>', '<h2>Share</h2><select class="share-modal-permission-select org-chart-permission-read" data-update-url="/shares/1"><option value="write">Write</option></select>') })
     await openModal()
     const select = document.querySelector('select')
     const original = select.className
@@ -89,7 +105,7 @@ describe('share modal public link', () => {
   test('refresh reloads and initializes modal without another opened event', async () => {
     const opened = jest.fn()
     document.addEventListener('share-modal:opened', opened)
-    fetch.mockResolvedValueOnce({ text: async () => MODAL_HTML.replace('<h2>Share</h2>', '<h2>Share</h2><form action="/shares/1"><input name="_method" value="delete"><button type="submit">Delete</button></form>') })
+    fetch.mockResolvedValueOnce({ ok: true, text: async () => MODAL_HTML.replace('<h2>Share</h2>', '<h2>Share</h2><form action="/shares/1"><input name="_method" value="delete"><button type="submit">Delete</button></form>') })
     await openModal()
     expect(opened).toHaveBeenCalledTimes(1)
     fetch.mockResolvedValueOnce({ ok: true })
