@@ -17,6 +17,13 @@
         <%= t("collavre.admin.integrations.empty_state") %>
       </p>
     <% else %>
+      <nav class="integration-shortcuts" aria-label="<%= t("collavre.admin.integrations.jump_to") %>">
+        <% @grouped_settings.each do |category, _rows| %>
+          <%= link_to t("collavre.admin.integrations.category.#{category}", default: category.to_s.humanize),
+                      "#integration-#{category}", data: { turbo: false } %>
+        <% end %>
+      </nav>
+
       <%# Bulk-save form is an empty container. Row inputs reference it via the HTML5
           `form` attribute; per-row Reset/Seed `button_to` forms sit as siblings,
           so we never nest <form> inside <form>. %>
