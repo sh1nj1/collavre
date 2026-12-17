@@ -750,7 +750,7 @@ module CollavreOpenclaw
 
       event = wait_with_lifecycle_poll(queue, timeout_seconds, "chat response", lifecycle_check)
       force_lifecycle_check(lifecycle_check) if terminal_chat_event?(event)
-      Collavre::Current.agent_lifecycle&.record_activity!
+      OpenclawAdapter::LifecycleCheckError.wrap { Collavre::Current.agent_lifecycle&.record_activity! }
       event
     end
 

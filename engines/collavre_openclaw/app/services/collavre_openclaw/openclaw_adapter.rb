@@ -6,6 +6,14 @@ module CollavreOpenclaw
     class LifecycleCheckError < StandardError
       attr_reader :original
 
+      def self.wrap
+        yield
+      rescue Collavre::CancelledError
+        raise
+      rescue StandardError => e
+        raise new(e)
+      end
+
       def initialize(original)
         @original = original
         super(original.message)
@@ -657,13 +665,7 @@ module CollavreOpenclaw
     def wrap_lifecycle_check(check)
       return nil unless check
 
-      lambda do |*args|
-        check.call(*args)
-      rescue Collavre::CancelledError
-        raise
-      rescue StandardError => e
-        raise LifecycleCheckError.new(e)
-      end
+      ->(*args) { LifecycleCheckError.wrap { check.call(*args) } }
     end
 
     # Exceptions raised by the service's streaming callback are application
