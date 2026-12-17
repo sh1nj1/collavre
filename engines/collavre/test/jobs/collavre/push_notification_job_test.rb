@@ -47,6 +47,21 @@ module Collavre
       Rails.application.config.x.fcm_project_id = @original_project
     end
 
+    test "delivery logs omit registration tokens, messages and destinations" do
+      output = StringIO.new
+      logger = ActiveSupport::Logger.new(output)
+      Rails.stub(:logger, logger) do
+        job = PushNotificationJob.new
+        job.perform(@user.id, message: "private body", link: "/private-link")
+        Rails.application.config.x.fcm_service = RecordingService.new { raise client_error(@device.fcm_token) }
+        job.perform(@user.id, message: "private body", link: "/private-link")
+      end
+
+      assert_not PushNotificationJob.log_arguments
+      assert_includes output.string, "HTTP 400"
+      [ @device.fcm_token, "private body", "/private-link" ].each { |value| assert_not_includes output.string, value }
+    end
+
     test "workflow title reaches v1 and its byte budget in both locales" do
       %w[en ko].each do |locale|
         title = I18n.t("collavre.workflow.runtime.title", locale: locale)
@@ -54,6 +69,20 @@ module Collavre
         assert_equal title, @service.requests.last.last.message.notification.title
         assert_operator @service.requests.last.last.to_json.bytesize, :<=, PushNotificationJob::MAX_REQUEST_BYTES
       end
+    end
+
+    test "removes an unregistered device without logging its token" do
+      body = { error: { details: [ { "@type" => "type.googleapis.com/google.firebase.fcm.v1.FcmError",
+                                    "errorCode" => "UNREGISTERED" } ] } }.to_json
+      Rails.application.config.x.fcm_service = RecordingService.new do
+        raise Google::Apis::ClientError.new(@device.fcm_token, status_code: 404, body: body)
+      end
+      output = StringIO.new
+      Rails.stub(:logger, ActiveSupport::Logger.new(output)) do
+        PushNotificationJob.new.perform(@user.id, message: "test")
+      end
+      assert_not Device.exists?(@device.id)
+      assert_not_includes output.string, @device.fcm_token
     end
 
     test "workflow title reaches legacy transport" do

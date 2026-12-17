@@ -5,7 +5,7 @@
 
 require "yaml"
 
-# Rails/gem-provided keys to ignore (these come from rails-i18n gem)
+# Rails provides English defaults for these namespaces.
 IGNORED_PREFIXES = %w[
   date
   datetime
@@ -13,6 +13,7 @@ IGNORED_PREFIXES = %w[
   number
   support
   activerecord.errors.messages
+  errors.format
   errors.messages
   helpers.select
 ].freeze
@@ -21,7 +22,8 @@ def flatten_keys(hash, prefix = "")
   keys = []
   hash.each do |key, value|
     full_key = prefix.empty? ? key.to_s : "#{prefix}.#{key}"
-    if value.is_a?(Hash)
+    # English count messages can correspond to a single Korean string.
+    if value.is_a?(Hash) && value.keys.sort_by(&:to_s) != %w[one other]
       keys.concat(flatten_keys(value, full_key))
     else
       keys << full_key
@@ -31,12 +33,12 @@ def flatten_keys(hash, prefix = "")
 end
 
 def ignored_key?(key)
-  IGNORED_PREFIXES.any? { |prefix| key.start_with?(prefix) }
+  IGNORED_PREFIXES.any? { |prefix| key == prefix || key.start_with?("#{prefix}.") }
 end
 
 def load_locale_keys(locale)
   keys = []
-  Dir.glob("config/locales/**/*.#{locale}.yml").each do |file|
+  Dir.glob("{config,engines/*/config}/locales/**/{#{locale},*.#{locale}}.yml").each do |file|
     yaml = YAML.load_file(file)
     next unless yaml && yaml[locale]
 

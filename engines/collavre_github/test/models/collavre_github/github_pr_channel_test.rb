@@ -13,6 +13,17 @@ module CollavreGithub
       )
     end
 
+    test "provider messages use GitHub translations in both languages" do
+      %i[en ko].each do |locale|
+        I18n.with_locale(locale) do
+          assert_includes @channel.auth_failure_message.message, "owner/repo"
+          expected = I18n.t!("collavre_github.channel.pr.failed_checks_message",
+            label: @channel.label, url: @channel.pr_url, checks: "lint")
+          assert_equal expected, @channel.blocker_message("failed_checks_message", checks: "lint").message
+        end
+      end
+    end
+
     test "handle returns InjectedMessage for issue_comment.created" do
       payload = {
         "action" => "created",
@@ -73,6 +84,11 @@ module CollavreGithub
       assert_includes result.message, "bob"
       assert_includes result.message, "app/foo.rb"
       assert_includes result.message, "rename this var"
+
+      payload["comment"].delete("line")
+      file_review = @channel.handle(event: "pull_request_review_comment", payload: payload)
+      assert_includes file_review.message, "app/foo.rb"
+      assert_not_includes file_review.message, ":42"
     end
 
     test "handle returns InjectedMessage for pull_request_review.submitted with body" do

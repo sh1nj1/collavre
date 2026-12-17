@@ -18,3 +18,16 @@ en:
       chip_modifications: Modified
       registration_fallback: 'Creative #%{id}'
       modification_fallback: 'Creative #%{id}'
+  activerecord:
+    attributes:
+      collavre/plan:
+        start_date: Start date
+        target_date: Target date
+    errors:
+      models:
+        collavre/plan:
+          attributes:
+            start_date:
+              after_target: "must be on or before target date"
+            target_date:
+              blank: "can't be blank"

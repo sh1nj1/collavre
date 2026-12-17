@@ -9,6 +9,42 @@ class CreativePlansControllerTest < ActionDispatch::IntegrationTest
     sign_in_as(@user)
   end
 
+  test "the picker and tagging only use readable plans" do
+    other = users(:two)
+    anchor = Creative.create!(user: other, description: "Private plan")
+    private_plan = Plan.create!(creative: anchor, owner: other, target_date: Date.tomorrow)
+
+    get creatives_path(select_mode: 1)
+    assert_response :success
+    assert_select "#plan-id-select option[value='#{@plan.id}']", count: 1
+    assert_select "#plan-id-select option[value='#{private_plan.id}']", count: 0
+
+    params = { plan_id: private_plan.id, creative_ids: @creative.id }
+    post collavre_plan_engine.creative_plan_path, params: params, as: :json
+    assert_response :unprocessable_entity
+    assert_not @creative.tags.exists?(label: private_plan)
+
+    CreativeShare.create!(creative: anchor, user: @user, permission: :read)
+    post collavre_plan_engine.creative_plan_path, params: params, as: :json
+    assert_response :ok
+    assert @creative.tags.exists?(label: private_plan)
+  end
+
+  test "tagging respects inherited write access and explicit denials" do
+    other = users(:two)
+    parent = Creative.create!(user: other, description: "Shared")
+    child = Creative.create!(user: other, parent: parent, description: "Allowed")
+    denied = Creative.create!(user: other, parent: parent, description: "Denied")
+    CreativeShare.create!(creative: parent, user: @user, permission: :write)
+    CreativeShare.create!(creative: denied, user: @user, permission: :no_access)
+
+    params = { plan_id: @plan.id, creative_ids: "#{child.id},#{denied.id}" }
+    post collavre_plan_engine.creative_plan_path, params: params, as: :json
+    assert_response :ok
+    assert child.tags.exists?(label: @plan)
+    assert_not denied.tags.exists?(label: @plan)
+  end
+
   test "applies plan tags to creatives via HTML" do
     post collavre_plan_engine.creative_plan_path, params: { plan_id: @plan.id, creative_ids: @creative.id }
 

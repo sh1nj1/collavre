@@ -338,6 +338,7 @@ textarea.modal-dialog-input {
   top: 15%;
   left: 50%;
   transform: translateX(-50%);
+  max-width: calc(100% - 2rem);
   max-height: 80%;
   animation: modal-dialog-scoped-slide 0.15s var(--ease-out-3, ease-out);
 }

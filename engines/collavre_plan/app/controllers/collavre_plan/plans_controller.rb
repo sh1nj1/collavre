@@ -14,10 +14,10 @@ module CollavrePlan
       end
       start_date = center - 30
       end_date = center + 30
-      @plans = Collavre::Plan.joins(:creative)
+      @plans = Collavre::Plan.readable_by(Current.user).eager_load(:creative)
                    .where("target_date >= ? AND DATE(creatives.created_at) <= ?", start_date, end_date)
                    .order(Arel.sql("DATE(creatives.created_at) ASC"))
-                   .select { |plan| plan.readable_by?(Current.user) }
+                   .to_a
       calendar_scope = Collavre::CalendarEvent.includes(:creative)
                                     .where("DATE(start_time) <= ? AND DATE(end_time) >= ?", end_date, start_date)
                                     .order(:start_time)
@@ -46,9 +46,11 @@ module CollavrePlan
     end
 
     def create
-      @plan = Collavre::Plan.new(plan_params)
-      @plan.owner = Current.user
-      if @plan.save
+      attributes = plan_params
+      @plan = Collavre::Plan.new(creative: writable_anchor(attributes[:creative_id]), owner: Current.user)
+      # The start date setter writes to the creative. Keep that write inside
+      # the same transaction as plan validation and insertion.
+      if @plan.update(attributes.except(:creative_id))
         respond_to do |format|
           format.html do
             redirect_back fallback_location: main_app.root_path, notice: t("collavre.plans.created")
@@ -111,6 +113,13 @@ module CollavrePlan
           render json: { errors: @plan.errors.full_messages }, status: :unprocessable_entity
         end
       end
+    end
+
+    def writable_anchor(id)
+      return if id.blank?
+
+      Collavre::Creatives::PermissionResolver.new(Current.user)
+        .visible(Collavre::Creative.all, minimum: :write).find(id)
     end
 
     def plan_params

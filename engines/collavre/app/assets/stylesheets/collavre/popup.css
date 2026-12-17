@@ -189,7 +189,6 @@ body.chat-fullscreen #topic-list-modal {
 .delete-share-btn {
   background: transparent;
   border: none;
-  padding: 0;
   cursor: pointer;
   color: var(--text-primary);
   appearance: none;
@@ -289,6 +288,7 @@ body.chat-fullscreen #topic-list-modal {
   border-radius: 50%;
   animation: share-spinner 0.6s linear infinite;
 }
+
 @keyframes share-spinner {
   to { transform: rotate(360deg); }
 }

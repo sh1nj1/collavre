@@ -181,8 +181,6 @@
 .read-receipt-avatars {
     display: flex;
     align-items: center;
-    gap: -4px;
-    /* Slight overlap for compactness? Or keep standard gap */
     gap: 2px;
     background-color: transparent;
     padding: 0;

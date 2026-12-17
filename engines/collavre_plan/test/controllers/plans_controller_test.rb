@@ -9,6 +9,49 @@ class PlansControllerTest < ActionDispatch::IntegrationTest
     CalendarEvent.delete_all
   end
 
+  test "creating a plan requires write permission before assigning dates" do
+    login_as(@collaborator)
+    CreativeShare.create!(creative: @creative, user: @collaborator, permission: :read)
+    original = @creative.created_at
+    assert_no_difference("Plan.count") do
+      post collavre_plan_engine.plans_path(format: :json), params: {
+        plan: { creative_id: @creative.id, start_date: Date.yesterday, target_date: Date.tomorrow }
+      }
+    end
+    assert_response :not_found
+    assert_equal original, @creative.reload.created_at
+  end
+
+  test "invalid dates roll back the anchor timestamp regardless of parameter order" do
+    login_as(@owner)
+    original = @creative.created_at
+    post collavre_plan_engine.plans_path(format: :json), params: {
+      plan: { start_date: Date.tomorrow, creative_id: @creative.id, target_date: Date.yesterday }
+    }
+    assert_response :unprocessable_entity
+    assert_equal original, @creative.reload.created_at
+  end
+
+  test "malformed start dates return a validation error" do
+    login_as(@owner)
+    assert_no_difference("Plan.count") do
+      post collavre_plan_engine.plans_path(format: :json), params: {
+        plan: { creative_id: @creative.id, start_date: "not-a-date", target_date: Date.tomorrow }
+      }
+    end
+    assert_response :unprocessable_entity
+  end
+
+  test "a blank optional start date preserves the anchor timestamp" do
+    login_as(@owner)
+    original = @creative.created_at
+    post collavre_plan_engine.plans_path(format: :json), params: {
+      plan: { creative_id: @creative.id, start_date: "", target_date: Date.tomorrow }
+    }
+    assert_response :created
+    assert_equal original, @creative.reload.created_at
+  end
+
   test "creative owner sees calendar events from collaborators" do
     perform_enqueued_jobs do
       CreativeShare.create!(creative: @creative, user: @collaborator, permission: :write)

@@ -2,6 +2,7 @@ require_relative "../application_system_test_case"
 
 class InboxAttentionTest < ApplicationSystemTestCase
   setup do
+    resize_window_to
     user = User.create!(email: "attention-owner@example.com", password: SystemHelpers::PASSWORD,
                         name: "Attention owner", email_verified_at: Time.current, notifications_enabled: false)
     agent = User.create!(email: "attention-agent@example.com", password: SystemHelpers::PASSWORD,

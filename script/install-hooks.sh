@@ -1,20 +1,20 @@
 #!/bin/bash
+set -euo pipefail
 
-# Install git hooks from scripts/hooks/ to .git/hooks/
-
-SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-HOOKS_DIR="$SCRIPT_DIR/hooks"
-GIT_HOOKS_DIR="$SCRIPT_DIR/../.git/hooks"
-
-echo "📦 Installing git hooks..."
-
-for hook in "$HOOKS_DIR"/*; do
-    if [ -f "$hook" ]; then
-        hook_name=$(basename "$hook")
-        cp "$hook" "$GIT_HOOKS_DIR/$hook_name"
-        chmod +x "$GIT_HOOKS_DIR/$hook_name"
-        echo "  ✓ Installed $hook_name"
+# Resolve the shared hooks directory even when .git is a worktree pointer.
+cd "$(dirname "${BASH_SOURCE[0]}")/.."
+source_hook=".githooks/pre-push"
+if git config --get core.hooksPath >/dev/null; then
+    active_hook="$(git rev-parse --git-path hooks)/pre-push"
+    if [[ "$source_hook" -ef "$active_hook" && -x "$active_hook" ]]; then
+        echo "Pre-push hook already active."
+        exit 0
     fi
-done
+    echo "Custom core.hooksPath configured. Install .githooks/pre-push there manually." >&2
+    exit 1
+fi
 
-echo "✅ Git hooks installed!"
+hooks_dir="$(git rev-parse --git-common-dir)/hooks"
+mkdir -p "$hooks_dir"
+install -m 755 "$source_hook" "$hooks_dir/pre-push"
+echo "Installed pre-push hook."
