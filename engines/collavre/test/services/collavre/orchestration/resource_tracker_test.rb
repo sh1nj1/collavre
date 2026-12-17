@@ -15,6 +15,18 @@ module Collavre
         @tracker.reset!
       end
 
+      test "running and delegated tasks retain one slot each after cache expiry" do
+        tasks = %w[running delegated].map { |status| Task.create!(name: status, agent: @agent, status: status) }
+        tasks.each { |task| @tracker.reserve!(task.id) }
+        assert_equal 2, @tracker.active_jobs
+        travel 24.hours do
+          assert_equal 2, @tracker.active_jobs
+          tasks.first.update!(status: "done")
+          tasks.last.update!(status: "failed")
+          assert_equal 0, @tracker.active_jobs
+        end
+      end
+
       test "active_jobs starts at zero" do
         assert_equal 0, @tracker.active_jobs
       end

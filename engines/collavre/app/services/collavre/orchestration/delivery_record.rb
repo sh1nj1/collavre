@@ -334,7 +334,7 @@ module Collavre
         failed = false
         Task.transaction do
           row = Task.lock.find_by(id: task.id)
-          next unless row&.status == "running"
+          next unless row&.status == "running" && ExecutionFence.generation(row) == ExecutionFence.generation(task)
 
           payload = row.trigger_event_payload
           payload = {} unless payload.is_a?(Hash)

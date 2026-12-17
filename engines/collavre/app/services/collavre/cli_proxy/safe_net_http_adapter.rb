@@ -4,7 +4,7 @@ require "faraday/net_http"
 
 module Collavre
   module CliProxy
-    class SafeNetHttpAdapter < Faraday::Adapter::NetHttp
+    class SafeNetHttpAdapter < AiClient::StreamingAdapter
       def net_http_connection(env)
         uri = env[:url]
         pinned_ip = EndpointPolicy.new.resolve!(uri).first

@@ -37,10 +37,9 @@ module Collavre
 
       # Current number of active jobs for this agent
       def active_jobs
-        # Approval pauses outlive the cache TTL; union IDs to avoid counting
-        # a persisted holder twice while its cached reservation is still alive.
-        pending_ids = Task.where(agent_id: @agent.id, status: "pending_approval").pluck(:id).map(&:to_s)
-        (active_job_set | pending_ids).size
+        # Long turns and approval pauses can outlive their cached reservations.
+        holders = Task.where(agent_id: @agent.id, status: %w[running delegated pending_approval])
+        (active_job_set | holders.ids.map(&:to_s)).size
       end
 
       # Total tokens used today

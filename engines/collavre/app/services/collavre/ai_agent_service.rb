@@ -93,7 +93,7 @@ module Collavre
       @lifecycle_manager.broadcast_status("thinking")
 
       @client = build_ai_client(resolved[:system_prompt])
-      stream_with_handoff(resolved)
+      Current.set(agent_lifecycle: @lifecycle_manager) { stream_with_handoff(resolved) }
 
       # ...and write down when the handing over did not happen. The record
       # above licences discarding other dispatches on the strength of the agent

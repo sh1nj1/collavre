@@ -11,6 +11,21 @@ class GatewayTunnelExchangeTest < ActiveSupport::TestCase
     @chunks = []
   end
 
+  test "only fresh running proxy events signal activity, including empty heartbeat batches" do
+    lifecycle = Minitest::Mock.new
+    2.times { lifecycle.expect(:record_activity!, nil) }
+    Collavre::Current.set(agent_lifecycle: lifecycle) do
+      run_exchange([
+        ->(job) { claim_and_upload(job, [ head(0) ]) },
+        ->(_job) { @now += 10.seconds },
+        ->(job) { upload(job, []) },
+        ->(job) { upload(job, [ { "seq" => 1, "type" => "end" } ]) }
+      ])
+    end
+    lifecycle.verify
+    assert_empty @chunks
+  end
+
   test "queues the request and streams head then chunks until end" do
     script = [
       ->(job) { claim_and_upload(job, [ head(0), chunk(1, "a") ]) },

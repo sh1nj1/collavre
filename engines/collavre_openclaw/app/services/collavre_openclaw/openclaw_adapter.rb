@@ -635,11 +635,13 @@ module CollavreOpenclaw
     end
 
     def process_sse_buffer(buffer, final: false, &block)
-      while (idx = buffer.index("\n\n"))
+      until buffer.empty?
+        idx = buffer.index("\n\n")
+        break unless idx || final
         # The HTTP transport has no event loop to poll from; this parser is
         # its one checkpoint that runs for every received chunk, including
         # tool/comment events that never yield text to the caller's block.
-        event_data = buffer.slice!(0, idx + 2)
+        event_data = buffer.slice!(0, idx ? idx + 2 : buffer.length)
         # Record delivery first for application data: receiving a successful
         # data event proves the gateway accepted the payload and may already
         # have run tools, even when it contains no caller-visible text. SSE
@@ -647,14 +649,8 @@ module CollavreOpenclaw
         # without claiming the agent received anything.
         @handed_off = true if sse_data_event?(event_data)
         @lifecycle_check&.call
+        Collavre::Current.agent_lifecycle&.record_activity!
         parse_sse_event(event_data, &block)
-      end
-
-      if final && buffer.present?
-        @handed_off = true if sse_data_event?(buffer)
-        @lifecycle_check&.call
-        parse_sse_event(buffer, &block)
-        buffer.clear
       end
     end
 

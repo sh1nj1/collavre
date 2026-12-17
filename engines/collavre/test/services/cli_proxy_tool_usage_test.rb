@@ -440,6 +440,24 @@ class CliProxyToolUsageTest < ActiveSupport::TestCase
     assert_equal 1, Collavre::ToolUsage.where(source: "cli_proxy").count
   end
 
+  test "direct SSE comments signal activity without emitting text" do
+    WebMock.disable_net_connect!
+    stub_request(:get, "https://gateway.example.com/stream").to_return(body: ": ping\n\n")
+    lifecycle = Minitest::Mock.new
+    lifecycle.expect(:record_activity!, nil)
+    data = []
+    Collavre::Current.set(agent_lifecycle: lifecycle) do
+      client = Collavre::AiClient.new(vendor: "openai", model: "gpt-test", system_prompt: nil, llm_api_key: "key")
+      adapter = client.send(:build_llm_context).config.faraday_adapter
+      connection = Faraday.new("https://gateway.example.com") { |f| f.adapter adapter }
+      connection.get("/stream") { |req| req.options.on_data = ->(chunk, *) { data << chunk } }
+    end
+    lifecycle.verify
+    assert_equal [ ": ping\n\n" ], data
+  ensure
+    WebMock.allow_net_connect!
+  end
+
   test "the real OpenAI provider sends x_cli_events to cli_proxy only" do
     WebMock.disable_net_connect!
     owner = users(:one)

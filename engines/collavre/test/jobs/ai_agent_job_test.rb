@@ -827,6 +827,7 @@ class AiAgentJobTest < ActiveJob::TestCase
     tracker = Collavre::Orchestration::ResourceTracker.for(@agent)
     assert_operator tracker.active_jobs, :>, 0, "Expected the slot to be held while approval is pending"
 
+    captured_task.update!(status: "cancelled")
     tracker.release!(captured_task.id)
     assert_equal 0, tracker.active_jobs,
       "Expected release!(task.id) to free the approval-pending slot"
