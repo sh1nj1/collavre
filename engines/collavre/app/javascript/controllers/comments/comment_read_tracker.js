@@ -37,7 +37,12 @@ export default class CommentReadTracker {
 
   markCommentsRead() {
     const controller = this.controller
-    if (!controller.creativeId || controller.element.classList.contains('attention-active')) return
+    if (!controller.creativeId) return
+    if (controller.element.classList.contains('attention-active')) {
+      // Live appends still reach the hidden list, bypassing the foreign-topic badge event.
+      controller.popupController?.topicsController?.scheduleUnreadCountRefresh()
+      return
+    }
     if (controller.markReadTimeout) window.clearTimeout(controller.markReadTimeout)
 
     const creativeId = controller.creativeId

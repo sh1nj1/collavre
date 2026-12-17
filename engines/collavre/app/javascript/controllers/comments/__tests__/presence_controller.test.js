@@ -230,6 +230,17 @@ describe('CommentsPresenceController', () => {
     expect(perform).toHaveBeenCalledWith('heartbeat')
   })
 
+  test('reports attention instead of the hidden topic or All Messages snapshot', () => {
+    const perform = jest.fn()
+    controller.presenceSubscription = { perform }
+    controller.element.classList.add('attention-active')
+    controller.handleTopicChange({ detail: { topicId: '11', attentionTopicId: 8 } })
+    expect(perform).toHaveBeenCalledWith('viewing_topic', { topic_id: 8 })
+    controller.selectedTopicId = null
+    controller.handleRenderedAllTopics({ detail: { creativeId: '123', topicIds: ['11'] } })
+    expect(perform).toHaveBeenLastCalledWith('viewing_topic', { topic_id: 8 })
+  })
+
   test('reports the rendered All Messages topic snapshot', () => {
     const perform = jest.fn()
     controller.presenceSubscription = { perform }

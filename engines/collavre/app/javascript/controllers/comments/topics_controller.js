@@ -343,7 +343,7 @@ export default class extends Controller {
                 }
 
                 this.renderTopics(this.topics, this.canManageTopics, this.canCreateTopic, this.canSetPrimaryAgent, creativeId)
-                if (this.currentTopicId) this.clearNewMessageBadge(this.currentTopicId)
+                unread.clearSelectionBadge(this, this.currentTopicId)
                 if (!skipLastTopicReconciliation) {
                     this.restoreSelection({ keepEmptySelection })
                 }
@@ -500,6 +500,7 @@ export default class extends Controller {
 
     // --- Unread counts (./topics/unread_counts)
 
+    scheduleUnreadCountRefresh() { unread.scheduleUnreadCountRefresh(this) }
     refreshUnreadCounts() { return unread.refreshUnreadCounts(this) }
 
     handleNewMessage(event) { listUpdates.handleNewMessage(this, event) }
@@ -563,9 +564,7 @@ export default class extends Controller {
         if (reveal) this.revealArchivedTopic(id)
         this.updateSelectionUI(id, { pick, persist, pending: pick, userInitiated })
         if (userInitiated && pick && persist) this.reloadTopicSelection.remember(id)
-        if (id) {
-            this.clearNewMessageBadge(id)
-        }
+        unread.clearSelectionBadge(this, id, pick)
         this.dispatch("change", { detail: sources.selectionDetail(this, id, { inboxFallback, pick, userInitiated }) })
     }
 

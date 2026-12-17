@@ -1,3 +1,4 @@
+import { viewingTopicPayload } from './viewing_topic'
 import { safeHtml } from '../../lib/html_escape.js'
 import { entityListPopup, closeEntityListPopup, toggleEntityListPopup } from '../../lib/entity_list_popup'
 import { createDragDropRegistry } from '../../lib/dnd/registry'
@@ -99,6 +100,7 @@ export default class extends Controller {
   }
 
   handleTopicChange(event) {
+    this.attentionTopicId = event.detail?.attentionTopicId ?? this.attentionTopicId
     const topicId = event.detail?.topicId
     const nextSelectedTopicId = topicId || null
     const nextMainTopicId = event.detail?.mainTopicId !== undefined ? event.detail.mainTopicId : this.mainTopicId
@@ -186,6 +188,7 @@ export default class extends Controller {
     )
     const topicId = topicsCtrl?.currentTopicId
     this.selectedTopicId = topicId || null
+    this.attentionTopicId = topicsCtrl?.attentionTopicId
     this.mainTopicId = topicsCtrl?.mainTopicId || null
     this.reportViewingTopic()
     if (topicId) {
@@ -380,12 +383,7 @@ export default class extends Controller {
   reportViewingTopic() {
     if (!this.presenceSubscription) return
 
-    const payload = { topic_id: this.selectedTopicId }
-    if (!this.selectedTopicId && Array.isArray(this.renderedAllTopicIds)) {
-      payload.rendered_topic_ids = this.renderedAllTopicIds
-      if (this.renderedAllIncludesLegacy) payload.rendered_legacy_topic = true
-    }
-    this.presenceSubscription.perform('viewing_topic', payload)
+    this.presenceSubscription.perform('viewing_topic', viewingTopicPayload(this))
   }
 
   startPresenceHeartbeat() {
