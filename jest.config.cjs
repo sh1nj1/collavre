@@ -34,8 +34,7 @@ module.exports = {
     "engines/*/app/javascript/**/*.js",
     // Served production JS that lives outside app/javascript: the PWA service
     // worker is delivered via `rails/pwa#service_worker` (config/routes.rb) and
-    // registered at runtime by register_service_worker.js. No test imports it,
-    // so without this glob it is absent from the report instead of counted at 0%.
+    // registered at runtime by register_service_worker.js.
     "app/views/pwa/**/*.js",
     "!**/__tests__/**",
     "!**/node_modules/**"

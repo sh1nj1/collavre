@@ -15,8 +15,6 @@
 require "fast_mcp"
 require_relative "../../lib/mcp_oauth_middleware"
 
-puts "FastMcp: Initializer loaded"
-
 FastMcp.mount_in_rails(
   Rails.application,
   name: Rails.application.class.module_parent_name.underscore.dasherize,
@@ -32,17 +30,14 @@ FastMcp.mount_in_rails(
   # authenticate: true,       # Uncomment to enable authentication
   # auth_token: 'your-token', # Required if authenticate: true
 ) do |server|
-  puts "FastMcp: Inside mount block"
   server.filter_tools do |request, tools|
     user = defined?(Current) ? Current.user : nil
     McpService.filter_tools(tools, user)
   end
 
   Rails.application.config.after_initialize do
-    puts "FastMcp: Inside after_initialize"
     # Force load tools and resources to ensure descendants are populated
     tool_files = Dir[Rails.root.join("app", "tools", "**", "*.rb")]
-    puts "FastMcp: Found tool files: #{tool_files}"
     tool_files.each { |f| require f }
 
     # Ensure RailsMcpEngine tools are built (System tools like CreativeRetrieval)
@@ -52,21 +47,13 @@ FastMcp.mount_in_rails(
     end
 
     resource_files = Dir[Rails.root.join("app", "resources", "**", "*.rb")]
-    puts "FastMcp: Found resource files: #{resource_files}"
     resource_files.each { |f| require f }
-
-    puts "FastMcp: ApplicationTool descendants: #{ApplicationTool.descendants.map(&:name)}"
 
     # FastMcp will automatically discover and register:
     # - All classes that inherit from ApplicationTool (which uses ActionTool::Base)
     # - All classes that inherit from ApplicationResource (which uses ActionResource::Base)
     server.register_tools(*ApplicationTool.descendants)
     server.register_resources(*ApplicationResource.descendants)
-
-    puts "FastMcp: Server tools: #{server.instance_variable_get(:@tools).keys}"
-    # alternatively, you can register tools and resources manually:
-    # server.register_tool(MyTool)
-    # server.register_resource(MyResource)
   end
 end
 

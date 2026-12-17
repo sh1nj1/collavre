@@ -45,6 +45,7 @@ details[open] > .org-chart-creative-row::before {
 
 .org-chart-creative-row {
     --depth: 0;
+
     padding-left: calc(var(--space-5) * var(--depth));
 }
 

@@ -47,21 +47,21 @@ module CollavreGithub
     # Without a webhook (localhost install) events arrive by polling, so the
     # user is told updates can lag by up to one poll interval.
     def attached_message_text
-      text = t("attached_message", label: label, url: pr_url)
+      text = pr_t("attached_message", label: label, url: pr_url)
       return text unless CollavreGithub::WebhookEndpoint.loopback?
 
-      "#{text}\n\n#{t('polling_notice')}"
+      "#{text}\n\n#{pr_t('polling_notice')}"
     end
 
     # Shown when GitHub's delivery could not be authenticated. Renders this
     # channel's OWN stored repo name, never the rejected payload's — the
     # payload is unverified by definition at the point this is built.
     def auth_failure_message
-      pr_message(t("auth_failure_message", repo: repo_full_name, label: label, url: pr_url))
+      pr_message(pr_t("auth_failure_message", repo: repo_full_name, label: label, url: pr_url))
     end
 
     def blocker_message(key, **options)
-      pr_message(t(key, label: label, url: pr_url, **options))
+      pr_message(pr_t(key, label: label, url: pr_url, **options))
     end
 
     def discussion_poll_since
@@ -180,7 +180,7 @@ module CollavreGithub
       author = review.dig("user", "login")
       return nil if ignored_actor?(author)
       state = review["state"]
-      pr_message(t("review_submitted_message", author: author, state: state, label: label, body: body))
+      pr_message(pr_t("review_submitted_message", author: author, state: state, label: label, body: body))
     end
 
     def handle_review_comment(comment)
@@ -192,13 +192,13 @@ module CollavreGithub
 
       location =
         if path && line
-          t("review_comment_location_path_line", path: path, line: line)
+          pr_t("review_comment_location_path_line", path: path, line: line)
         elsif path
-          t("review_comment_location_path", path: path)
+          pr_t("review_comment_location_path", path: path)
         else
           ""
         end
-      pr_message(t("review_comment_message", author: author, label: label, location: location, body: body))
+      pr_message(pr_t("review_comment_message", author: author, label: label, location: location, body: body))
     end
 
     def handle_issue_comment(comment)
@@ -206,7 +206,7 @@ module CollavreGithub
       return nil if ignored_actor?(author)
       body = comment["body"].to_s
 
-      pr_message(t("comment_message", author: author, label: label, body: body))
+      pr_message(pr_t("comment_message", author: author, label: label, body: body))
     end
 
     def ignored_actor?(login)
@@ -215,10 +215,6 @@ module CollavreGithub
 
     def i18n_scope
       "collavre_github.channel.pr"
-    end
-
-    def t(key, **opts)
-      pr_t(key, **opts)
     end
   end
 end

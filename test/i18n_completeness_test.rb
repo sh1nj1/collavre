@@ -12,7 +12,7 @@ class I18nCompletenessTest < ActiveSupport::TestCase
   # Directories to scan for translation keys
   SCAN_DIRECTORIES = [
     Rails.root.join("app"),
-    Rails.root.join("engines/collavre/app"),
+    *Rails.root.glob("engines/*/app"),
     Rails.root.join("config/initializers")
   ].freeze
 
@@ -52,8 +52,9 @@ class I18nCompletenessTest < ActiveSupport::TestCase
   test "all translation keys used in code are defined" do
     missing_keys = {}
 
+    keys = collect_all_translation_keys
     LOCALES.each do |locale|
-      missing = find_missing_keys_for_locale(locale)
+      missing = find_missing_keys_for_locale(locale, keys)
       missing_keys[locale] = missing if missing.any?
     end
 
@@ -119,8 +120,7 @@ class I18nCompletenessTest < ActiveSupport::TestCase
 
   private
 
-  def find_missing_keys_for_locale(locale)
-    all_keys = collect_all_translation_keys
+  def find_missing_keys_for_locale(locale, all_keys)
     missing = []
 
     all_keys.each do |key_info|

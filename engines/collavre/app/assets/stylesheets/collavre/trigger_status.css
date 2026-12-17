@@ -6,7 +6,13 @@
 }
 
 @keyframes trigger-running-pulse {
-  0%, 100% { opacity: 1; filter: drop-shadow(0 0 0px transparent); }
-  50% { opacity: 0.6; filter: drop-shadow(0 0 4px var(--color-active)); }
+  0%, 100% {
+    opacity: 1;
+    filter: drop-shadow(0 0 0px transparent);
+  }
+  50% {
+    opacity: 0.6;
+    filter: drop-shadow(0 0 4px var(--color-active));
+  }
 }
 

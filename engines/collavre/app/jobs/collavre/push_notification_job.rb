@@ -13,6 +13,7 @@ class PushNotificationJob < ApplicationJob
   TITLE = "새 알림".freeze
 
   queue_as :default
+  self.log_arguments = false
 
   def perform(user_id, message:, link: nil, title: TITLE)
     @title = title
@@ -42,13 +43,13 @@ class PushNotificationJob < ApplicationJob
   def send_v1(service, project_id, token, message, link)
     body = fit_body(token, message, link)
     msg = build_message(token, body, link)
-    Rails.logger.info("Sending push to token: #{token} with #{body.bytesize} body bytes and link: #{link}")
+    Rails.logger.info("Sending push with #{body.bytesize} body bytes")
 
     request = Google::Apis::FcmV1::SendMessageRequest.new(message: msg)
 
     begin
       response = service.send_message("projects/#{project_id}", request)
-      Rails.logger.info("✅ Push sent successfully: #{token} #{response.inspect}")
+      Rails.logger.info("Push sent successfully")
       response
     rescue Google::Apis::ClientError => e
       # A 4xx is about this one registration, not the notification: the endpoint
@@ -57,10 +58,10 @@ class PushNotificationJob < ApplicationJob
       # to silence a user's other browsers. Transient errors (auth, 5xx) still
       # propagate so the job retries.
       if invalid_registration_token?(e)
-        Rails.logger.warn("⚠️ Removing invalid FCM token: #{token} (#{e.message})")
+        Rails.logger.warn("Removing invalid FCM registration")
         Device.where(fcm_token: token).delete_all
       else
-        Rails.logger.warn("⚠️ FCM rejected the push for token #{token}: #{e.message}")
+        Rails.logger.warn("FCM rejected the push (HTTP #{e.status_code})")
       end
       nil
     end

@@ -3,8 +3,8 @@ module Creatives
   class PlanTagger
     Result = Struct.new(:success?, :message, keyword_init: true)
 
-    def initialize(plan_id:, creative_ids: [], user: nil)
-      @plan = Plan.find_by(id: plan_id)
+    def initialize(plan_id:, creative_ids: [], user:)
+      @plan = Plan.readable_by(user).find_by(id: plan_id)
       @creative_ids = Array(creative_ids).map(&:presence).compact
       @user = user
     end
@@ -35,17 +35,7 @@ module Creatives
     attr_reader :plan, :creative_ids, :user
 
     def creatives
-      all_creatives = Creative.where(id: creative_ids)
-      return all_creatives unless user
-
-      # Scope to creatives the user has write permission for via creative_shares
-      permitted_ids = all_creatives.joins(:creative_shares)
-                                   .where(creative_shares: { user_id: user.id })
-                                   .where("creative_shares.permission IN (?)", %w[write admin])
-                                   .pluck(:id)
-      # Also include creatives owned by the user
-      owned_ids = all_creatives.where(user_id: user.id).pluck(:id)
-      Creative.where(id: (permitted_ids + owned_ids).uniq)
+      PermissionResolver.new(user).visible(Creative.where(id: creative_ids), minimum: :write)
     end
 
     def valid?
