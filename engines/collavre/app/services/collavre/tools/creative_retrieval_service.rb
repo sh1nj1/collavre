@@ -99,7 +99,7 @@ module Tools
     def accessible_creative_ids
       # User's own creatives + those shared
       resolver = Creatives::PermissionResolver.new(Current.user)
-      resolver.scoped(Creative.where("#{resolver.rank_sql(public_access: false)} >= 1")).select(:id)
+      resolver.scoped(resolver.granted(Creative.all, minimum: :read, public_access: false)).select(:id)
     end
 
     def apply_filters(creatives, tags:, progress_min:, progress_max:, updated_since:)

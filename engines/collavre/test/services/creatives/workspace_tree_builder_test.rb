@@ -186,7 +186,8 @@ module Creatives
       end
 
       child_scans = queries.grep(/SELECT "creatives"\."id", "creatives"\."parent_id".*WHERE "creatives"\."parent_id"/i)
-      per_node_queries = queries.grep(/(?:FROM "creatives"|creative_shares_cache).*LIMIT 1/i)
+      # Anchored: the batched scans carry a correlated share lookup with its own LIMIT 1.
+      per_node_queries = queries.grep(/FROM "(?:creatives|creative_shares)".*LIMIT (?:1|\?|\$\d+)\s*\z/i)
       assert_equal 2, child_scans.size, "expected one child scan per inspected level"
       assert_empty per_node_queries, "expected batched workspace tree reads, got:\n#{per_node_queries.join("\n")}"
     end

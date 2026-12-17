@@ -17,8 +17,7 @@ module Collavre
     end
 
     def shared_ai_profile?
-      resolver = Creatives::PermissionResolver.new(@user)
-      scope = Creative.where("#{resolver.rank_sql(public_access: false)} >= ?", CreativeShare.permissions[:feedback])
+      scope = Creatives::PermissionResolver.new(@user).granted(Creative.all, minimum: :feedback, public_access: false)
       Creatives::PermissionResolver.new(Current.user).visible(scope).exists?
     end
   end
