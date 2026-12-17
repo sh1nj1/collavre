@@ -184,7 +184,7 @@ en:
             title: Registration
             body: Register that gateway automatically with the Collavre administrator account.
         consent: I understand that continuing will install and configure one local CLI Proxy service.
-        hint: The proxy generates its credentials in macOS Keychain or Windows Credential Manager. Existing Claude Code and Codex credentials are not read or changed.
+        hint: By default, the proxy stores credentials in macOS Keychain or Windows Credential Manager. File mode stores them as plain text in app data. Existing Claude Code and Codex credentials are not read or changed.
         continue: Install and continue
         unavailable: This action is available only in Collavre Desktop.
         failed: The local proxy could not be installed. No gateway was registered; try again after reviewing the desktop log.

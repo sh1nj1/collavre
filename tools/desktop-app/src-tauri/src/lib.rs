@@ -8,6 +8,7 @@
 //!   4. Show the app in a native webview at `http://127.0.0.1:<port>`.
 //!   5. Gracefully stop the sidecar (and its process group) on quit.
 
+mod proxy_store;
 #[cfg(target_os = "macos")]
 mod updater;
 
@@ -172,8 +173,8 @@ fn data_dir(app: &tauri::AppHandle) -> PathBuf {
 }
 
 /// The installed proxy has no mutable content. Only a public port and its
-/// expected package version are persisted here; credentials live exclusively in
-/// Keychain and are never serialized into this directory or a log.
+/// expected package version are persisted here; credentials stay outside
+/// this directory and are never logged.
 fn proxy_state_dir(data: &Path) -> PathBuf {
     data.join("proxy")
 }
@@ -260,7 +261,7 @@ fn proxy_port_available(port: u16) -> bool {
 }
 
 /// Update only the proxy version tracked in local state when a new desktop
-/// bundle is installed. The port, registration state, and all Keychain-backed
+/// bundle is installed. The port, registration state, and all stored
 /// credentials remain untouched.
 fn migrate_proxy_config(data: &Path, version: String) -> Result<Option<ProxyConfig>, String> {
     let Some(existing) = read_proxy_config(data) else {
@@ -329,17 +330,17 @@ fn encode_proxy_credentials(credentials: &ProxyCredentials) -> Result<Vec<u8>, S
         completion_key: credentials.completion_key.clone(),
         identity_secret: credentials.identity_secret.clone(),
     })
-    .map_err(|_| "Could not prepare the desktop proxy keys for Keychain.".to_string())
+    .map_err(|_| "Could not prepare the desktop proxy keys.".to_string())
 }
 
 fn decode_proxy_credentials(bytes: &[u8]) -> Result<ProxyCredentials, String> {
     let credentials: StoredProxyCredentials = serde_json::from_slice(bytes)
-        .map_err(|_| "The desktop proxy keys in Keychain are invalid.".to_string())?;
+        .map_err(|_| "The desktop proxy keys are invalid.".to_string())?;
     if credentials.admin_key.is_empty()
         || credentials.completion_key.is_empty()
         || credentials.identity_secret.is_empty()
     {
-        return Err("The desktop proxy keys in Keychain are invalid.".to_string());
+        return Err("The desktop proxy keys are invalid.".to_string());
     }
     Ok(ProxyCredentials {
         admin_key: credentials.admin_key,
@@ -443,10 +444,6 @@ use win::keychain_proxy_credentials;
 #[cfg(not(any(windows, target_os = "macos")))]
 fn keychain_proxy_credentials() -> Result<ProxyCredentials, String> {
     Err("Desktop proxy installation is currently supported on macOS only.".to_string())
-}
-
-fn proxy_credentials() -> Result<ProxyCredentials, String> {
-    keychain_proxy_credentials()
 }
 
 fn invalidate_proxy_registration_after_key_regeneration(
@@ -692,7 +689,7 @@ fn managed_proxy_port(sidecar: &ProxySidecar) -> Option<u16> {
 }
 
 /// Return the credentials held by the live managed process, not a later
-/// Keychain read. A setup retry must register exactly the keys passed to the
+/// credential store read. A setup retry must register exactly the keys passed to the
 /// proxy's environment.
 fn managed_proxy_credentials(sidecar: &ProxySidecar) -> Result<Option<ProxyCredentials>, String> {
     let mut proxy = sidecar
@@ -725,7 +722,7 @@ fn start_proxy(app: &tauri::AppHandle, data: &Path, sidecar: &ProxySidecar) -> R
     if managed_proxy_credentials(sidecar)?.is_some() {
         return Ok(());
     }
-    let credentials = proxy_credentials()?;
+    let credentials = proxy_store::load(data)?;
     start_proxy_with_credentials(app, data, sidecar, credentials).map(|_| ())
 }
 
@@ -737,7 +734,7 @@ fn start_proxy_with_credentials(
 ) -> Result<ProxyCredentials, String> {
     // A newly generated key cannot authenticate a proxy that is already
     // running with its old environment. Stop it before deciding whether to
-    // reuse a child so the replacement receives all current Keychain values.
+    // reuse a child so the replacement receives all current secret values.
     if credentials.regenerated {
         stop_managed_proxy(sidecar)?;
     }
@@ -798,7 +795,7 @@ fn install_proxy(
     fs::create_dir_all(&data)
         .map_err(|_| "Could not create the Collavre data directory.".to_string())?;
     let manifest = bundled_proxy_manifest(app)?;
-    // A bundled proxy update keeps the existing loopback port, Keychain keys,
+    // A bundled proxy update keeps the existing loopback port, proxy keys,
     // and completed state, but advances the expected runtime version before the
     // health check. Without this migration an upgrade can never restart or be
     // repaired because start_proxy rejects the stale version first.
@@ -821,12 +818,12 @@ fn install_proxy(
         replace_occupied_proxy_port(&mut config, free_port());
     }
     write_proxy_config(&data, &config)?;
-    let credentials = proxy_credentials()?;
+    let credentials = proxy_store::load(&data)?;
     let credentials = start_proxy_with_credentials(app, &data, sidecar, credentials)?;
     Ok(credentials)
 }
 
-/// Complete the user-approved setup without exposing Keychain secrets to the
+/// Complete the user-approved setup without exposing proxy secrets to the
 /// webview. The registration grant is short-lived and Rails accepts it only
 /// over its loopback socket.
 #[tauri::command]
@@ -847,7 +844,7 @@ fn desktop_proxy_complete_setup(
         .ok_or_else(|| "Collavre Desktop could not determine the local server port.".to_string())?;
     authenticate_rails_sidecar(&rails_sidecar, server_port)?;
     // Validate the Rails-issued, short-lived consent grant before creating
-    // Keychain credentials, writing proxy state, or starting the proxy. The
+    // proxy credentials, writing proxy state, or starting the proxy. The
     // Tauri command is callable from loopback pages, so an arbitrary string
     // must not be allowed to trigger those side effects.
     validate_registration_grant(server_port, &registration_token)?;
@@ -1116,7 +1113,7 @@ fn register_authenticated_gateway(
 }
 
 /// Confirm that the Rails record backing the locally healthy proxy still
-/// exists and has the current Keychain credentials. A removed desktop owner
+/// exists and has the current proxy credentials. A removed desktop owner
 /// deletes that record, so the persisted flag alone is never enough to skip
 /// recovery setup on a later launch.
 fn registered_gateway_exists(
