@@ -67,6 +67,30 @@ describe('TopicsController selection vs. in-flight loadTopics', () => {
     window.history.replaceState({}, '', '/')
   })
 
+  test.each([null, 2])('preserves inbox counts under attention with saved topic %s', async saved => {
+    global.fetch = jest.fn().mockResolvedValue({
+      ok: true,
+      json: async () => ({
+        is_inbox: true, main_topic_id: 1, last_topic_id: saved, attention_topic_id: 8,
+        topics: TOPICS.map(topic => ({ ...topic, unread_count: topic.id + 2 })),
+      }),
+    })
+    const badge = id => controller.listTarget.querySelector(`[data-id="${id}"] .topic-unread-badge`)
+    if (saved) controller.element.classList.add('attention-active')
+    await controller.loadTopics()
+    expect(badge(1)?.textContent).toBe('3')
+    expect(badge(2)?.textContent).toBe('4')
+
+    controller.element.classList.add('attention-active')
+    await controller.refreshUnreadCounts()
+    expect(badge(1)?.textContent).toBe('3')
+    expect(badge(2)?.textContent).toBe('4')
+    controller.element.classList.remove('attention-active')
+    controller.selectTopic('2', { userInitiated: true })
+    expect(badge(2)).toBeNull()
+    expect(badge(1)?.textContent).toBe('3')
+  })
+
   test.each([
     ['', false, '1', true],
     ['99', false, '1', true],

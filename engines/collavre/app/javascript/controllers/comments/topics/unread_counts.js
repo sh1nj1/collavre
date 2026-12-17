@@ -127,7 +127,7 @@ export async function refreshUnreadCounts(controller) {
     const overlay = controller._unreadCountsOverlay = { loadVersion, counts, messageCounts }
     controller.topics = applyUnreadCounts(controller.topics, overlay)
     controller.archivedTopics = applyUnreadCounts(controller.archivedTopics, overlay)
-    if (controller.currentTopicId) controller.clearNewMessageBadge(controller.currentTopicId)
+    if (controller.currentTopicId && !controller.isInbox) controller.clearNewMessageBadge(controller.currentTopicId)
     refreshRenderedUnreadCounts(controller.listTarget, controller.topics, controller.archivedTopics)
     controller.refreshOpenTopicListPopup()
     refreshOpenSubTopicList(controller)

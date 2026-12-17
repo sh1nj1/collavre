@@ -58,6 +58,10 @@ export default class extends Controller {
         return this.application.getControllerForElementAndIdentifier(this.element, "comments--list")
     }
 
+    get presence() {
+        return this.application.getControllerForElementAndIdentifier(this.element, "comments--presence")
+    }
+
     get ownInbox() {
         const creativeId = this.element.dataset.effectiveCreativeId || this.element.dataset.creativeId
         return Boolean(this.inboxIdValue) && String(creativeId) === this.inboxIdValue
@@ -79,6 +83,11 @@ export default class extends Controller {
             else this.close()
         }
         this.updateAttentionTopic(attentionTopicId, attentionCount)
+        // The list and presence bootstrap before comments-popup:opened.
+        if (this.available && this.enterOnOpen && inboxFallback && !userInitiated) {
+            this.previewingSelection = true
+            this.activateChip()
+        }
     }
 
     updateAttentionTopic(attentionTopicId, attentionCount) {
@@ -166,6 +175,7 @@ export default class extends Controller {
         this.chatList?.getCommentReadTracker().cancelPendingRead()
         this.activateChip()
         this.paneTarget.hidden = false
+        this.presence?.reportViewingTopic()
         this.topicsController?.scrollToActiveTopic?.()
         this.load()
     }
@@ -178,6 +188,7 @@ export default class extends Controller {
         this.paneTarget.hidden = true
         this.chipTarget.classList.remove("active")
         this.chipTarget.setAttribute("aria-pressed", "false")
+        if (resume) this.presence?.reportViewingTopic()
         if (resume && this.chatList?.allNewerLoaded && !this.chatList.manualSearchQuery) {
             this.chatList.markCommentsRead()
         }

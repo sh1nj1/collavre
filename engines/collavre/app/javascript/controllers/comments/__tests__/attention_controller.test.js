@@ -111,6 +111,20 @@ describe('comments--attention', () => {
     document.body.innerHTML = ''
   })
 
+  test('previews the inbox fallback before presence starts and reports both tab transitions', () => {
+    const controller = application.getControllerForElementAndIdentifier(popup, 'comments--attention')
+    const states = []
+    jest.spyOn(controller, 'presence', 'get').mockReturnValue({
+      reportViewingTopic: () => states.push(popup.classList.contains('attention-active')),
+    })
+    inboxClick(document.querySelector('.inbox-menu-btn'))
+    topicChange({ topicId: '11', isInbox: true, inboxFallback: true, attentionTopicId: 8 })
+    expect(popup.classList.contains('attention-active')).toBe(true)
+    fire('comments-popup:opened', { restoreSelection: true })
+    chip().click()
+    expect(states).toEqual([true, false])
+  })
+
   test('shows the chip with the waiting count only in the own inbox', async () => {
     await enterInbox()
     expect(chip().hidden).toBe(false)

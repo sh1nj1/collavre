@@ -28,6 +28,15 @@ describe('CommentReadTracker', () => {
     jest.useRealTimers()
   })
 
+  test('refreshes hidden inbox counts without advancing the read pointer', () => {
+    controller.element.classList.add('attention-active')
+    controller.popupController.topicsController.scheduleUnreadCountRefresh = jest.fn()
+    tracker.markCommentsRead()
+    jest.runAllTimers()
+    expect(controller.popupController.topicsController.scheduleUnreadCountRefresh).toHaveBeenCalled()
+    expect(request).not.toHaveBeenCalled()
+  })
+
   test('owns the rendered All Messages snapshot lifecycle', () => {
     tracker.captureRenderedSnapshot('1,2', '{"1":20,"2":21,"_legacy":19}')
 

@@ -343,7 +343,9 @@ export default class extends Controller {
                 }
 
                 this.renderTopics(this.topics, this.canManageTopics, this.canCreateTopic, this.canSetPrimaryAgent, creativeId)
-                if (this.currentTopicId) this.clearNewMessageBadge(this.currentTopicId)
+                // Inbox restoration runs before the attention pane opens. Keep
+                // server counts until an explicit pick or a confirmed read.
+                if (!this.isInbox && this.currentTopicId) this.clearNewMessageBadge(this.currentTopicId)
                 if (!skipLastTopicReconciliation) {
                     this.restoreSelection({ keepEmptySelection })
                 }
@@ -500,6 +502,7 @@ export default class extends Controller {
 
     // --- Unread counts (./topics/unread_counts)
 
+    scheduleUnreadCountRefresh() { unread.scheduleUnreadCountRefresh(this) }
     refreshUnreadCounts() { return unread.refreshUnreadCounts(this) }
 
     handleNewMessage(event) { listUpdates.handleNewMessage(this, event) }
@@ -563,7 +566,7 @@ export default class extends Controller {
         if (reveal) this.revealArchivedTopic(id)
         this.updateSelectionUI(id, { pick, persist, pending: pick, userInitiated })
         if (userInitiated && pick && persist) this.reloadTopicSelection.remember(id)
-        if (id) {
+        if (id && (pick || !this.isInbox)) {
             this.clearNewMessageBadge(id)
         }
         this.dispatch("change", { detail: sources.selectionDetail(this, id, { inboxFallback, pick, userInitiated }) })

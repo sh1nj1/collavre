@@ -99,6 +99,7 @@ export default class extends Controller {
   }
 
   handleTopicChange(event) {
+    this.attentionTopicId = event.detail?.attentionTopicId ?? this.attentionTopicId
     const topicId = event.detail?.topicId
     const nextSelectedTopicId = topicId || null
     const nextMainTopicId = event.detail?.mainTopicId !== undefined ? event.detail.mainTopicId : this.mainTopicId
@@ -186,6 +187,7 @@ export default class extends Controller {
     )
     const topicId = topicsCtrl?.currentTopicId
     this.selectedTopicId = topicId || null
+    this.attentionTopicId = topicsCtrl?.attentionTopicId
     this.mainTopicId = topicsCtrl?.mainTopicId || null
     this.reportViewingTopic()
     if (topicId) {
@@ -379,6 +381,10 @@ export default class extends Controller {
 
   reportViewingTopic() {
     if (!this.presenceSubscription) return
+
+    if (this.element.classList.contains('attention-active')) {
+      return this.presenceSubscription.perform('viewing_topic', { topic_id: this.attentionTopicId || null })
+    }
 
     const payload = { topic_id: this.selectedTopicId }
     if (!this.selectedTopicId && Array.isArray(this.renderedAllTopicIds)) {
