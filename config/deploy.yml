@@ -41,6 +41,7 @@ registry:
 env:
   secret:
     - RAILS_MASTER_KEY
+    - COLLAVRE_DESKTOP_SECRET_STORE
     - SECRET_KEY_BASE
     - COLLAVRE_LOCAL_DOCKER
     - DATABASE_URL

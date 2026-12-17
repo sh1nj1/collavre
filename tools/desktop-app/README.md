@@ -139,14 +139,26 @@ Tauri exposes internal setup commands for the first-run wizard:
 - `desktop_proxy_status` returns installation/process status and the public
   port/version only. It never returns either secret.
 - `desktop_proxy_complete_setup` detects executable availability for Claude
-  Code/Codex without running either CLI, then sends Keychain-held proxy secrets
+  Code/Codex without running either CLI, then sends proxy secrets
   directly to a short-lived, loopback-only Rails registration endpoint. It
   registers the local Gateway and creates presets only for detected adapters.
+
+For automated installation tests on a disposable profile, set
+`COLLAVRE_DESKTOP_SECRET_STORE=file` in the app process on **every launch**
+(macOS: `export COLLAVRE_DESKTOP_SECRET_STORE=file` before launching the binary,
+PowerShell: `$env:COLLAVRE_DESKTOP_SECRET_STORE = 'file'`). This stores all
+three proxy keys in **plaintext** in `credentials/proxy.json` under app data
+(mode 0600 on macOS, owner-only ACL on Windows). Retaining app data across
+reinstalls preserves the keys. Keep this file out of logs and test artifacts.
+
+Unset the variable or set it to `os` for macOS Keychain or Windows Credential
+Manager. Stores are independent. Switching may require gateway registration
+again. The app never copies keys between stores or falls back on an error.
 
 The setup UI calls `desktop_proxy_complete_setup` only after explicit consent
 and a locally created or signed-in administrator account. On later launches, a
 registered proxy is restarted automatically and the normal Collavre home opens.
-Desktop sets `PROXY_ENVIRONMENT_MODE=local` and passes its Keychain identity
+Desktop sets `PROXY_ENVIRONMENT_MODE=local` and passes its proxy identity
 secret to verify signed agent workspaces. Each agent runs under
 `proxy/workspaces/<agent-id>` in app data. Its provisioned skill uses
 `COLLAVRE_CONFIG_DIR` there for Collavre credentials. Install the matching
@@ -274,7 +286,7 @@ pwsh -File tools/desktop-app/scripts/build-windows.ps1
 The unsigned NSIS installer under `src-tauri/target/release/bundle/nsis`
 installs per user. The embedded bootstrapper needs network access if WebView2
 is absent. Ruby, gems, SQLite and Node ship with the app. Provider CLIs and
-their logins remain optional external dependencies. Windows uses Credential
+their logins remain optional external dependencies. Windows defaults to Credential
 Manager for proxy keys. Data lives under `%APPDATA%\net.collavre.desktop\Collavre`.
 
 On a disposable Windows profile, run `pwsh -File tools/desktop-app/scripts/test-windows.ps1`

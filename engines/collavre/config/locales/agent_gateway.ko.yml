@@ -184,7 +184,7 @@ ko:
             title: 등록
             body: 해당 Gateway를 Collavre 관리자 계정에 자동 등록합니다.
         consent: 계속하면 단일 로컬 CLI Proxy 서비스를 설치하고 설정한다는 점을 이해했습니다.
-        hint: 프록시 자격 증명은 macOS 키체인 또는 Windows 자격 증명 관리자에 생성합니다. 기존 Claude Code·Codex 자격 증명은 읽거나 변경하지 않습니다.
+        hint: 기본적으로 프록시 자격 증명은 macOS 키체인 또는 Windows 자격 증명 관리자에 저장합니다. 파일 모드에서는 앱 데이터 폴더에 평문으로 저장합니다. 기존 Claude Code·Codex 자격 증명은 읽거나 변경하지 않습니다.
         continue: 설치하고 계속하기
         unavailable: 이 작업은 Collavre Desktop에서만 사용할 수 있습니다.
         failed: 로컬 프록시를 설치하지 못했습니다. Gateway는 등록되지 않았습니다. 데스크탑 로그를 확인한 후 다시 시도하세요.
