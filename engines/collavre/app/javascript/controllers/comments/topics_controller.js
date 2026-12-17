@@ -8,7 +8,9 @@ import LastTopicSaveOrderState from './topics/save_order_state'
 import LastTopicSelfEchoState from './topics/self_echo_state'
 import SelfEchoClaims from './topics/self_echo_claims'
 import SelfEchoOrdering, { isLastTopicSaveFromThisTab } from './topics/self_echo_ordering'
-import { topicStripHtml } from './topics/topic_chip_html'
+import { loadArchive } from './topics/deferred_archive'
+import { fetchTopicSnapshot, applyTopicSnapshot } from './topics/topic_snapshot'
+import { topicStripHtml, TOPIC_BATCH_SIZE } from './topics/topic_chip_html'
 import { captureCronMessageDrafts, restoreCronMessageDrafts } from './topics/cron_message_drafts'
 import * as unread from './topics/unread_counts'
 import * as scroll from './topics/topic_scroll'
@@ -162,6 +164,9 @@ export default class extends Controller {
         // highlightId (popup_controller.handleCreativeClick), and these marks are
         // transient — loadTopics() cannot rebuild them.
         if (String(previousCreativeId || '') !== String(creativeId || '')) {
+            this.topicLimit = TOPIC_BATCH_SIZE
+            this.showingArchived = false
+            this.archiveDeferred = false
             this.archivedWithNewMessages.clear()
             this._explicitAllMessagesSelection = false
             // Scoped to the creative it was archived in; a topic id from another
@@ -273,36 +278,9 @@ export default class extends Controller {
         this.topics = []
 
         try {
-            const response = await fetch(`/creatives/${creativeId}/topics`)
-            // Discard stale response if a newer loadTopics() call was made
-            if (version !== this._loadTopicsVersion) return
-
-            if (response.status === 404) {
-                throw new Error(`Creative ${this.creativeId} not found`)
-            }
-            if (response.ok) {
-                const data = await response.json()
-                // A removal or newer load can arrive while a large response is
-                // being decoded, after the pre-parse version check above.
-                if (version !== this._loadTopicsVersion) return
-                const overlay = this._unreadCountsOverlay?.loadVersion === version
-                    ? this._unreadCountsOverlay
-                    : null
-                const topics = unread.applyUnreadCounts(Array.isArray(data) ? data : data.topics, overlay)
-                const canManage = Array.isArray(data) ? false : data.can_manage
-                const canCreateTopic = Array.isArray(data) ? false : (data.can_create_topic ?? canManage)
-                // Assigning an agent is authorized at :write, not :admin, so the
-                // release control must follow the same capability — otherwise a
-                // write collaborator can pin an agent by drag-and-drop and then
-                // has no way to undo it. Falls back to canManage for a server
-                // that predates the field.
-                const canSetPrimaryAgent = Array.isArray(data) ? false : (data.can_set_primary_agent ?? canManage)
-                this.topics = topics
-                this.canManageTopics = canManage
-                this.canCreateTopic = canCreateTopic
-                this.canSetPrimaryAgent = canSetPrimaryAgent
-                this.archivedTopics = unread.applyUnreadCounts(data.archived_topics || [], overlay)
-                this.pruneArchivedBadges()
+            const data = await fetchTopicSnapshot(this, creativeId, version)
+            if (data && version === this._loadTopicsVersion) {
+                applyTopicSnapshot(this, data, version)
                 const effectiveCreativeId = data.effective_creative_id
                     ? String(data.effective_creative_id)
                     : String(this.creativeId)
@@ -419,6 +397,7 @@ export default class extends Controller {
         // earlier collapse no longer describes what the user wants.
         this.archivedCollapsedTopicId = null
         this.showingArchived = true
+        loadArchive(this)
         this.renderTopics(this.topics, this.canManageTopics, this.canCreateTopic, this.canSetPrimaryAgent)
     }
 
@@ -474,7 +453,15 @@ export default class extends Controller {
 
     handleTopicReorderDrop(drop) { return dragDrop.handleTopicReorderDrop(this, drop) }
 
-    toggleArchivedTopics(event) { listUpdates.toggleArchivedTopics(this, event) }
+    showMoreTopics() {
+        this.topicLimit = (this.topicLimit || TOPIC_BATCH_SIZE) + TOPIC_BATCH_SIZE
+        this.renderTopics(this.topics, this.canManageTopics, this.canCreateTopic, this.canSetPrimaryAgent)
+    }
+
+    toggleArchivedTopics(event) {
+        listUpdates.toggleArchivedTopics(this, event)
+        if (this.showingArchived) return loadArchive(this)
+    }
 
     // --- Topic-list popup (./topics/topic_list_popup)
 
@@ -587,6 +574,10 @@ export default class extends Controller {
         this.applySelection(id, { pick, persist, pending })
         // Update UI. A sub-topic has no chip, so its topic's chip stands for it.
         const chipId = subTopics.familyRootId(this, id)
+        if (chipId && this.listTarget.querySelector('.topic-more') &&
+            !Array.from(this.listTarget.querySelectorAll('.topic-tag')).some(el => el.dataset.id === chipId)) {
+            this.renderTopics(this.topics, this.canManageTopics, this.canCreateTopic, this.canSetPrimaryAgent)
+        }
         this.listTarget.querySelectorAll('.topic-tag[data-id]').forEach(el => {
             const isActive = String(el.dataset.id) === String(id) || (Boolean(chipId) && el.dataset.id === chipId)
             el.classList.toggle('active', isActive)

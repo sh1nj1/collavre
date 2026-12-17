@@ -121,7 +121,7 @@ export async function refreshUnreadCounts(controller) {
 
     const creativeId = String(controller.creativeId)
     const loadVersion = controller._loadTopicsVersion
-    const response = await fetch(`/creatives/${creativeId}/topics`)
+    const response = await fetch(`/creatives/${creativeId}/topics${controller.archiveDeferred ? '?archive=ids' : ''}`)
     if (!response.ok) return
 
     const data = await response.json()

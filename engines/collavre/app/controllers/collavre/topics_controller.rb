@@ -12,38 +12,7 @@ module Collavre
 
     include Collavre::Topics::ReservedTopicGuard
 
-    def index
-      is_owner = @creative.user == Current.user
-      can_manage = @creative.has_permission?(Current.user, :admin) || is_owner
-      # Mirrors require_creative_write! — the gate on #create and
-      # #set_primary_agent. Reported as two capabilities because the client gates
-      # two separate controls on it, and only #update/#destroy/#move/#reorder
-      # need :admin.
-      can_write = can_manage || @creative.has_permission?(Current.user, :write)
-
-      snapshot = Topics::ActiveTopicSnapshot.new(creative: @creative, user: Current.user)
-      active_topics = snapshot.topics
-      archived_topics = @creative.topics.archived.includes(primary_agent: { avatar_attachment: :blob }).order(:created_at)
-      unread_counts_by_topic = Creatives::CommentBadgeIndex.new(user: Current.user)
-        .unread_counts_by_topic(@creative)
-
-      main_topic_id = snapshot.main_topic.id
-      @cron_badge_decorator = Topics::CronBadgeDecorator.new(@creative, main_topic_id, can_write, view_context)
-
-      render json: {
-        topics: listed_topics_json(active_topics, unread_counts_by_topic),
-        archived_topics: listed_topics_json(archived_topics, unread_counts_by_topic),
-        can_manage: can_manage,
-        can_create_topic: can_write,
-        can_set_primary_agent: can_write,
-        **Topics::LastTopicPreferencePayload.new(creative: @creative, user: Current.user).call,
-        is_inbox: @creative.inbox?,
-        **snapshot.attention_payload,
-        system_topic_id: snapshot.system_topic&.id,
-        main_topic_id: main_topic_id,
-        effective_creative_id: @creative.id
-      }
-    end
+    include Collavre::Topics::TopicListing
 
     def create
       requested_agent = params[:agent_id].present? ? User.find_by(id: params[:agent_id]) : nil
@@ -340,21 +309,6 @@ module Collavre
 
     def generate_next_topic_name
       Topics::NextName.for(@creative)
-    end
-
-    # The sidebar entries, each with its unread count and its loop (⚡ marker).
-    def listed_topics_json(topics, unread_counts)
-      loop_runs = LoopRun.live.where(topic_id: topics.map(&:id)).index_by(&:topic_id)
-      message_counts = Topics::Serializer.sub_topic_message_counts(topics)
-      topics.map { |t| topic_json(t, unread_count: unread_counts.fetch(t.id, 0), loop_run: loop_runs[t.id], message_count: message_counts[t.id]) }
-    end
-
-    # Delegated to Topics::Serializer so the topic MCP tools, which broadcast the
-    # same events from outside a request, cannot describe a topic differently
-    # from this controller.
-    def topic_json(topic, **listed)
-      data = Topics::Serializer.call(topic, **listed)
-      @cron_badge_decorator ? @cron_badge_decorator.call(data, topic) : data
     end
 
     # Always carries a :primary_agent key, explicitly nil when cleared. The client

@@ -69,6 +69,95 @@ describe('TopicsController archived topic messages', () => {
     jest.clearAllMocks()
   })
 
+  describe('large inbox', () => {
+    const originalFetch = global.fetch
+    const response = data => ({ ok: true, json: async () => data })
+    const snapshot = { is_inbox: true, topics: TOPICS, main_topic_id: 1, archived_topic_ids: [3, 4] }
+    const toggle = () => controller.toggleArchivedTopics({ stopPropagation: jest.fn() })
+
+    afterEach(() => { global.fetch = originalFetch })
+
+    test('loads details once on expansion and never renders placeholders', async () => {
+      global.fetch = jest.fn().mockResolvedValueOnce(response(snapshot))
+        .mockResolvedValueOnce(response({ archived_topics: ARCHIVED }))
+      await controller.loadTopics()
+      expect(global.fetch).toHaveBeenCalledWith('/creatives/42/topics?archive=ids')
+      expect(global.fetch).toHaveBeenCalledTimes(1)
+      expect(controller.isArchivedTopic(3)).toBe(true)
+      expect(controller.listTarget.querySelector('.topic-archived-toggle').textContent).toContain('2')
+      const pending = toggle()
+      expect(controller.listTarget.querySelector('.topic-archived')).toBeNull()
+      toggle()
+      await toggle()
+      await pending
+      expect(global.fetch).toHaveBeenLastCalledWith('/creatives/42/topics?archive=only')
+      expect(global.fetch).toHaveBeenCalledTimes(2)
+      expect(controller.listTarget.querySelector('.topic-archived').textContent).toContain('Zeta')
+    })
+
+    test('restores an archived selection with its details', async () => {
+      global.fetch = jest.fn().mockResolvedValueOnce(response({ ...snapshot, last_topic_id: 3 }))
+        .mockResolvedValueOnce(response({ archived_topics: ARCHIVED }))
+      await controller.loadTopics()
+      expect(controller.listTarget.querySelector('.topic-archived.active').textContent).toContain('Zeta')
+    })
+
+    test('ignores a late archive response after another load', async () => {
+      global.fetch = jest.fn().mockResolvedValueOnce(response(snapshot))
+        .mockResolvedValueOnce(response({ archived_topics: ARCHIVED }))
+        .mockResolvedValueOnce(response({ topics: TOPICS, archived_topics: [] }))
+      await controller.loadTopics()
+      const pending = toggle()
+      await controller.loadTopics()
+      await pending
+      expect(controller.archivedTopics).toEqual([])
+    })
+
+    test('keeps a topic deleted while its archive request is in flight out of the list', async () => {
+      global.fetch = jest.fn().mockResolvedValueOnce(response(snapshot))
+        .mockResolvedValueOnce(response({ archived_topics: ARCHIVED }))
+      await controller.loadTopics()
+      const pending = toggle()
+      controller.removeTopic(3)
+      await pending
+      expect(controller.archivedTopics).toEqual([ARCHIVED[1]])
+      expect(controller.listTarget.querySelector('.topic-archived-toggle').textContent).toContain('1')
+      expect(controller.listTarget.querySelectorAll('.topic-archived')).toHaveLength(1)
+      expect(controller.listTarget.querySelector('.topic-archived').textContent).toContain('Omega')
+    })
+
+    test('allows retry after an archive failure', async () => {
+      const error = jest.spyOn(console, 'error').mockImplementation(() => {})
+      try {
+        global.fetch = jest.fn().mockResolvedValueOnce(response(snapshot))
+          .mockResolvedValueOnce({ ok: false, status: 503 })
+          .mockResolvedValueOnce(response({ archived_topics: ARCHIVED }))
+        await controller.loadTopics()
+        await toggle()
+        expect(controller.showingArchived).toBe(false)
+        await toggle()
+        expect(controller.archivedTopics).toEqual(ARCHIVED)
+      } finally { error.mockRestore() }
+    })
+
+    test('batches roots and reveals the parent of a selected offscreen sub-topic', async () => {
+      controller.isInbox = true
+      controller.archivedTopics = []
+      controller.topics = Array.from({ length: 100 }, (_, i) => ({ id: i + 1, name: String(i) }))
+      controller.topics.push({ id: 101, parent_topic_id: 99 })
+      await renderAndBind()
+      const chips = () => controller.listTarget.querySelectorAll('.topic-tag')
+      expect(chips()).toHaveLength(52) // Main, 50 roots, All Messages
+      controller.selectTopic('101')
+      expect(controller.listTarget.querySelector('.active').dataset.id).toBe('99')
+      expect(chips()).toHaveLength(53)
+      await new Promise(resolve => setTimeout(resolve, 0))
+      controller.listTarget.querySelector('.topic-more').click()
+      expect(chips()).toHaveLength(101)
+      expect(controller.listTarget.querySelector('.topic-more')).toBeNull()
+    })
+  })
+
   test.each(['Main', 'System'])('offers deletion instead of restore for archived %s', (name) => {
     controller.mainTopicId = name === 'Main' ? '3' : '1'
     controller.systemTopicId = name === 'System' ? '3' : null

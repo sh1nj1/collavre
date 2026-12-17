@@ -326,6 +326,30 @@ class TopicsControllerTest < ActionDispatch::IntegrationTest
     assert_equal [ preference.id, 2 ], json["last_topic_revision"]
   end
 
+  test "inbox can defer archived details and request them independently" do
+    inbox = Collavre::Creative.inbox_for(@user)
+    old = inbox.topics.create!(name: "Past", user: @user)
+    old.archive!
+    url = collavre.creative_topics_url(inbox)
+
+    get url, params: { archive: "ids" }, as: :json
+    assert_response :success
+    assert_includes response.parsed_body.fetch("archived_topic_ids"), old.id
+    refute response.parsed_body.key?("archived_topics")
+    assert_not_empty response.parsed_body.fetch("topics")
+
+    get url, params: { archive: "only" }, as: :json
+    assert_response :success
+    refute response.parsed_body.key?("topics")
+    details = response.parsed_body.fetch("archived_topics")
+    assert_equal "Past", details.find { |row| row["id"] == old.id }.fetch("name")
+
+    get url, as: :json
+    assert_equal details, response.parsed_body.fetch("archived_topics")
+    get collavre.creative_topics_url(@creative), params: { archive: "ids" }, as: :json
+    assert response.parsed_body.key?("archived_topics")
+  end
+
   test "index includes unread counts for active and archived topics" do
     archived_topic = @creative.topics.create!(name: "Archived", user: @user)
     archived_topic.archive!
