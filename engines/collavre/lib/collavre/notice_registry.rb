@@ -123,6 +123,9 @@ module Collavre
       @done_when = config[:done_when]
       @optional = config.fetch(:optional, false)
       @allow_early_completion = config.fetch(:allow_early_completion, false)
+      # A step whose result outlives the guide (a connected gateway) is not
+      # asked for again when the user restarts the guide.
+      @skip_replay_when_done = config.fetch(:skip_replay_when_done, false)
       @completes_on = (config[:completes_on] || {}).transform_keys(&:to_s)
       @audience = config.fetch(:audience, HUMANS_ONLY)
       @starts_at = config[:starts_at]
@@ -153,6 +156,10 @@ module Collavre
 
     def done_for?(user)
       @done_when.present? && @done_when.call(user)
+    end
+
+    def replayable_for?(user)
+      !(@skip_replay_when_done && done_for?(user))
     end
 
     def listens_to?(event_name)

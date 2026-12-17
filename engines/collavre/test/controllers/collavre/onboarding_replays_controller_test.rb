@@ -78,6 +78,28 @@ module Collavre
       assert_equal 3, UserNotice.pending.where(user: @user, notice_key: %w[first second third]).count
     end
 
+    test "a follow-up guide opens its first step that still has to be done" do
+      done = false
+      NoticeRegistry.register(:kept, kind: :mission, group: :guide, skip_replay_when_done: true,
+        cta_path: "/kept", done_when: ->(_) { done })
+      NoticeRegistry.register(:hidden, kind: :mission, group: :guide, audience: ->(_) { false },
+        cta_path: "/hidden", done_when: ->(_) { false })
+      NoticeRegistry.register(:repeated, kind: :mission, group: :guide, cta_path: "/repeated", done_when: ->(_) { true })
+      sign_in_as(@user, password: "password")
+
+      post collavre.onboarding_replay_path(group: :guide)
+      assert_redirected_to "/kept"
+      assert_equal %w[pending pending pending], %w[kept hidden repeated].map { |key| UserNotice.find_by!(user: @user, notice_key: key).status }
+
+      done = true
+      post collavre.onboarding_replay_path(group: :guide)
+      assert_redirected_to "/repeated"
+      assert_equal %w[completed pending pending], %w[kept hidden repeated].map { |key| UserNotice.find_by!(user: @user, notice_key: key).status }
+
+      post collavre.onboarding_replay_path(group: :missing)
+      assert_response :not_found
+    end
+
     test "an empty registry is a safe no-op" do
       NoticeRegistry.reset!
       sign_in_as(@user, password: "password")

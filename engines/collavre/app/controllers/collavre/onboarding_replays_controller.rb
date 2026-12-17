@@ -15,9 +15,9 @@ module Collavre
     private
 
     # Onboarding starts from the creatives list; a follow-up guide opens the
-    # page for its first step the user can see.
+    # page for its first step the user can see and still has to do.
     def destination(group, missions)
-      first = missions.find { |notice| notice.visible_to?(Current.user) } unless group == :onboarding
+      first = missions.find { |notice| notice.visible_to?(Current.user) && notice.replayable_for?(Current.user) } unless group == :onboarding
       first&.cta_path(self, Current.user) || creatives_path
     end
 

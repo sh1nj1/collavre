@@ -3,12 +3,15 @@ module Collavre
     # An explicit user-requested restart is the sole exception to terminal
     # completion. Seed every step as pending so Feed does not backfill it from
     # historical activity on the next render. New events may still complete
-    # steps that explicitly allow early completion.
+    # steps that explicitly allow early completion. A step that opts out of
+    # replay once done (NoticeDefinition#replayable_for?) stays completed.
     class OnboardingReplay
       def self.call(user, group: :onboarding)
+        now = Time.current
         rows = missions(group).map do |notice|
-          { user_id: user.id, notice_key: notice.key.to_s, status: "pending",
-            snoozed_until: nil, completed_at: nil }
+          replay = notice.replayable_for?(user)
+          { user_id: user.id, notice_key: notice.key.to_s, status: replay ? "pending" : "completed",
+            snoozed_until: nil, completed_at: replay ? nil : now }
         end
         UserNotice.upsert_all(rows, unique_by: %i[user_id notice_key]) if rows.any?
       end
