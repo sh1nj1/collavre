@@ -90,6 +90,7 @@ module Collavre
     has_many_attached :files, dependent: :purge_later
 
     has_closure_tree order: :sequence, name_column: :description, hierarchy_table_name: "creative_hierarchies"
+    include SubtreeMove
 
     # --- Archive scopes ---
     scope :active, -> { where(archived_at: nil) }
