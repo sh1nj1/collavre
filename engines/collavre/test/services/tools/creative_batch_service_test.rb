@@ -9,10 +9,6 @@ module Collavre
         @user = User.create!(name: "Batch Test", email: "batch_test_#{SecureRandom.hex(4)}@example.com", password: "password123")
         Current.user = @user
         @root = Creative.create!(description: "<p>Root</p>", user: @user, progress: 0)
-        # Ensure permission cache is populated for the owner
-        CreativeSharesCache.find_or_create_by!(creative: @root, user: @user) do |cache|
-          cache.permission = :admin
-        end
       end
 
       teardown do
@@ -256,7 +252,6 @@ module Collavre
         created = @root.children.where("description LIKE ?", "%Reviewed child%").sole
         reader = users(:two)
         share = CreativeShare.create!(creative: @root, user: reader, shared_by: @user, permission: :read)
-        Creatives::PermissionCacheBuilder.propagate_share(share)
 
         diff = Creatives::ChangeSetDiff.new(draft, user: reader)
         group = diff.groups.find { |entry| entry.fetch(:after).include?("Reviewed child") }
@@ -866,7 +861,7 @@ module Collavre
 
       test "undo restores a linked placement the actor can read but not write" do
         child, linked = create_private_linked_pair
-        CreativeSharesCache.create!(creative: linked, user: @user, permission: :read)
+        CreativeShare.find_or_create_by!(creative: linked, user: @user, permission: :read)
 
         CreativeBatchService.new.call(operations: [ { "action" => "delete", "id" => child.id } ])
         change_set = CreativeChangeSet.newest_first.first
@@ -956,7 +951,6 @@ module Collavre
       test "moving a creative in a batch enqueues the subtree touch" do
         moved = Creative.create!(description: "<p>Moved</p>", user: @user, progress: 0)
         Creative.create!(description: "<p>Descendant</p>", user: @user, parent: moved, progress: 0)
-        CreativeSharesCache.find_or_create_by!(creative: moved, user: @user) { |cache| cache.permission = :admin }
 
         service = CreativeBatchService.new
         original_adapter = ActiveJob::Base.queue_adapter
@@ -980,7 +974,6 @@ module Collavre
       test "rename then move of the same creative enqueues one subtree touch" do
         moved = Creative.create!(description: "<p>Moved</p>", user: @user, progress: 0)
         Creative.create!(description: "<p>Descendant</p>", user: @user, parent: moved, progress: 0)
-        CreativeSharesCache.find_or_create_by!(creative: moved, user: @user) { |cache| cache.permission = :admin }
 
         service = CreativeBatchService.new
         original_adapter = ActiveJob::Base.queue_adapter

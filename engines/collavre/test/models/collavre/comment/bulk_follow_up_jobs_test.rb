@@ -25,7 +25,6 @@ module Collavre
         created_by_id: @user.id
       )
       CreativeShare.find_or_create_by!(creative: @creative, user: @agent).update!(permission: "feedback")
-      CreativeSharesCache.find_or_create_by!(creative_id: @creative.id, user_id: @agent.id, permission: :feedback)
       # Warm up schema caches so only steady-state queue statements are counted.
       post_comment("warm up https://example.com")
     end

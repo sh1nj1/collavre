@@ -154,9 +154,8 @@ $stdout.puts "Login user locale set to: #{locale}"
 #
 # destroy_all (not delete_all) is required: it instantiates each Creative and
 # fires the dependent associations. Collavre::Creative includes Permissible,
-# which declares `has_many :creative_shares, dependent: :destroy` and
-# `has_many :creative_shares_caches, dependent: :delete_all` — so the @Vrex
-# :feedback shares (and their permission caches) granted below are torn down by
+# which declares `has_many :creative_shares, dependent: :destroy`. The
+# :feedback shares granted below are torn down by
 # the cascade before the creative_shares→creatives RESTRICT FK is evaluated. The
 # rest of the dependent chain (topics → comments → comment_snapshots) covers the
 # snapshot FK, so destroy_all completes cleanly on the second pass of a
@@ -218,16 +217,12 @@ if scenario == "launch"
     desc: html(ko ? "결제 v2" : "Payments v2")
   )
 
-  # Vrex is shared on the root BEFORE the import runs. Creative::Permissible
-  # rebuilds the permission cache on every parent_id change — including on create —
-  # so the children the import creates inherit this share without a background
-  # worker having to catch up mid-recording.
+  # Imported children inherit the root grant immediately.
   [ payments, handbook ].each do |root|
     share = Collavre::CreativeShare.find_or_initialize_by(creative: root, user: ai)
     share.permission = :feedback
     share.shared_by = pm_user if share.respond_to?(:shared_by=)
     share.save!
-    Collavre::PermissionCacheJob.new.perform(:rebuild_user_cache_for_subtree, creative_id: root.id, user_id: ai.id)
   end
   $stdout.puts "Granted Vrex :feedback on the project root and the handbook"
 
@@ -240,7 +235,6 @@ if scenario == "launch"
   pm_share.permission = :feedback
   pm_share.shared_by = created_users[:lead] if pm_share.respond_to?(:shared_by=)
   pm_share.save!
-  Collavre::PermissionCacheJob.new.perform(:rebuild_user_cache_for_subtree, creative_id: handbook.id, user_id: pm_user.id)
   $stdout.puts "Granted PM :feedback on the lead-owned handbook"
 
   $stdout.puts "\n=== Demo seed complete (scenario=launch, locale=#{locale}) ==="
@@ -338,7 +332,6 @@ if scenario == "interface"
   share.permission = :feedback
   share.shared_by = pm_user if share.respond_to?(:shared_by=)
   share.save!
-  Collavre::PermissionCacheJob.new.perform(:rebuild_user_cache_for_subtree, creative_id: spec.id, user_id: pm_user.id)
 
   $stdout.puts "\n=== Demo seed complete (scenario=interface, locale=#{locale}) ==="
   $stdout.puts "Creatives: #{Collavre::Creative.count}"
@@ -388,16 +381,14 @@ ms_api.update!(data: { "context_ids" => [ onboard.id ] })
 
 # ─── Grant Vrex feedback permission so @Vrex mentions actually route ───
 # The orchestration Matcher requires the mentioned agent to hold :feedback on
-# the creative. Share on the root cascades to the subtree; we rebuild the
-# permission cache synchronously so it is in place before recording starts.
+# the creative. Children inherit the grant on the root.
 [ v2, ms_api ].each do |root|
   share = Collavre::CreativeShare.find_or_initialize_by(creative: root, user: ai)
   share.permission = :feedback
   share.shared_by = pm_user if share.respond_to?(:shared_by=)
   share.save!
-  Collavre::PermissionCacheJob.new.perform(:rebuild_user_cache_for_subtree, creative_id: root.id, user_id: ai.id)
 end
-$stdout.puts "Granted Vrex :feedback on demo roots and rebuilt permission cache"
+$stdout.puts "Granted Vrex :feedback on demo roots"
 
 # ─── Grant the login user (PM) :feedback on every project root ───
 # The descendant tasks are deliberately owned by other team members (designer,
@@ -407,15 +398,14 @@ $stdout.puts "Granted Vrex :feedback on demo roots and rebuilt permission cache"
 # 0/3 grandchildren under each milestone, and the hierarchy/context scenes record
 # a thin two-level tree instead of the seeded three-level one. The tech_debt root
 # is lead-owned, so the PM wouldn't even see it in the root list without this.
-# A share on each root cascades to the whole subtree via the rebuilt cache.
+# A share on each root cascades to the whole subtree.
 [ v2, tech_debt, onboard ].each do |root|
   share = Collavre::CreativeShare.find_or_initialize_by(creative: root, user: pm_user)
   share.permission = :feedback
   share.shared_by = pm_user if share.respond_to?(:shared_by=)
   share.save!
-  Collavre::PermissionCacheJob.new.perform(:rebuild_user_cache_for_subtree, creative_id: root.id, user_id: pm_user.id)
 end
-$stdout.puts "Granted PM :feedback on all project roots and rebuilt permission cache"
+$stdout.puts "Granted PM :feedback on all project roots"
 
 # ─── Topics & seeded conversation ───
 topic_general = Collavre::Topic.create!(creative: v2, user: pm_user, name: "일반", position: 1)

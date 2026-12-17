@@ -23,9 +23,6 @@ module SystemEvents
       )
       share = Collavre::CreativeShare.find_or_create_by!(creative: @creative, user: @agent)
       share.update!(permission: "feedback")
-      Collavre::CreativeSharesCache.find_or_create_by!(
-        creative_id: @creative.id, user_id: @agent.id, permission: :feedback
-      )
       @context = { "creative" => { "id" => @creative.id }, "some" => "context" }
     end
 
@@ -116,9 +113,6 @@ module SystemEvents
       )
       Collavre::CreativeShare.create!(
         creative: @creative, user: other_agent, permission: :feedback, shared_by: users(:one)
-      )
-      Collavre::CreativeSharesCache.create!(
-        creative_id: @creative.id, user_id: other_agent.id, permission: :feedback
       )
 
       SystemEvents::Dispatcher.dispatch(

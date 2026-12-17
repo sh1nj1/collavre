@@ -79,13 +79,13 @@ class UsersControllerAiProfileTest < ActionDispatch::IntegrationTest
   test "private agent shared on a readable creative can be inspected" do
     @agent.update!(searchable: false)
     creative = Collavre::Creative.create!(user: @viewer, description: "Shared agent")
-    Collavre::CreativeSharesCache.create!(creative: creative, user: @agent, permission: :feedback)
+    Collavre::CreativeShare.find_or_create_by!(creative: creative, user: @agent, permission: :feedback)
 
     get edit_ai_user_url(@agent)
     assert_response :success
     assert_select "button[type='submit'][disabled]"
 
-    Collavre::CreativeSharesCache.where(creative: creative, user: @agent).update_all(permission: :no_access)
+    Collavre::CreativeShare.where(creative: creative, user: @agent).update_all(permission: :no_access)
     get edit_ai_user_url(@agent)
     assert_response :not_found
   end
@@ -94,9 +94,9 @@ class UsersControllerAiProfileTest < ActionDispatch::IntegrationTest
     @agent.update!(searchable: false)
     creative = Collavre::Creative.create!(user: @agent, description: "Agent-owned workspace")
     # Ownership grants access even before the asynchronous owner cache is populated.
-    Collavre::CreativeSharesCache.where(creative: creative, user: @agent).delete_all
-    Collavre::CreativeSharesCache.create!(creative: creative, user: @viewer, permission: :read)
-    assert_not Collavre::CreativeSharesCache.exists?(creative: creative, user: @agent)
+    Collavre::CreativeShare.where(creative: creative, user: @agent).delete_all
+    Collavre::CreativeShare.find_or_create_by!(creative: creative, user: @viewer, permission: :read)
+    assert_not Collavre::CreativeShare.exists?(creative: creative, user: @agent)
 
     get user_url(@agent)
     assert_redirected_to edit_ai_user_url(@agent)
@@ -120,15 +120,15 @@ class UsersControllerAiProfileTest < ActionDispatch::IntegrationTest
     @agent.update!(searchable: false)
     creative = Collavre::Creative.create!(user: @agent, description: "Agent-owned workspace")
     # Ownership grants access even before the asynchronous owner cache is populated.
-    Collavre::CreativeSharesCache.where(creative: creative, user: @agent).delete_all
+    Collavre::CreativeShare.where(creative: creative, user: @agent).delete_all
     get edit_ai_user_url(@agent)
     assert_response :not_found
 
-    Collavre::CreativeSharesCache.create!(creative: creative, user: nil, permission: :read)
+    Collavre::CreativeShare.find_or_create_by!(creative: creative, user: nil, permission: :read)
     get edit_ai_user_url(@agent)
     assert_response :success
 
-    Collavre::CreativeSharesCache.create!(creative: creative, user: @viewer, permission: :no_access)
+    Collavre::CreativeShare.find_or_create_by!(creative: creative, user: @viewer, permission: :no_access)
     get edit_ai_user_url(@agent)
     assert_response :not_found
   end
@@ -136,7 +136,7 @@ class UsersControllerAiProfileTest < ActionDispatch::IntegrationTest
   test "sharing an agent on another user's private creative does not expose its profile" do
     @agent.update!(searchable: false)
     creative = Collavre::Creative.create!(user: users(:one), description: "Private workspace")
-    Collavre::CreativeSharesCache.create!(creative: creative, user: @agent, permission: :feedback)
+    Collavre::CreativeShare.find_or_create_by!(creative: creative, user: @agent, permission: :feedback)
     get edit_ai_user_url(@agent)
     assert_response :not_found
   end

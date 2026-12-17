@@ -17,9 +17,6 @@ module Collavre
 
         share = CreativeShare.find_or_create_by!(creative: @creative, user: @agent)
         share.update!(permission: "feedback")
-        CreativeSharesCache.find_or_create_by!(
-          creative_id: @creative.id, user_id: @agent.id, permission: :feedback
-        )
 
         @topic = Topic.create!(name: "Burst topic", creative: @creative, user: @user)
         ResourceTracker.for(@agent).reset!

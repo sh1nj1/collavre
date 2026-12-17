@@ -578,9 +578,7 @@ module Collavre
 
       def agent_turn(creative)
         agent = users(:ai_bot)
-        perform_enqueued_jobs(only: PermissionCacheJob) do
-          CreativeShare.create!(creative: creative, user: agent, shared_by: @user, permission: :write)
-        end
+        CreativeShare.create!(creative: creative, user: agent, shared_by: @user, permission: :write)
         topic = Topic.create!(creative: creative, user: @user, name: "Review create")
         task = Task.create!(agent: agent, creative: creative, topic_id: topic.id, name: "Review", status: "running")
         [ task, agent ]

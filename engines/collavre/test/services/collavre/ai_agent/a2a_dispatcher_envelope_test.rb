@@ -97,9 +97,6 @@ module Collavre
         )
         share = CreativeShare.find_or_create_by!(creative: @creative, user: agent)
         share.update!(permission: "feedback")
-        CreativeSharesCache.find_or_create_by!(
-          creative_id: @creative.id, user_id: agent.id, permission: :feedback
-        )
         agent
       end
 

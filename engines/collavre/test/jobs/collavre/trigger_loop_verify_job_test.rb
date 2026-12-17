@@ -96,9 +96,8 @@ module Collavre
         CreativeShare.create!(creative: @parent, user: agent, permission: :feedback)
       end
       share = CreativeShare.create!(creative: @child, user: denied, permission: :feedback)
-      PermissionCacheJob.perform_now(:propagate_share, creative_share_id: share.id)
       share.update_columns(permission: :no_access)
-      assert @child.has_permission?(denied, :read)
+      assert_not @child.has_permission?(denied, :read)
       update_loop { |config| config.merge!("source" => "keep", "generation" => 1, "current_comment_id" => 999) }
       job = TriggerLoopVerifyJob.new
       selected = []
@@ -147,10 +146,9 @@ module Collavre
     test "keep evaluator never sends loop content to a denied or revoked verifier" do
       share = CreativeShare.create!(creative: @child, user: @ai_bot, permission: :feedback)
       CreativeShare.create!(creative: @child, user: nil, permission: :read)
-      PermissionCacheJob.perform_now(:propagate_share, creative_share_id: share.id)
       assert @child.has_permission?(@ai_bot, :read)
       share.update_columns(permission: :no_access)
-      assert @child.has_permission?(@ai_bot, :read), "Cached grant must remain stale for this regression"
+      assert_not @child.has_permission?(@ai_bot, :read)
       update_loop { |config| config.merge!("source" => "keep", "generation" => 1, "current_comment_id" => 999, "goal" => "Private keep goal") }
       job = TriggerLoopVerifyJob.new
       AiClient.stub(:new, ->(*) { flunk "Denied verifier received loop content" }) do
@@ -168,10 +166,8 @@ module Collavre
       CreativeShare.create!(creative: visible, user: verifier, permission: :read)
       share = CreativeShare.create!(creative: revoked, user: verifier, permission: :read)
       CreativeShare.create!(creative: revoked, user: nil, permission: :read)
-      PermissionCacheJob.perform_now(:propagate_share, creative_share_id: share.id)
-      # Emulate revocation before the asynchronous cache invalidation runs.
       share.update_columns(permission: :no_access)
-      assert revoked.has_permission?(verifier, :read), "The asynchronous cache still grants the revoked share"
+      assert_not revoked.has_permission?(verifier, :read)
       @parent.update!(data: @parent.data.merge("context_ids" => [ visible.id, hidden.id ]))
       @child.update!(data: @child.data.merge("context_ids" => [ visible.id, revoked.id ]))
       update_loop { |config| config.merge!("source" => "keep", "generation" => 1, "current_comment_id" => 999, "goal" => "Keep goal") }

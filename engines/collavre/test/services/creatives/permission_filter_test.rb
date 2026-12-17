@@ -79,7 +79,7 @@ module Creatives
       # a subtree shared with the viewer (e.g. a public help doc), was dropped by
       # the ownership-only gate — so every foreign-owned linked child under a
       # shared tree vanished for non-owner viewers. The shell inherits a
-      # propagated CreativeSharesCache entry from the shared ancestor, so the
+      # propagated CreativeShare entry from the shared ancestor, so the
       # viewer CAN legitimately see this placement; only placements with no
       # viewer-visible cache entry (a foreign PRIVATE tree) must stay hidden.
       shared_root, shell = perform_enqueued_jobs do

@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_16_010000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_17_010000) do
   create_table "active_storage_attachments", force: :cascade do |t|
     t.bigint "blob_id", null: false
     t.datetime "created_at", null: false
@@ -452,6 +452,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_16_010000) do
     t.integer "descendant_id", null: false
     t.integer "generations", null: false
     t.index ["ancestor_id", "descendant_id", "generations"], name: "creative_anc_desc_idx", unique: true
+    t.index ["descendant_id", "generations", "ancestor_id"], name: "creative_nearest_ancestor"
     t.index ["descendant_id"], name: "creative_desc_idx"
   end
 
@@ -467,18 +468,6 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_16_010000) do
     t.index ["creative_id"], name: "index_creative_shares_on_creative_id_public", unique: true, where: "user_id IS NULL"
     t.index ["shared_by_id"], name: "index_creative_shares_on_shared_by_id"
     t.index ["user_id"], name: "index_creative_shares_on_user_id"
-  end
-
-  create_table "creative_shares_caches", force: :cascade do |t|
-    t.integer "creative_id", null: false
-    t.integer "permission", null: false
-    t.integer "source_share_id"
-    t.integer "user_id"
-    t.index ["creative_id", "user_id"], name: "index_creative_shares_caches_on_creative_id_and_user_id", unique: true
-    t.index ["creative_id"], name: "index_creative_shares_caches_on_creative_id"
-    t.index ["source_share_id"], name: "index_creative_shares_caches_on_source_share_id"
-    t.index ["user_id", "permission"], name: "index_creative_shares_caches_on_user_id_and_permission"
-    t.index ["user_id"], name: "index_creative_shares_caches_on_user_id"
   end
 
   create_table "creatives", force: :cascade do |t|
@@ -497,6 +486,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_16_010000) do
     t.string "public_id"
     t.index ["archived_at"], name: "index_creatives_on_archived_at", where: "archived_at IS NOT NULL"
     t.index ["origin_id"], name: "index_creatives_on_origin_id"
+    t.index ["parent_id", "sequence", "id"], name: "index_creatives_on_parent_id_and_sequence_and_id"
     t.index ["parent_id"], name: "index_creatives_on_parent_id"
     t.index ["public_id"], name: "index_creatives_on_public_id", unique: true
     t.index ["user_id", "parent_id", "sequence"], name: "index_creatives_on_user_parent_sequence"

@@ -40,11 +40,6 @@ class OrgChartTest < ActionDispatch::IntegrationTest
       shared_by: @other_user,
       permission: :read
     )
-
-    # Rebuild permission caches (jobs don't auto-run in test)
-    [ @root_creative, @child_creative, @external_creative ].each do |c|
-      Collavre::Creatives::PermissionCacheBuilder.rebuild_for_creative(c)
-    end
   end
 
   # --- Org Chart Tab ---
@@ -379,7 +374,6 @@ class OrgChartTest < ActionDispatch::IntegrationTest
       shared_by: @owner,
       permission: :read
     )
-    Collavre::Creatives::PermissionCacheBuilder.rebuild_for_creative(grandchild)
 
     get collavre.user_path(@owner, tab: "contacts", contacts_view: "org_chart")
     assert_response :success
@@ -447,7 +441,6 @@ class OrgChartTest < ActionDispatch::IntegrationTest
       shared_by: @owner,
       permission: :read
     )
-    Collavre::Creatives::PermissionCacheBuilder.rebuild_for_creative(leaf)
 
     sign_in_as(@owner, password: "password")
     get collavre.user_path(@owner, tab: "contacts", contacts_view: "org_chart")
@@ -475,7 +468,6 @@ class OrgChartTest < ActionDispatch::IntegrationTest
       shared_by: @owner,
       permission: :write
     )
-    Collavre::Creatives::PermissionCacheBuilder.rebuild_for_creative(origin)
 
     # Create linked creative (origin_id set)
     linked = Collavre::Creative.create!(

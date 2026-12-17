@@ -15,7 +15,7 @@ module Collavre
       owner = users(:one)
       reader = users(:two)
       creative = Creative.create!(description: "Shared", user: owner)
-      CreativeSharesCache.create!(creative: creative, user: reader, permission: :read)
+      CreativeShare.find_or_create_by!(creative: creative, user: reader, permission: :read)
       broadcasts = []
 
       Turbo::StreamsChannel.stub(:broadcast_action_to, ->(*stream, **options) { broadcasts << [ stream, options ] }) do
@@ -31,8 +31,8 @@ module Collavre
       owner = users(:one)
       denied = users(:two)
       creative = Creative.create!(description: "Public", user: owner)
-      CreativeSharesCache.create!(creative: creative, user: nil, permission: :read)
-      CreativeSharesCache.create!(creative: creative, user: denied, permission: :no_access)
+      CreativeShare.find_or_create_by!(creative: creative, user: nil, permission: :read)
+      CreativeShare.find_or_create_by!(creative: creative, user: denied, permission: :no_access)
       recipients = []
 
       Turbo::StreamsChannel.stub(:broadcast_action_to, ->(stream, **) { recipients << stream.first.id }) do

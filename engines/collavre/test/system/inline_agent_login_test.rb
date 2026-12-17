@@ -11,7 +11,6 @@ class InlineAgentLoginTest < ApplicationSystemTestCase
       system_prompt: "Help", routing_expression: "true", llm_vendor: "cli_proxy", llm_model: "paperclip/codex_local", created_by_id: @user.id, agent_gateway: gateway)
     @creative = Creative.create!(user: @user, description: "Inline browser test")
     Collavre::CreativeShare.create!(creative: @creative, user: @agent, permission: :feedback)
-    Collavre::CreativeSharesCache.find_or_create_by!(creative: @creative, user: @agent, permission: :feedback)
     @original = @creative.comments.create!(user: @user, content: "Please answer this request", skip_dispatch: true)
     @workspace = Collavre::AgentWorkspace.resolve!(agent: @agent, user: @user)
     @task = Task.create!(name: "Browser login", agent: @agent, status: :done, creative: @creative, topic_id: @original.topic_id,

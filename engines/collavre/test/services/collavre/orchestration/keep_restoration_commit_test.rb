@@ -15,7 +15,6 @@ module Collavre
         @agent = users(:ai_bot)
         @topic = @creative.main_topic
         CreativeShare.find_or_create_by!(creative: @creative, user: @agent).update!(permission: :feedback)
-        CreativeSharesCache.find_or_create_by!(creative: @creative, user: @agent, permission: :feedback)
         ResourceTracker.for(@agent).reset!
         anchor = @creative.comments.create!(content: "Covering", user: users(:one), topic: @topic, skip_dispatch: true)
         @turn = @creative.comments.create!(content: "@#{@agent.name}: Continue", user: users(:one), topic: @topic, skip_dispatch: true)

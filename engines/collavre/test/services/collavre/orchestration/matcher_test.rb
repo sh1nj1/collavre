@@ -17,12 +17,6 @@ module Collavre
         # (searchable only affects discoverability, not response permission)
         share = CreativeShare.find_or_create_by!(creative: @creative, user: @ai_agent)
         share.update!(permission: "feedback")
-        # Manually create cache entry (after_commit doesn't run in test transaction)
-        CreativeSharesCache.find_or_create_by!(
-          creative_id: @creative.id,
-          user_id: @ai_agent.id,
-          permission: :feedback
-        )
 
         # Clear any existing routing expressions
         User.where.not(llm_vendor: nil).update_all(routing_expression: nil)
@@ -388,9 +382,6 @@ module Collavre
           endpoint_health_status: :online, endpoint_health_checked_at: Time.current
         )
         CreativeShare.create!(creative: @creative, user: expression_agent, permission: "feedback")
-        CreativeSharesCache.find_or_create_by!(
-          creative_id: @creative.id, user_id: expression_agent.id, permission: :feedback
-        )
 
         context = {
           "event_name" => "comment_created",
@@ -460,9 +451,6 @@ module Collavre
         )
         AgentSubscription.create!(agent_id: claude.id, token: SecureRandom.hex(8))
         CreativeShare.find_or_create_by!(creative: inbox, user: claude).update!(permission: "feedback")
-        CreativeSharesCache.find_or_create_by!(
-          creative_id: inbox.id, user_id: claude.id, permission: :feedback
-        )
         claude
       end
 
@@ -849,9 +837,6 @@ module Collavre
       def grant_feedback(agent, creative: @creative)
         share = CreativeShare.find_or_create_by!(creative: creative, user: agent)
         share.update!(permission: "feedback")
-        CreativeSharesCache.find_or_create_by!(
-          creative_id: creative.id, user_id: agent.id, permission: :feedback
-        )
       end
     end
   end

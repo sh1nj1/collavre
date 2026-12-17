@@ -124,7 +124,7 @@ module CollavreTranslation
       @user.update!(auto_translation_enabled: false)
       reader = users(:two)
       reader.update!(locale: "ko", auto_translation_enabled: true)
-      Collavre::CreativeSharesCache.create!(creative: @comment.creative, user: reader, permission: :feedback)
+      Collavre::CreativeShare.find_or_create_by!(creative: @comment.creative, user: reader, permission: :feedback)
       get creative_comments_path(@comment.creative)
       assert_select '[data-controller="comment-translation"]', count: 0
       sign_out

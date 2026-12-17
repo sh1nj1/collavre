@@ -18,7 +18,6 @@ module Collavre
         @creative = create_workflow_creative(description: "Selection", data: { "context_ids" => [ @workflow.id ] })
         @topic = Topic.create!(creative: @creative, name: "Selection", user: @owner)
         CreativeShare.create!(creative: @creative, user: @agent, shared_by: @owner, permission: :feedback)
-        CreativeSharesCache.create!(creative: @creative, user: @agent, permission: :feedback)
         @comment = Comment.create!(creative: @creative, topic: @topic, user: @agent, content: "Continue", skip_dispatch: true)
         @context = @comment.dispatch_payload.deep_stringify_keys.merge(
           "event" => SystemEvents::Envelope.root("comment_created", source: "a2a").to_h)
@@ -33,7 +32,6 @@ module Collavre
         worker.update!(llm_vendor: "google", llm_model: "gemini-1.5-flash")
         worker.update!(endpoint_health_status: :online, endpoint_health_checked_at: Time.current)
         CreativeShare.create!(creative: @creative, user: worker, shared_by: @owner, permission: :feedback)
-        CreativeSharesCache.find_or_create_by!(creative: @creative, user: worker, permission: :feedback)
         @topic.set_primary_agent!(worker)
         rule_for("true", "agent", [ @agent.id, worker.id ])
 
@@ -152,7 +150,6 @@ module Collavre
           llm_vendor: "google", llm_model: "gemini-1.5-flash",
           endpoint_health_status: :online, endpoint_health_checked_at: Time.current)
         CreativeShare.create!(creative: @creative, user: worker, shared_by: @owner, permission: :feedback)
-        CreativeSharesCache.create!(creative: @creative, user: worker, permission: :feedback)
         base = rule_for("sender.is_ai == true", "agent", [ worker.id, @agent.id ])
         rule_for("sender.is_ai == false", "agent", [ @agent.id ])
 

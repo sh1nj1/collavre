@@ -27,7 +27,6 @@ module Collavre
     has_many :comment_read_pointers, class_name: "Collavre::CommentReadPointer", dependent: :destroy
     has_many :user_creative_preferences, class_name: "Collavre::UserCreativePreference", dependent: :destroy
     has_many :creative_shares, class_name: "Collavre::CreativeShare", dependent: :destroy
-    has_many :creative_shares_caches, class_name: "Collavre::CreativeSharesCache", dependent: :delete_all
     has_many :shared_creative_shares, class_name: "Collavre::CreativeShare", foreign_key: :shared_by_id,
                                       dependent: :nullify, inverse_of: :shared_by
     has_many :invitations, class_name: "Collavre::Invitation", foreign_key: :inviter_id, dependent: :destroy, inverse_of: :inviter
@@ -197,15 +196,9 @@ module Collavre
       return true if user.system_admin? || created_by_id == user.id
       return true if user.contact_users.where(id: id).exists?
 
-      agent_creative_ids = Collavre::Creative.where(user_id: id).pluck(:id)
-      agent_creative_ids.concat(
-        Collavre::CreativeSharesCache.where(user_id: [ id, nil ]).distinct.pluck(:creative_id)
-      )
-      agent_permissions = Collavre::Creatives::PermissionFilter.new(user: self)
-      agent_creative_ids = agent_permissions.readable_ids(agent_creative_ids, min_permission: :feedback)
-      Collavre::Creatives::PermissionFilter.new(user: user)
-                                           .readable_ids(agent_creative_ids)
-                                           .any?
+      resolver = Collavre::Creatives::PermissionResolver.new(self)
+      scope = resolver.visible(Collavre::Creative.all, minimum: :feedback)
+      Collavre::Creatives::PermissionResolver.new(user).visible(scope).exists?
     end
 
     def revoke_old_gateway_workspaces

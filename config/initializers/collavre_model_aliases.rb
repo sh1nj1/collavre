@@ -26,7 +26,6 @@ Rails.application.config.to_prepare do
   # Jobs
   set_alias(Object, :AiAgentJob, Collavre::AiAgentJob)
 
-  set_alias(Object, :PermissionCacheJob, Collavre::PermissionCacheJob)
   set_alias(Object, :PushNotificationJob, Collavre::PushNotificationJob)
 
   # Channels
@@ -67,7 +66,6 @@ Rails.application.config.to_prepare do
   set_alias(Creatives, :BreadcrumbResolver, Collavre::Creatives::BreadcrumbResolver)
   set_alias(Creatives, :RevealPathResolver, Collavre::Creatives::RevealPathResolver)
   set_alias(Creatives, :Reorderer, Collavre::Creatives::Reorderer)
-  set_alias(Creatives, :PermissionCacheBuilder, Collavre::Creatives::PermissionCacheBuilder)
   set_alias(Creatives, :TreeBuilder, Collavre::Creatives::TreeBuilder)
   set_alias(Creatives, :Importer, Collavre::Creatives::Importer)
 
@@ -110,7 +108,6 @@ Rails.application.config.to_prepare do
   set_alias(Object, :CommentReadPointer, Collavre::CommentReadPointer)
   set_alias(Object, :CommentPresenceStore, Collavre::CommentPresenceStore)
   set_alias(Object, :CreativeShare, Collavre::CreativeShare)
-  set_alias(Object, :CreativeSharesCache, Collavre::CreativeSharesCache)
   set_alias(Object, :UserCreativePreference, Collavre::UserCreativePreference)
   set_alias(Object, :CreativeHierarchy, Collavre::CreativeHierarchy)
   set_alias(Object, :Contact, Collavre::Contact)

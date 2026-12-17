@@ -54,11 +54,6 @@ module Collavre
 
       share = Collavre::CreativeShare.find_or_create_by!(creative: @inbox, user: @agent)
       share.update!(permission: "feedback")
-      Collavre::CreativeSharesCache.find_or_create_by!(
-        creative_id: @inbox.id,
-        user_id: @agent.id,
-        permission: :feedback
-      )
 
       @topic = @inbox.topics.create!(name: "Claude session-approval", user: @user, session_id: "sess-approval")
       @topic.set_primary_agent!(@agent)

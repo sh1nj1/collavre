@@ -81,9 +81,7 @@ module Collavre
 
     test "callback workspace permits collaborator only for their own agent turn" do
       collaborator = users(:two)
-      perform_enqueued_jobs(only: PermissionCacheJob) do
-        CreativeShare.create!(creative: @creative, user: collaborator, permission: "feedback")
-      end
+      CreativeShare.create!(creative: @creative, user: collaborator, permission: "feedback")
       @task.update!(trigger_event_payload: @task.trigger_event_payload.merge("workspace_user_id" => collaborator.id))
       Current.user = collaborator
       Current.mcp_agent_workspace = AgentWorkspace.new(agent: @agent, user: collaborator)
@@ -341,9 +339,7 @@ module Collavre
       AsyncApprovalSweepJob.perform_now
       refute original_gate.reload.async_approval_recovery_pending?
       original_gate.update!(topic: @topic, async_approval_recovery_pending: true)
-      perform_enqueued_jobs(only: PermissionCacheJob) do
-        CreativeShare.find_by!(creative: @creative, user: @agent).update!(permission: "read")
-      end
+      CreativeShare.find_by!(creative: @creative, user: @agent).update!(permission: "read")
       AsyncApprovalSweepJob.perform_now
       refute original_gate.reload.async_approval_recovery_pending?
     end
@@ -390,9 +386,7 @@ module Collavre
       approval.update!(private: true)
       assert_no_difference("Task.count") { resume }
       approval.update!(private: false)
-      perform_enqueued_jobs(only: PermissionCacheJob) do
-        CreativeShare.find_by!(creative: @creative, user: @agent).update!(permission: "read")
-      end
+      CreativeShare.find_by!(creative: @creative, user: @agent).update!(permission: "read")
       assert_no_difference("Task.count") { resume }
     end
 
@@ -430,9 +424,7 @@ module Collavre
       @task.update!(status: "done")
       resume
       next_task = continuation
-      perform_enqueued_jobs(only: PermissionCacheJob) do
-        CreativeShare.find_by!(creative: @creative, user: @agent).update!(permission: "read")
-      end
+      CreativeShare.find_by!(creative: @creative, user: @agent).update!(permission: "read")
       refute Orchestration::Matcher.prepare_waiting_task!(next_task)
     end
 
@@ -449,9 +441,7 @@ module Collavre
 
     test "revoked caller permission cannot create a gate" do
       Current.user = @agent
-      perform_enqueued_jobs(only: PermissionCacheJob) do
-        CreativeShare.find_by!(creative: @creative, user: @agent).update!(permission: "read")
-      end
+      CreativeShare.find_by!(creative: @creative, user: @agent).update!(permission: "read")
       assert request[:error]
       assert_empty @task.async_approval_gates
     end

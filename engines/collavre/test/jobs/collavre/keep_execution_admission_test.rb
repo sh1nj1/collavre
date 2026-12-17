@@ -9,7 +9,6 @@ module Collavre
       @agent = users(:ai_bot)
       @agent.update!(endpoint_health_status: :online, endpoint_health_checked_at: Time.current)
       CreativeShare.find_or_create_by!(creative: @creative, user: @agent).update!(permission: "feedback")
-      CreativeSharesCache.find_or_create_by!(creative: @creative, user: @agent, permission: :feedback)
       @topic = @creative.main_topic
       @turn = @creative.comments.create!(content: "Keep turn", user: users(:one), topic: @topic, skip_dispatch: true)
       @config = TriggerLoopConfig.build(@topic.id, source: "keep", start_comment_id: @turn.id, current_comment_id: @turn.id)
@@ -138,19 +137,17 @@ module Collavre
 
     test "revoked creative access is rechecked without trusting the enqueue snapshot" do
       CreativeShare.find_by!(creative: @creative, user: @agent).update!(permission: "no_access")
-      CreativeSharesCache.where(creative: @creative, user: @agent).update_all(permission: :feedback)
-      assert @creative.reload.has_permission?(@agent, :feedback)
+      assert_not @creative.reload.has_permission?(@agent, :feedback)
       AiAgentService.stub(:new, ->(*) { flunk "Revoked dispatch executed" }) do
         assert_no_difference("Task.count") { assert_equal :rejected, dispatch }
       end
       assert_equal "awaiting_user", loop_config(@creative, topic: @topic)["state"]
     end
 
-    test "read-only current access rejects a waiter despite stale feedback cache" do
+    test "read-only current access rejects a waiter immediately" do
       waiter = task_for("pending")
       CreativeShare.find_by!(creative: @creative, user: @agent).update!(permission: "read")
-      CreativeSharesCache.where(creative: @creative, user: @agent).update_all(permission: :feedback)
-      assert @creative.reload.has_permission?(@agent, :feedback)
+      assert_not @creative.reload.has_permission?(@agent, :feedback)
       AiAgentService.stub(:new, ->(*) { flunk "Revoked waiter executed" }) { AiAgentJob.new.perform(waiter) }
       assert_equal "cancelled", waiter.reload.status
       assert_equal "awaiting_user", loop_config(@creative, topic: @topic)["state"]

@@ -8,7 +8,7 @@ module Collavre
 
       def apply(scope)
         scope = selectable_names(scope)
-        entries = CreativeSharesCache.where(creative_id: @base.id)
+        entries = PermissionResolver.entries([ @base.id ])
         granted = entries.where(permission: [ :feedback, :write, :admin ]).where.not(user_id: nil).select(:user_id)
         eligible = scope.where(id: @base.user_id).or(scope.where(id: granted))
         return eligible unless entries.exists?(user_id: nil, permission: [ :feedback, :write, :admin ])

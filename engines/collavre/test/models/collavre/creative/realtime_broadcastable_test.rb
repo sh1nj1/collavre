@@ -223,9 +223,7 @@ module Collavre
 
       test "broadcast_creative_created enqueues CreativeBroadcastJob" do
         creative = nil
-        perform_enqueued_jobs(only: Collavre::PermissionCacheJob) do
-          creative = Creative.create!(user: @owner, parent: @root, description: "New child", progress: 0.0)
-        end
+        creative = Creative.create!(user: @owner, parent: @root, description: "New child", progress: 0.0)
 
         assert_enqueued_with(job: Collavre::CreativeBroadcastJob) do
           creative.reload

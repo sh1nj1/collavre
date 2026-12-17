@@ -66,9 +66,7 @@ class ApprovalGateControllerTest < ActionDispatch::IntegrationTest
       gateway = Collavre::AgentGateway.create!(name: "Test", owner: @user, base_url: "https://gateway.example.com",
         admin_key: "test", completion_key: "test", tenant_id: "test")
       @task.agent.update!(agent_gateway: gateway, llm_vendor: "cli_proxy", llm_model: "codex", created_by_id: @user.id)
-      perform_enqueued_jobs(only: Collavre::PermissionCacheJob) do
-        Collavre::CreativeShare.create!(creative: @creative, user: @task.agent, permission: "feedback")
-      end
+      Collavre::CreativeShare.create!(creative: @creative, user: @task.agent, permission: "feedback")
       @task.update!(status: "done", pending_tool_call: nil)
       @comment.update!(action: @comment.approval_gate_action.merge("mode" => "async").to_json,
         async_approval_task_id: @task.id)

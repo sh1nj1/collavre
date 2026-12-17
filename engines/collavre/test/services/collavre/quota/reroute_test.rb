@@ -19,7 +19,6 @@ module Collavre
                                     llm_vendor: "google", llm_model: "gemini-2.0-flash", routing_expression: "true",
                                     searchable: true, endpoint_health_status: :online, endpoint_health_checked_at: Time.current)
         CreativeShare.create!(creative: @creative, user: @alternative, permission: "feedback")
-        CreativeSharesCache.find_or_create_by!(creative_id: @creative.id, user_id: @alternative.id, permission: :feedback)
         @reroute = Reroute.new(@task)
       end
 

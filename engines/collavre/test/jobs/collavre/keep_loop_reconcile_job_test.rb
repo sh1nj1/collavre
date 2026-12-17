@@ -13,7 +13,6 @@ module Collavre
       @agent.update!(endpoint_health_status: :online, endpoint_health_checked_at: Time.current)
       @topic = @creative.main_topic
       CreativeShare.find_or_create_by!(creative: @creative, user: @agent).update!(permission: :feedback)
-      CreativeSharesCache.find_or_create_by!(creative: @creative, user: @agent, permission: :feedback)
       Orchestration::ResourceTracker.for(@agent).reset!
       @turn = @creative.comments.create!(user: @user, topic: @topic, content: "Keep working", skip_dispatch: true)
       @config = TriggerLoopConfig.build(@topic.id, source: "keep", start_comment_id: @turn.id,

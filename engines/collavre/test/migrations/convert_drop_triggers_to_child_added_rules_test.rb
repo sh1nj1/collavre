@@ -67,9 +67,7 @@ class ConvertDropTriggersToChildAddedRulesTest < ActiveSupport::TestCase
 
   test "a child added to a converted container runs the rule like Drop Trigger did" do
     container = create(description: "Review stage", data: { "trigger" => { "on_child_enter" => true } })
-    perform_enqueued_jobs(only: Collavre::PermissionCacheJob) do
-      Collavre::CreativeShare.create!(creative: container, user: @agent, shared_by: @owner, permission: :write)
-    end
+    Collavre::CreativeShare.create!(creative: container, user: @agent, shared_by: @owner, permission: :write)
     migrate
     # Creating the child enqueues ChildAddedJob, which the inline test adapter
     # runs once, as the queue does in production.
@@ -100,8 +98,6 @@ class ConvertDropTriggersToChildAddedRulesTest < ActiveSupport::TestCase
   end
 
   def create(**attributes)
-    perform_enqueued_jobs(only: Collavre::PermissionCacheJob) do
-      Collavre::Creative.create!({ user: @owner, progress: 0.0 }.merge(attributes))
-    end
+    Collavre::Creative.create!({ user: @owner, progress: 0.0 }.merge(attributes))
   end
 end

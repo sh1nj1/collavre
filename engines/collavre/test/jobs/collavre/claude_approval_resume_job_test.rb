@@ -94,9 +94,7 @@ module Collavre
 
     test "permission downgrade and cancelled origin do not resume" do
       handoff_and_decide
-      perform_enqueued_jobs(only: PermissionCacheJob) do
-        CreativeShare.find_by!(creative: @creative, user: @agent).update!(permission: "read")
-      end
+      CreativeShare.find_by!(creative: @creative, user: @agent).update!(permission: "read")
       assert_no_difference("Task.count") { resume }
       @origin.update!(status: "cancelled")
       assert_no_difference("Task.count") { resume }
@@ -155,9 +153,7 @@ module Collavre
     test "permission downgrade after queueing prevents execution" do
       handoff_and_decide
       resume
-      perform_enqueued_jobs(only: PermissionCacheJob) do
-        CreativeShare.find_by!(creative: @creative, user: @agent).update!(permission: "read")
-      end
+      CreativeShare.find_by!(creative: @creative, user: @agent).update!(permission: "read")
       refute Orchestration::Matcher.prepare_waiting_task!(continuation)
     end
 

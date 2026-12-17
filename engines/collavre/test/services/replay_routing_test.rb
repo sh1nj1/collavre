@@ -12,7 +12,6 @@ class ReplayRoutingTest < ActiveSupport::TestCase
       system_prompt: "Help", llm_vendor: "cli_proxy", llm_model: "paperclip/codex_local", created_by_id: @user.id, agent_gateway: gateway)
     @creative = Collavre::Creative.create!(user: @user, description: "Replay routing")
     Collavre::CreativeShare.create!(creative: @creative, user: @agent, permission: :feedback)
-    Collavre::CreativeSharesCache.find_or_create_by!(creative: @creative, user: @agent, permission: :feedback)
     @source = @creative.comments.create!(user: @user, content: "@#{@agent.name}: Original", skip_dispatch: true)
     workspace = Collavre::AgentWorkspace.resolve!(agent: @agent, user: nil)
     @claim = Collavre::Task.create!(name: "Login", agent: @agent, status: :done, creative: @creative,
