@@ -44,14 +44,31 @@ afterEach(() => {
     document.body.innerHTML = ''
 })
 
+const DEFAULT_LABELS = { archive: 'Archive', unarchive: 'Restore', remove: 'Delete' }
+
 test('topicListData snapshots the caches with defaults', () => {
     const c = controller()
     c.element.dataset.topicMainText = 'Everything'
     expect(topicListData(c)).toEqual({
         topics: [{ id: 1 }], archivedTopics: [{ id: 2 }], mainTopicId: '1', allMessagesLabel: 'Everything',
+        canManage: false, reservedTopicIds: ['1'], labels: DEFAULT_LABELS,
     })
-    expect(topicListData(controller({ overrides: { topics: null, archivedTopics: undefined } })))
-        .toEqual({ topics: [], archivedTopics: [], mainTopicId: '1', allMessagesLabel: 'All Messages' })
+    expect(topicListData(controller({ overrides: { topics: null, archivedTopics: undefined, mainTopicId: null } })))
+        .toEqual({
+            topics: [], archivedTopics: [], mainTopicId: null, allMessagesLabel: 'All Messages',
+            canManage: false, reservedTopicIds: [], labels: DEFAULT_LABELS,
+        })
+})
+
+test('topicListData hands a manager the row controls: reserved topics and localized labels', () => {
+    const c = controller({ overrides: { canManageTopics: true, systemTopicId: '9' } })
+    Object.assign(c.element.dataset, { topicArchiveText: '아카이브', topicUnarchiveText: '복원', topicDeleteText: '삭제' })
+
+    expect(topicListData(c)).toMatchObject({
+        canManage: true,
+        reservedTopicIds: ['1', '9'],
+        labels: { archive: '아카이브', unarchive: '복원', remove: '삭제' },
+    })
 })
 
 test('topicListData leaves sub-topics to the list behind their topic\'s badge', () => {

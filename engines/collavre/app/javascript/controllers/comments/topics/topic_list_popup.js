@@ -9,12 +9,20 @@ import { groupSubTopics } from './sub_topics'
 const MODAL_ID = 'topic-list-modal'
 
 export function topicListData(controller) {
+    const { dataset } = controller.element
     return {
         // Sub-topics are listed behind their topic's "↳ N" badge instead.
         topics: groupSubTopics(controller.topics || []).roots,
         archivedTopics: controller.archiveDeferred ? [] : controller.archivedTopics || [],
         mainTopicId: controller.mainTopicId,
-        allMessagesLabel: allMessagesLabel(controller)
+        allMessagesLabel: allMessagesLabel(controller),
+        canManage: Boolean(controller.canManageTopics),
+        reservedTopicIds: [controller.mainTopicId, controller.systemTopicId].filter(Boolean),
+        labels: {
+            archive: dataset.topicArchiveText || 'Archive',
+            unarchive: dataset.topicUnarchiveText || 'Restore',
+            remove: dataset.topicDeleteText || 'Delete',
+        }
     }
 }
 

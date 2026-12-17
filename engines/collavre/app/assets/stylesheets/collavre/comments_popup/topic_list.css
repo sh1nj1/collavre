@@ -289,6 +289,17 @@
     flex-shrink: 0;
     margin-left: auto;
 }
+/* Archive / restore / delete of a row, at its right edge (after the unread
+   count when there is one). */
+.topic-list-item-actions {
+    display: inline-flex;
+    align-items: center;
+    flex-shrink: 0;
+    margin-left: auto;
+}
+.topic-list-item .topic-unread-badge + .topic-list-item-actions {
+    margin-left: 0;
+}
 .topic-branch-icon {
     font-size: 0.75em;
     opacity: 0.6;

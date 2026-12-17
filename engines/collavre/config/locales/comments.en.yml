@@ -8,6 +8,7 @@ en:
       invalid_topic_ids: Invalid topic order.
       archive: Archive
       unarchive: Restore
+      delete: Delete
       archived_topics: "Archived topics (%{count})"
       not_ai_agent: Only AI agents can be set as primary agent.
       session_topic_locked: This topic belongs to a live agent session. Its primary agent cannot be changed or released.

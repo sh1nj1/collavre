@@ -244,6 +244,74 @@ describe('TopicListController', () => {
         expect(controller.listTarget.querySelector('.topic-unread-badge')).toBeNull()
     })
 
+    describe('row controls', () => {
+        const LABELS = { archive: 'Archive "it"', unarchive: 'Restore', remove: 'Delete' }
+        const MANAGED = {
+            topics: [{ id: 1, name: 'Main' }, { id: 2, name: 'Alpha', unread_count: 4 }, { id: 4, name: 'Locked', read_only: true }],
+            archivedTopics: [{ id: 3, name: 'Zeta' }, { id: 9, name: 'System' }],
+            mainTopicId: '1',
+            reservedTopicIds: ['1', '9'],
+            canManage: true,
+            labels: LABELS,
+        }
+        const controls = row => Array.from(row.querySelectorAll('.topic-list-item-actions button'))
+        const handlers = row => controls(row).map(button => button.dataset.action)
+
+        test('a manager can archive and delete a topic, restore and delete an archived one', () => {
+            controller.openForTopics(MANAGED, RECT, () => {})
+
+            const [main, alpha, locked, allMessages, zeta, system] = items()
+            // Main is never archived, a read-only topic is left alone.
+            expect(handlers(main)).toEqual(['click->comments--topics#deleteTopic'])
+            expect(handlers(alpha)).toEqual(['click->comments--topics#archiveTopic', 'click->comments--topics#deleteTopic'])
+            expect(controls(locked)).toEqual([])
+            expect(allMessages.querySelector('.topic-list-item-actions')).toBeNull()
+            expect(handlers(zeta)).toEqual(['click->comments--topics#unarchiveTopic', 'click->comments--topics#deleteTopic'])
+            // A reserved topic is recreated by the server, so it is never restored.
+            expect(handlers(system)).toEqual(['click->comments--topics#deleteTopic'])
+
+            const [archive, remove] = controls(alpha)
+            expect(archive.className).toBe('archive-topic-btn')
+            expect(archive.dataset.id).toBe('2')
+            expect(archive.title).toBe('Archive "it"')
+            expect(archive.getAttribute('aria-label')).toBe('Archive "it"')
+            expect(remove.className).toBe('delete-topic-btn')
+            expect(remove.getAttribute('aria-label')).toBe('Delete')
+            expect(controls(zeta)[0].className).toBe('unarchive-topic-btn')
+            expect(controls(zeta)[0].title).toBe('Restore')
+            // The controls follow the unread count at the right edge of the row.
+            expect(alpha.querySelector('.topic-unread-badge').nextElementSibling.className).toBe('topic-list-item-actions')
+        })
+
+        test('pressing a control does not select the row', () => {
+            const onSelect = jest.fn()
+            controller.openForTopics(MANAGED, RECT, onSelect)
+
+            controls(items()[1]).forEach(button => button.click())
+            controls(items()[4])[0].click()
+
+            expect(onSelect).not.toHaveBeenCalled()
+            expect(controller.popup.isOpen()).toBe(true)
+        })
+
+        test('a viewer who cannot manage topics gets no controls', () => {
+            controller.openForTopics({ ...MANAGED, canManage: false }, RECT, () => {})
+            expect(document.querySelector('#topic-list-modal .topic-list-item-actions')).toBeNull()
+
+            controller.updateTopics()
+            expect(document.querySelector('#topic-list-modal .topic-list-item-actions')).toBeNull()
+        })
+
+        test('tolerates missing labels and reserved topics', () => {
+            controller.openForTopics({ topics: MANAGED.topics, archivedTopics: MANAGED.archivedTopics, canManage: true }, RECT, () => {})
+
+            const [main, , , , zeta] = items()
+            expect(handlers(main)).toEqual(['click->comments--topics#archiveTopic', 'click->comments--topics#deleteTopic'])
+            expect(handlers(zeta)).toEqual(['click->comments--topics#unarchiveTopic', 'click->comments--topics#deleteTopic'])
+            expect(controls(main)[0].title).toBe('')
+        })
+    })
+
     test('select invokes the callback with the item and closes', () => {
         const cb = jest.fn()
         controller.openForTopics(DATA, RECT, cb)
