@@ -1,6 +1,8 @@
 name: Windows desktop AMD64
 
 on:
+  push:
+    branches: [build/validate-windows-82920]
   pull_request:
     paths:
       - .github/workflows/windows-desktop.yml
