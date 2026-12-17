@@ -2,11 +2,16 @@ module Collavre
   module UsersController::ProfileAndSettings
     extend ActiveSupport::Concern
 
+    SETTINGS_TABS = %w[profile display notifications security contacts].freeze
+
     def show
       @user = Collavre::User.find(params[:id])
-      @active_tab = params[:tab].presence || "profile"
       return redirect_to(edit_ai_user_path(@user)) if @user.ai_user?
-      @active_tab = "contacts" if @active_tab == "org_chart"
+      prepare_settings
+    end
+
+    def prepare_settings
+      @active_tab = settings_tab
       @contacts_view = params[:contacts_view].presence || "list"
       if Current.user
         if @contacts_view == "org_chart"
@@ -28,13 +33,16 @@ module Collavre
       end
     end
 
+    private :prepare_settings
+
     def update
       @user = Collavre::User.find(params[:id])
       return head :forbidden unless @user == Current.user || Current.user.system_admin?
       return head :forbidden unless adoptable_avatar?
       if @user.update(profile_params)
-        redirect_to user_path(@user), notice: I18n.t("collavre.users.profile_updated")
+        redirect_to user_path(@user, tab: settings_tab.presence_in(%w[display notifications])), notice: I18n.t("collavre.users.profile_updated")
       else
+        prepare_settings
         render :show, status: :unprocessable_entity
       end
     end
@@ -79,6 +87,12 @@ module Collavre
     end
 
     private
+
+    def settings_tab
+      return "contacts" if params[:tab] == "org_chart"
+
+      params[:tab].presence_in(SETTINGS_TABS) || "profile"
+    end
 
     def password_params
       params.require(:user).permit(:password, :password_confirmation)

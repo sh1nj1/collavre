@@ -1,0 +1,14 @@
+<h2><%= t("collavre.users.security_heading") %></h2>
+<%= render "collavre/shared/setting_field", hint: t("collavre.users.hints.password") do %>
+  <%= link_to t("collavre.users.change_password"), collavre.edit_password_user_path(@user) %>
+<% end %>
+<%= render "collavre/shared/setting_field", hint: t("collavre.users.hints.passkeys") do %>
+  <%= link_to t("collavre.users.webauthn.manage"), collavre.passkeys_user_path(@user) %>
+<% end %>
+<h2><%= t("collavre.users.ai_heading") %></h2>
+<%= render "collavre/shared/setting_field", hint: t("collavre.users.hints.gateways") do %>
+  <%= link_to t("collavre.agent_gateways.manage"), collavre.agent_gateways_path, data: { turbo: false } %>
+<% end %>
+<%= render "collavre/shared/setting_field", hint: t("collavre.users.hints.usage") do %>
+  <%= link_to t("collavre.llm_usages.title"), collavre.llm_usages_path %>
+<% end %>

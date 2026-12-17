@@ -31,7 +31,7 @@ class CreativeDescriptionAlignmentTest < ApplicationSystemTestCase
   private
 
   def set_alignment_preference(enabled)
-    visit collavre.user_path(@user)
+    visit collavre.user_path(@user, tab: "display")
     find("#user_justify_creative_descriptions").set(enabled)
     click_button I18n.t("collavre.users.update_profile")
     assert_text I18n.t("collavre.users.profile_updated")

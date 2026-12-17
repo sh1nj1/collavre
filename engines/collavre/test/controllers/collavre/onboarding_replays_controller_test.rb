@@ -121,13 +121,13 @@ module Collavre
       assert_response :not_found
     end
 
-    test "own profile ends with a localized POST replay link in both languages" do
+    test "display tab ends with a localized POST replay link in both languages" do
       sign_in_as(@user, password: "password")
       %i[en ko].each do |locale|
         @user.update!(locale: locale)
         get collavre.user_path(@user)
         assert_response :success
-        assert_select ".profile-actions a:last-child[href=?][data-turbo-method=post]", collavre.onboarding_replay_path,
+        assert_select "[data-tab-name=display] > .setting-field:last-child a[href=?][data-turbo-method=post]", collavre.onboarding_replay_path,
           text: I18n.t("collavre.notices.replay.link", locale: locale)
       end
     end

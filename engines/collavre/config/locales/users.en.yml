@@ -118,7 +118,29 @@ en:
       name: Name
       email: Email
       change_password: Change password
+      security_heading: Security
+      ai_heading: AI & agents
+      hints:
+        avatar: Upload an image to show next to your name.
+        name: Other people see this name in chats and shared Creatives.
+        email: This is your sign-in address. It cannot be changed here.
+        avatar_url: Enter a public image URL to preview your avatar.
+        theme: Follow your device settings or choose a theme.
+        locale: Choose the language for menus and messages.
+        timezone: Display dates and times in this time zone.
+        justify_creative_descriptions: Adjust word spacing to align both edges of Creative text.
+        notifications_enabled: Receive notifications about activity in Collavre.
+        calendar_id: Enter the ID of the calendar to use for events.
+        replay: Walk through the introductory guide again.
+        oauth: Manage applications that use Collavre for authorization.
+        password: Verify your current password and set a new one.
+        passkeys: Manage passkeys for signing in with your device.
+        gateways: Manage connections to agent gateways.
+        usage: Review token usage for AI requests.
       tabs:
+        display: Display & language
+        notifications: Notifications & integrations
+        security: Security & AI
         profile: Profile
         user_management: User management
       profile: Profile

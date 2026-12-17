@@ -24,7 +24,7 @@ describe('TabsController', () => {
         </div>
         <div class="tab-panels">
           <section class="tab-panel" data-tabs-target="panel" data-tab-name="profile"></section>
-          <section class="tab-panel" data-tabs-target="panel" data-tab-name="contacts"></section>
+          <section class="tab-panel" data-tabs-target="panel" data-tab-name="contacts" data-tab-page-param="contact_page"></section>
         </div>
       </div>
     `
@@ -58,12 +58,12 @@ describe('TabsController', () => {
     expect(panel('profile').classList.contains('active')).toBe(false)
   })
 
-  test('defaults to the profile tab when none is set', async () => {
+  test('defaults to the first tab when none is set', async () => {
     document.body.innerHTML = `
       <div data-controller="tabs">
         <div class="tab-panels">
-          <section class="tab-panel" data-tabs-target="panel" data-tab-name="profile"></section>
-          <section class="tab-panel" data-tabs-target="panel" data-tab-name="contacts"></section>
+          <section class="tab-panel" data-tabs-target="panel" data-tab-name="first"></section>
+          <section class="tab-panel" data-tabs-target="panel" data-tab-name="contacts" data-tab-page-param="contact_page"></section>
         </div>
       </div>
     `
@@ -71,7 +71,7 @@ describe('TabsController', () => {
     application.register('tabs', TabsController)
     await new Promise((resolve) => setTimeout(resolve, 0))
 
-    expect(panel('profile').classList.contains('active')).toBe(true)
+    expect(panel('first').classList.contains('active')).toBe(true)
   })
 
   test('switching a tab activates its panel and button', async () => {

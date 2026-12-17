@@ -8,7 +8,7 @@ class UserTranslationPreferenceSystemTest < ApplicationSystemTestCase
 
     %w[en ko].each do |locale|
       user.update!(locale: locale, auto_translation_enabled: true)
-      visit collavre.user_path(user)
+      visit collavre.user_path(user, tab: "display")
       label = I18n.t("collavre_translation.preferences.auto_translation_enabled", locale: locale)
       save = I18n.t("collavre.users.update_profile", locale: locale)
       assert_checked_field label
@@ -40,7 +40,7 @@ class UserTranslationPreferenceSystemTest < ApplicationSystemTestCase
       visit collavre.creatives_path
       assert_selector "[data-controller=comment-translation-reader]", visible: :all if !enabled
       page.execute_script("document.body.dataset.staleTranslationSnapshot = 'true'")
-      page.execute_script("Turbo.visit(arguments[0])", collavre.user_path(user))
+      page.execute_script("Turbo.visit(arguments[0])", collavre.user_path(user, tab: "display"))
       assert_selector "#user_auto_translation_enabled"
       assert_no_selector "html[aria-busy=true]"
       assert_no_selector "body[data-stale-translation-snapshot]"
