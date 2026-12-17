@@ -28,7 +28,7 @@ bundle exec ruby bin/rails assets:precompile
 New-Item -ItemType Directory -Force $vendor | Out-Null
 Copy-Item $env:BUNDLE_PATH "$vendor/bundle" -Recurse
 git archive --format=tar -o "$desktop/staging/source.tar" HEAD
-tar --exclude=test/fixtures -xf "$desktop/staging/source.tar" -C $stage
+& "$env:SystemRoot/System32/tar.exe" --exclude=test/fixtures -xf "$desktop/staging/source.tar" -C $stage
 foreach ($dir in @('bin','lib','share')) {
     if (Test-Path "$ruby/$dir") {
         New-Item -ItemType Directory -Force "$vendor/ruby" | Out-Null
