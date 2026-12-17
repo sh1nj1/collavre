@@ -28,6 +28,16 @@ describe('CommentReadTracker', () => {
     jest.useRealTimers()
   })
 
+  test('ignores live appends after the creative is cleared', () => {
+    controller.creativeId = null
+    controller.element.classList.add('attention-active')
+    controller.popupController.topicsController.scheduleUnreadCountRefresh = jest.fn()
+    tracker.markCommentsRead()
+    jest.runAllTimers()
+    expect(controller.popupController.topicsController.scheduleUnreadCountRefresh).not.toHaveBeenCalled()
+    expect(request).not.toHaveBeenCalled()
+  })
+
   test('refreshes hidden inbox counts without advancing the read pointer', () => {
     controller.element.classList.add('attention-active')
     controller.popupController.topicsController.scheduleUnreadCountRefresh = jest.fn()

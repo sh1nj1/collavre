@@ -67,6 +67,21 @@ describe('TopicsController selection vs. in-flight loadTopics', () => {
     window.history.replaceState({}, '', '/')
   })
 
+  test('coalesces live unread refreshes while attention is open', async () => {
+    controller.element.classList.add('attention-active')
+    controller.refreshUnreadCounts = jest.fn().mockResolvedValue()
+    jest.useFakeTimers()
+    try {
+      controller.scheduleUnreadCountRefresh()
+      controller.scheduleUnreadCountRefresh()
+      expect(controller.refreshUnreadCounts).not.toHaveBeenCalled()
+      await jest.advanceTimersByTimeAsync(250)
+      expect(controller.refreshUnreadCounts).toHaveBeenCalledTimes(1)
+    } finally {
+      jest.useRealTimers()
+    }
+  })
+
   test.each([null, 2])('preserves inbox counts under attention with saved topic %s', async saved => {
     global.fetch = jest.fn().mockResolvedValue({
       ok: true,

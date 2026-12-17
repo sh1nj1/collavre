@@ -42,6 +42,11 @@ export function messageCountsFrom(data) {
     )
 }
 
+// Inbox restoration precedes Attention opening. Keep counts until a pick or confirmed read.
+export function clearSelectionBadge(controller, id, pick = false) {
+    if (id && (pick || !controller.isInbox)) controller.clearNewMessageBadge(id)
+}
+
 export function refreshParentUnreadMarkers(listEl, topics = []) {
     const unreadParents = new Set()
     for (const topic of topics) {

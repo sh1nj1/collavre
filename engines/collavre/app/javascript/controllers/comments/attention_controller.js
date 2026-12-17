@@ -76,22 +76,26 @@ export default class extends Controller {
         this.topicId = selected
         this.available = Boolean(isInbox) && this.ownInbox
         this.chipTarget.hidden = !this.available
-        if (this.available && userInitiated) this.selection.remember(null)
-        if (!this.available) this.close()
-        else if (userInitiated) {
-            // The topic list bypasses chip clicks. Presence has already handled
-            // this event under Attention, but the old rows may still be visible.
-            const leavingAttention = this.element.classList.contains("attention-active")
-            this.close({ reportPresence: leavingAttention, resume: leavingAttention && !moved })
-        } else if (this.isOpen && moved) {
-            if (restoring) this.selection.remember(selected)
-            else this.close()
-        }
+        this.followSelection({ userInitiated, moved, restoring })
         this.updateAttentionTopic(attentionTopicId, attentionCount)
         // The list and presence bootstrap before comments-popup:opened.
         if (this.available && this.enterOnOpen && inboxFallback && !userInitiated) {
             this.previewingSelection = true
             this.activateChip()
+        }
+    }
+
+    followSelection({ userInitiated, moved, restoring }) {
+        if (!this.available) this.close()
+        else if (userInitiated) {
+            this.selection.remember(null)
+            // The topic list bypasses chip clicks. Presence has already handled
+            // this event under Attention, but the old rows may still be visible.
+            const leavingAttention = this.element.classList.contains("attention-active")
+            this.close({ reportPresence: leavingAttention, resume: leavingAttention && !moved })
+        } else if (this.isOpen && moved) {
+            if (restoring) this.selection.remember(this.topicId)
+            else this.close()
         }
     }
 
