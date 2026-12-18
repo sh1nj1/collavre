@@ -48,6 +48,15 @@ module Collavre
         value
       end
 
+      def prompt(input)
+        value = input.to_s.gsub(/\r\n?/, "\n").strip
+        invalid!(:ai_agent_prompt_too_long, max: range.end) unless range.cover?(value.length)
+        Liquid::Template.parse(value, error_mode: :strict)
+        value
+      rescue Liquid::SyntaxError => e
+        invalid!(:ai_agent_prompt_invalid_liquid, error: e.message)
+      end
+
       def providers(input)
         enabled = provider_keys & Array(input)
         invalid!(:auth_provider_required) if enabled.empty?
@@ -88,6 +97,8 @@ module Collavre
         new(:ai, :jev_routing, :routing_auto_reroute, :boolean, true, nil),
         new(:ai, :tiers, :llm_tier_light_markers, :markers, nil, nil),
         new(:ai, :tiers, :llm_tier_deep_markers, :markers, nil, nil),
+        new(:ai, :agent_prompt, :ai_agent_prompt_prefix, :prompt, "", 0..MAX_AI_AGENT_PROMPT_LENGTH),
+        new(:ai, :agent_prompt, :ai_agent_prompt_suffix, :prompt, "", 0..MAX_AI_AGENT_PROMPT_LENGTH),
         new(:ai, :llm_settings, :llm_request_timeout_seconds, :integer, DEFAULT_LLM_REQUEST_TIMEOUT_SECONDS, 30..),
         new(:ai, :llm_settings, :ai_agent_turn_deadline_seconds, :integer, DEFAULT_AI_AGENT_TURN_DEADLINE_SECONDS, 60..),
         new(:ai, :llm_settings, :keep_loop_reconcile_grace_seconds, :strict, DEFAULT_KEEP_LOOP_RECONCILE_GRACE_SECONDS, 1..86400)

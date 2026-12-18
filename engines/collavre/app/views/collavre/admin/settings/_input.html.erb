@@ -18,6 +18,13 @@
     <%= f.select name, field.range.map { |policy| [t("admin.settings.screening_error_policies.#{policy}"), policy] }, selected: value %>
   <% when :text, :path, :markers %>
     <%= f.text_field name, value: value %>
+  <% when :prompt %>
+    <div data-controller="prompt-meter"
+         data-prompt-meter-template-value="<%= t("admin.settings.ai_agent_prompt_meter", max: field.range.end) %>">
+      <%= f.text_area name, value: value, rows: 8, maxlength: field.range.end,
+                      data: { prompt_meter_target: "input", action: "input->prompt-meter#update" } %>
+      <p class="setting-hint" data-prompt-meter-target="output"></p>
+    </div>
   <% when :model %>
     <%= f.text_field name, value: value, required: true, maxlength: field.range.end %>
   <% else %>

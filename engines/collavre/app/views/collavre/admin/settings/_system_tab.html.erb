@@ -4,8 +4,8 @@
     <% @fields.group_by(&:group).each do |group, fields| %>
       <fieldset>
         <legend><%= t("admin.settings.#{group}") %></legend>
-        <% if group == :jev_routing %>
-          <p class="setting-hint"><%= t("admin.settings.jev_routing_hint") %></p>
+        <% if %i[jev_routing agent_prompt].include?(group) %>
+          <p class="setting-hint"><%= t("admin.settings.#{group}_hint") %></p>
         <% end %>
         <% fields.each do |field| %>
           <% value = action_name == "update" ? params.fetch(field.name) { field.current } : field.current %>

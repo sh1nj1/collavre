@@ -161,6 +161,56 @@ class AdminSettingsControllerTest < ActionDispatch::IntegrationTest
     assert_nil SystemSetting.find_by(key: "jev_routing_timeout_ms")
   end
 
+  test "an administrator can set the global agent prompt slots" do
+    sign_in_as(@admin, password: "password")
+    get collavre.admin_ai_path
+    assert_select "textarea[name='ai_agent_prompt_prefix'][maxlength='8000'][data-prompt-meter-target='input']", text: ""
+    assert_select "textarea[name='ai_agent_prompt_suffix']"
+    assert_select "p.setting-hint", text: I18n.t("admin.settings.agent_prompt_hint")
+
+    assert_no_difference -> { SystemSetting.count }, -> { Collavre::ActivityLog.count } do
+      patch collavre.admin_ai_path, params: { ai_agent_prompt_prefix: " ", ai_agent_prompt_suffix: "" }
+    end
+    assert_redirected_to collavre.admin_ai_path
+
+    assert_difference -> { Collavre::ActivityLog.where(activity: "ai_agent_prompt_updated").count }, 1 do
+      patch collavre.admin_ai_path, params: { ai_agent_prompt_prefix: "  Company\r\nknowledge {{ creative.id }} \r\n", ai_agent_prompt_suffix: "" }
+    end
+    assert_equal "Company\nknowledge {{ creative.id }}", SystemSetting.ai_agent_prompt_prefix
+    assert_equal "", SystemSetting.ai_agent_prompt_suffix
+    log = Collavre::ActivityLog.where(activity: "ai_agent_prompt_updated").last
+    assert_equal @admin, log.user
+    assert_equal({ "key" => "ai_agent_prompt_prefix", "previous" => "", "value" => "Company\nknowledge {{ creative.id }}" }, log.log)
+
+    saved_at = SystemSetting.find_by!(key: "ai_agent_prompt_prefix").updated_at
+    travel 1.minute do
+      assert_no_difference -> { Collavre::ActivityLog.count } do
+        patch collavre.admin_ai_path, params: { ai_agent_prompt_prefix: "Company\r\nknowledge {{ creative.id }}" }
+      end
+    end
+    assert_equal saved_at, SystemSetting.find_by!(key: "ai_agent_prompt_prefix").updated_at
+
+    get collavre.admin_ai_path
+    assert_select "textarea[name='ai_agent_prompt_prefix']", text: "Company\nknowledge {{ creative.id }}"
+  end
+
+  test "an oversized or malformed global agent prompt is rejected" do
+    sign_in_as(@admin, password: "password")
+
+    patch collavre.admin_ai_path, params: { ai_agent_prompt_suffix: "a" * 8001 }
+    assert_response :unprocessable_entity
+    assert_includes response.body, I18n.t("admin.settings.ai_agent_prompt_too_long", max: 8000)
+
+    patch collavre.admin_ai_path, params: { ai_agent_prompt_suffix: "{% if %}" }
+    assert_response :unprocessable_entity
+    assert_includes response.body, "Liquid syntax error"
+    assert_select "textarea[name='ai_agent_prompt_suffix']", text: "{% if %}"
+    assert_nil SystemSetting.find_by(key: "ai_agent_prompt_suffix")
+
+    patch collavre.admin_ai_path, params: { ai_agent_prompt_suffix: "a" * 8000 }
+    assert_redirected_to collavre.admin_ai_path
+  end
+
   test "an administrator can configure the routing tier markers" do
     sign_in_as(@admin, password: "password")
     get collavre.admin_ai_path

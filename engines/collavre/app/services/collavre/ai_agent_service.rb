@@ -178,8 +178,9 @@ module Collavre
       ).render
 
       # The runtime line is validated structured data only; see CliProxy::RuntimePrompt.
-      [ rendered, build_collaboration_prompt(@creative), (@creative && InternalPrompt.fetch(:links)),
-        CliProxy::RuntimePrompt.line(@agent) ].compact_blank.join("\n\n")
+      parts = [ rendered, build_collaboration_prompt(@creative), (@creative && InternalPrompt.fetch(:links)),
+                CliProxy::RuntimePrompt.line(@agent) ]
+      AiAgent::GlobalPrompt.wrap(parts, context: rendering_context).compact_blank.join("\n\n")
     end
 
     def create_reply_comment_if_needed

@@ -76,7 +76,21 @@ module Collavre
         return save_home_page_path(field.key, input) if field.type == :path
 
         value = normalize(field, input)
+        return save_prompt(field, value) if field.type == :prompt
+
         SystemSetting.find_or_initialize_by(key: field.key).update!(value: value.to_s)
+      end
+
+      # Written only on a real change: updated_at is what tells session-backed
+      # agents to take the system prompt again, and each change is logged.
+      def save_prompt(field, value)
+        setting = SystemSetting.find_or_initialize_by(key: field.key)
+        previous = setting.value.to_s
+        return if previous == value
+
+        setting.update!(value: value)
+        ActivityLog.create!(activity: "ai_agent_prompt_updated", user: Current.user,
+                            log: { key: field.key, previous: previous, value: value })
       end
 
       def normalize(field, input)
