@@ -177,7 +177,10 @@ class TopicListPopupTest < ApplicationSystemTestCase
                     text: I18n.t("collavre.topics.delete_confirm")
     find("dialog[role='alertdialog'] .modal-dialog-btn-danger").click
 
-    assert_no_selector "#comment-topics .topic-tag[data-id='#{@archived_topic.id}']", visible: :all, wait: 5
+    within "#topic-list-modal" do
+      assert_no_selector "li.common-popup-item", text: "Zeta", wait: 5
+      assert_selector "li.common-popup-item", text: "Alpha"
+    end
     assert_not Collavre::Topic.exists?(@archived_topic.id)
     assert Collavre::Topic.exists?(@active_topic.id)
   end
