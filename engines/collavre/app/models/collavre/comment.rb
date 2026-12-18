@@ -178,10 +178,10 @@ module Collavre
     # (which would cancel other still-queued waiters in the same topic).
     attribute :suppress_waiter_cancellation, :boolean, default: false
 
+    before_update { self.resend_count = 0 if will_save_change_to_content? }
     before_validation :use_origin_creative
     before_validation :assign_default_user, on: :create
-    include TopicMembership
-    include DispatchRevocation
+    include TopicMembership, DispatchRevocation
     after_commit :enqueue_link_preview, on: [ :create, :update ], if: :link_preview_enqueue_required?
     after_create_commit :dispatch_to_orchestration
     include TriggerLoopResume, AttentionTracking

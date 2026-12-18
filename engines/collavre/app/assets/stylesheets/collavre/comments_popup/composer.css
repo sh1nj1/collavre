@@ -212,6 +212,8 @@
 
 /* "Add" only queues a quote and "edit" saves an existing comment, so each
    shows its own icon instead of the send arrow. */
+button:not([data-submit-mode="resend"]) > .submit-resend-icon,
+button[data-submit-mode="resend"] > .submit-send-icon,
 button:not([data-submit-mode="add"]) > .submit-add-icon,
 button:not([data-submit-mode="edit"]) > .submit-edit-icon,
 button[data-submit-mode="add"] > .submit-send-icon,
@@ -274,4 +276,10 @@ button[data-submit-mode="edit"] > .submit-send-icon {
 .comment-contexts-bar .comment-contexts-list {
     flex: 1;
     min-width: 0;
+}
+
+.comment-item.resend-source {
+  outline: 2px solid var(--color-primary, currentColor);
+  outline-offset: -2px;
+  background-color: color-mix(in srgb, var(--color-primary, currentColor) 15%, transparent);
 }

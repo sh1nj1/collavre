@@ -12,7 +12,8 @@ module Collavre
       comment.content.to_s.strip.start_with?("/")
     end
 
-    def initialize(comment:, user:)
+    def initialize(comment:, user:, expected_source: nil)
+      @expected_source = expected_source
       @comment = comment
       @user = user
       @creative = comment.creative
@@ -41,6 +42,15 @@ module Collavre
       raise NotAllowed if @creative.reload.archived? || @comment.approval_action?
       raise NotAllowed if @comment.private? || self.class.command_message?(@comment)
       validate_topic!
+      validate_source! if @expected_source
+    end
+
+    def validate_source!
+      raise NotAllowed unless @expected_source[:topic_id].to_s == @topic_id.to_s
+      raise NotAllowed unless @expected_source[:content] == @comment.content.to_s.gsub("\r\n", "\n")
+
+      later = @creative.comments.where(topic_id: @topic_id).visible_to(@user).where("comments.id > ?", @comment.id)
+      raise NotAllowed if later.where.not(user_id: nil).where.not(user_id: Collavre.user_class.ai_agents.select(:id)).exists?
     end
 
     def validate_topic!
@@ -55,7 +65,7 @@ module Collavre
       removed = [ @comment, *discarded ]
       @cancelled_tasks = cancel_reply_tasks(discarded)
       @replacement = @creative.comments.build(@comment.attributes.slice(*COPY_ATTRIBUTES))
-      @replacement.assign_attributes(user: @user, topic_id: @topic_id)
+      @replacement.assign_attributes(user: @user, topic_id: @topic_id, resend_count: @comment.resend_count + 1)
       @replacement.quoted_comment_id = nil if removed.any? { |c| c.id == @replacement.quoted_comment_id }
       @replacement.images.attach(@comment.images.map(&:blob))
       # Quoting comments otherwise cascade-delete, including other people's messages.

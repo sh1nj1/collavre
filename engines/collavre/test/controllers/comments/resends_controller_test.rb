@@ -25,6 +25,24 @@ module Collavre
         end
       end
 
+      test "rejects stale composer resends and accepts the latest matching message" do
+        path = creative_comment_resend_path(@creative, @comment)
+        source = { topic_id: @comment.topic_id, content: @comment.content }
+        later = @creative.comments.create!(user: users(:two), content: "Wait")
+        post path, params: { expected_source: source }, as: :json
+        assert_response :forbidden
+        later.destroy!
+        [ { content: "Edited" }, { topic_id: -1 } ].each do |change|
+          post path, params: { expected_source: source.merge(change) }, as: :json
+          assert_response :forbidden
+        end
+        post path, params: { expected_source: source }, as: :json
+        assert_response :created
+        response_id = response.parsed_body["id"]
+        get creative_comments_path(@creative), params: { topic_id: @comment.topic_id }
+        assert_select "#comment_#{response_id}[data-resend-count='1']"
+      end
+
       test "rejects another person's message" do
         @comment.update!(user: users(:two))
         assert_no_difference("Comment.count") { post creative_comment_resend_path(@creative, @comment) }

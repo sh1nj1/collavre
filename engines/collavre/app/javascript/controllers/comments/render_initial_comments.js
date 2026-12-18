@@ -1,3 +1,4 @@
+import { exitResend, prefillResend } from './resend_prefill'
 import { replaceCommentsPreservingLogins } from './inline_login_preservation'
 import { resetPaginationState } from './pagination_state'
 import { renderMarkdownInContainer } from '../../lib/utils/markdown'
@@ -16,7 +17,9 @@ export function renderInitialComments(controller, html, { firstPage, latestId, r
   if (controller.formController?.shouldAutoFocusOnOpen()) {
     controller.formController.focusTextarea()
   }
+  if (controller.formController?.resendSource) exitResend(controller.formController, true)
   controller.element.dispatchEvent(new CustomEvent('comments--list:loaded', { bubbles: true }))
+  if (!firstPage && !requestedHighlightId) prefillResend(controller)
   controller.reportRenderedAllTopics()
   controller.markCommentsRead()
 }

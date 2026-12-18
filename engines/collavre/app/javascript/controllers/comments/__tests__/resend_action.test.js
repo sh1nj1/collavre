@@ -2,7 +2,7 @@
 import { jest } from '@jest/globals'
 
 const alertDialog = jest.fn()
-jest.unstable_mockModule('../../../lib/utils/dialog', () => ({ alertDialog }))
+jest.unstable_mockModule('../../../lib/utils/dialog', () => ({ alertDialog, confirmDialog: async () => true }))
 const { installResendAction, installSelectionActions, resendSelectedMessage } = await import('../resend_action')
 
 let controller, bar
@@ -52,6 +52,7 @@ test('posts once during a pending request and refreshes after success', async ()
   const action = button()
   const first = resendSelectedMessage(controller, action)
   await resendSelectedMessage(controller, action)
+  await Promise.resolve()
   expect(fetch).toHaveBeenCalledTimes(1)
   expect(fetch.mock.calls[0][0]).toBe('/creatives/7/comments/10/resend')
   expect(fetch.mock.calls[0][1].method).toBe('POST')
@@ -92,6 +93,8 @@ test('does not clear the new topic selection when the request finishes after nav
   let resolve
   fetch.mockReturnValue(new Promise(done => { resolve = done }))
   const pending = resendSelectedMessage(controller, button())
+  await Promise.resolve()
+  await Promise.resolve()
   controller.currentTopicId = '99'
   resolve({ ok: true })
   await pending
@@ -102,6 +105,7 @@ test('does not clear the new topic selection when the request finishes after nav
 test('button click sends the selected message', async () => {
   fetch.mockResolvedValue({ ok: true })
   button().click()
+  await Promise.resolve()
   await Promise.resolve()
   expect(fetch).toHaveBeenCalledTimes(1)
 })

@@ -204,6 +204,7 @@ ko:
       select_all: 전체
       selection_count: "{count}/{total}개 선택"
       resend: "다시 보내기"
+      resend_confirmation: "이 메시지를 다시 보내시겠습니까? 이후 AI 응답과 시스템 메시지가 삭제되고 관련 작업이 취소될 수 있습니다."
       resend_description: "이후 AI 메시지를 삭제하고 이 메시지를 다시 보냅니다. 사용자 메시지는 유지됩니다. 비공개 메시지와 슬래시 명령어는 다시 보낼 수 없습니다."
       resend_failed: "메시지를 다시 보내지 못했습니다."
       resend_not_allowed: "이 메시지는 다시 보낼 수 없습니다."

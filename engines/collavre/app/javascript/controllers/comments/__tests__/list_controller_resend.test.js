@@ -40,6 +40,12 @@ describe('CommentsListController resend action integration', () => {
 
     button.click()
     expect(button.disabled).toBe(true)
+    expect(fetch).not.toHaveBeenCalled()
+    expect(document.getElementById('comment_10').classList.contains('resend-source')).toBe(true)
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', repeat: true }))
+    expect(document.querySelector('dialog')).not.toBeNull()
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }))
+    await new Promise(resolve => setTimeout(resolve, 0))
     expect(fetch).toHaveBeenCalledWith('/creatives/7/comments/10/resend', expect.objectContaining({ method: 'POST' }))
     await Promise.resolve()
     expect(controller.clearSelection).toHaveBeenCalledTimes(1)

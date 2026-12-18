@@ -1,14 +1,11 @@
-import { alertDialog } from '../../lib/utils/dialog'
+import { canResend, exitResend, sourceMatches } from './resend_prefill'
+import { alertDialog, confirmDialog } from '../../lib/utils/dialog'
 
 function selectedOwnMessage(controller) {
   if (controller.selection.size !== 1) return null
   const id = Array.from(controller.selection)[0]
   const comment = document.getElementById(`comment_${id}`)
-  const userId = document.body.dataset.currentUserId
-  if (!userId || comment?.dataset.userId !== userId || comment.dataset.aiUser === 'true') return null
-  if (comment.dataset.private === 'true') return null
-  if (comment.dataset.inboxSystem === 'true' || comment.dataset.commandMessage === 'true') return null
-  return id
+  return canResend(comment) ? id : null
 }
 
 export function installResendAction(controller, bar) {
@@ -25,31 +22,78 @@ export function installResendAction(controller, bar) {
   bar.querySelector('.selection-action-bar-close').before(button)
 }
 
-export async function resendSelectedMessage(controller, button) {
-  const id = selectedOwnMessage(controller)
+export function resendSelectedMessage(controller, button) {
+  return resendMessage(controller, selectedOwnMessage(controller), button)
+}
+
+export function resendFromComposer(form) {
+  if (!validSource(form, form.resendSource)) return
+  return resendMessage(form.listController, form.resendSource.id, form.submitTarget, form)
+}
+
+async function confirmResend(controller, comment) {
+  const list = controller.listTarget
+  const scrollTop = list?.scrollTop
+  const labels = controller.element.dataset
+  comment.classList.add('resend-source')
+  controller.notifyProgrammaticScroll?.()
+  comment.scrollIntoView?.({ block: 'center' })
+  try {
+    return await confirmDialog(labels.resendConfirmation, { danger: true, confirmText: labels.resendLabel })
+  } finally {
+    comment.classList.remove('resend-source')
+    if (list && comment.isConnected) list.scrollTop = scrollTop
+  }
+}
+
+async function postResend(controller, id, source) {
+  const response = await fetch(`/creatives/${controller.creativeId}/comments/${id}/resend`, {
+    method: 'POST',
+    body: source ? JSON.stringify({ expected_source: source }) : undefined,
+    headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': document.querySelector('meta[name=csrf-token]')?.content }
+  })
+  if (!response.ok) {
+    const data = await response.json().catch(() => ({}))
+    throw new Error(data.error || controller.element.dataset.resendFailed)
+  }
+}
+
+function validSource(form, source) {
+  if (sourceMatches(form, source)) return true
+  if (form.resendSource === source) exitResend(form, true)
+  return false
+}
+
+async function resendMessage(controller, id, button, form) {
   if (!id || controller.resendingComment) return
-  const creativeId = controller.creativeId
-  const topicId = controller.currentTopicId
   controller.resendingComment = true
   button.disabled = true
   try {
-    const response = await fetch(`/creatives/${controller.creativeId}/comments/${id}/resend`, {
-      method: 'POST',
-      headers: { 'X-CSRF-Token': document.querySelector('meta[name=csrf-token]')?.content }
-    })
-    if (!response.ok) {
-      const data = await response.json().catch(() => ({}))
-      throw new Error(data.error || controller.element.dataset.resendFailed)
-    }
-    if (controller.creativeId !== creativeId || controller.currentTopicId !== topicId) return
-    controller.clearSelection()
-    controller.loadInitialComments()
+    await confirmAndPost(controller, id, form)
   } catch (error) {
     alertDialog(error.message || controller.element.dataset.resendFailed)
   } finally {
     controller.resendingComment = false
+    if (form && !form.sending) button.disabled = false
     controller.updateSelectionActionBar()
   }
+}
+
+async function confirmAndPost(controller, id, form) {
+  const creativeId = controller.creativeId
+  const topicId = controller.currentTopicId
+  const sameTopic = () => controller.creativeId === creativeId && controller.currentTopicId === topicId
+  const source = form?.resendSource
+  const stillValid = () => form ? validSource(form, source) : selectedOwnMessage(controller) === id
+  const comment = document.getElementById(`comment_${id}`)
+  if (!await confirmResend(controller, comment)) return
+  if (!sameTopic()) return
+  if (!stillValid()) return
+  await postResend(controller, id, source)
+  if (!sameTopic()) return
+  if (form && form.resendSource === source) exitResend(form, true)
+  controller.clearSelection()
+  controller.loadInitialComments()
 }
 
 export function installSelectionActions(controller, bar) {

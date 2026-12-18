@@ -2,6 +2,7 @@
  * @jest-environment jsdom
  */
 
+import { prefillResend } from '../resend_prefill'
 import { jest } from '@jest/globals'
 import { Application } from '@hotwired/stimulus'
 import FormController from '../form_controller'
@@ -137,5 +138,108 @@ describe('FormController - clears message selection on send', () => {
 
     expect(global.fetch).toHaveBeenCalledTimes(1)
     expect(listController.clearSelection).toHaveBeenCalledTimes(1)
+  })
+
+  describe('resend composer', () => {
+    let textarea, message
+    const key = (target, key) => target.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }))
+    const settle = () => new Promise(resolve => setTimeout(resolve, 0))
+
+    beforeEach(() => {
+      document.body.dataset.currentUserId = '1'
+      controller.canComment = true
+      textarea = controller.textareaTarget
+      const listTarget = document.createElement('div')
+      container.appendChild(listTarget)
+      listTarget.innerHTML = `<div class="comment-item" id="comment_19" data-comment-id="19" data-user-id="1"
+        data-topic-id="10073" data-resend-count="2"><button class="edit-comment-btn" data-comment-content="Deploy"></button></div>
+        <div class="comment-item" data-user-id="4" data-ai-user="true"></div>`
+      message = listTarget.firstElementChild
+      Object.assign(listController, { formController: controller, element: controller.element,
+        currentTopicId: controller.currentTopicId, creativeId: controller.creativeId, listTarget,
+        updateSelectionActionBar: jest.fn(), loadInitialComments: jest.fn() })
+      Object.assign(controller.element.dataset, { resendLabel: 'Resend', resendConfirmation: 'Resend this message?' })
+    })
+
+    afterEach(() => { delete document.body.dataset.currentUserId })
+
+    test('Enter opens the shared dialog, Escape restores the composer, confirm sends once', async () => {
+      prefillResend(listController)
+      expect(textarea.value).toBe('Deploy')
+      expect([textarea.selectionStart, textarea.selectionEnd]).toEqual([0, 6])
+      expect(controller.submitTarget.dataset.submitMode).toBe('resend')
+      textarea.focus()
+      key(textarea, 'Enter')
+      expect(document.activeElement.textContent).toBe('Resend')
+      expect(message.classList.contains('resend-source')).toBe(true)
+      expect(fetch).not.toHaveBeenCalled()
+      key(document, 'Escape')
+      await settle()
+      expect(message.classList.contains('resend-source')).toBe(false)
+      expect(textarea.value).toBe('Deploy')
+      expect(fetch).not.toHaveBeenCalled()
+      fetch.mockResolvedValue({ ok: true })
+      controller.submitTarget.click()
+      key(document, 'Enter')
+      await settle()
+      expect(fetch).toHaveBeenCalledTimes(1)
+      expect(fetch.mock.calls[0][0]).toMatch(/comments\/19\/resend$/)
+      expect(JSON.parse(fetch.mock.calls[0][1].body).expected_source.content).toBe('Deploy')
+      expect(listController.loadInitialComments).toHaveBeenCalled()
+      expect(textarea.value).toBe('')
+    })
+
+    test('editing switches to ordinary send and Escape dismisses untouched suggestions', () => {
+      prefillResend(listController)
+      key(textarea, 'Escape')
+      expect(textarea.value).toBe('')
+      prefillResend(listController)
+      textarea.value = 'Changed'
+      textarea.dispatchEvent(new Event('input', { bubbles: true }))
+      expect(controller.submitTarget.dataset.submitMode).toBeUndefined()
+      send()
+      expect(fetch.mock.calls[0][0]).not.toMatch(/resend/)
+    })
+
+    test.each(['draft', 'first retry', 'other topic', 'later human', 'read only', 'search', 'blank'])('skips %s', reason => {
+      if (reason === 'draft') textarea.value = 'Keep'
+      if (reason === 'first retry') message.dataset.resendCount = '1'
+      if (reason === 'other topic') message.dataset.topicId = '2'
+      if (reason === 'later human') message.nextElementSibling.dataset.aiUser = 'false'
+      if (reason === 'read only') controller.readOnlyTopic = true
+      if (reason === 'search') listController.manualSearchQuery = 'Deploy'
+      if (reason === 'blank') message.firstElementChild.dataset.commentContent = ''
+      prefillResend(listController)
+      expect(textarea.value).toBe(reason === 'draft' ? 'Keep' : '')
+    })
+
+    test('drops stale text if the original changes during confirmation', async () => {
+      prefillResend(listController)
+      send()
+      message.firstElementChild.dataset.commentContent = 'Changed'
+      key(document, 'Enter')
+      await settle()
+      expect(fetch).not.toHaveBeenCalled()
+      expect(textarea.value).toBe('')
+    })
+
+    test('a suggestion is not persisted as a draft or carried to another topic', () => {
+      controller._drafts._activeDraftKey = controller.creativeId
+      const persist = jest.spyOn(controller._drafts, '_persistDraftSnapshot')
+      prefillResend(listController)
+      controller._flushDraftSave()
+      expect(persist).not.toHaveBeenCalled()
+      controller.handleTopicChange({ detail: { topicId: '99' } })
+      expect(textarea.value).toBe('')
+      expect(controller.resendSource).toBeNull()
+    })
+
+    test('never sends a removed source as a new message', () => {
+      prefillResend(listController)
+      message.remove()
+      send()
+      expect(textarea.value).toBe('')
+      expect(fetch).not.toHaveBeenCalled()
+    })
   })
 })
