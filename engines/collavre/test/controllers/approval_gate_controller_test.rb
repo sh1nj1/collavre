@@ -27,7 +27,8 @@ class ApprovalGateControllerTest < ActionDispatch::IntegrationTest
     get creative_comments_path(@creative), params: { topic_id: @task.topic_id }
     assert_response :success
     assert_select "#comment_#{@comment.id}[data-approval-gate=true]" do
-      assert_select ".approve-comment-btn", count: 1
+      assert_select ".pending-label svg", count: 1
+      assert_select ".comment-approval-reason .approval-decisions .approve-comment-btn", count: 1
       assert_select ".deny-comment-btn", count: 1
       assert_select "textarea[data-approval-reason]", count: 1
       assert_select ".edit-comment-action-btn", count: 0
@@ -39,7 +40,8 @@ class ApprovalGateControllerTest < ActionDispatch::IntegrationTest
     get creative_comments_path(@creative), params: { topic_id: @task.topic_id }
     assert_response :success
     assert_select "#comment_#{@comment.id}[data-approval-gate=true]" do
-      assert_select ".approve-comment-btn", count: 1
+      assert_select ".pending-label svg", count: 1
+      assert_select ".comment-approval-reason .approval-decisions .approve-comment-btn", count: 1
       assert_select ".deny-comment-btn", count: 1
       assert_select "textarea[data-approval-reason]", count: 1
     end

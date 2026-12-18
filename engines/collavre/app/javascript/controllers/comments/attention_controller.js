@@ -333,10 +333,11 @@ export default class extends Controller {
     async request(url, method, button) {
         button.disabled = true
         try {
+            const reason = method === "POST" ? button.closest(".attention-item")?.querySelector("[data-approval-reason]")?.value : undefined
             const response = await csrfFetch(url, {
                 method,
                 headers: { "Content-Type": "application/json", Accept: "text/html, application/json" },
-                body: "{}",
+                body: JSON.stringify({ reason }),
             })
             if (!response.ok) throw new Error(await this.errorMessage(response))
             this.load()

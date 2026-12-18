@@ -137,6 +137,7 @@ ko:
       approve_no_write_permission: 이 크리에이티브에 대한 쓰기 권한이 없습니다.
       approve_invalid_progress: 댓글 작업 진행률은 숫자여야 합니다.
       approve_invalid_description: 댓글 작업 설명은 텍스트여야 합니다.
+      pending_label: 승인 대기
       approved_label: 승인됨
       denied_label: 거부됨
       action_summary: Action JSON

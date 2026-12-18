@@ -34,7 +34,7 @@ module Collavre
       assert_response :success
       assert_select "turbo-frame#inbox-attention-list > [data-attention-count='2']"
       assert_operator response.body.index(dom_id(approval)), :<, response.body.index(dom_id(question))
-      assert_select "##{dom_id(approval)} .attention-label", I18n.t("collavre.inbox_attention.kind.approval")
+      assert_select "##{dom_id(approval)} .pending-label", I18n.t("collavre.comments.pending_label")
       assert_select "##{dom_id(approval)} .attention-age"
       assert_select "##{dom_id(approval)} .attention-quote", "Publish?"
       assert_select "##{dom_id(question)} .attention-quote", 0
@@ -88,6 +88,8 @@ module Collavre
 
       assert_select "##{dom_id(gate)} button.deny-comment-btn" \
         "[data-url='#{collavre.deny_creative_comment_path(@creative, gate.source_comment)}']"
+      assert_select "##{dom_id(gate)} textarea[data-approval-reason]"
+      assert_select "##{dom_id(foreign)} textarea", 0
       assert_select "##{dom_id(gate)} button.approve-comment-btn"
       assert_select "##{dom_id(foreign)} button.approve-comment-btn, ##{dom_id(foreign)} button.deny-comment-btn", 0
     end
@@ -296,6 +298,19 @@ module Collavre
       sign_in_as(@agent, password: "password")
       get path, params: params
       assert_response :forbidden
+    end
+
+    test "completed approvals show the decision once in the byline" do
+      %w[approved denied].each do |status|
+        item = track("approval", source: approval_source)
+        item.resolve!(via: status)
+        get collavre.inbox_attentions_path(state: "done")
+        assert_select "##{dom_id(item)}" do
+          assert_select ".comment-byline .#{status}-label", I18n.t("collavre.comments.#{status}_label")
+          assert_select ".attention-label, .pending-label, textarea, button", 0
+          assert_select ".attention-outcome", I18n.l(item.resolved_at.in_time_zone, format: :chat_timestamp)
+        end
+      end
     end
 
     private

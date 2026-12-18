@@ -48,6 +48,7 @@ const ROWS = (count) => `
     <div class="attention-item">
       <div class="comment-byline"><strong> Astra </strong></div>
       <div class="comment-content">Nine or three?</div>
+      <textarea data-approval-reason>Ready</textarea>
       <button data-attention-action="decide" data-url="/creatives/3/comments/5/approve">Approve</button>
       <button data-attention-action="reply" data-alarm-id="41" data-topic-id="12">Reply</button>
       <button data-attention-action="update" data-url="/inbox_attentions/1/resolve">Done</button>
@@ -605,7 +606,7 @@ describe('comments--attention', () => {
 
     list().querySelector('[data-attention-action="decide"]').click()
     await tick()
-    expect(csrfFetch).toHaveBeenLastCalledWith('/creatives/3/comments/5/approve', expect.objectContaining({ method: 'POST' }))
+    expect(csrfFetch).toHaveBeenLastCalledWith('/creatives/3/comments/5/approve', expect.objectContaining({ method: 'POST', body: JSON.stringify({ reason: 'Ready' }) }))
     expect(list().reload).toHaveBeenCalledTimes(1)
 
     list().querySelector('[data-attention-action="update"]').click()

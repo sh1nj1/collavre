@@ -1,6 +1,7 @@
 en:
   collavre:
     approval_gate:
+      decision_reason: Reason
       reason: "Reason (optional)"
       native_required: "Approval requests require a running native turn or a valid Codex CLI task_id. A Claude Channel session must use its plugin's approval_request tool instead."
       question_required: "Enter a question for the approver."

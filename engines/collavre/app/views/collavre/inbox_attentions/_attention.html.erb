@@ -7,7 +7,12 @@
     <% end %>
     <%= render Collavre::AvatarComponent.new(user: attention.actor, size: 20, classes: 'avatar comment-avatar') %>
     <%= render "collavre/comments/author_time", author: attention.actor, timestamp: created %>
-    <span class="comment-status-label attention-label"><%= t("collavre.inbox_attention.kind.#{attention.kind}") %></span>
+    <% decision_status = attention.resolved_via.presence_in(%w[approved denied]) if attention.kind == "approval" %>
+    <% if decision_status || (attention.kind == "approval" && state != "done") %>
+      <%= render "collavre/comments/approval_badge", status: decision_status || "pending" %>
+    <% else %>
+      <span class="comment-status-label attention-label"><%= t("collavre.inbox_attention.kind.#{attention.kind}") %></span>
+    <% end %>
     <% if state == "pending" %>
       <span class="attention-age"><%= t('collavre.inbox_attention.waiting', time: time_ago_in_words(created)) %></span>
     <% end %>
@@ -19,9 +24,13 @@
     <blockquote class="attention-quote"><%= truncate(attention.source_comment.content, length: 600) %></blockquote>
   <% end %>
   <% if state == "done" %>
-    <div class="attention-outcome"><%= attention_outcome(attention) %></div>
+    <div class="attention-outcome"><%= decision_status && attention.resolved_at ? l(attention.resolved_at.in_time_zone, format: :chat_timestamp) : attention_outcome(attention) %></div>
   <% elsif state == "snoozed" %>
     <div class="attention-outcome">⏰ <%= l(attention.snoozed_until.in_time_zone, format: :chat_timestamp) %></div>
+  <% end %>
+  <% decisions = state == "pending" && visible_approval ? attention_decisions(attention, Current.user) : [] %>
+  <% if decisions.any? && (attention.source_comment.approval_gate? || attention.source_comment.claude_channel_approval_request?) %>
+    <%= render "collavre/comments/approval_reason", field_id: "attention-reason-#{attention.id}" %>
   <% end %>
   <div class="attention-actions">
     <% if state == "pending" %>
@@ -35,7 +44,7 @@
           <% end %>
         </div>
       </details>
-      <% (visible_approval ? attention_decisions(attention, Current.user) : []).each do |decision| %>
+      <% decisions.each do |decision| %>
         <button type="button" class="<%= decision %>-comment-btn" data-attention-action="decide"
                 data-url="<%= attention_decision_path(attention, decision) %>"><%= t("collavre.comments.#{decision}_button") %></button>
       <% end %>
