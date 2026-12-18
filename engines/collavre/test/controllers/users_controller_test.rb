@@ -22,6 +22,44 @@ class UsersControllerTest < ActionDispatch::IntegrationTest
     assert_includes response.body, @regular_user.email
   end
 
+  test "admin sees read-only status checks and a dash for missing sessions" do
+    sign_in_as(@admin, password: "password")
+    @regular_user.sessions.destroy_all
+    @regular_user.devices.destroy_all
+    @regular_user.update!(notifications_enabled: nil)
+    get collavre.users_path, params: { q: @regular_user.email.upcase }
+    assert_select ".users-table tbody tr", count: 1 do
+      assert_select "td:nth-child(5)", text: "-"
+      assert_select "input[type=checkbox][disabled]", count: 2
+      assert_select "input[checked]", count: 0
+      assert_select "input[title=?]", I18n.t("collavre.users.table.notifications_unset")
+    end
+
+    @regular_user.devices.create!(client_id: "admin-test", fcm_token: "admin-test", device_type: :web)
+    @regular_user.update!(notifications_enabled: true)
+    get collavre.users_path, params: { q: @regular_user.email }
+    assert_select ".users-table input[disabled][checked]", count: 2
+  end
+
+  test "admin filters combine with literal name search and survive account actions" do
+    sign_in_as(@admin, password: "password")
+    @regular_user.devices.destroy_all
+    @regular_user.update!(name: "Sample%_", notifications_enabled: true)
+    @admin.update!(name: "SampleXX", notifications_enabled: true)
+    filters = { q: "sample%_", no_push: "1", notifications: "1" }
+    get collavre.users_path, params: filters
+    assert_select ".users-table tbody tr", count: 1
+    assert_select ".users-filters input[checked]", count: 2
+    patch collavre.lock_user_path(@regular_user, **filters, page: 1)
+    assert_redirected_to collavre.users_path(filters)
+    @regular_user.update!(notifications_enabled: false)
+    get collavre.users_path, params: filters
+    assert_select ".users-table tbody tr", count: 0
+    @regular_user.devices.create!(client_id: "filter-test", fcm_token: "filter-test", device_type: :web)
+    get collavre.users_path, params: filters.except(:notifications)
+    assert_select ".users-table tbody tr", count: 0
+  end
+
   test "non admin cannot grant system admin" do
     sign_in_as(@regular_user, password: "password")
 

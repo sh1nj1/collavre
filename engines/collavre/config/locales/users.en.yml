@@ -161,6 +161,10 @@ en:
       make_normal_user: Make normal user
       confirm_grant_system_admin: Grant system admin access to this user?
       confirm_destroy: Are you sure you want to delete all of this user's data?
+      search_hint: Name or email
+      filter_notifications: Notifications enabled
+      search_button: Search
+      reset_filters: Reset
       index_title: Users
       push_token_present: Push token present
       push_token_absent: No push token
@@ -215,7 +219,7 @@ en:
         email: Email
         joined_at: Joined
         last_login_at: Last login
-        last_login_unknown: Never
+        last_login_unknown: "-"
         push_token: Push token
         notifications: Notifications
         notifications_enabled: Enabled

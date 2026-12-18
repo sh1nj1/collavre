@@ -433,7 +433,16 @@ input[type="password"] {
     vertical-align: top;
 }
 
+.users-filters {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.75rem;
+    margin-bottom: 1rem;
+}
+
 .users-table {
+    white-space: nowrap;
     min-width: 960px;
 }
 

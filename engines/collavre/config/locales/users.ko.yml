@@ -156,6 +156,10 @@ ko:
       make_normal_user: 일반 사용자로 변경
       confirm_grant_system_admin: 이 사용자에게 시스템 관리자 권한을 부여할까요?
       confirm_destroy: 사용자의 모든 정보를 삭제하시겠습니까?
+      search_hint: 이름 또는 이메일
+      filter_notifications: 알림 사용
+      search_button: 검색
+      reset_filters: 초기화
       index_title: 사용자 목록
       push_token_present: 푸시 토큰 있음
       push_token_absent: 푸시 토큰 없음
@@ -210,7 +214,7 @@ ko:
         email: 이메일
         joined_at: 가입일
         last_login_at: 마지막 로그인
-        last_login_unknown: 로그인 기록 없음
+        last_login_unknown: "-"
         push_token: 푸시 토큰
         notifications: 알림 설정
         notifications_enabled: 사용

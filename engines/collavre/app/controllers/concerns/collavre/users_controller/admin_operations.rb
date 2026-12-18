@@ -9,7 +9,8 @@ module Collavre
     end
 
     def index
-      users = Collavre::User.all
+      @filters = user_filters
+      users = filtered_users
       @total_user_pages = [ (users.count.to_f / USERS_PER_PAGE).ceil, 1 ].max
       @user_page = [ [ params[:page].to_i, 1 ].max, @total_user_pages ].min
       @users = users
@@ -88,13 +89,30 @@ module Collavre
       redirect_back fallback_location: fallback, notice: I18n.t("collavre.users.destroy.success")
     end
 
+    def user_filters
+      params.permit(:q, :no_push, :notifications).to_h.compact_blank
+    end
+
+    def filtered_users
+      filters = user_filters
+      users = Collavre::User.all
+      users = users.where.missing(:devices) if filters[:no_push] == "1"
+      users = users.where(notifications_enabled: true) if filters[:notifications] == "1"
+      query = filters[:q].to_s.strip
+      return users if query.empty?
+
+      pattern = "%#{Collavre::User.sanitize_sql_like(query, "!")}%"
+      table = Collavre::User.arel_table
+      users.where(table[:name].matches(pattern, "!").or(table[:email].matches(pattern, "!")))
+    end
+
     def users_index_redirect_path
       requested_page = params[:page].to_i
-      return users_path if requested_page <= 1
+      return users_path(user_filters) if requested_page <= 1
 
-      total_pages = [ (Collavre::User.count.to_f / USERS_PER_PAGE).ceil, 1 ].max
+      total_pages = [ (filtered_users.count.to_f / USERS_PER_PAGE).ceil, 1 ].max
       redirect_page = [ requested_page, total_pages ].min
-      redirect_page == 1 ? users_path : users_path(page: redirect_page)
+      users_path(user_filters.merge(page: redirect_page > 1 ? redirect_page : nil))
     end
   end
 end
