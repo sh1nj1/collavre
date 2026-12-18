@@ -19,6 +19,17 @@ class CommentBadgeTest < ApplicationSystemTestCase
     assert_equal "View chat", dot.find(:xpath, "..")["aria-label"]
     assert_equal "", dot.text
     assert_equal [ 5, 5 ], [ dot.rect.width, dot.rect.height ]
+    brand_color = dot.evaluate_script(<<~JS)
+      (() => {
+        const sample = document.createElement("span")
+        sample.style.backgroundColor = "var(--color-brand)"
+        this.after(sample)
+        const color = getComputedStyle(sample).backgroundColor
+        sample.remove()
+        return color
+      })()
+    JS
+    assert_equal brand_color, dot.evaluate_script("getComputedStyle(this).backgroundColor")
     assert_selector "#comment-badge-#{unread.id}", exact_text: "3"
   end
 end
