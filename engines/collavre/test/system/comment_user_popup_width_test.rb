@@ -15,7 +15,7 @@ class CommentUserPopupWidthTest < ApplicationSystemTestCase
     sign_in_via_ui(@user)
   end
 
-  test "avatar model and effort editor keeps the original compact width" do
+  test "avatar model and effort editor fits the responsive profile popup" do
     agent = users(:ai_bot)
     gateway = Collavre::AgentGateway.create!(owner: @user, name: "Popup layout",
       base_url: "https://proxy.example.com", admin_key: "admin", completion_key: "completion")
@@ -23,8 +23,9 @@ class CommentUserPopupWidthTest < ApplicationSystemTestCase
       llm_model: "paperclip/codex_local/a-very-long-model-name-for-layout", reasoning_effort: "high")
     comment = @creative.comments.create!(user: agent, topic_id: @creative.main_topic.id, content: "Hello", skip_dispatch: true)
 
-    [ [ 1200, 0 ], [ 480, 0 ], [ 1200, 400 ], [ 480, 400 ] ].each do |width, editor_delay|
-      resize_window_to(width, 900)
+    [ [ 1200, 0 ], [ 360, 0 ], [ 1200, 400 ], [ 360, 400 ] ].each do |width, editor_delay|
+      page.driver.browser.execute_cdp("Emulation.setDeviceMetricsOverride",
+        width: width, height: 900, deviceScaleFactor: 1, mobile: false)
       visit collavre.creative_path(@creative, open_comments: true)
       # The first WebDriver click focuses the browser. handleWindowFocus reloads
       # comments, replacing avatar menus, so focus chat before opening a menu.
@@ -37,6 +38,7 @@ class CommentUserPopupWidthTest < ApplicationSystemTestCase
         const container = trigger.closest('[data-comment-agent-model-url-value]');
         const editorUrl = new URL(container.dataset.commentAgentModelUrlValue, location.href).href;
         const originalFetch = window.fetch;
+        window.restoreAvatarFetch = () => { window.fetch = originalFetch };
         window.avatarPopupClicks = 0;
         window.avatarEditorRequests = 0;
         trigger.addEventListener('click', () => window.avatarPopupClicks++);
@@ -54,6 +56,7 @@ class CommentUserPopupWidthTest < ApplicationSystemTestCase
         assert_selector "input[name='user[llm_model]']"
         assert_selector "select[name='user[reasoning_effort]']"
       end
+      page.execute_script("window.restoreAvatarFetch()")
       assert_equal 1, page.evaluate_script("window.avatarPopupClicks")
       assert_equal 1, page.evaluate_script("window.avatarEditorRequests")
       dimensions = page.evaluate_script(<<~JS, selector)
@@ -69,12 +72,14 @@ class CommentUserPopupWidthTest < ApplicationSystemTestCase
             }) };
         })(arguments[0])
       JS
-      assert_in_delta 240, dimensions["width"], 1
+      assert_in_delta [ 360, width * 0.92 ].min, dimensions["width"], 1
       assert_equal dimensions["clientWidth"], dimensions["scrollWidth"]
       dimensions["fields"].each do |field|
         assert_in_delta field["formLeft"], field["left"], 1
         assert_in_delta field["formRight"], field["right"], 1
       end
     end
+  ensure
+    page.driver.browser.execute_cdp("Emulation.clearDeviceMetricsOverride")
   end
 end
