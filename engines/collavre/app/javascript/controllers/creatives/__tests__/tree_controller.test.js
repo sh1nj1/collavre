@@ -561,6 +561,9 @@ describe('CreativesTreeController pagination (load more)', () => {
     expect(appendCreativeNodes.mock.calls[0][1]).toEqual([{ id: 2 }])
     expect(observer.disconnected).toBe(true)
     expect(container.dataset.partialTree).toBeUndefined()
+    // A queued intersection can still fire after the last page disconnected.
+    observer.triggerIntersect()
+    expect(global.fetch).toHaveBeenCalledTimes(2)
     global.fetch.mockResolvedValueOnce({
       ok: true, json: async () => ({ creatives: [{ id: 1 }, { id: 2 }] }),
     })
