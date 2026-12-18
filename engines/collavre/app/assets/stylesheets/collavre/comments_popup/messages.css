@@ -32,7 +32,7 @@
 }
 
 .comment-user-popup {
-    width: 240px;
+    width: min(360px, 92vw);
     min-width: 240px;
     overscroll-behavior: contain;
     padding: var(--space-2);
