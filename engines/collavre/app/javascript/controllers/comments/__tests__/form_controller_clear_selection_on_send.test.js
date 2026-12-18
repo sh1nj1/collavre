@@ -234,6 +234,42 @@ describe('FormController - clears message selection on send', () => {
       expect(controller.resendSource).toBeNull()
     })
 
+    test('text changed without an input event is sent as an ordinary message', () => {
+      prefillResend(listController)
+      textarea.value = 'Changed'
+      send()
+      expect(controller.resendSource).toBeNull()
+      expect(controller.submitTarget.dataset.submitMode).toBeUndefined()
+      expect(fetch).toHaveBeenCalledTimes(1)
+      expect(fetch.mock.calls[0][0]).not.toMatch(/resend/)
+    })
+
+    test('does not resend if the topic changes during confirmation', async () => {
+      prefillResend(listController)
+      send()
+      listController.currentTopicId = '99'
+      key(document, 'Enter')
+      await settle()
+      expect(fetch).not.toHaveBeenCalled()
+    })
+
+    test('Escape without a suggestion still cancels running agent tasks', () => {
+      const presence = { cancelAllAgentTasks: jest.fn() }
+      Object.defineProperty(controller, 'presenceController', { get: () => presence, configurable: true })
+      textarea.value = 'Typing'
+      key(textarea, 'Escape')
+      expect(presence.cancelAllAgentTasks).toHaveBeenCalledTimes(1)
+      expect(textarea.value).toBe('Typing')
+    })
+
+    test('Enter picks a mention instead of sending while the mention menu is open', () => {
+      jest.spyOn(controller, 'isMentionMenuVisible').mockReturnValue(true)
+      textarea.value = 'Hello @a'
+      key(textarea, 'Enter')
+      expect(fetch).not.toHaveBeenCalled()
+      expect(textarea.value).toBe('Hello @a')
+    })
+
     test('never sends a removed source as a new message', () => {
       prefillResend(listController)
       message.remove()
