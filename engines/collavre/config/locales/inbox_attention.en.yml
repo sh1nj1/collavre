@@ -40,7 +40,8 @@ en:
         granted: Access granted
         manual: Marked done
       empty:
-        pending: Nothing needs your attention.
+        pending: You're all caught up
+        pending_hint: New requests will show up here.
         snoozed: Nothing is set aside for later.
         done: Nothing has been handled yet.
         filtered: No items of the selected type.

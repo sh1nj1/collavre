@@ -2,9 +2,20 @@
   <%# Turbo copies a frame's children, not its attributes, so the count rides on a child. %>
   <div class="attention-rows" <%= tag.attributes(data: { attention_count: count }) %>>
   <% if attentions.empty? && params[:cursor].blank? %>
-    <div class="attention-empty" role="status">
-      <%= t(filtered ? "collavre.inbox_attention.empty.filtered" : "collavre.inbox_attention.empty.#{state}") %>
-    </div>
+    <% if state == "pending" && !filtered %>
+      <div class="attention-empty attention-all-clear" role="status">
+        <svg class="attention-all-clear-icon" aria-hidden="true" width="28" height="28" viewBox="0 0 24 24" fill="none"
+             stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M5 12.5l4.5 4.5L19 7.5" />
+        </svg>
+        <p class="attention-all-clear-title"><%= t("collavre.inbox_attention.empty.pending") %></p>
+        <p class="attention-all-clear-hint"><%= t("collavre.inbox_attention.empty.pending_hint") %></p>
+      </div>
+    <% else %>
+      <div class="attention-empty" role="status">
+        <%= t(filtered ? "collavre.inbox_attention.empty.filtered" : "collavre.inbox_attention.empty.#{state}") %>
+      </div>
+    <% end %>
   <% else %>
     <%= render partial: "collavre/inbox_attentions/attention", collection: attentions, locals: { state: state,
           visible_ids: visible_approval_ids(attentions, Current.user) } %>
