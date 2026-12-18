@@ -56,6 +56,11 @@ describe('choosing which inbox System message the composer answers', () => {
     appendCommentDestination(data, form, null)
     return data.get('inbox_alarm_id')
   }
+  const sentPicked = () => {
+    const data = new FormData()
+    appendCommentDestination(data, form, null)
+    return data.get('inbox_alarm_picked')
+  }
   const refuse = () => parseCommentRequestResponse(
     { ok: false, status: 409, json: async () => ({ errors: [ 'Refused' ] }) }, () => {}, form
   ).catch(() => {})
@@ -301,5 +306,15 @@ describe('choosing which inbox System message the composer answers', () => {
     expect(body.get('comment[review_type]')).toBe('question')
     expect(body.get('comment[topic_id]')).toBe('12')
     expect(body.get('inbox_alarm_id')).toBe('80')
+  })
+
+  test('the request says when the user picked the target, even the latest notification', () => {
+    openSystemTopic()
+    expect(sentPicked()).toBeNull()
+
+    replyButton(90).click()
+
+    expect(sentAlarmId()).toBe('90')
+    expect(sentPicked()).toBe('1')
   })
 })

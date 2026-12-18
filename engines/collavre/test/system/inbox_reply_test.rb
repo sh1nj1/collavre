@@ -61,6 +61,8 @@ class InboxReplyTest < ApplicationSystemTestCase
     assert_selector indicator, text: "Notice: Older question"
     assert_selector '#comments-popup [data-comments--form-target="quoteCancelButton"]'
 
+    # A notification reaches the page only once its comments stream is subscribed.
+    assert_selector "#comments-popup turbo-cable-stream-source[connected]", visible: :all
     newest = notify.call("Newest question")
     assert_selector "#comment_#{newest.id}"
     assert_selector indicator, text: "Notice: Older question"

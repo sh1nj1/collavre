@@ -245,6 +245,17 @@ module Collavre
       end
     end
 
+    test "the latest notification is refused when it was picked and has no chat to answer" do
+      latest = Comment.create!(creative: @inbox, topic: @system_topic, content: "Plain notification",
+                               user: nil, skip_default_user: true)
+      reply = Comment.create!(creative: @inbox, topic: @system_topic, user: @user,
+                              content: "Answer", skip_dispatch: true)
+
+      assert_raises(InboxReplyService::DeliveryError) do
+        InboxReplyService.new(reply).call(alarm_id: latest.id, picked: true)
+      end
+    end
+
     test "naming a message outside the topic or after the reply is refused" do
       reply = Comment.create!(creative: @inbox, topic: @system_topic, user: @user,
                               content: "Reply", skip_dispatch: true)

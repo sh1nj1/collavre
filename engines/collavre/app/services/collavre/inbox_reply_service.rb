@@ -9,11 +9,11 @@ module Collavre
   class InboxReplyService
     class DeliveryError < StandardError; end
 
-    def self.save(comment, alarm_id:)
+    def self.save(comment, alarm_id:, picked: false)
       Comment.transaction(requires_new: true) do
         next false unless comment.save
 
-        new(comment).call(alarm_id: alarm_id)
+        new(comment).call(alarm_id: alarm_id, picked: picked)
         true
       end
     end
@@ -29,12 +29,12 @@ module Collavre
       @creative = comment.creative
     end
 
-    def call(alarm_id: nil)
+    def call(alarm_id: nil, picked: false)
       return unless eligible?
 
       target = reply_target(alarm_id)
       destination_id = destination_id_for(target)
-      raise DeliveryError if destination_id.nil? && picked?(target)
+      raise DeliveryError if destination_id.nil? && picked?(target, picked)
       return unless destination_id
 
       original = Comment.visible_to(@comment.user).find_by(id: destination_id)
@@ -75,8 +75,10 @@ module Collavre
     # to answer when it was picked; one that lost it since (its comment there was
     # deleted) is refused, so the reply is not saved as if it had been delivered.
     # The default target may have no chat: the reply then just stays in the inbox.
-    def picked?(target)
-      target.present? && target != latest_alarm
+    # The form says when the user picked the target (flagged), since the latest
+    # notification can be picked too; any other named message was always picked.
+    def picked?(target, flagged)
+      target.present? && (flagged || target != latest_alarm)
     end
 
     def latest_alarm

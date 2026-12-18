@@ -28,6 +28,9 @@ export function appendCommentDestination(formData, controller, editingId) {
   if (topicId) formData.append('comment[topic_id]', topicId)
   if (controller._isInboxSystemTopic && !editingId) {
     formData.append('inbox_alarm_id', controller._inboxAlarmId || '')
+    // Tells the server the user chose this message, so a reply that cannot reach
+    // its chat is refused rather than kept in the inbox as if it were delivered.
+    if (controller._inboxReplyPin) formData.append('inbox_alarm_picked', '1')
   }
 }
 

@@ -1862,6 +1862,19 @@ class CommentsControllerTest < ActionDispatch::IntegrationTest
     assert newer.id > alarm.id
   end
 
+  test "inbox reply to a picked latest notification is refused when it has no chat to answer" do
+    inbox = Creative.inbox_for(@user)
+    alarm = inbox.comments.create!(topic: inbox.system_topic, content: "Notification", skip_default_user: true)
+    params = { inbox_alarm_id: alarm.id, comment: { content: "Lost answer", topic_id: alarm.topic_id } }
+
+    post creative_comments_path(inbox), params: params.merge(inbox_alarm_picked: "1")
+    assert_response :conflict
+    assert_not inbox.comments.exists?(content: "Lost answer")
+
+    post creative_comments_path(inbox), params: params
+    assert_response :created
+  end
+
   test "inbox reply without a displayed alarm is refused only while a notification exists" do
     inbox = Creative.inbox_for(@user)
     topic = inbox.system_topic
