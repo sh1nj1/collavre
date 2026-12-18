@@ -150,6 +150,7 @@ en:
         creative.'
       convert_system_message_default_title: Untitled
       system_user: System
+      scroll_to_first: First message
       scroll_to_prev: Previous message
       search_button: Search
       image_button: Image

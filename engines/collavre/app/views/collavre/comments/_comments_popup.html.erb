@@ -308,7 +308,10 @@
   </div>
   <%= render 'collavre/inbox_attentions/pane' %>
   <div id="typing-indicator-row">
-    <button type="button" id="scroll-prev-msg-btn" class="scroll-prev-msg-btn" data-action="click->comments--list#scrollToPreviousMessage" title="<%= t('collavre.comments.scroll_to_prev', default: 'Previous message') %>" aria-label="<%= t('collavre.comments.scroll_to_prev', default: 'Previous message') %>">&#8963;</button>
+    <div class="message-navigation">
+      <button type="button" id="scroll-first-msg-btn" class="scroll-prev-msg-btn" data-action="click->comments--list#scrollToFirstMessage" title="<%= t('collavre.comments.scroll_to_first') %>" aria-label="<%= t('collavre.comments.scroll_to_first') %>" disabled>⤒</button>
+      <button type="button" id="scroll-prev-msg-btn" class="scroll-prev-msg-btn" data-action="click->comments--list#scrollToPreviousMessage" title="<%= t('collavre.comments.scroll_to_prev', default: 'Previous message') %>" aria-label="<%= t('collavre.comments.scroll_to_prev', default: 'Previous message') %>">&#8963;</button>
+    </div>
     <div id="typing-scroll-viewport" data-comments--presence-target="scrollRow">
       <div id="channel-chips-container" data-comments--presence-target="channelChips"></div>
       <div id="typing-indicator" data-comments--presence-target="typingIndicator" data-comments--popup-target="typingIndicator"

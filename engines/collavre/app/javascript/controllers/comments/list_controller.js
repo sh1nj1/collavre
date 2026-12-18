@@ -6,7 +6,7 @@ import { followTopicReference } from './topic_reference_navigation'
 import * as previousMessageNavigation from './previous_message_navigation'
 import { installSelectionActions } from './resend_action'
 import { approvalRequestOptions } from './approval_request_options'
-import { replaceCommentsPreservingLogins } from "./inline_login_preservation"
+import { renderInitialComments } from './render_initial_comments'
 import { createDragDropRegistry } from '../../lib/dnd/registry'
 import { getDragKind, readDragData, writeDragData } from '../../lib/dnd/envelope'
 import { Controller } from '@hotwired/stimulus'
@@ -34,6 +34,7 @@ export default class extends Controller {
   static targets = ['list', 'split', 'sourcePane']
 
   connect() {
+    this.firstMessageButton = this.element.querySelector('#scroll-first-msg-btn')
     this.selection = new Set()
     resetPaginationState(this)
     this.movingComments = false
@@ -201,14 +202,33 @@ export default class extends Controller {
     this.loadInitialComments()
   }
 
-  loadInitialComments() {
+  scrollToFirstMessage() {
+    if (!this.initialLoadComplete || this.selection.size) return
+    if (!this.allOlderLoaded) return this.loadInitialComments({ firstPage: true })
+    this.showFirstMessage()
+  }
+
+  showFirstMessage() {
+    const first = paginationItems(this.listTarget, this.currentTopicId)[0]
+    if (first) this.navigateToMessage(first)
+  }
+
+  updateFirstMessageButton() {
+    previousMessageNavigation.updateFirstMessageButton(this)
+  }
+
+  loadInitialComments({ firstPage = false } = {}) {
     if (!this.creativeId) return
     if (this.selection.size > 0) return
 
     const requestVersion = beginCommentsReload(this)
+    this.updateFirstMessageButton()
+    const latestId = firstPage && this.allNewerLoaded ? this.getMaxId() : null
     const requestedHighlightId = this.highlightAfterLoad
     const params = requestedHighlightId ? { around_comment_id: requestedHighlightId } : {}
 
+    // The forward cursor returns one ascending page, regardless of topic length.
+    if (firstPage) params.after_id = 0
     const requestTopicId = this.currentTopicId || ""
     const requestCreativeId = this.creativeId
 
@@ -228,31 +248,7 @@ export default class extends Controller {
       if (!this.isServerResolvedTopic(requestVersion) &&
           String(this.currentTopicId || "") !== String(requestTopicId)) return
 
-      replaceCommentsPreservingLogins(this.listTarget, html, this.currentTopicId)
-      this.subTopicSource?.adopt(this.listTarget)
-      resetPaginationState(this)
-      renderMarkdownInContainer(this.listTarget)
-      this.popupController?.updatePosition()
-
-      if (requestedHighlightId) {
-        // We are deep linking
-        this.allNewerLoaded = false // We are likely in middle
-	this.highlightComment(requestedHighlightId)
-        this.highlightAfterLoad = null
-        this.highlightCreativeId = null
-      } else {
-        // Standard load -> Scroll to bottom (latest)
-        this.scrollToBottom()
-        this.allNewerLoaded = true
-      }
-
-      this.initialLoadComplete = true
-      if (this.formController?.shouldAutoFocusOnOpen()) {
-        this.formController.focusTextarea()
-      }
-      this.element.dispatchEvent(new CustomEvent('comments--list:loaded', { bubbles: true }))
-      this.reportRenderedAllTopics()
-      this.markCommentsRead()
+      renderInitialComments(this, html, { firstPage, latestId, requestedHighlightId })
       return true
     }).catch((error) => {
       if (requestVersion !== this._loadCommentsVersion) return
@@ -466,6 +462,7 @@ export default class extends Controller {
 
     const { scrollTop, scrollHeight, clientHeight } = this.listTarget
 
+    this.updateFirstMessageButton()
     if (scrollTop < 50) {
       this.loadOlderComments()
     }
@@ -941,6 +938,7 @@ export default class extends Controller {
   }
 
   notifySelectionChange() {
+    this.updateFirstMessageButton()
     const size = this.selection.size
     this.formController?.onSelectionChanged({ size, moving: this.movingComments })
   }

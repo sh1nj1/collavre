@@ -21,6 +21,7 @@ function buildController({ itemCount = 5 } = {}) {
 
   const element = document.createElement('div')
   const list = document.createElement('div')
+  element.innerHTML = '<button id="scroll-first-msg-btn"></button>'
   element.appendChild(list)
   document.body.appendChild(element)
 
@@ -446,5 +447,70 @@ describe('list_controller previous-message navigation', () => {
 
     expect(h.controller.prevMsgNavigator.anchorId).toBeNull()
     expect(h.controller.pendingPreviousMessageNavigation).toBeNull()
+  })
+})
+
+describe('first message navigation', () => {
+  afterEach(() => { document.body.replaceChildren() })
+
+  function setup() {
+    const { controller, element, list } = buildController()
+    const button = element.querySelector('#scroll-first-msg-btn')
+    Object.defineProperties(controller, {
+      popupController: { value: null },
+      formController: { value: null },
+    })
+    controller.creativeId = '42'
+    controller.currentTopicId = '7'
+    controller.initialLoadComplete = true
+    controller.markCommentsRead = jest.fn()
+    controller.reportRenderedAllTopics = jest.fn()
+    controller.fetchComments = jest.fn().mockResolvedValue('<div class="comment-item" data-comment-id="1"></div>')
+    return { controller, list, button }
+  }
+
+  test('requests only the oldest page, preserves the source pane and allows forward paging', async () => {
+    const { controller, list, button } = setup()
+    controller.subTopicSource = { adopt: jest.fn() }
+    list.scrollTop = 500
+    const request = controller.scrollToFirstMessage()
+    expect(button.disabled).toBe(true)
+    controller.scrollToFirstMessage()
+    await expect(request).resolves.toBe(true)
+    expect(controller.fetchComments).toHaveBeenCalledTimes(1)
+    expect(controller.fetchComments).toHaveBeenCalledWith({ after_id: 0 }, { loadVersion: 1 })
+    expect(controller.subTopicSource.adopt).not.toHaveBeenCalled()
+    expect(controller.prevMsgNavigator.anchorId).toBe('1')
+    expect(controller.allOlderLoaded).toBe(true)
+    expect(controller.allNewerLoaded).toBe(false)
+    expect(list.scrollTop).toBe(0)
+    expect(button.disabled).toBe(true)
+    list.scrollTop = 120
+    controller.updateFirstMessageButton()
+    expect(button.disabled).toBe(false)
+  })
+
+  test('reuses loaded history and skips a parent topic reference', () => {
+    const { controller, list } = setup()
+    controller.allOlderLoaded = true
+    list.firstChild.dataset.topicId = '6'
+    controller.scrollToFirstMessage()
+    expect(controller.prevMsgNavigator.anchorId).toBe('c1')
+    expect(controller.fetchComments).not.toHaveBeenCalled()
+  })
+
+  test('ignores a late response after changing topics', async () => {
+    const { controller, list } = setup()
+    const request = controller.scrollToFirstMessage()
+    controller.currentTopicId = '8'
+    await request
+    expect(list.firstChild.dataset.commentId).toBe('c0')
+  })
+
+  test('keeps live updates when the first page also contains the latest message', async () => {
+    const { controller, list } = setup()
+    list.lastChild.dataset.commentId = '1'
+    await controller.scrollToFirstMessage()
+    expect(controller.allNewerLoaded).toBe(true)
   })
 })
