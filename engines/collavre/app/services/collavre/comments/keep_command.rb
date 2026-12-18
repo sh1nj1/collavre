@@ -69,7 +69,7 @@ module Collavre
                                        "max_iterations" => options.fetch("max").to_i,
                                        "cooldown_seconds" => options.fetch("cooldown").to_i }
         @comment.content = [ ("@#{agent.name}:" if agent), text.strip,
-                             I18n.t("collavre.trigger_loop.instructions") ].compact.join("\n\n")
+                             InternalPrompt.fetch(:trigger_loop_instructions) ].compact.join("\n\n")
       end
 
       def message(key)

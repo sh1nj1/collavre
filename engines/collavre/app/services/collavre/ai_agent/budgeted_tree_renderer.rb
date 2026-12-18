@@ -67,13 +67,13 @@ module Collavre
       def cut_root(creative, budget)
         markdown = render_tree(creative, 1)
         note = "\n\n(Content truncated to fit the context budget. " \
-               "Use creative_retrieval_service(id: #{creative.id}) to read it in full.)"
+               "#{InternalPrompt.fetch(:read_full, id: creative.id)})"
         "#{markdown[0, [ budget - note.length, 0 ].max]}#{note}"
       end
 
       def truncation_note(creative, shown_depth)
         "\n(Subtree shown to depth #{shown_depth} to fit the context budget. " \
-          "Use creative_retrieval_service(id: #{creative.id}, level: N) to read deeper levels.)"
+          "#{InternalPrompt.fetch(:read_tree, id: creative.id)})"
       end
     end
   end

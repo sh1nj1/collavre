@@ -23,9 +23,9 @@ module Collavre
       return if target_comments.size < 2
 
       # Build AI prompt
-      system_prompt = Comments::CompressCommand::SYSTEM_PROMPT.dup
+      system_prompt = InternalPrompt.fetch(:compress)
       if extra_prompt.present?
-        system_prompt += "\n\nAdditional instruction from the user: #{extra_prompt}"
+        system_prompt = [ system_prompt, InternalPrompt.fetch(:extra, instruction: extra_prompt) ].join("\n\n")
       end
 
       # Find an AI agent on this creative (no fallback — agent is required)

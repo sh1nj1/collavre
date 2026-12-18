@@ -124,8 +124,7 @@ module Collavre
         return unless agent || creative.keep_loop?(topic: topic_id)
 
         comment = creative.comments.create!(
-          content: "#{"@#{agent.name}: " if agent}#{I18n.t(
-            'collavre.trigger_loop.user_resumed',
+          content: "#{"@#{agent.name}: " if agent}#{InternalPrompt.fetch(:trigger_loop_user_resumed,
             iteration: iteration,
             max: max
           )}",

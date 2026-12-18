@@ -65,12 +65,15 @@ module Collavre
     def request_theme(prompt)
       @client.chat([
         { role: :system, parts: [ { text: system_prompt } ] },
-        { role: :user, parts: [ { text: "Create a theme description: #{prompt}" } ] }
+        { role: :user, parts: [ { text: InternalPrompt.fetch(:theme_input, description: prompt) } ] }
       ])
     end
 
     def system_prompt
-      <<~PROMPT
+      InternalPrompt.fetch(:theme)
+    end
+
+    SYSTEM_PROMPT = <<~PROMPT.freeze
         You are a color theme designer for a workspace app.
         Generate a JSON with ONLY these keys: #{REQUIRED_VARIABLES.join(', ')}.
 
@@ -194,7 +197,6 @@ module Collavre
              For dark/accent themes, h1 can use a subtle darker surface. Must not clash with text.
            - For playful themes, vary heading colors. For minimal themes, keep sizes uniform.
       PROMPT
-    end
 
     def default_client(requester)
       AiClient.new(vendor: "google", model: "gemini-3.5-flash-lite", system_prompt: nil,

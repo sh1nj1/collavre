@@ -3,7 +3,7 @@
 module Collavre
   # Prompt-injection screening for agent turns. See docs/prompt_injection_screening.md.
   #
-  # What is asked and how a verdict is handled are server constants. A creative
+  # Only system administrators can change the screening prompts. A creative
   # can choose which judge model answers (ScreenerResolver), never the question.
   module Screening
     POLICY_VERSION = "2026-11-v2"

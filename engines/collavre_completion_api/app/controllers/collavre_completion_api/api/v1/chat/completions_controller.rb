@@ -63,7 +63,7 @@ module CollavreCompletionApi
           def build_system_prompt(messages, agent)
             parts = []
 
-            parts << agent.system_prompt if agent.system_prompt.present?
+            parts << Collavre::InternalPrompt.for_agent(agent).presence
 
             system_messages = messages.select { |m| m[:role] == "system" || m["role"] == "system" }
             system_messages.each do |msg|
@@ -72,7 +72,7 @@ module CollavreCompletionApi
 
             parts << build_creative_context if collavre_creative
 
-            parts.compact.join("\n\n").presence || Collavre::AiClient::SYSTEM_INSTRUCTIONS
+            parts.compact.join("\n\n").presence || Collavre::InternalPrompt.fetch(:agent)
           end
 
           def build_creative_context

@@ -1,0 +1,35 @@
+<h1 class="no-top-margin"><%= t("admin.title") %></h1>
+<%= render "admin/shared/tabs" %>
+
+<section class="tab-panel active internal-prompts">
+  <p><%= t("admin.prompts.help") %></p>
+  <% groups = @templates.values.group_by { |template| template.locale || :shared } %>
+  <nav>
+    <% groups.each_key do |group| %>
+      <%= link_to t("admin.prompts.#{group}"), "#prompts-#{group}" %>
+    <% end %>
+  </nav>
+  <% groups.each do |group, templates| %>
+    <h2 id="prompts-<%= group %>"><%= t("admin.prompts.#{group}") %></h2>
+    <% templates.each do |template| %>
+      <% key = template.key %>
+      <% label = [t("admin.prompts.#{template.name}"), template.locale&.upcase].compact.join(" · ") %>
+      <details id="<%= key %>" <%= "open" if params[:key] == key %>>
+        <summary><%= label %> · <%= t(@values.key?(key) ? "admin.prompts.custom" : "admin.prompts.default") %></summary>
+        <%= form_with url: collavre.admin_prompts_path, method: :patch, class: "profile-form" do |f| %>
+          <%= hidden_field_tag :key, key, id: nil %>
+          <%= tag.div(flash[:alert], class: "flash-alert") if params[:key] == key && flash[:alert] %>
+          <%= f.text_area :value, id: "value-#{key}", value: @values.fetch(key) { template.default },
+                          rows: 10, aria: { label: label } %>
+          <% if @values.key?(key) %>
+            <details>
+              <summary><%= t("admin.prompts.default") %></summary>
+              <pre><%= template.default %></pre>
+            </details>
+          <% end %>
+          <%= f.submit t("admin.settings.save"), class: "primary-action-button" %>
+        <% end %>
+      </details>
+    <% end %>
+  <% end %>
+</section>

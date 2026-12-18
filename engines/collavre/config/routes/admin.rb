@@ -1,4 +1,5 @@
 scope "/admin", as: :admin do
+  resource :prompts, only: [ :show, :update ], controller: "admin/prompts"
   get "/", to: "admin/settings#index", as: :settings
   patch "/", to: "admin/settings#update"
   %w[security ai].each do |section|

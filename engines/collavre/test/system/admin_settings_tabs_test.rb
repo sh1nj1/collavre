@@ -6,7 +6,17 @@ class AdminSettingsTabsTest < ApplicationSystemTestCase
     admin.update!(password: SystemHelpers::PASSWORD, email_verified_at: Time.current)
     sign_in_via_ui(admin)
     visit collavre.admin_settings_path
-    assert_selector ".tab-list .tab-button", count: 7
+    assert_selector ".tab-list .tab-button", count: 8
+    find(".tab-list a[href='#{collavre.admin_prompts_path}']").click
+    within("details[id='prompt.agent']") do
+      find("summary").click
+      find("textarea").set("Respond briefly")
+      find("input[type='submit']").click
+    end
+    assert_selector "details[id='prompt.agent'] summary", text: "Customized"
+    assert_equal "Respond briefly", Collavre::InternalPrompt.fetch(:agent)
+
+    visit collavre.admin_settings_path
     check "creatives_login_required"
     save_section(collavre.admin_settings_path)
 

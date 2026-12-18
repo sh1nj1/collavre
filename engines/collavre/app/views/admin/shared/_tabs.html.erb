@@ -1,5 +1,5 @@
 <div class="tab-list">
-  <% { general: collavre.admin_settings_path, security: collavre.admin_security_path, ai: collavre.admin_ai_path }.each do |section, path| %>
+  <% { general: collavre.admin_settings_path, security: collavre.admin_security_path, ai: collavre.admin_ai_path, prompts: collavre.admin_prompts_path }.each do |section, path| %>
     <%= link_to t("admin.tabs.#{section}"), path, class: class_names("tab-button", active: @section == section) %>
   <% end %>
   <%= link_to t('admin.tabs.uiux'), collavre.admin_uiux_path, class: "tab-button #{'active' if controller_name == 'settings' && action_name == 'uiux'}" %>

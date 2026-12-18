@@ -2,21 +2,21 @@
 <% credential_file = "$HOME/.cli-openai-proxy/#{instance}/tunnel-credential.json" -%>
 <% env = ["PORT=<PORT>", "TUNNEL_CREDENTIAL_FILE=#{credential_file}", "COLLAVRE_URL=#{url}"] -%>
 <% env << "TUNNEL_ALLOW_INSECURE=1" if allow_insecure -%>
-<%= t("collavre.local_agent_setups.prompt.intro") %>
+<%= Collavre::InternalPrompt.fetch(:setup_intro) %>
 
-1. <%= t("collavre.local_agent_setups.prompt.node") %>
-2. <%= t("collavre.local_agent_setups.prompt.install") %>
+1. <%= Collavre::InternalPrompt.fetch(:setup_node) %>
+2. <%= Collavre::InternalPrompt.fetch(:setup_install) %>
    npm install -g cli-openai-proxy
-3. <%= t("collavre.local_agent_setups.prompt.cli") %>
-4. <%= t("collavre.local_agent_setups.prompt.port", service: service) %>
-5. <%= t("collavre.local_agent_setups.prompt.register", credential_file: credential_file) %>
+3. <%= Collavre::InternalPrompt.fetch(:setup_cli) %>
+4. <%= Collavre::InternalPrompt.fetch(:setup_port, service: service) %>
+5. <%= Collavre::InternalPrompt.fetch(:setup_register, credential_file: credential_file) %>
 <% env.each do |pair| -%>
    <%= pair %> \
 <% end -%>
    COLLAVRE_REGISTRATION_TOKEN=<%= token %> \
    cli-openai-proxy
-6. <%= t("collavre.local_agent_setups.prompt.autostart", service: service, env: env.join(", ")) %>
-   - macOS: <%= t("collavre.local_agent_setups.prompt.macos") %>
-   - Linux: <%= t("collavre.local_agent_setups.prompt.linux") %>
-   - Windows: <%= t("collavre.local_agent_setups.prompt.windows") %>
-7. <%= t("collavre.local_agent_setups.prompt.verify") %>
+6. <%= Collavre::InternalPrompt.fetch(:setup_autostart, service: service, env: env.join(", ")) %>
+   - macOS: <%= Collavre::InternalPrompt.fetch(:setup_macos) %>
+   - Linux: <%= Collavre::InternalPrompt.fetch(:setup_linux) %>
+   - Windows: <%= Collavre::InternalPrompt.fetch(:setup_windows) %>
+7. <%= Collavre::InternalPrompt.fetch(:setup_verify) %>

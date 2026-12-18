@@ -8,7 +8,7 @@ so another collaborator's message is untrusted input to that agent.
 Screening is off by default. Configure the Typesafe API key and optional base
 URL in **Admin Settings → Integrations → LLM API Keys**. Environment variables
 `TYPESAFE_API_KEY` and `TYPESAFE_API_BASE` provide the fallback values. Enable
-screening under **Admin Settings → System**. The same section controls the
+screening under **Admin Settings → AI**. The same section controls the
 flagged and blocked thresholds, whether to screen owner requests, and what
 happens when screening fails. Owner request screening is off by default.
 
@@ -53,9 +53,9 @@ creative, or an ancestor, with feedback or higher can customize this:
 - owned by anyone else: screens alongside it, and the stricter verdict wins.
 
 A creative admin can share their own judge, so a judge owned by someone else
-can only make screening stricter. The question and the policy are server
-constants (`Screening::QUESTIONS`, `POLICY_VERSION`). A judge chooses only the
-model.
+can only make screening stricter. System administrators can edit the screening
+instructions and question under **Admin Settings → Internal prompts**. A judge
+chooses only the model. The server controls verdict handling.
 
 ## Verdicts
 

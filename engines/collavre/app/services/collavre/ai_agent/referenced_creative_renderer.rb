@@ -53,12 +53,13 @@ module Collavre
       def overflow_note
         return if @overflow_ids.empty?
 
-        room = @remaining + @note_reserve - OVERFLOW_HEADER.length - OVERFLOW_FOOTER.length
+        footer = InternalPrompt.fetch(:overflow)
+        room = @remaining + @note_reserve - OVERFLOW_HEADER.length - footer.length
         listed = fitting_ids(room - " and #{@overflow_ids.size} more".length)
         rest = @overflow_ids.size - listed.size
         list = listed.map { |id| "id: #{id}" }.join(", ")
         list += "#{listed.empty? ? '' : ','} and #{rest} more" if rest.positive?
-        "#{OVERFLOW_HEADER}#{list.strip}#{OVERFLOW_FOOTER}"
+        "#{OVERFLOW_HEADER}#{list.strip}#{footer}"[0, @remaining + @note_reserve]
       end
 
       private
@@ -94,7 +95,7 @@ module Collavre
         children = creative.effective_origin(Set.new).children.count
         "Referenced Creative (id: #{creative.id}) — not inlined (exceeds context budget, #{children} children)\n" \
           "Path: #{@ancestry.call(creative)}\n" \
-          "Use creative_retrieval_service(id: #{creative.id}) to read its content when needed."
+          "#{InternalPrompt.fetch(:reference, id: creative.id)}"
       end
     end
   end

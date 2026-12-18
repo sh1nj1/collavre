@@ -6,6 +6,17 @@ module Collavre
 
     queue_as :default
 
+    INPUT_TEMPLATE = <<~PROMPT.freeze
+        ## Instructions given to the agent:
+        %{instructions}
+
+        ## Agent's response:
+        %{response}
+
+        ## Question:
+        Did the agent actually execute ALL required actions in the instructions?
+      PROMPT
+
     # Verifies whether an agent's [STATUS: DONE] claim is genuine by asking
     # a separate LLM to compare the agent's response against the original
     # instructions. If the verification fails, the loop continues instead
@@ -104,22 +115,13 @@ module Collavre
     PROMPT
 
     def verification_prompt(instructions, agent_response)
-      <<~PROMPT
-        ## Instructions given to the agent:
-        #{instructions}
-
-        ## Agent's response:
-        #{agent_response}
-
-        ## Question:
-        Did the agent actually execute ALL required actions in the instructions?
-      PROMPT
+      InternalPrompt.fetch(:verify_input, instructions: instructions, response: agent_response)
     end
 
     def verify_completion(verifier, instructions, agent_response, task)
       prompt = verification_prompt(instructions, agent_response)
-      result = decision_client(verifier, task, VERIFY_SYSTEM_PROMPT).judge(prompt, questions: {
-        status: { type: :choice, instructions: "Were all required actions actually executed?",
+      result = decision_client(verifier, task, InternalPrompt.fetch(:verify)).judge(prompt, questions: {
+        status: { type: :choice, instructions: InternalPrompt.fetch(:verify_question),
                   options: { VERIFIED: "All actions executed", AWAITING_USER: "Correctly waiting for human action",
                              INCOMPLETE: "Required actions remain" } }
       })
@@ -142,8 +144,8 @@ module Collavre
         creative = task.creative
         instructions = collect_loop_instructions(creative, creative.trigger_loop_context(topic: loop_topic_id), agent)
         prompt = verification_prompt(instructions, agent_response)
-        explanation = decision_client(agent, task, VERIFY_SYSTEM_PROMPT).chat([
-          { role: "user", text: "#{prompt}\nThe decision is INCOMPLETE. List only the unexecuted actions as a short explanation." }
+        explanation = decision_client(agent, task, InternalPrompt.fetch(:verify)).chat([
+          { role: "user", text: "#{prompt}\n#{InternalPrompt.fetch(:explanation)}" }
         ])
       end
       explanation.presence || I18n.t("collavre.trigger_loop.incomplete_reason")
@@ -155,8 +157,7 @@ module Collavre
       task_agent = continuation_agent(child_creative, topic) if child_creative.keep_loop?(topic: loop_topic_id)
       return unless task_agent || child_creative.keep_loop?(topic: loop_topic_id)
 
-      content = "#{"@#{task_agent.name}: " if task_agent}#{I18n.t(
-        'collavre.trigger_loop.verification_failed',
+      content = "#{"@#{task_agent.name}: " if task_agent}#{InternalPrompt.fetch(:trigger_loop_verification_failed,
         iteration: iteration,
         max: max,
         reason: reason.to_s.truncate(500)

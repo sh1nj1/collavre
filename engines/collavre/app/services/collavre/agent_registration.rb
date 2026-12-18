@@ -109,7 +109,7 @@ module Collavre
         name: @attributes[:name].to_s.strip,
         email: self.class.email_for(@attributes[:ai_id].presence || self.class.generate_id(@attributes[:name])),
         password: SecureRandom.hex(36),
-        system_prompt: @attributes[:system_prompt].presence || AiClient::SYSTEM_INSTRUCTIONS,
+        system_prompt: @attributes[:system_prompt].presence || InternalPrompt.fetch(:agent),
         routing_expression: @attributes.fetch(:routing_expression, AUTO_TRIGGER),
         tools: Array(@attributes[:tools]).compact_blank,
         searchable: ActiveModel::Type::Boolean.new.cast(@attributes[:searchable]) || false,

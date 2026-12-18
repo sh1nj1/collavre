@@ -173,12 +173,12 @@ module Collavre
 
     def render_system_prompt(rendering_context)
       rendered = AiSystemPromptRenderer.new(
-        template: @agent.system_prompt,
+        template: InternalPrompt.for_agent(@agent),
         context: rendering_context
       ).render
 
       # The runtime line is validated structured data only; see CliProxy::RuntimePrompt.
-      [ rendered, build_collaboration_prompt(@creative), (@creative && RESPONSE_LINK_INSTRUCTIONS),
+      [ rendered, build_collaboration_prompt(@creative), (@creative && InternalPrompt.fetch(:links)),
         CliProxy::RuntimePrompt.line(@agent) ].compact_blank.join("\n\n")
     end
 
@@ -299,8 +299,7 @@ module Collavre
     def generate_approval_summary(error)
       return nil unless @client
 
-      prompt = I18n.t(
-        "collavre.ai_agent.approval.summary_prompt",
+      prompt = InternalPrompt.fetch(:approval_summary_prompt,
         tool_name: error.tool_name,
         arguments: error.tool_arguments.present? ? JSON.pretty_generate(error.tool_arguments) : "(none)"
       )

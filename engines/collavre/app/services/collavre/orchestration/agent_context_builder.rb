@@ -92,11 +92,11 @@ module Collavre
         end
 
         sections << I18n.t("collavre.ai_agent.collaboration.rules_header")
-        sections << (collab["mention_rule"] || I18n.t("collavre.ai_agent.collaboration.mention_rule"))
-        sections << (collab["confidence_rule"] || I18n.t("collavre.ai_agent.collaboration.confidence_rule"))
-        sections << I18n.t("collavre.ai_agent.collaboration.confidence_format_instruction")
-        sections << (collab["escalation_rule"] || I18n.t("collavre.ai_agent.collaboration.escalation_rule"))
-        sections << (collab["review_rule"] || I18n.t("collavre.ai_agent.collaboration.review_rule"))
+        sections << (collab["mention_rule"] || InternalPrompt.fetch(:collaboration_mention_rule))
+        sections << (collab["confidence_rule"] || InternalPrompt.fetch(:collaboration_confidence_rule))
+        sections << InternalPrompt.fetch(:collaboration_confidence_format_instruction)
+        sections << (collab["escalation_rule"] || InternalPrompt.fetch(:collaboration_escalation_rule))
+        sections << (collab["review_rule"] || InternalPrompt.fetch(:collaboration_review_rule))
         sections << ""
 
         sections.join("\n")
@@ -112,14 +112,14 @@ module Collavre
         a2a = "collavre.ai_agent.a2a"
         lines = if a2a_request?
           [ I18n.t("#{a2a}.request_header"), "",
-            I18n.t("#{a2a}.request_description", sender_name: @sender["name"], sender_type: @sender["type"]),
-            collab["a2a_focus_instruction"] || I18n.t("#{a2a}.focus_instruction"),
-            collab["a2a_completion_instruction"] || I18n.t("#{a2a}.completion_instruction", sender_name: @sender["name"]),
-            collab["a2a_followup_instruction"] || I18n.t("#{a2a}.followup_instruction") ]
+            InternalPrompt.fetch(:a2a_request_description, sender_name: @sender["name"], sender_type: @sender["type"]),
+            collab["a2a_focus_instruction"] || InternalPrompt.fetch(:a2a_focus_instruction),
+            collab["a2a_completion_instruction"] || InternalPrompt.fetch(:a2a_completion_instruction, sender_name: @sender["name"]),
+            collab["a2a_followup_instruction"] || InternalPrompt.fetch(:a2a_followup_instruction) ]
         else
-          [ I18n.t("#{a2a}.human_completion_instruction", sender_name: @sender["name"]) ]
+          [ InternalPrompt.fetch(:a2a_human_completion_instruction, sender_name: @sender["name"]) ]
         end
-        lines + [ I18n.t("#{a2a}.attention_instruction"), "" ]
+        lines + [ InternalPrompt.fetch(:a2a_attention_instruction), "" ]
       end
 
       def build_agent_identity
@@ -192,9 +192,9 @@ module Collavre
 
       def build_collaboration_guide
         {
-          "mention_format" => I18n.t("collavre.ai_agent.collaboration.mention_rule"),
-          "escalation_hint" => I18n.t("collavre.ai_agent.collaboration.escalation_rule"),
-          "review_hint" => I18n.t("collavre.ai_agent.collaboration.review_rule")
+          "mention_format" => InternalPrompt.fetch(:collaboration_mention_rule),
+          "escalation_hint" => InternalPrompt.fetch(:collaboration_escalation_rule),
+          "review_hint" => InternalPrompt.fetch(:collaboration_review_rule)
         }
       end
 
