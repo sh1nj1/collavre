@@ -94,7 +94,8 @@ class CommentUserPopupWidthTest < ApplicationSystemTestCase
       assert_in_delta [ 360, width * 0.92 ].min, dimensions["width"], 1
       assert_equal dimensions["clientWidth"], dimensions["scrollWidth"]
       %w[topPadding bottomPadding].each { |key| assert_in_delta 16, dimensions[key], 0.5 }
-      %w[titleGap modelLabelGap usageGap periodGap modelGap labelGap saveGap].each { |gap| assert_in_delta 8, dimensions[gap], 0.5 }
+      %w[titleGap modelLabelGap usageGap periodGap modelGap labelGap].each { |gap| assert_in_delta 8, dimensions[gap], 0.5 }
+      assert_in_delta 12, dimensions["saveGap"], 0.5
       dimensions["fields"].each do |field|
         assert_in_delta field["formLeft"], field["left"], 1
         assert_in_delta field["formRight"], field["right"], 1

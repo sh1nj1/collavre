@@ -168,6 +168,10 @@
     margin-top: var(--space-2);
 }
 
+.comment-agent-model-editor select + input[type="submit"] {
+    margin-top: calc(var(--space-2) + var(--space-1));
+}
+
 .comment-agent-model-editor p:empty {
     display: none;
 }
