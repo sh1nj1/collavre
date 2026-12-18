@@ -74,7 +74,11 @@ class CommentUserPopupWidthTest < ApplicationSystemTestCase
           const save = editor.querySelector('input[type="submit"]').getBoundingClientRect();
           const title = editor.querySelector('h4').getBoundingClientRect();
           const periods = editor.querySelectorAll('.subscription-period');
+          const header = menu.querySelector(".comment-user-popup-header").getBoundingClientRect();
+          const top = menu.getBoundingClientRect().top + menu.clientTop;
           return { titleGap: title.top - editor.getBoundingClientRect().top - editor.clientTop,
+            topPadding: header.top - top, bottomPadding: top + menu.clientHeight - save.bottom,
+            modelLabelGap: model.top - editor.querySelector("label").getBoundingClientRect().bottom,
             usageGap: form.top - periods[1].getBoundingClientRect().bottom,
             periodGap: periods[1].getBoundingClientRect().top - periods[0].getBoundingClientRect().bottom,
             labelGap: effort.top - label.bottom,
@@ -89,9 +93,8 @@ class CommentUserPopupWidthTest < ApplicationSystemTestCase
       JS
       assert_in_delta [ 360, width * 0.92 ].min, dimensions["width"], 1
       assert_equal dimensions["clientWidth"], dimensions["scrollWidth"]
-      %w[titleGap usageGap].each { |gap| assert_in_delta 16, dimensions[gap], 0.5 }
-      %w[periodGap modelGap saveGap].each { |gap| assert_in_delta 8, dimensions[gap], 0.5 }
-      assert_in_delta 4, dimensions["labelGap"], 0.5
+      %w[topPadding bottomPadding].each { |key| assert_in_delta 16, dimensions[key], 0.5 }
+      %w[titleGap modelLabelGap usageGap periodGap modelGap labelGap saveGap].each { |gap| assert_in_delta 8, dimensions[gap], 0.5 }
       dimensions["fields"].each do |field|
         assert_in_delta field["formLeft"], field["left"], 1
         assert_in_delta field["formRight"], field["right"], 1
