@@ -35,6 +35,19 @@ module Collavre
                      AiAgentService.new(task).send(:render_system_prompt, {})
       end
 
+      test "custom link instructions stay inside the global prompt slots" do
+        InternalPrompt::TEMPLATES.fetch("prompt.links").save!("Custom link rule")
+        SystemSetting.create!(key: "ai_agent_prompt_prefix", value: "Company knowledge")
+        SystemSetting.create!(key: "ai_agent_prompt_suffix", value: "Experiment rule")
+        task = Task.create!(name: "Prompt", agent: @agent, trigger_event_payload: {})
+        service = AiAgentService.new(task)
+        service.instance_variable_set(:@creative, Creative.new)
+
+        prompt = service.send(:render_system_prompt, {})
+        assert prompt.start_with?("Company knowledge\n\nYou help.")
+        assert prompt.end_with?("Custom link rule\n\nExperiment rule")
+      end
+
       test "a slot change after the agent's last reply flags the context as changed" do
         creative = Creative.create!(description: "<p>Work</p>", user: @user)
         comment = creative.comments.create!(content: "Question", user: @user)
