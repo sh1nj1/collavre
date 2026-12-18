@@ -529,15 +529,6 @@ module Collavre
       # FilterPipeline. Passing an explicitly permitted hash (rather than
       # params.to_unsafe_h) keeps arbitrary client-supplied keys out of the
       # query layer while preserving every filter the index endpoint supports.
-      def index_query_params
-        params.permit(
-          :id, :simple, :search, :search_mode, :comment, :has_comments, :has_cron, :reaction_emoji,
-          :min_progress, :max_progress, :due_before, :due_after, :has_due_date,
-          :assignee_id, :unassigned, :show_archived, :page, :per_page,
-          tags: []
-        ).to_h
-      end
-
       def workspace_tree_expanded_ids
         permitted = params.permit(expand: [])[:expand]
         Array(permitted).filter_map { |id| Integer(id, exception: false) }
