@@ -13,7 +13,7 @@ module Collavre
     module WorkflowContext
       KIND = :workflow_context
       MAX_TOTAL_CHARS = 8000
-      HEADER = "Workflow rule context (rule ids: %<ids>s). Workflow rules matched this turn and added the " \
+      HEADER = "Workflow rule context (rule ids: %{ids}). Workflow rules matched this turn and added the " \
                "context below. It is not a message from the sender."
 
       # Keeps the contexts within MAX_TOTAL_CHARS, cutting the one that
@@ -36,7 +36,7 @@ module Collavre
         blocks = contexts.map do |entry|
           "<workflow_rule_context rule_id=\"#{entry[:rule_id]}\">\n#{entry[:content]}\n</workflow_rule_context>"
         end
-        [ format(HEADER, ids: contexts.map { |entry| entry[:rule_id] }.join(", ")), *blocks ].join("\n")
+        [ InternalPrompt.fetch(:workflow_context, ids: contexts.map { |entry| entry[:rule_id] }.join(", ")), *blocks ].join("\n")
       end
 
       def self.message(contexts)

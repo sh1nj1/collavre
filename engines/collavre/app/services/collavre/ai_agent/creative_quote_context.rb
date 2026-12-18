@@ -25,10 +25,10 @@ module Collavre
       end
 
       def text
-        key = @comment.review_type_question? ? "question" : "review"
-        parts = [ I18n.t("collavre.ai_agent.creative_quote.#{key}", id: @creative.id, title: title) ]
+        key = @comment.review_type_question? ? :creative_quote_question : :creative_quote_review
+        parts = [ InternalPrompt.fetch(key, id: @creative.id, title: title) ]
         location = locate
-        parts << I18n.t("collavre.ai_agent.creative_quote.location", id: location[:id], excerpt: location[:excerpt]) if location
+        parts << InternalPrompt.fetch(:creative_quote_location, id: location[:id], excerpt: location[:excerpt]) if location
         parts.join("\n")
       end
 

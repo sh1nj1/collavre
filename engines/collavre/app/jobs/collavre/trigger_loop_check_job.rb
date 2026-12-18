@@ -6,6 +6,17 @@ module Collavre
 
     queue_as :default
 
+    INPUT_TEMPLATE = <<~PROMPT.freeze
+        ## Task instructions:
+        %{instructions}
+
+        ## Agent's response:
+        %{response}
+
+        ## Question:
+        Based on the agent's response, is the task DONE, should it CONTINUE, or is it BLOCKED?
+      PROMPT
+
     # Evaluates whether a trigger loop should continue after an AI agent
     # completes a task. Checks the agent's last response for [STATUS: ...]
     # tags to determine next action.
@@ -230,8 +241,7 @@ module Collavre
       agent = continuation_agent(child_creative, topic)
       return if !agent && !child_creative.keep_loop?(topic: loop_topic_id)
 
-      content = "#{"@#{agent.name}: " if agent}#{I18n.t(
-        'collavre.trigger_loop.continue',
+      content = "#{"@#{agent.name}: " if agent}#{InternalPrompt.fetch(:trigger_loop_continue,
         iteration: iteration,
         max: max
       )}"
@@ -248,8 +258,7 @@ module Collavre
       agent = continuation_agent(child_creative, topic)
       return if !agent && !child_creative.keep_loop?(topic: loop_topic_id)
 
-      content = "#{"@#{agent.name}: " if agent}#{I18n.t(
-        'collavre.trigger_loop.retry',
+      content = "#{"@#{agent.name}: " if agent}#{InternalPrompt.fetch(:trigger_loop_retry,
         iteration: iteration,
         max: max
       )}"
@@ -285,19 +294,10 @@ module Collavre
 
       instructions = collect_loop_instructions(child_creative, parent_creative, verifier)
 
-      prompt = <<~PROMPT
-        ## Task instructions:
-        #{instructions}
+      prompt = InternalPrompt.fetch(:status_input, instructions: instructions, response: agent_comment.content.to_s.truncate(3000))
 
-        ## Agent's response:
-        #{agent_comment.content.to_s.truncate(3000)}
-
-        ## Question:
-        Based on the agent's response, is the task DONE, should it CONTINUE, or is it BLOCKED?
-      PROMPT
-
-      result = decision_client(verifier, task, LLM_FALLBACK_SYSTEM_PROMPT).judge(prompt, questions: {
-        status: { type: :choice, instructions: "Determine the current task status.",
+      result = decision_client(verifier, task, InternalPrompt.fetch(:status)).judge(prompt, questions: {
+        status: { type: :choice, instructions: InternalPrompt.fetch(:status_question),
                   options: { DONE: "All required actions executed", CONTINUE: "Work remains", BLOCKED: "External help needed" } }
       })
       case result.dig("answers", "status", "choice")

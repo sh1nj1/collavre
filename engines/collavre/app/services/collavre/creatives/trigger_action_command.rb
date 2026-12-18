@@ -139,8 +139,7 @@ module Collavre
         parent, topic, agent = trigger_context
         return log_missing_context("resume", topic) unless parent && topic && (agent || @transitioned_loop_data["source"] == "keep")
 
-        content = "#{"@#{agent.name}: " if agent}#{I18n.t(
-          'collavre.trigger_loop.continue',
+        content = "#{"@#{agent.name}: " if agent}#{InternalPrompt.fetch(:trigger_loop_continue,
           iteration: LoopState.iteration(@transitioned_loop_data),
           max: LoopState.max_iterations(@transitioned_loop_data)
         )}"
@@ -173,12 +172,11 @@ module Collavre
       # child.
       def restart_message(parent)
         goal = %w[keep rule].include?(@transitioned_loop_data["source"]) ? @transitioned_loop_data["goal"] : legacy_drop_goal(parent)
-        [ goal, I18n.t("collavre.trigger_loop.instructions") ].compact.join("\n\n")
+        [ goal, InternalPrompt.fetch(:trigger_loop_instructions) ].compact.join("\n\n")
       end
 
       def legacy_drop_goal(parent)
-        I18n.t(
-          "collavre.trigger_loop.child_entered",
+        InternalPrompt.fetch(:trigger_loop_child_entered,
           child_description: creative.creative_snippet,
           child_id: creative.id,
           parent_description: parent.creative_snippet

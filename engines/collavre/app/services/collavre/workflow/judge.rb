@@ -91,7 +91,7 @@ module Collavre
 
       def build_client(vendor:, model:, api_key:, gateway_url:, usage_user:)
         AiClient.new(
-          vendor: vendor, model: model, system_prompt: SYSTEM_PROMPT,
+          vendor: vendor, model: model, system_prompt: InternalPrompt.fetch(:workflow),
           llm_api_key: api_key, gateway_url: gateway_url,
           request_timeout_seconds: -> { TIMEOUT_SECONDS },
           context: { user: usage_user, usage_source_task: task, evaluation_session_id: SecureRandom.uuid }

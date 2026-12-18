@@ -20,7 +20,7 @@ module Collavre
 
         context = new(topic, anchor).text
         marker = SubTopicRevision.marker(comment, anchor, agent)
-        context << "\n" << I18n.t("collavre.ai_agent.sub_topic.revise", marker: marker) if marker
+        context << "\n" << InternalPrompt.fetch(:sub_topic_revise, marker: marker) if marker
         "#{context}\n\n#{text}"
       end
 
@@ -30,9 +30,9 @@ module Collavre
       end
 
       def text
-        parts = [ I18n.t("collavre.ai_agent.sub_topic.intro", author: author, parent: @topic.parent_topic.name) ]
-        parts << I18n.t("collavre.ai_agent.sub_topic.quote", quote: @topic.anchor_quote) if @topic.anchor_quote.present?
-        parts << I18n.t("collavre.ai_agent.sub_topic.message", content: @anchor.content.to_s.truncate(MESSAGE_LIMIT))
+        parts = [ InternalPrompt.fetch(:sub_topic_intro, author: author, parent: @topic.parent_topic.name) ]
+        parts << InternalPrompt.fetch(:sub_topic_quote, quote: @topic.anchor_quote) if @topic.anchor_quote.present?
+        parts << InternalPrompt.fetch(:sub_topic_message, content: @anchor.content.to_s.truncate(MESSAGE_LIMIT))
         parts.join("\n")
       end
 

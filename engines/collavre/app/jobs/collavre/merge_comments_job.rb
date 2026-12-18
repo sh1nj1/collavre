@@ -37,7 +37,7 @@ module Collavre
         return
       end
 
-      merged_content = ai_digest_comments(agent, comments, system_prompt: SYSTEM_PROMPT,
+      merged_content = ai_digest_comments(agent, comments, system_prompt: InternalPrompt.fetch(:merge),
         creative: creative, topic_id: topic_id, requester: User.find(user_id))
       unless merged_content
         Rails.logger.error("[MergeCommentsJob] AI failed for comments #{comment_ids}")

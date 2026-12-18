@@ -88,7 +88,7 @@ module Collavre
           (pull_request_line if @execution.context["pr"]),
           (added_child_line if @execution.context.key?("parent")),
           (completed_line if @execution.context["event_name"] == "creative_completed"),
-          (I18n.t("collavre.trigger_loop.instructions") if until_done?)
+          (InternalPrompt.fetch(:trigger_loop_instructions) if until_done?)
         ].compact.join("\n\n")
       end
 

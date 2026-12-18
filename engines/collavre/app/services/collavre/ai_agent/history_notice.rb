@@ -83,10 +83,10 @@ module Collavre
       # contain comments the agent already has; the wording says so.
       def text
         if @topic_id
-          I18n.t("collavre.ai_agent.chat_history.omitted_with_lookup",
+          InternalPrompt.fetch(omitted_count == 1 ? :omitted_with_lookup_one : :omitted_with_lookup_other,
                  count: omitted_count, topic_id: @topic_id, max_message_id: @omitted_ids.max)
         else
-          I18n.t("collavre.ai_agent.chat_history.omitted", count: omitted_count)
+          InternalPrompt.fetch(omitted_count == 1 ? :omitted_one : :omitted_other, count: omitted_count)
         end
       end
     end

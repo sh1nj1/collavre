@@ -411,6 +411,30 @@ input[type="password"] {
     display: block;
 }
 
+.internal-prompts nav {
+    display: flex;
+    gap: 1em;
+}
+
+.internal-prompts > details {
+    border-bottom: 1px solid var(--color-border);
+    padding: 0.6em 0;
+}
+
+.internal-prompts summary {
+    cursor: pointer;
+}
+
+.internal-prompts pre {
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+}
+
+.internal-prompts textarea {
+    resize: vertical;
+    margin: 0.75em 0;
+}
+
 /* Contact management */
 .table-scroll {
     overflow-x: auto;

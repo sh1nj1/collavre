@@ -5,7 +5,7 @@ module Collavre
     end
 
     def initialize(template:, context: {})
-      @template = template.presence || AiClient::SYSTEM_INSTRUCTIONS
+      @template = template.presence || InternalPrompt.fetch(:agent)
       @context = context
     end
 

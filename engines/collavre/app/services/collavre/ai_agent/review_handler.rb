@@ -22,7 +22,7 @@ module Collavre
       def self.prepend_context(text, original_comment, agent)
         return text unless eligible?(original_comment, agent)
 
-        parts = [ I18n.t("collavre.ai_agent.review.context") ]
+        parts = [ InternalPrompt.fetch(:review_context) ]
         quoted_body = original_comment.quoted_comment&.content
         parts << "---\nOriginal message:\n#{quoted_body}\n---" if quoted_body.present?
         "#{parts.join("\n\n")}\n\n#{text}"

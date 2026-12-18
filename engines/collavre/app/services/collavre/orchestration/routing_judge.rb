@@ -75,14 +75,14 @@ module Collavre
 
       def questions(options, categories, runtime_features = [])
         questions = {
-          needs_agent_action: NEEDS_AGENT_ACTION,
+          needs_agent_action: NEEDS_AGENT_ACTION.merge(instructions: InternalPrompt.fetch(:action)),
           responder: {
             type: :choice,
-            instructions: "Which agent is the best responder to the latest message? Choose none when no agent should reply.",
+            instructions: InternalPrompt.fetch(:responder),
             options: options.merge(NONE => "No agent should reply")
           },
-          difficulty: DIFFICULTY,
-          urgency: URGENCY
+          difficulty: DIFFICULTY.merge(instructions: InternalPrompt.fetch(:difficulty)),
+          urgency: URGENCY.merge(instructions: InternalPrompt.fetch(:urgency))
         }
         questions[:required_capability] = capability_question(categories) if categories.any?
         questions[:required_runtime] = runtime_question(runtime_features) if runtime_features.any?
@@ -94,7 +94,7 @@ module Collavre
       def capability_question(categories)
         {
           type: :choice,
-          instructions: "Which tool category must the responder have to act on the latest message?",
+          instructions: InternalPrompt.fetch(:capability),
           options: categories.index_with { |category| "Tools in the #{category} category" }
                              .merge(NONE => "No particular tool category")
         }
@@ -104,7 +104,7 @@ module Collavre
       def runtime_question(features)
         {
           type: :choice,
-          instructions: RUNTIME_INSTRUCTIONS,
+          instructions: InternalPrompt.fetch(:runtime),
           options: features.index_with { |feature| "The machine has #{feature}" }
                            .merge(NONE => "No particular tool or label; any machine can do the work")
         }
@@ -113,7 +113,7 @@ module Collavre
       def client(api_key)
         timeout = SystemSetting.jev_routing_timeout_ms / 1000.0
         AiClient.new(
-          vendor: "typesafe", model: SystemSetting.screening_model, system_prompt: SYSTEM_PROMPT,
+          vendor: "typesafe", model: SystemSetting.screening_model, system_prompt: InternalPrompt.fetch(:routing),
           llm_api_key: api_key, gateway_url: IntegrationSettings::Resolver.get(:typesafe_api_base),
           request_timeout_seconds: -> { timeout },
           context: { creative: @creative, topic_id: @topic_id }

@@ -88,7 +88,7 @@ module Collavre
 
       def decision_prompt(input, definitions)
         { input: input, questions: definitions.definitions, response_schema: definitions.schema,
-          instruction: "Return only JSON matching response_schema. Explain missing actions in reason." }.to_json
+          instruction: InternalPrompt.fetch(:decision) }.to_json
       end
 
       def parse_decision_content(content)
