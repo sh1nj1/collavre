@@ -1,4 +1,4 @@
-import { nextTreeUrl, treeHeaders } from '../../creatives/tree_pagination'
+import { createLoadMoreIndicator, nextTreeUrl, treeHeaders } from '../../creatives/tree_pagination'
 import { applyPendingCreativeSyncData } from '../../modules/pending_creative_sync'
 import { ReloadableTree } from '../../creatives/tree_reload'
 import { renderCreativeTree, appendCreativeNodes, dispatchCreativeTreeUpdated } from '../../creatives/tree_renderer'
@@ -416,17 +416,7 @@ export default class extends ReloadableTree {
 
   _showLoadMoreIndicator() {
     if (this._loadMoreIndicator) return
-    const indicator = document.createElement('div')
-    indicator.className = 'creative-tree-loading-placeholder creative-chats-load-more'
-    indicator.setAttribute('role', 'status')
-    indicator.setAttribute('aria-live', 'polite')
-    indicator.innerHTML = `
-      <span class="creative-loading-indicator" aria-hidden="true">
-        <span class="creative-loading-dot">.</span>
-        <span class="creative-loading-dot">.</span>
-        <span class="creative-loading-dot">.</span>
-      </span>
-    `
+    const indicator = createLoadMoreIndicator()
     this.element.appendChild(indicator)
     this._loadMoreIndicator = indicator
   }

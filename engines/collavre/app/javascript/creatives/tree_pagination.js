@@ -12,3 +12,18 @@ export function nextTreeUrl(currentUrl, pagination) {
   else return null
   return url.pathname + url.search
 }
+
+export function createLoadMoreIndicator() {
+  const indicator = document.createElement('div')
+  indicator.className = 'creative-tree-loading-placeholder creative-chats-load-more'
+  indicator.setAttribute('role', 'status')
+  indicator.setAttribute('aria-live', 'polite')
+  indicator.innerHTML = `
+    <span class="creative-loading-indicator" aria-hidden="true">
+      <span class="creative-loading-dot">.</span>
+      <span class="creative-loading-dot">.</span>
+      <span class="creative-loading-dot">.</span>
+    </span>
+  `
+  return indicator
+}
