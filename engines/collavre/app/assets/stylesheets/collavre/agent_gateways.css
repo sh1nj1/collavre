@@ -268,7 +268,14 @@
 }
 
 .comment-agent-model-editor .subscription-usage {
+  display: grid;
+  gap: var(--space-2);
   margin-block: 0 var(--space-2);
+}
+
+.comment-agent-model-editor .subscription-usage h4,
+.comment-agent-model-editor .subscription-period {
+  margin: 0;
 }
 
 .comment-agent-model-editor .subscription-period {

@@ -2,7 +2,7 @@
 
 module Collavre
   module CliProxy
-    # Apply the same allowlist on health ingestion and profile reads. A later
+    # Apply the same allowlist on health ingestion and avatar popup reads. A later
     # successful health check does not make a cached quota sample fresh.
     class SubscriptionUsage
       PROVIDERS = %w[claude codex].freeze

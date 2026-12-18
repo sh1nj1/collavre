@@ -146,7 +146,8 @@
 }
 
 .comment-agent-model-editor {
-    padding: var(--space-2);
+    margin-top: var(--space-1);
+    padding: var(--space-2) var(--space-2) 0;
     border-top: 1px solid var(--color-border);
 }
 
@@ -158,9 +159,26 @@
     box-sizing: border-box;
 }
 
+.comment-agent-model-editor label {
+    margin-bottom: var(--space-2);
+}
+
+.comment-agent-model-editor form > label,
+.comment-agent-model-editor input[type="submit"] {
+    margin-top: var(--space-2);
+}
+
+.comment-agent-model-editor select + input[type="submit"] {
+    margin-top: calc(var(--space-2) + var(--space-1));
+}
+
+.comment-agent-model-editor p:empty {
+    display: none;
+}
+
 .comment-agent-model-editor p {
     overflow-wrap: anywhere;
-    margin: var(--space-1) 0;
+    margin: var(--space-2) 0;
     color: var(--text-muted);
     font-size: var(--text-0);
 }
