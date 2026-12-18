@@ -130,9 +130,13 @@ describe('choosing which inbox System message the composer answers', () => {
     expect(sentAlarmId()).toBe('80')
   })
 
-  test('pinning is refused outside the System topic, while editing and under an attention reply', () => {
+  test('pinning is refused outside the inbox, while editing and under an attention reply', () => {
     const target = document.getElementById('comment_80')
     expect(form.pinInboxReplyTarget(target)).toBe(false)
+    // An inbox whose System topic is unknown has nowhere to open.
+    topicChange({ topicId: '', isInbox: true })
+    expect(form.pinInboxReplyTarget(target)).toBe(false)
+    expect(form._inboxReplyPin).toBeFalsy()
 
     openSystemTopic()
     form.startEditing({ id: '85', content: 'My earlier answer' })
@@ -142,6 +146,19 @@ describe('choosing which inbox System message the composer answers', () => {
     beginAttentionReply(form, { alarmId: 41, topicId: 12, label: 'Row' })
     expect(form.pinInboxReplyTarget(target)).toBe(false)
     expect(form._inboxReplyPin).toBeFalsy()
+  })
+
+  test('Reply in All Messages opens the System topic with that message pinned', () => {
+    const switchToTopic = jest.fn((topicId) => topicChange({ topicId, isInbox: true, systemTopicId: 12 }))
+    jest.spyOn(form, 'listController', 'get').mockReturnValue({ switchToTopic })
+    topicChange({ topicId: '', isInbox: true, systemTopicId: 12 })
+    expect(shown()).toBeNull()
+
+    replyButton(80).click()
+    expect(switchToTopic).toHaveBeenCalledWith(12)
+    expect(shown()).toBe('Older notice')
+    expect(sentAlarmId()).toBe('80')
+    expect(document.getElementById('comment_80').classList).toContain('inbox-reply-target')
   })
 
   test('cancelling an attention reply keeps the pin it covered', () => {

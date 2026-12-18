@@ -216,15 +216,32 @@ module Collavre
       assert_equal @creative, posted.creative
     end
 
-    test "naming a message that was never delivered anywhere posts nothing" do
+    test "a picked message that lost the chat it answers is refused" do
       note = Comment.create!(creative: @inbox, topic: @system_topic, user: @user,
                              content: "Just a note", skip_dispatch: true)
       note.update_column(:inbox_reply_id, nil)
+      older = Comment.create!(creative: @inbox, topic: @system_topic, content: "Orphaned notification",
+                              user: nil, skip_default_user: true)
+      Comment.create!(creative: @inbox, topic: @system_topic, content: "Newer notification",
+                      user: nil, skip_default_user: true, quoted_comment: @original_comment)
       reply = Comment.create!(creative: @inbox, topic: @system_topic, user: @user,
                               content: "Reply to a note", skip_dispatch: true)
 
+      [ note.id, older.id ].each do |id|
+        assert_no_difference("Comment.count") do
+          assert_raises(InboxReplyService::DeliveryError) { InboxReplyService.new(reply).call(alarm_id: id) }
+        end
+      end
+    end
+
+    test "naming the latest notification posts nothing when it has no chat to answer" do
+      latest = Comment.create!(creative: @inbox, topic: @system_topic, content: "Plain notification",
+                               user: nil, skip_default_user: true)
+      reply = Comment.create!(creative: @inbox, topic: @system_topic, user: @user,
+                              content: "Note to self", skip_dispatch: true)
+
       assert_no_difference("Comment.count") do
-        assert_nil InboxReplyService.new(reply).call(alarm_id: note.id)
+        assert_nil InboxReplyService.new(reply).call(alarm_id: latest.id)
       end
     end
 

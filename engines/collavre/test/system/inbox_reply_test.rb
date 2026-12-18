@@ -79,5 +79,15 @@ class InboxReplyTest < ApplicationSystemTestCase
     assert_selector indicator, text: "Notice: Older question"
     find('#comments-popup [data-comments--form-target="quoteCancelButton"]').click
     assert_selector indicator, text: "Notice: Newest question"
+
+    # All Messages lists the System messages too: Reply opens the System topic there.
+    find("#comments-popup .topic-all-messages").click
+    assert_selector "#comments-popup .topic-all-messages.active"
+    assert_no_selector indicator
+    find("#comment_#{older.id}").hover
+    find("#comment_#{older.id} .inbox-reply-comment-btn").click
+    assert_no_selector "#comments-popup .topic-all-messages.active"
+    assert_selector indicator, text: "Notice: Older question"
+    assert_selector "#comment_#{older.id}.inbox-reply-target"
   end
 end

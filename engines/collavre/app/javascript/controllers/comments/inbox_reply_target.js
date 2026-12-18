@@ -92,14 +92,25 @@ function applyInboxReplyMode(form, { listReloaded = false } = {}) {
   setSubmitMode(form.submitTarget, 'inbox-reply', form._getI18nText('inboxReplyButton', 'Reply'))
 }
 
-// `item` is the .comment-item whose Reply button was pressed.
+// `item` is the .comment-item whose Reply button was pressed. The button is also
+// shown in the inbox's All Messages view; there it opens the System topic first,
+// and that topic change applies the pin.
 export function pinInboxReplyTarget(form, item) {
-  if (!form._isInboxSystemTopic || form._attentionReply || form.editingId) return false
+  if (form._attentionReply || form.editingId) return false
+  const inTopic = Boolean(form._isInboxSystemTopic)
+  const list = inTopic ? null : systemTopicOpener(form)
+  if (!inTopic && !list) return false
 
   form._inboxReplyPin = { id: item.dataset.commentId, label: labelFor(item.querySelector('.comment-content')) }
-  updateInboxReplyMode(form)
+  if (inTopic) updateInboxReplyMode(form)
+  else list.switchToTopic(form._systemTopicId)
   form.focusTextarea({ explicit: true })
   return true
+}
+
+// The list controller, when it can take the composer to the inbox System topic.
+function systemTopicOpener(form) {
+  return form._isInbox && form._systemTopicId ? form.listController : null
 }
 
 // The indicator's cancel button drops the pin; a form reset (after a send) does not.

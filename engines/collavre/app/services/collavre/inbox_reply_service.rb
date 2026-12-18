@@ -32,7 +32,9 @@ module Collavre
     def call(alarm_id: nil)
       return unless eligible?
 
-      destination_id = destination_id_for(reply_target(alarm_id))
+      target = reply_target(alarm_id)
+      destination_id = destination_id_for(target)
+      raise DeliveryError if destination_id.nil? && picked?(target)
       return unless destination_id
 
       original = Comment.visible_to(@comment.user).find_by(id: destination_id)
@@ -66,6 +68,15 @@ module Collavre
       raise DeliveryError if alarm.nil? && (alarm_id.present? || latest_alarm)
 
       alarm
+    end
+
+    # A message the user picked with its Reply button, rather than the latest
+    # notification the composer answers by default. A picked message had a chat
+    # to answer when it was picked; one that lost it since (its comment there was
+    # deleted) is refused, so the reply is not saved as if it had been delivered.
+    # The default target may have no chat: the reply then just stays in the inbox.
+    def picked?(target)
+      target.present? && target != latest_alarm
     end
 
     def latest_alarm
