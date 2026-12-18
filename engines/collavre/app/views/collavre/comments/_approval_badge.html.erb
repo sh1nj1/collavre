@@ -1,0 +1,7 @@
+<span class="comment-status-label approval-badge <%= status %>-label">
+  <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+    <circle cx="8" cy="8" r="6.5"/>
+    <path d="<%= { 'pending' => 'M8 4v4l2.5 1.5', 'approved' => 'M5 8l2 2 4-4', 'denied' => 'M6 6l4 4M10 6l-4 4' }.fetch(status) %>"/>
+  </svg>
+  <%= t("collavre.comments.#{status}_label") %>
+</span>

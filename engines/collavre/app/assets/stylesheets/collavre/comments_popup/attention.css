@@ -177,7 +177,7 @@
 }
 
 .attention-item.attention-pending.kind-approval {
-    border-left-color: var(--color-danger);
+    border-left-color: var(--color-warning);
 }
 
 .attention-item.attention-pending.kind-question {
@@ -187,11 +187,6 @@
 .comment-status-label.attention-label {
     background: color-mix(in srgb, var(--color-warning) 22%, transparent);
     color: color-mix(in srgb, var(--color-warning) 70%, var(--text-primary));
-}
-
-.kind-approval .attention-label {
-    background: color-mix(in srgb, var(--color-danger) 16%, transparent);
-    color: var(--color-danger);
 }
 
 .kind-question .attention-label {

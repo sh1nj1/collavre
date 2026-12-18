@@ -1,8 +1,12 @@
 <% if pending %>
   <div class="comment-approval-reason comment-approve-hidden" data-comment-target="actionApproveControls">
-    <label for="approval-reason-<%= comment.id %>"><%= t("collavre.approval_gate.reason") %></label>
-    <textarea id="approval-reason-<%= comment.id %>" data-approval-reason rows="2"></textarea>
+    <%= render "collavre/comments/approval_reason", field_id: "approval-reason-#{comment.id}" %>
+    <div class="approval-decisions">
+      <% %w[deny approve].each do |decision| %>
+        <button type="button" class="<%= decision %>-comment-btn" data-comment-target="<%= decision %>Button" data-comment-id="<%= comment.id %>"><%= t("collavre.comments.#{decision}_button") %></button>
+      <% end %>
+    </div>
   </div>
 <% elsif reason.present? %>
-  <p><%= t("collavre.approval_gate.reason") %>: <%= reason %></p>
+  <p><%= t("collavre.approval_gate.decision_reason") %>: <%= reason %></p>
 <% end %>

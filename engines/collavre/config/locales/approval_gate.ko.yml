@@ -1,6 +1,7 @@
 ko:
   collavre:
     approval_gate:
+      decision_reason: 사유
       reason: "사유 (선택)"
       native_required: "승인 요청에는 실행 중인 내장 에이전트 턴 또는 유효한 Codex CLI task_id가 필요합니다. Claude Channel 세션에서는 플러그인의 approval_request 툴을 사용하세요."
       question_required: "승인자에게 물을 질문을 입력해 주세요."
