@@ -2,9 +2,25 @@
   <%= collavre_stylesheet_link_tag 'collavre/comments_popup', media: 'all' %>
 <% end %>
 
-<h1 class="no-top-margin"><%= t('collavre.users.index_title') %></h1>
+<h1><%= t('collavre.users.index_title') %></h1>
 
 <%= render "admin/shared/tabs" %>
+
+<%= form_with url: collavre.users_path, method: :get, class: "users-filters" do |form| %>
+  <%= form.search_field :q, value: @filters[:q], placeholder: t("collavre.users.search_hint"),
+                        aria: { label: t("collavre.users.search_hint") } %>
+  <label><%= check_box_tag :no_push, "1", @filters[:no_push] == "1" %> <%= t("collavre.users.push_token_absent") %></label>
+  <label><%= check_box_tag :notifications, "1", @filters[:notifications] == "1" %> <%= t("collavre.users.filter_notifications") %></label>
+  <% choices = [[t("collavre.users.filter_all"), ""], [t("collavre.users.filter_yes"), "1"], [t("collavre.users.filter_no"), "0"]] %>
+  <% %i[locked admin ai_agent].each do |field| %>
+    <label>
+      <%= t("collavre.users.filter_#{field}") %>
+      <%= form.select field, choices, selected: @filters[field] %>
+    </label>
+  <% end %>
+  <%= form.submit t("collavre.users.search_button"), name: nil, class: "btn btn-primary" %>
+  <%= link_to t("collavre.users.reset_filters"), collavre.users_path %>
+<% end %>
 
 <div class="table-scroll">
   <table class="users-table">
@@ -46,45 +62,43 @@
               <%= t('collavre.users.table.last_login_unknown') %>
             <% end %>
           </td>
-          <td><%= user.devices.any? ? t('collavre.users.push_token_present') : t('collavre.users.push_token_absent') %></td>
           <td>
-            <% case user.notifications_enabled %>
-            <% when true %>
-              <%= t('collavre.users.table.notifications_enabled') %>
-            <% when false %>
-              <%= t('collavre.users.table.notifications_disabled') %>
-            <% else %>
-              <%= t('collavre.users.table.notifications_unset') %>
-            <% end %>
+            <%= check_box_tag "push_#{user.id}", "1", user.devices.any?, disabled: true,
+                              aria: { label: t("collavre.users.table.push_token") } %>
+          </td>
+          <td>
+            <% status = user.notifications_enabled.nil? ? t("collavre.users.table.notifications_unset") : t("collavre.users.table.notifications") %>
+            <%= check_box_tag "notifications_#{user.id}", "1", user.notifications_enabled?, disabled: true,
+                              title: status, aria: { label: status } %>
           </td>
           <td>
             <% if user != Current.user %>
               <% if user.system_admin? %>
                 <%= button_to t('collavre.users.make_normal_user'),
-                              collavre.revoke_system_admin_user_path(user, page: @user_page),
+                              collavre.revoke_system_admin_user_path(user, @filters.merge(page: @user_page)),
                               method: :patch,
                               class: 'btn btn-xs btn-secondary' %>
               <% else %>
                 <%= button_to t('collavre.users.make_system_admin'),
-                              collavre.grant_system_admin_user_path(user, page: @user_page),
+                              collavre.grant_system_admin_user_path(user, @filters.merge(page: @user_page)),
                               method: :patch,
                               class: 'btn btn-xs btn-success',
                               form: { data: { turbo_confirm: t('collavre.users.confirm_grant_system_admin') } } %>
               <% end %>
               <% if user.locked? %>
                 <%= button_to t('collavre.users.unlock.button'),
-                              collavre.unlock_user_path(user, page: @user_page),
+                              collavre.unlock_user_path(user, @filters.merge(page: @user_page)),
                               method: :patch,
                               class: 'btn btn-xs btn-secondary' %>
               <% else %>
                 <%= button_to t('collavre.users.lock.button'),
-                              collavre.lock_user_path(user, page: @user_page),
+                              collavre.lock_user_path(user, @filters.merge(page: @user_page)),
                               method: :patch,
                               class: 'btn btn-xs btn-danger',
                               form: { data: { turbo_confirm: t('collavre.users.lock.confirm') } } %>
               <% end %>
               <%= button_to t('collavre.users.delete'),
-                            collavre.user_path(user, page: @user_page),
+                            collavre.user_path(user, @filters.merge(page: @user_page)),
                             method: :delete,
                             class: 'btn btn-xs btn-danger',
                             form: { data: { turbo_confirm: t('collavre.users.confirm_destroy') } } %>
@@ -101,11 +115,11 @@
 <% if @total_user_pages > 1 %>
   <nav class="contact-pagination" aria-label="<%= t('collavre.users.pagination.label') %>">
     <% if @user_page > 1 %>
-      <%= link_to t('collavre.users.pagination.prev'), collavre.users_path(page: @user_page - 1), class: 'pagination-button' %>
+      <%= link_to t('collavre.users.pagination.prev'), collavre.users_path(@filters.merge(page: @user_page - 1)), class: 'pagination-button' %>
     <% end %>
     <span class="pagination-status"><%= t('collavre.users.pagination.page_info', current: @user_page, total: @total_user_pages) %></span>
     <% if @user_page < @total_user_pages %>
-      <%= link_to t('collavre.users.pagination.next'), collavre.users_path(page: @user_page + 1), class: 'pagination-button' %>
+      <%= link_to t('collavre.users.pagination.next'), collavre.users_path(@filters.merge(page: @user_page + 1)), class: 'pagination-button' %>
     <% end %>
   </nav>
 <% end %>

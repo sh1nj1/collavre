@@ -54,6 +54,14 @@ class UsersIndexTest < ActionDispatch::IntegrationTest
     assert_response :success
     assert_includes response.body, users.first.email
     assert_select "a[href=?]", users_path(page: 1), text: I18n.t("collavre.users.pagination.prev")
+
+    filters = { q: "page-user-", no_push: "1" }
+    get users_path(filters)
+    assert_select "a[href=?]", users_path(filters.merge(page: 2))
+    get users_path(filters.merge(page: 2))
+    assert_select ".users-table tbody tr", count: 1
+    assert_select "a[href=?]", users_path(filters.merge(page: 1))
+    assert_select "form[action=?]", lock_user_path(users.first, filters.merge(page: 2))
   end
 
   test "preserves the current page in row action forms" do
