@@ -64,7 +64,12 @@ class CommentUserPopupWidthTest < ApplicationSystemTestCase
           const menu = document.querySelector(selector);
           const editor = menu.querySelector('.comment-agent-model-editor');
           const form = editor.querySelector('form').getBoundingClientRect();
-          return { width: menu.getBoundingClientRect().width,
+          const model = editor.querySelector('input[type="text"]').getBoundingClientRect();
+          const label = editor.querySelector('label[for^="agent-thinking-"]').getBoundingClientRect();
+          const effort = editor.querySelector('select').getBoundingClientRect();
+          const save = editor.querySelector('input[type="submit"]').getBoundingClientRect();
+          return { modelGap: label.top - model.bottom, saveGap: save.top - effort.bottom,
+            width: menu.getBoundingClientRect().width,
             scrollWidth: menu.scrollWidth, clientWidth: menu.clientWidth,
             fields: Array.from(editor.querySelectorAll('input[type="text"], select')).map(field => {
               const rect = field.getBoundingClientRect();
@@ -74,6 +79,8 @@ class CommentUserPopupWidthTest < ApplicationSystemTestCase
       JS
       assert_in_delta [ 360, width * 0.92 ].min, dimensions["width"], 1
       assert_equal dimensions["clientWidth"], dimensions["scrollWidth"]
+      assert_operator dimensions["modelGap"], :>, 0
+      assert_operator dimensions["saveGap"], :>, 0
       dimensions["fields"].each do |field|
         assert_in_delta field["formLeft"], field["left"], 1
         assert_in_delta field["formRight"], field["right"], 1

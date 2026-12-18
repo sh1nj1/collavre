@@ -1,6 +1,0 @@
-<% usage = gateway.runtime.fetch("subscriptionUsage", {}) %>
-<section class="subscription-usage">
-  <% Collavre::CliProxy::SubscriptionUsage::PROVIDERS.each do |provider| %>
-    <%= render "collavre/users/subscription_provider", usage: usage, provider: provider %>
-  <% end %>
-</section>

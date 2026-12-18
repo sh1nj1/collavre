@@ -158,6 +158,15 @@
     box-sizing: border-box;
 }
 
+.comment-agent-model-editor label {
+    margin-bottom: var(--space-1);
+}
+
+.comment-agent-model-editor form > label,
+.comment-agent-model-editor input[type="submit"] {
+    margin-top: var(--space-2);
+}
+
 .comment-agent-model-editor p {
     overflow-wrap: anywhere;
     margin: var(--space-1) 0;
