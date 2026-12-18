@@ -35,7 +35,8 @@ module Collavre
       assert_select "turbo-frame#inbox-attention-list > [data-attention-count='2']"
       assert_operator response.body.index(dom_id(approval)), :<, response.body.index(dom_id(question))
       assert_select "##{dom_id(approval)} .pending-label", I18n.t("collavre.comments.pending_label")
-      assert_select "##{dom_id(approval)} .attention-age"
+      assert_select "##{dom_id(approval)} .attention-age", 0
+      assert_select "##{dom_id(question)} .attention-age"
       assert_select "##{dom_id(approval)} .attention-quote", "Publish?"
       assert_select "##{dom_id(question)} .attention-quote", 0
       assert_select "##{dom_id(approval)} button.approve-comment-btn[data-attention-action=decide]" \

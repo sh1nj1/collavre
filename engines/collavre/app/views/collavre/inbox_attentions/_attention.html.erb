@@ -13,7 +13,7 @@
     <% else %>
       <span class="comment-status-label attention-label"><%= t("collavre.inbox_attention.kind.#{attention.kind}") %></span>
     <% end %>
-    <% if state == "pending" %>
+    <% if state == "pending" && attention.kind != "approval" %>
       <span class="attention-age"><%= t('collavre.inbox_attention.waiting', time: time_ago_in_words(created)) %></span>
     <% end %>
   </div>
@@ -34,7 +34,7 @@
   <% end %>
   <div class="attention-actions">
     <% if state == "pending" %>
-      <details class="attention-snooze">
+      <details class="attention-snooze" data-action="toggle->comments--attention#showSnoozeOptions">
         <summary class="attention-btn"><%= t('collavre.inbox_attention.snooze.button') %> ▾</summary>
         <div class="attention-snooze-menu" role="menu">
           <% attention_snooze_options(attention).each do |label, time, url| %>

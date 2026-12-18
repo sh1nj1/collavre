@@ -112,6 +112,19 @@ describe('comments--attention', () => {
     document.body.innerHTML = ''
   })
 
+  test('scrolls the Later options into view only when opened', async () => {
+    list().innerHTML = '<details data-action="toggle->comments--attention#showSnoozeOptions"></details>'
+    const details = list().querySelector('details')
+    details.scrollIntoView = jest.fn()
+    await tick()
+    details.open = true
+    await tick()
+    expect(details.scrollIntoView).toHaveBeenCalledWith({ block: 'nearest' })
+    details.open = false
+    await tick()
+    expect(details.scrollIntoView).toHaveBeenCalledTimes(1)
+  })
+
   test('previews the inbox fallback before presence starts and reports both tab transitions', () => {
     const controller = application.getControllerForElementAndIdentifier(popup, 'comments--attention')
     const states = []
