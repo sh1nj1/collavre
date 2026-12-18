@@ -9,7 +9,7 @@ module Collavre
       before_action :set_comment
 
       def create
-        comment = CommentResendService.new(comment: @comment, user: Current.user).call
+        comment = CommentResendService.new(comment: @comment, user: Current.user, expected_source: params[:expected_source]).call
         render json: { id: comment.id, topic_id: comment.topic_id }, status: :created
       rescue CommentResendService::NotAllowed
         render json: { error: I18n.t("collavre.comments.resend_not_allowed") }, status: :forbidden

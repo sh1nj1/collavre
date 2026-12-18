@@ -1,3 +1,6 @@
+import { connectComposerInput, disconnectComposerInput } from './composer_input'
+import { exitResend } from './resend_prefill'
+import { resendFromComposer } from './resend_action'
 import { registerMessageLinkDrop, insertMarkdownLinks } from './message_link_drop'
 import { getDragKind } from '../../lib/dnd/envelope'
 import { Controller } from '@hotwired/stimulus'
@@ -91,32 +94,7 @@ export default class extends Controller {
     this.listening = false
     this.recognitionActive = false
 
-    // Auto-resize textarea
-    this._autoResize = () => {
-      const textarea = this.textareaTarget
-      textarea.style.height = 'auto'
-      const maxHeight = parseInt(getComputedStyle(textarea).lineHeight, 10) * 10 || 200
-      textarea.style.height = `${Math.min(textarea.scrollHeight, maxHeight)}px`
-    }
-    this.textareaTarget.addEventListener('input', this._autoResize)
-
-    this._drafts.connect()
-
-    this.textareaTarget.addEventListener('keydown', (event) => {
-      if (event.key === 'Escape') {
-        this.presenceController?.cancelAllAgentTasks()
-        return
-      }
-      // While an IME is composing (Korean, Japanese, Chinese), Enter confirms
-      // the pending syllable rather than submitting. keyCode 229 covers
-      // browsers that leave isComposing unset on the keydown itself.
-      if (event.isComposing || event.keyCode === 229) return
-      if (event.key === 'Enter' && !event.shiftKey) {
-        if (this.isMentionMenuVisible()) return
-        this.handleSend(event)
-      }
-    })
-
+    connectComposerInput(this)
     this.updateAttachmentList()
 
     this.handleTopicChange = this.handleTopicChange.bind(this)
@@ -134,6 +112,7 @@ export default class extends Controller {
   }
 
   handleTopicChange(event) {
+    if (this.currentTopicId !== event.detail.topicId) exitResend(this, true)
     this._drafts.handleTopicChange()
     this.currentTopicId = event.detail.topicId
     this.readOnlyTopic = event.detail.readOnly || false
@@ -153,6 +132,7 @@ export default class extends Controller {
 
   disconnect() {
     this.dnd?.destroy()
+    disconnectComposerInput(this)
     this._drafts.disconnect()
     this.formTarget.removeEventListener('submit', this.handleSubmit)
     this.submitTarget.removeEventListener('click', this.handleSend)
@@ -162,7 +142,6 @@ export default class extends Controller {
     this.teardownSpeechRecognition()
     this.imageButtonTarget?.removeEventListener('click', this.handleImageButtonClick)
     this.imageInputTarget?.removeEventListener('change', this.handleImageChange)
-    this.textareaTarget.removeEventListener('input', this._autoResize)
     this.formTarget.removeEventListener('dragover', this.handleDragOver)
     this.formTarget.removeEventListener('drop', this.handleDrop)
     this.textareaTarget.removeEventListener('paste', this.handlePaste)
@@ -256,6 +235,7 @@ export default class extends Controller {
 
   startEditing({ id, content, private: isPrivate }) {
     this._flushDraftSave()
+    exitResend(this, true)
     this.editingId = id
     this.textareaTarget.value = content || ''
     if (this.privateCheckboxTarget) {
@@ -282,6 +262,7 @@ export default class extends Controller {
   }
 
   resetForm(options) {
+    exitResend(this, true)
     this.formTarget.reset()
     this.editingId = null
     setSubmitMode(this.submitTarget, null)
@@ -335,22 +316,29 @@ export default class extends Controller {
     this.handleSend(event)
   }
 
+  handleSpecialSend(store) {
+    if (this.resendSource) {
+      if (this.textareaTarget.value === this.resendSource.content) {
+        resendFromComposer(this)
+        return true
+      }
+      exitResend(this)
+    }
+    if (!store.hasActive || store.isEmpty) return false
+    if (store.activeQuote?.type === 'question') {
+      store.saveActiveFeedback(this.textareaTarget.value)
+      this._sendQuestionQuote(store.activeQuote)
+    } else {
+      this._commitActiveQuote()
+    }
+    return true
+  }
+
   handleSend(event) {
     event.preventDefault()
     const commandSubmissionId = event.commandSubmissionId || null
-
-    // If active quote exists, handle based on type
     const store = this._reviewStore
-    if (store.hasActive && !store.isEmpty) {
-      const activeQuote = store.activeQuote
-      if (activeQuote && activeQuote.type === 'question') {
-        store.saveActiveFeedback(this.textareaTarget.value)
-        this._sendQuestionQuote(activeQuote)
-        return
-      }
-      this._commitActiveQuote()
-      return
-    }
+    if (this.handleSpecialSend(store)) return
 
     const hasText = this.textareaTarget.value.trim().length > 0
     const hasQuotes = !store.isEmpty
@@ -843,6 +831,7 @@ export default class extends Controller {
   updateAttachmentList() {
     if (!this.attachmentListTarget) return
     const files = this.currentImageFiles()
+    if (files.length) exitResend(this)
     this.attachmentListTarget.replaceChildren()
     if (!files.length) {
       this.attachmentListTarget.style.display = 'none'
@@ -883,6 +872,7 @@ export default class extends Controller {
 
     const store = this._reviewStore
     if (store.isEmpty) this._flushDraftSave()
+    exitResend(this, true)
     store.saveTextarea(this.textareaTarget.value)
 
     if (commentId && !options.creativeId) this.quotedCommentIdTarget.value = commentId

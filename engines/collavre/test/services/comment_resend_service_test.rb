@@ -10,6 +10,16 @@ module Collavre
       @comment = create_message(@user, "Original")
     end
 
+    test "counts successful replacements until the content changes" do
+      assert_equal 0, @comment.resend_count
+      @comment = resend
+      assert_equal 1, @comment.resend_count
+      replacement = resend
+      assert_equal 2, replacement.reload.resend_count
+      replacement.update!(content: "Changed")
+      assert_equal 0, replacement.reload.resend_count
+    end
+
     test "resend preserves the selected model and thinking level" do
       options = { "model" => "paperclip/claude_local/opus", "reasoning_effort" => "max" }
       @comment.update!(agent_run_options: options)

@@ -185,7 +185,7 @@ function runDialog(config) {
         // In a text input, Enter submits (parity with native prompt).
         e.preventDefault()
         e.stopPropagation()
-        close(true)
+        if (!e.repeat) close(true)
       }
     }
 

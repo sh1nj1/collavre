@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_17_010000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_18_010000) do
   create_table "active_storage_attachments", force: :cascade do |t|
     t.bigint "blob_id", null: false
     t.datetime "created_at", null: false
@@ -358,6 +358,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_17_010000) do
     t.boolean "private", default: false, null: false
     t.integer "quoted_comment_id"
     t.text "quoted_text"
+    t.integer "resend_count", default: 0, null: false
     t.integer "review_type", limit: 1
     t.integer "selected_version_id"
     t.integer "task_id"
