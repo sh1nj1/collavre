@@ -16,7 +16,8 @@ class ProfileSubscriptionUsageTest < ActionDispatch::IntegrationTest
     get collavre.user_path(owner)
     assert_response :success
     assert_select ".subscription-usage", count: 1 do
-      assert_select "h3", /Personal/
+      assert_select "h3", count: 0
+      assert_select "small", count: 1
       assert_select "progress[value='0'][max='100']"
       assert_select "progress[value='100'][max='100']"
       assert_select ".subscription-period small", count: 1
@@ -28,6 +29,41 @@ class ProfileSubscriptionUsageTest < ActionDispatch::IntegrationTest
       assert_select ".subscription-usage progress", count: 0
       assert_select ".subscription-unavailable", count: 4
     end
+  end
+
+  test "the agent avatar popup shows its engine's limits to the gateway owner only" do
+    owner = users(:two)
+    usage = {
+      "collectedAt" => Time.current.iso8601,
+      "claude" => { "fiveHour" => { "remaining" => 75 } },
+      "codex" => { "weekly" => { "remaining" => 59, "resetsAt" => 1.day.from_now.iso8601 } }
+    }
+    agent = users(:ai_bot)
+    agent.update!(created_by_id: owner.id, llm_vendor: "cli_proxy", llm_model: "paperclip/codex_local",
+                  agent_gateway: create_gateway(owner, "Personal", usage))
+
+    sign_in_as(owner, password: "password")
+    get collavre.user_agent_model_path(agent)
+    assert_response :success
+    assert_select ".subscription-usage h4", text: "Codex", count: 1
+    assert_select ".subscription-usage progress[value='59']", count: 1
+    assert_select ".subscription-usage progress", count: 1
+    assert_select ".subscription-unavailable", count: 1
+
+    agent.update!(llm_model: "paperclip/codex_custom")
+    get collavre.user_agent_model_path(agent)
+    assert_select ".subscription-usage", count: 0
+
+    agent.update_columns(llm_model: "paperclip/codex_local", created_by_id: users(:one).id)
+    sign_in_as(users(:one), password: "password")
+    get collavre.user_agent_model_path(agent)
+    assert_response :success
+    assert_select ".subscription-usage", count: 0
+
+    agent.update_columns(llm_vendor: "openai", agent_gateway_id: nil)
+    get collavre.user_agent_model_path(agent)
+    assert_response :success
+    assert_select ".subscription-usage", count: 0
   end
 
   private

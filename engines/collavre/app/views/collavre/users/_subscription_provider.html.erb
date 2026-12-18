@@ -1,0 +1,17 @@
+<h4><%= t("collavre.users.usage.#{provider}") %></h4>
+<% Collavre::CliProxy::SubscriptionUsage::PERIODS.each do |period| %>
+  <% window = usage.dig(provider, period) %>
+  <div class="subscription-period">
+    <span><%= t("collavre.users.usage.#{period}") %></span>
+    <% if window %>
+      <progress max="100" value="<%= window["remaining"] %>"
+                aria-label="<%= t("collavre.users.usage.#{provider}") %> · <%= t("collavre.users.usage.#{period}") %>"></progress>
+      <strong><%= window["remaining"] %>%</strong>
+      <% if window["resetsAt"] %>
+        <small><%= t("collavre.users.usage.reset", time: l(Time.iso8601(window["resetsAt"]).in_time_zone, format: :short)) %></small>
+      <% end %>
+    <% else %>
+      <span class="subscription-unavailable"><%= t("collavre.users.usage.unavailable") %></span>
+    <% end %>
+  </div>
+<% end %>

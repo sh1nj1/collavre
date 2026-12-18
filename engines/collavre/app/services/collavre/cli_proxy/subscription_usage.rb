@@ -18,6 +18,16 @@ module Collavre
         providers.merge("collectedAt" => collected.iso8601(3)) if providers.any?
       end
 
+      # The limits behind one agent's turns, for the gateway owner only: the
+      # account belongs to the owner, not to everyone who can edit the agent.
+      def self.for_agent(agent, viewer:)
+        gateway = agent.agent_gateway
+        return unless agent.cli_proxy_agent? && gateway.owner_id == viewer.id
+
+        provider = AdapterEngine.for_model(agent.llm_model)
+        gateway.runtime.fetch("subscriptionUsage", {}).slice(provider).presence
+      end
+
       def self.periods(raw)
         return unless raw.is_a?(Hash)
 

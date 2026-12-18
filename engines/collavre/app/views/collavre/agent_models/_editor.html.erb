@@ -1,3 +1,9 @@
+<% usage = Collavre::CliProxy::SubscriptionUsage.for_agent(@agent, viewer: Current.user) %>
+<% if usage %>
+  <section class="subscription-usage">
+    <%= render "collavre/users/subscription_provider", usage: usage, provider: usage.keys.first %>
+  </section>
+<% end %>
 <%= form_with scope: :user, url: collavre.user_agent_model_path(@agent), method: :patch,
               data: { action: "submit->comment-agent-model#save input->comment-agent-model#modelChanged change->comment-agent-model#modelChanged", turbo: false, error: t("collavre.comments.agent_model.error") } do |form| %>
   <%= render layout: "collavre/users/model_picker",
