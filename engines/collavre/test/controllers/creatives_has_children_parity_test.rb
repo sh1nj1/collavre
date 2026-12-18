@@ -75,6 +75,38 @@ class CreativesHasChildrenParityTest < ActionDispatch::IntegrationTest
     assert_equal false, has_children?(node)
   end
 
+  test "direct tree pages preserve order and permissions across a tied cursor" do
+    Creative.create!(user: @other, parent: @root, description: "Hidden")
+    Creative.create!(user: @user, parent: @root, description: "Archived", archived_at: Time.current)
+    ids = Creative.insert_all!(Array.new(52) do
+      { user_id: @user.id, parent_id: @root.id, description: "Visible", sequence: 3 }
+    end).rows.flatten.sort
+    Creative.where(parent_id: @root.id).update_all(sequence: 3)
+    path = collavre.creatives_path(format: :json, id: @root.id)
+    headers = { "X-Tree-Page" => "1" }
+    get path, headers: headers
+    assert_response :success
+    page = response.parsed_body
+    assert_equal ids.first(50), page.fetch("creatives").pluck("id")
+    assert page.dig("pagination", "has_more")
+    Creative.find(ids.first).destroy!
+    get path, params: { cursor: page.dig("pagination", "next_cursor") }, headers: headers
+    assert_response :success
+    assert_equal ids.last(2), response.parsed_body.fetch("creatives").pluck("id")
+    refute response.parsed_body.fetch("pagination").fetch("has_more")
+
+    get path
+    assert_equal ids.drop(1), response.parsed_body.fetch("creatives").pluck("id")
+    refute response.parsed_body.key?("pagination")
+    get path, params: { workspace_tree: "1" }, headers: headers
+    assert_equal ids.drop(1), response.parsed_body.fetch("creatives").pluck("id")
+  end
+
+  test "direct tree pages reject malformed cursors" do
+    get collavre.creatives_path(format: :json, id: @root.id, cursor: "invalid"), headers: { "X-Tree-Page" => "1" }
+    assert_response :bad_request
+  end
+
   test "a page skips denied children and resumes within a sequence tie" do
     hidden = Creative.create!(user: @other, parent: @root, description: "Hidden")
     children = Array.new(52) { Creative.create!(user: @user, parent: @root, description: "Visible") }

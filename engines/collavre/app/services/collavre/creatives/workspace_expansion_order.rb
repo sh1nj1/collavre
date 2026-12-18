@@ -18,7 +18,7 @@ module Collavre
       def call
         return [] if @expanded_ids.empty?
 
-        roots = Creative.active.where(user: @user, id: @expanded_ids.to_a).roots.limit(INSPECTION_LIMIT).pluck(:id)
+        roots = Creative.active.where(user: @user, id: @expanded_ids.to_a).roots.order(:id).limit(INSPECTION_LIMIT).pluck(:id)
         pending = roots.map { |id| [ id, Set.new ] }
         restored = Set.new
         remaining = INSPECTION_LIMIT
@@ -37,6 +37,7 @@ module Collavre
         readable = PermissionFilter.new(user: @user).readable_ids(ids)
         creatives = Creative.where(id: readable).includes(:origin).index_by(&:id)
         @children_index.index(creatives.values)
+        @presence.preload(creatives.values.select { |creative| @children_index.child_ids(creative).empty? })
         entries.each do |id, ancestors|
           creative = creatives[id]
           next unless creative

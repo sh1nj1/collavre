@@ -278,11 +278,16 @@ module Creatives
       creative = Creative.find_by(id: params[:id])
       return empty_result unless creative && readable?(creative)
 
-      children = creative.children_with_permission(user, :read)
-      children = children.select { |c| !c.archived? } unless params[:show_archived]
+      children = creative.visible_children(user)
+      children = children.active unless params[:show_archived]
+      if params[:tree_page]
+        children, cursor = ChildPage.call(children, cursor: params[:cursor])
+        pagination = { has_more: cursor.present?, next_cursor: cursor }
+      end
 
       {
-        creatives: children,
+        creatives: children.to_a,
+        pagination: pagination,
         parent: creative,
         allowed_ids: nil,
         overall_progress: nil,
@@ -291,7 +296,7 @@ module Creatives
     end
 
     def handle_root_query
-      roots = Creative.where(user: user).roots
+      roots = Creative.where(user: user).roots.order(:id)
       roots = roots.where(archived_at: nil) unless params[:show_archived]
 
       {

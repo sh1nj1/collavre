@@ -112,6 +112,20 @@ module Collavre
 
       private
 
+      def index_query_params
+        query = params.permit(
+          :id, :simple, :search, :search_mode, :comment, :has_comments, :has_cron, :reaction_emoji,
+          :min_progress, :max_progress, :due_before, :due_after, :has_due_date,
+          :assignee_id, :unassigned, :show_archived, :page, :per_page,
+          tags: []
+        ).to_h
+        if request.headers["X-Tree-Page"] == "1" && params[:workspace_tree] != "1" && params[:simple].blank?
+          query[:tree_page] = true
+          query[:cursor] = params[:cursor]
+        end
+        query
+      end
+
       def moved_parent_ids(ids)
         Creative.where(id: ids).pluck(:id, :parent_id).to_h
       end
@@ -130,23 +144,6 @@ module Collavre
         ::Creatives::PermissionFilter.new(user: Current.user).readable_ids(ancestor_ids)
       end
 
-      PAGE_SIZE = 50
-
-      def child_page(scope)
-        if params[:cursor].present?
-          cursor = /\A(-?\d{1,19}),([0-9]{1,19})\z/.match(params[:cursor].to_s)
-          raise ActionController::BadRequest unless cursor
-
-          scope = scope.where("(creatives.sequence, creatives.id) > (?, ?)", cursor[1].to_i, cursor[2].to_i)
-        end
-
-        rows = scope.limit(PAGE_SIZE + 1).to_a
-        return [ rows, {} ] if rows.size <= PAGE_SIZE
-
-        rows.pop
-        [ rows, { next_cursor: "#{rows.last.sequence},#{rows.last.id}", more_label: t("collavre.creatives.more_children") } ]
-      end
-
       def render_children_json(parent, user_id, allowed_ids, progress_map)
         expanded_state_map = UserCreativePreference
                                 .where(user_id: user_id, creative_id: parent.id)
@@ -156,7 +153,8 @@ module Collavre
         children = children.where(id: allowed_ids.to_a) if allowed_ids
         page = {}
         if request.headers["X-Tree-Page"] == "1" || params[:cursor].present?
-          children, page = child_page(children)
+          children, cursor = Creatives::ChildPage.call(children, cursor: params[:cursor])
+          page = { next_cursor: cursor, more_label: t("collavre.creatives.more_children") } if cursor
         end
 
         level = params[:level].to_i

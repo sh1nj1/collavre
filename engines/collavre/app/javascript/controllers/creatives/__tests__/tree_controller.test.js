@@ -443,7 +443,7 @@ describe('CreativesTreeController cron message drafts', () => {
   })
 })
 
-describe('CreativesTreeController Chats pagination (load more)', () => {
+describe('CreativesTreeController pagination (load more)', () => {
   let originalFetch
   let originalIO
 
@@ -501,6 +501,75 @@ describe('CreativesTreeController Chats pagination (load more)', () => {
     expect(MockIntersectionObserver.instances).toHaveLength(0)
     expect(container.querySelector('.creative-chats-load-sentinel')).toBeNull()
 
+    application.stop()
+  })
+
+  test('requests the entire tree when automatic paging is unavailable', async () => {
+    global.IntersectionObserver = undefined
+    global.fetch = jest.fn().mockResolvedValue({
+      ok: true,
+      json: async () => ({ creatives: [{ id: 1 }] }),
+    })
+    const { application } = installController()
+    await flush()
+    expect(global.fetch.mock.calls[0][1].headers['X-Tree-Page']).toBeUndefined()
+    application.stop()
+  })
+
+  test('refetches all rows when reconnecting a partial Turbo snapshot', async () => {
+    global.fetch = jest.fn().mockResolvedValue({
+      ok: true, json: async () => ({ creatives: [{ id: 1 }, { id: 2 }] }),
+    })
+    const { container, application } = installController()
+    container.dataset.loaded = 'true'
+    container.dataset.partialTree = 'true'
+    container.innerHTML = '<creative-tree-row></creative-tree-row>'
+    await flush()
+    await flush()
+    expect(global.fetch.mock.calls[0][1].headers['X-Tree-Page']).toBeUndefined()
+    expect(container.dataset.partialTree).toBeUndefined()
+    application.stop()
+  })
+
+  test('requests direct tree pages and appends the cursor result under the same parent', async () => {
+    global.fetch = jest.fn()
+      .mockResolvedValueOnce({
+        ok: true,
+        json: async () => ({ creatives: [{ id: 1 }], pagination: { has_more: true, next_cursor: '-4,1' } }),
+      })
+      .mockResolvedValueOnce({
+        ok: true,
+        json: async () => ({ creatives: [{ id: 2 }], pagination: { has_more: false } }),
+      })
+
+    const { container, application } = installController()
+    await flush()
+    await flush()
+    expect(container.dataset.partialTree).toBe('true')
+    const observer = MockIntersectionObserver.instances[0]
+    observer.triggerIntersect()
+    await flush()
+    await flush()
+
+    const url = new URL(global.fetch.mock.calls[1][0], window.location.origin)
+    expect(url.searchParams.get('cursor')).toBe('-4,1')
+    expect(url.searchParams.get('id')).toBe('991')
+    expect(url.searchParams.has('page')).toBe(false)
+    for (const [, options] of global.fetch.mock.calls) {
+      expect(options.headers['X-Tree-Page']).toBe('1')
+    }
+    expect(appendCreativeNodes.mock.calls[0][1]).toEqual([{ id: 2 }])
+    expect(observer.disconnected).toBe(true)
+    expect(container.dataset.partialTree).toBeUndefined()
+    // A queued intersection can still fire after the last page disconnected.
+    observer.triggerIntersect()
+    expect(global.fetch).toHaveBeenCalledTimes(2)
+    global.fetch.mockResolvedValueOnce({
+      ok: true, json: async () => ({ creatives: [{ id: 1 }, { id: 2 }] }),
+    })
+    application.getControllerForElementAndIdentifier(container, 'creatives--tree').load({ preserveView: true })
+    await flush()
+    expect(global.fetch.mock.calls[2][1].headers['X-Tree-Page']).toBeUndefined()
     application.stop()
   })
 
@@ -1156,6 +1225,21 @@ describe('CreativesTreeController requestReload', () => {
 
     expect(load).toHaveBeenCalledWith({ preserveView: true })
 
+    application.stop()
+  })
+
+  test('a rendered reorder invalidates a partial tree cursor before the preserved reload', async () => {
+    const { application, controller, handleDrop, load } = await installWithDropListener()
+    controller._setupPagination({ has_more: true, next_cursor: '59,50' })
+    const pending = new AbortController()
+    controller._loadMoreAbort = pending
+
+    handleDrop({ detail: { creativeIds: ['2'], context: 'target', rendered: true } })
+
+    expect(pending.signal.aborted).toBe(true)
+    expect(controller._pagination).toBeNull()
+    jest.advanceTimersByTime(300)
+    expect(load).toHaveBeenCalledWith({ preserveView: true })
     application.stop()
   })
 

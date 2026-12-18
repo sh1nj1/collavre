@@ -10,7 +10,7 @@ module Collavre
       end
 
       def build(collection)
-        entries = Array(collection).map { |creative| { creative: creative, ancestor_ids: Set.new } }
+        entries = Array(collection).map { |creative| { creative: creative, ancestor_ids: Set.new, parent_ids: Set.new } }
         build_entries(entries)
       end
 
@@ -22,15 +22,14 @@ module Collavre
         return [] if entries.empty?
 
         creatives = entries.map { |entry| entry.fetch(:creative) }.uniq(&:id)
-        prepare_level(creatives)
-        children_index.load(creatives)
-        children_by_parent = creatives.to_h { |creative| [ creative.id, children_index.children_for(creative) ] }
-        prepare_presence(children_by_parent.values.flatten)
+        prepare_level(creatives, entries)
         child_entries_by_parent = entries.to_h do |entry|
           creative = entry.fetch(:creative)
-          children = expanded?(creative) ? acyclic_children(entry, children_by_parent.fetch(creative.id)) : []
-          child_entries = children.map do |child|
-            { creative: child, ancestor_ids: entry.fetch(:ancestor_ids).dup.add(creative.id) }
+          children = expanded?(creative) ? children_index.children_for(creative) : []
+          path = entry.fetch(:ancestor_ids).dup.add(creative.id)
+          parents = entry.fetch(:parent_ids).dup.add(creative.parent_id)
+          child_entries = children.filter_map do |child|
+            { creative: child, ancestor_ids: path, parent_ids: parents } unless path.include?(child.id)
           end
           [ entry.object_id, child_entries ]
         end
@@ -41,13 +40,13 @@ module Collavre
           creative = entry.fetch(:creative)
           node(
             creative,
-            visible_children: acyclic_children(entry, children_by_parent.fetch(creative.id)),
+            has_children: has_children?(entry),
             children: child_entries_by_parent.fetch(entry.object_id).map { next_child_node.next }
           )
         end
       end
 
-      def node(creative, visible_children:, children:)
+      def node(creative, has_children:, children:)
         {
           id: creative.id,
           parent_id: creative.parent_id,
@@ -56,31 +55,37 @@ module Collavre
           can_comment: allowed?(creative, :feedback),
           can_write: allowed?(creative, :write) && !creative.effective_origin.read_only_source?,
           url: view_context.collavre.creatives_path(id: creative.id),
-          has_children: visible_children.any?,
+          has_children: has_children,
           children: children
         }
       end
 
-      def acyclic_children(entry, children)
-        visited_ids = entry.fetch(:ancestor_ids).dup.add(entry.fetch(:creative).id)
-        children.reject { |child| visited_ids.include?(child.id) }
+      # Only an origin that already parents a row on this path can point back into it.
+      def possible_cycle?(entry)
+        creative = entry.fetch(:creative)
+        origin_id = creative.effective_origin.id
+        creative.parent_id == origin_id || entry.fetch(:parent_ids).include?(origin_id)
+      end
+
+      def has_children?(entry)
+        creative = entry.fetch(:creative)
+        return children_index.has_children?(creative) unless possible_cycle?(entry)
+
+        children_index.child_ids(creative).any? { |id| id != creative.id && !entry.fetch(:ancestor_ids).include?(id) }
       end
 
       def expanded?(creative)
         expanded_ids.include?(creative.id.to_s)
       end
 
-      def prepare_level(creatives)
+      def prepare_level(creatives, entries)
         ActiveRecord::Associations::Preloader.new(records: creatives, associations: :origin).call
         preload_permissions(creatives)
-        children_index.index(creatives)
-      end
-
-      def prepare_presence(creatives)
-        return if creatives.empty?
-
-        ActiveRecord::Associations::Preloader.new(records: creatives, associations: :origin).call
-        children_index.index(creatives)
+        expanded, collapsed = creatives.partition { |creative| expanded?(creative) }
+        cyclic = entries.filter_map { |entry| entry.fetch(:creative) if possible_cycle?(entry) }
+        children_index.index((expanded + cyclic).uniq(&:id))
+        children_index.index_presence(collapsed)
+        children_index.load(expanded)
       end
 
       def preload_permissions(creatives)

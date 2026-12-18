@@ -65,7 +65,9 @@ class WorkspaceBackScrollRestorationTest < ApplicationSystemTestCase
 
   def open_list_scrolled_to
     visit collavre.creatives_path(id: @parent.id)
-    assert_selector "creative-tree-row", minimum: 60, wait: 10
+    # Scroll to the first page boundary to trigger the next page before measuring.
+    find("creative-tree-row[creative-id='#{@children[49].id}']", wait: 10).execute_script("this.scrollIntoView()")
+    assert_selector "creative-tree-row[creative-id='#{@children.last.id}']", wait: 10
     yield SCROLL_TOP
     @target = @children.find { |child| row_below_fold?(child) }
   end
