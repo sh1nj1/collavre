@@ -93,7 +93,7 @@ module Creatives
       candidates = candidates.where(archived_at: nil) unless show_archived
       candidates = candidates.where(id: @candidate_ids) if @candidate_ids
       candidates = candidates.order(:sequence, :id)
-      return @candidates.rows(candidates, origin_ids) if @candidates
+      return @candidates.rows(candidates, origin_ids, @candidate_ids&.size) if @candidates
 
       visible_scope(candidates).pluck(:id, :parent_id)
     end

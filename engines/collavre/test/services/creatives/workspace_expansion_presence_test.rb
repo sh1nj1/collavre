@@ -66,6 +66,7 @@ module Collavre
         Creative.create!(user: user, parent: origin, description: "Archived", archived_at: Time.current)
         presence = WorkspaceExpansionPresence.new(user: user, limit: 10)
 
+        presence.preload([ shell ])
         assert_not presence.visible_child?(shell, excluding: Set[child.id])
         assert presence.visible_child?(shell, excluding: Set.new)
       end
@@ -79,6 +80,7 @@ module Collavre
         Creative.create!(user: user, parent: root, description: "Visible", sequence: 101)
         presence = WorkspaceExpansionPresence.new(user: user, limit: 101)
 
+        presence.preload([ root ])
         assert presence.visible_child?(root, excluding: Set.new)
       end
     end

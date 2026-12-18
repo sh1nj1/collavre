@@ -154,7 +154,7 @@ module Collavre
 
       ordered = Creatives::ChildrenIndex.stub(:new, index) { preference.expanded_ids_root_first }
 
-      expected = Creative.where(id: roots.map { |root, _| root.id }).roots.limit(100).pluck(:id)
+      expected = Creative.where(id: roots.map { |root, _| root.id }).roots.order(:id).limit(100).pluck(:id)
       assert_equal expected.map(&:to_s), ordered
       assert_equal roots.last.first.id.to_s, ordered.first
       assert_equal expected.sort, indexed.sort
@@ -236,6 +236,24 @@ module Collavre
       assert_equal 100, ordered.size
       assert_not_includes ordered, terminal.id.to_s
       assert_includes ordered, live.id.to_s
+    end
+
+    test "restoring a level batches saved edges and unsaved child permissions" do
+      user = users(:one)
+      roots = Array.new(24) do
+        root = Creative.create!(user: user, description: "Root")
+        Creative.create!(user: user, parent: root, description: "Leaf")
+        root
+      end
+      ids = Creative.where(id: roots).roots.order(:id).pluck(:id).map(&:to_s)
+      preference = UserCreativePreference.new(user: user, expanded_status: ids.index_with(true))
+
+      queries = []
+      subscriber = ->(event) { queries << event.payload[:sql] if event.payload[:sql].start_with?("SELECT") }
+      ActiveSupport::Notifications.subscribed(subscriber, "sql.active_record") do
+        assert_equal ids, preference.expanded_ids_root_first
+      end
+      assert_operator queries.size, :<=, 12
     end
 
     test "missing expansion status is empty" do

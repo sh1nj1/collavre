@@ -157,6 +157,8 @@ module Creatives
       origin = Creative.create!(user: @user, description: "Cyclic origin")
       shell = Creative.create!(user: @user, parent: origin, origin: origin, description: "Cyclic shell")
 
+      collapsed = build_tree([ origin ], expanded_ids: [ origin.id ])
+      refute collapsed.first[:children].first[:has_children]
       nodes = build_tree([ origin ], expanded_ids: [ origin.id, shell.id ])
 
       assert_equal [ origin.id ], nodes.pluck(:id)
@@ -188,7 +190,8 @@ module Creatives
       child_scans = queries.grep(/SELECT "creatives"\."id", "creatives"\."parent_id".*WHERE "creatives"\."parent_id"/i)
       # Anchored: the batched scans carry a correlated share lookup with its own LIMIT 1.
       per_node_queries = queries.grep(/FROM "(?:creatives|creative_shares)".*LIMIT (?:1|\?|\$\d+)\s*\z/i)
-      assert_equal 2, child_scans.size, "expected one child scan per inspected level"
+      assert_equal 1, child_scans.size, "only expanded shells need a full child scan"
+      assert_equal 1, queries.grep(/FROM creatives parents .*EXISTS/i).size
       assert_empty per_node_queries, "expected batched workspace tree reads, got:\n#{per_node_queries.join("\n")}"
     end
 

@@ -443,7 +443,7 @@ describe('CreativesTreeController cron message drafts', () => {
   })
 })
 
-describe('CreativesTreeController Chats pagination (load more)', () => {
+describe('CreativesTreeController pagination (load more)', () => {
   let originalFetch
   let originalIO
 
@@ -501,6 +501,49 @@ describe('CreativesTreeController Chats pagination (load more)', () => {
     expect(MockIntersectionObserver.instances).toHaveLength(0)
     expect(container.querySelector('.creative-chats-load-sentinel')).toBeNull()
 
+    application.stop()
+  })
+
+  test('requests the entire tree when automatic paging is unavailable', async () => {
+    global.IntersectionObserver = undefined
+    global.fetch = jest.fn().mockResolvedValue({
+      ok: true,
+      json: async () => ({ creatives: [{ id: 1 }] }),
+    })
+    const { application } = installController()
+    await flush()
+    expect(global.fetch.mock.calls[0][1].headers['X-Tree-Page']).toBeUndefined()
+    application.stop()
+  })
+
+  test('requests direct tree pages and appends the cursor result under the same parent', async () => {
+    global.fetch = jest.fn()
+      .mockResolvedValueOnce({
+        ok: true,
+        json: async () => ({ creatives: [{ id: 1 }], pagination: { has_more: true, next_cursor: '-4,1' } }),
+      })
+      .mockResolvedValueOnce({
+        ok: true,
+        json: async () => ({ creatives: [{ id: 2 }], pagination: { has_more: false } }),
+      })
+
+    const { application } = installController()
+    await flush()
+    await flush()
+    const observer = MockIntersectionObserver.instances[0]
+    observer.triggerIntersect()
+    await flush()
+    await flush()
+
+    const url = new URL(global.fetch.mock.calls[1][0], window.location.origin)
+    expect(url.searchParams.get('cursor')).toBe('-4,1')
+    expect(url.searchParams.get('id')).toBe('991')
+    expect(url.searchParams.has('page')).toBe(false)
+    for (const [, options] of global.fetch.mock.calls) {
+      expect(options.headers['X-Tree-Page']).toBe('1')
+    }
+    expect(appendCreativeNodes.mock.calls[0][1]).toEqual([{ id: 2 }])
+    expect(observer.disconnected).toBe(true)
     application.stop()
   })
 

@@ -1,3 +1,4 @@
+import { nextTreeUrl, treeHeaders } from '../../creatives/tree_pagination'
 import { applyPendingCreativeSyncData } from '../../modules/pending_creative_sync'
 import { ReloadableTree } from '../../creatives/tree_reload'
 import { renderCreativeTree, appendCreativeNodes, dispatchCreativeTreeUpdated } from '../../creatives/tree_renderer'
@@ -180,7 +181,7 @@ export default class extends ReloadableTree {
     if (viewRestoreGeneration !== this._viewRestoreGeneration) return
 
     fetch(this.urlValue, {
-      headers: { Accept: 'application/json' },
+      headers: treeHeaders(),
       signal: this.abortController.signal,
     })
       .then((response) => {
@@ -292,11 +293,6 @@ export default class extends ReloadableTree {
     return deferredDrafts.size > 0 ? deferredDrafts : null
   }
 
-  // --- Load-more (paginated "Chats" feed) -------------------------------------
-  // Only engaged when the JSON response carries a `pagination` object (the
-  // comment filter). For the tree and search views the payload has no
-  // pagination, so none of this runs and behavior is unchanged.
-
   _setupPagination(pagination) {
     this._teardownPagination()
     this._pagination = pagination || null
@@ -322,8 +318,8 @@ export default class extends ReloadableTree {
 
   _loadMore() {
     if (this._loadingMore) return
-    const nextPage = this._pagination && this._pagination.next_page
-    if (!nextPage) return
+    const nextUrl = nextTreeUrl(this.urlValue, this._pagination)
+    if (!nextUrl) return
 
     this._loadingMore = true
     this._showLoadMoreIndicator()
@@ -337,12 +333,9 @@ export default class extends ReloadableTree {
     this._loadMoreAbort = new AbortController()
     const signal = this._loadMoreAbort.signal
 
-    const url = new URL(this.urlValue, window.location.origin)
-    url.searchParams.set('page', String(nextPage))
-
-    fetch(url.pathname + url.search, { headers: { Accept: 'application/json' }, signal })
+    fetch(nextUrl, { headers: treeHeaders(), signal })
       .then((response) => {
-        if (!response.ok) throw new Error(`Failed to load more chats: ${response.status}`)
+        if (!response.ok) throw new Error(`Failed to load more creatives: ${response.status}`)
         return response.json()
       })
       .then(async (data) => {
