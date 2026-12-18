@@ -12,6 +12,12 @@
     user-select: text;
 }
 
+/* Inbox System topic: the message the composer's reply goes to. */
+.comment-item.inbox-reply-target {
+    background-color: color-mix(in srgb, var(--color-active) 12%, transparent);
+    box-shadow: inset 3px 0 0 var(--color-active);
+}
+
 .comment-user-menu {
     vertical-align: middle;
 }

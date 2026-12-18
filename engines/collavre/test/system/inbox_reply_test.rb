@@ -53,6 +53,7 @@ class InboxReplyTest < ApplicationSystemTestCase
     visit collavre.creatives_path(id: inbox.id, comment_id: latest.id)
     indicator = '#comments-popup [data-comments--form-target="quoteIndicatorText"]'
     assert_selector indicator, text: "Notice: Latest question"
+    assert_selector "#comment_#{latest.id}.inbox-reply-target"
     assert_no_selector "#comment_#{older.id} .sub-topic-comment-btn", visible: :all
 
     find("#comment_#{older.id}").hover
@@ -63,6 +64,8 @@ class InboxReplyTest < ApplicationSystemTestCase
     newest = notify.call("Newest question")
     assert_selector "#comment_#{newest.id}"
     assert_selector indicator, text: "Notice: Older question"
+    assert_selector ".comment-item.inbox-reply-target", count: 1
+    assert_selector "#comment_#{older.id}.inbox-reply-target"
     page.execute_script(<<~JS)
       if (!document.querySelector('meta[name="csrf-token"]')) {
         document.head.appendChild(Object.assign(document.createElement("meta"), { name: "csrf-token" }))

@@ -6,6 +6,7 @@ import { setSubmitMode } from './submit_button_mode'
 // cancels it or leaves the topic. `form` is the comments--form controller.
 
 const LABEL_LENGTH = 100
+const TARGET_CLASS = 'inbox-reply-target'
 
 function labelFor(content) {
   const text = content?.textContent.trim() || ''
@@ -24,6 +25,17 @@ function showTarget(form, id, label) {
   form.quoteIndicatorTarget.style.display = ''
   form.quoteIndicatorTextTarget.textContent = label
   form._inboxReplyIndicator = true
+}
+
+// Highlights the message the indicator names, and only that one. Also run when a
+// message (re)connects, so a re-rendered target keeps its highlight.
+export function markInboxReplyTarget(form) {
+  const id = form._inboxReplyIndicator && !form._attentionReply ? form._inboxAlarmId : null
+  const target = id ? document.getElementById(`comment_${id}`) : null
+  for (const item of document.querySelectorAll(`.comment-item.${TARGET_CLASS}`)) {
+    if (item !== target) item.classList.remove(TARGET_CLASS)
+  }
+  target?.classList.add(TARGET_CLASS)
 }
 
 // System messages have data-user-id="" (no user). Returns the content element
@@ -61,7 +73,12 @@ function keepsShownTarget(form) {
   return Boolean(id && form.textareaTarget.value.trim() && document.getElementById(`comment_${id}`))
 }
 
-export function updateInboxReplyMode(form, { listReloaded = false } = {}) {
+export function updateInboxReplyMode(form, options) {
+  applyInboxReplyMode(form, options)
+  markInboxReplyTarget(form)
+}
+
+function applyInboxReplyMode(form, { listReloaded = false } = {}) {
   if (form._attentionReply) return
   if (!form._isInboxSystemTopic) return leaveInboxReplyMode(form)
 

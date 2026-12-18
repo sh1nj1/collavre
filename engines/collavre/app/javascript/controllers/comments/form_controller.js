@@ -15,7 +15,7 @@ import { applyQuoteTarget, creativeQuoteSource, creativeQuoteTarget, scrollToQuo
 import { placeComment } from './sub_topic_source'
 import { setSubmitMode } from './submit_button_mode'
 import { borrowsComposer, endAttentionReply, settleAttentionReply } from './attention_reply'
-import { pinInboxReplyTarget, unpinInboxReplyTarget, updateInboxReplyMode } from './inbox_reply_target'
+import { markInboxReplyTarget, pinInboxReplyTarget, unpinInboxReplyTarget, updateInboxReplyMode } from './inbox_reply_target'
 
 // In-flight comment sends, keyed by creative id. This lives at module scope —
 // not on the controller instance — so the duplicate-submit guard survives a
@@ -936,8 +936,8 @@ export default class extends Controller {
     const isPrivate = this.privateCheckboxTarget?.checked ?? false
     if (isPrivate) formData.append('comment[private]', '1')
     appendRunOptions(this.formTarget, formData)
-    const effectiveTopicId = this.currentTopicId || this._mainTopicId
-    if (effectiveTopicId) formData.append('comment[topic_id]', effectiveTopicId)
+    // Same destination as an ordinary send, so an inbox question goes to the shown target.
+    appendCommentDestination(formData, this)
 
     const doFetch = buildCommentRequest(this.creativeId, formData)
 
@@ -1110,6 +1110,9 @@ export default class extends Controller {
 
   // A message's own Reply button in the inbox System topic (comment#replyInInbox).
   pinInboxReplyTarget(item) { return pinInboxReplyTarget(this, item) }
+
+  // Called by a message when it is (re)rendered (comment#initialize).
+  markInboxReplyTarget() { markInboxReplyTarget(this) }
 
   cancelQuote(options) {
     unpinInboxReplyTarget(this, options)

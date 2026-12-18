@@ -217,4 +217,72 @@ describe('choosing which inbox System message the composer answers', () => {
     expect(shown()).toBeNull()
     expect(sentAlarmId()).toBe('')
   })
+
+  describe('highlighting the target message', () => {
+    const highlighted = () => [...document.querySelectorAll('.comment-item.inbox-reply-target')]
+      .map((el) => el.dataset.commentId)
+
+    test('the highlight follows the shown target and nothing else', async () => {
+      expect(highlighted()).toEqual([])
+      openSystemTopic()
+      expect(highlighted()).toEqual(['90'])
+
+      replyButton(80).click()
+      expect(highlighted()).toEqual(['80'])
+
+      // A new notification and a reload leave the pinned message highlighted.
+      list.insertAdjacentHTML('beforeend', item(95, 'Brand new notice'))
+      reloadList()
+      expect(highlighted()).toEqual(['80'])
+
+      form.quoteCancelButtonTarget.click()
+      await settle()
+      expect(highlighted()).toEqual(['95'])
+
+      topicChange({ topicId: 13, isInbox: true, systemTopicId: 12 })
+      expect(highlighted()).toEqual([])
+    })
+
+    test('a re-rendered target gets its highlight back when it connects', async () => {
+      openSystemTopic()
+      replyButton(80).click()
+      document.getElementById('comment_80').outerHTML = item(80, 'Older notice, edited')
+      expect(highlighted()).toEqual([])
+      await settle()
+      expect(highlighted()).toEqual(['80'])
+    })
+
+    test('a pinned message that is not on the page highlights nothing', () => {
+      openSystemTopic()
+      replyButton(80).click()
+      document.getElementById('comment_80').remove()
+      reloadList()
+      expect(shown()).toBe('Older notice')
+      expect(highlighted()).toEqual([])
+    })
+
+    test('an attention reply clears the highlight until it ends', () => {
+      openSystemTopic()
+      replyButton(80).click()
+      beginAttentionReply(form, { alarmId: 41, topicId: 12, label: 'Row' })
+      expect(highlighted()).toEqual([])
+
+      form.quoteCancelButtonTarget.click()
+      expect(highlighted()).toEqual(['80'])
+    })
+  })
+
+  test('a quoted question goes to the pinned message, not the latest notification', () => {
+    const fetchMock = jest.fn(() => new Promise(() => {}))
+    global.fetch = fetchMock
+    openSystemTopic()
+    replyButton(80).click()
+
+    form._sendQuestionQuote({ id: 'q1', commentId: '90', text: 'Latest notice', type: 'question', feedback: 'Why?' })
+
+    const body = fetchMock.mock.calls[0][1].body
+    expect(body.get('comment[review_type]')).toBe('question')
+    expect(body.get('comment[topic_id]')).toBe('12')
+    expect(body.get('inbox_alarm_id')).toBe('80')
+  })
 })

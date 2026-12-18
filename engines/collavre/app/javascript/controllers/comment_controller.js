@@ -99,6 +99,9 @@ export default class extends Controller {
     renderMermaidDiagrams(contentElement)
   }
 
+  // A re-rendered inbox reply target gets its highlight back.
+  initialize() { this.findFormController()?.markInboxReplyTarget() }
+
   connect() {
     if (!this._streamingTimeout) this._streamingTimeout = null
     const contentElement = this.element.querySelector('.comment-content')

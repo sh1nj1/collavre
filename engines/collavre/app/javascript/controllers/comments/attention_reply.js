@@ -49,6 +49,8 @@ export function beginAttentionReply(form, target) {
   form.resetForm()
   form._attentionReply = { topicDraft, alarmId: String(target.alarmId), topicId: String(target.topicId) }
   setTopicControlsDisabled(form, true)
+  // The answer now goes to the row, not to the System message shown as target.
+  form.markInboxReplyTarget()
   form.textareaTarget.placeholder = target.placeholder || ''
   form.quoteIndicatorTextTarget.textContent = target.label || ''
   form.quoteIndicatorTarget.style.display = ''
