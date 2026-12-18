@@ -120,7 +120,7 @@ function enableAgentModel(root, user) {
   }
 }
 
-function appendPrimaryAgentButton(menu, user, labels) {
+function appendPrimaryAgentButton(menu, user, labels, draggable) {
   if (!user.ai_user) return
   const button = document.createElement('button')
   button.type = 'button'
@@ -132,6 +132,8 @@ function appendPrimaryAgentButton(menu, user, labels) {
   button.dataset.clearText = labels.clearPrimaryAgent
   button.textContent = labels.setPrimaryAgent
   button.disabled = true
+  // The drag hint lives on hover so the popup stays short.
+  if (draggable) button.title = labels.dragGuide
   menu.appendChild(button)
 }
 
@@ -195,14 +197,7 @@ export function createUserMenu({ user, online, healthStatus, statusText, labels,
   mention.setAttribute('role', 'menuitem')
   mention.textContent = labels.mention
   menu.appendChild(mention)
-  appendPrimaryAgentButton(menu, user, labels)
-
-  if (draggable) {
-    const guide = document.createElement('p')
-    guide.className = 'comment-user-popup-guide'
-    guide.textContent = labels.dragGuide
-    menu.appendChild(guide)
-  }
+  appendPrimaryAgentButton(menu, user, labels, draggable)
 
   root.appendChild(menu)
   return root

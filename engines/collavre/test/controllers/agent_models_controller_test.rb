@@ -23,6 +23,10 @@ class AgentModelsControllerTest < ActionDispatch::IntegrationTest
       assert_response :success
       assert_select "select[name='user[reasoning_effort]'] option[selected][value='high']"
       assert_select "[data-thinking-toggle]", count: 0
+      help = I18n.t("collavre.comments.agent_model.help", locale: locale)
+      assert_select "label[for^='agent-thinking-'][title=?]", help
+      assert_select "input[type='submit'][title=?]", help
+      assert_select "form p", text: help, count: 0
       assert_select "select[name='user[reasoning_effort]'] option[value='max']", count: 0
       select = css_select("select[name='user[reasoning_effort]']").first
       assert_equal Collavre::CliProxy::RunOptions::EFFORTS.stringify_keys, JSON.parse(select["data-efforts"])

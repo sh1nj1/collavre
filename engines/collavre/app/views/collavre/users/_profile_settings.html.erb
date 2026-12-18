@@ -16,6 +16,10 @@
     </div>
   </div>
 
+  <% if @user == Current.user %>
+    <%= render partial: "collavre/users/subscription_usage", collection: @user.owned_agent_gateways.active.order(:name), as: :gateway %>
+  <% end %>
+
   <%= form_with model: @user, url: collavre.user_path(@user, tab: "profile"), method: :patch, class: "profile-form" do |f| %>
     <%= render "collavre/shared/setting_field", hint: t("collavre.users.hints.avatar") do %>
       <%= f.label :avatar, t('collavre.users.avatar') %>

@@ -33,6 +33,7 @@ class CommentUserMenuComponentTest < ViewComponent::TestCase
     assert_no_selector ".ai-agent-draggable"
     assert_no_selector "[draggable='true']"
     assert_no_selector ".comment-user-popup-guide"
+    assert_no_selector "button[data-comment-user-menu-target='primaryAgent'][title]"
   end
 
   test "provides localized assignment and release labels in both languages" do
