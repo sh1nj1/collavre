@@ -1228,6 +1228,21 @@ describe('CreativesTreeController requestReload', () => {
     application.stop()
   })
 
+  test('a rendered reorder invalidates a partial tree cursor before the preserved reload', async () => {
+    const { application, controller, handleDrop, load } = await installWithDropListener()
+    controller._setupPagination({ has_more: true, next_cursor: '59,50' })
+    const pending = new AbortController()
+    controller._loadMoreAbort = pending
+
+    handleDrop({ detail: { creativeIds: ['2'], context: 'target', rendered: true } })
+
+    expect(pending.signal.aborted).toBe(true)
+    expect(controller._pagination).toBeNull()
+    jest.advanceTimersByTime(300)
+    expect(load).toHaveBeenCalledWith({ preserveView: true })
+    application.stop()
+  })
+
   // The row is already where the server put it; refetching would replace every
   // row in the list to show the same thing.
   test('does not reload after a drop this tree already rendered in place', async () => {

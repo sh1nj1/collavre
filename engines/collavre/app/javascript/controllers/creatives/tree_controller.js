@@ -70,6 +70,8 @@ export default class extends ReloadableTree {
     this._stopReloadEvents = listenForTreeReloads({
       reload: () => this.requestReload(),
       release: () => this._drainPendingReload(),
+      hasCursor: () => Boolean(this.element.dataset.partialTree),
+      invalidateCursor: () => this._teardownPagination(),
     })
     this._setupArchiveToggle()
   }

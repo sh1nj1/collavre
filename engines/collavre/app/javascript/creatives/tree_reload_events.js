@@ -35,10 +35,15 @@ export function listIsSettled(treeContainer) {
   return treeContainer.dataset.loaded === 'true' && !listIsFiltered()
 }
 
-export function listenForTreeReloads({ reload, release }) {
+export function listenForTreeReloads({ reload, release, hasCursor, invalidateCursor }) {
   const handleSettled = () => (listIsFiltered() ? reload() : release())
   const handleDrop = (event) => {
-    if (listIsFiltered() || !event?.detail?.rendered) reload()
+    // Reordering can resequence even unseen siblings. Stop pending page
+    // requests immediately, before the debounced reload captures view state.
+    if (hasCursor?.()) {
+      invalidateCursor()
+      reload()
+    } else if (listIsFiltered() || !event?.detail?.rendered) reload()
   }
   document.addEventListener('creative-sync:refetch', reload)
   document.addEventListener('creative-sync:release', handleSettled)
