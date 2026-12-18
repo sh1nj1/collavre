@@ -157,6 +157,12 @@ ko:
       confirm_grant_system_admin: 이 사용자에게 시스템 관리자 권한을 부여할까요?
       confirm_destroy: 사용자의 모든 정보를 삭제하시겠습니까?
       search_hint: 이름 또는 이메일
+      filter_locked: "잠금"
+      filter_admin: "시스템 관리자"
+      filter_ai_agent: "AI 에이전트"
+      filter_all: "전체"
+      filter_yes: "예"
+      filter_no: "아니요"
       filter_notifications: 알림 사용
       search_button: 검색
       reset_filters: 초기화

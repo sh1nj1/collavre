@@ -41,6 +41,28 @@ class UsersControllerTest < ActionDispatch::IntegrationTest
     assert_select ".users-table input[disabled][checked]", count: 2
   end
 
+  test "account filters distinguish active locks, admins and AI agents" do
+    sign_in_as(@admin, password: "password")
+    @regular_user.update_columns(locked_at: Time.current, llm_vendor: "openai")
+    filters = { q: @regular_user.email, locked: "1", admin: "0", ai_agent: "1" }
+    get collavre.users_path, params: filters
+    assert_select ".users-table tbody tr", count: 1
+    %i[locked admin ai_agent].each do |field|
+      assert_select "select[name=?] option[selected][value=?]", field.to_s, filters[field]
+      get collavre.users_path, params: filters.merge(field => filters[field] == "1" ? "0" : "1")
+      assert_select ".users-table tbody tr", count: 0
+      get collavre.users_path, params: filters
+    end
+
+    @regular_user.update_columns(locked_at: Collavre::SystemSetting.lockout_duration.ago)
+    get collavre.users_path, params: filters
+    assert_select ".users-table tbody tr", count: 0
+    get collavre.users_path, params: filters.merge(locked: "0")
+    assert_select ".users-table tbody tr", count: 1
+    get collavre.users_path, params: { q: @admin.email, admin: "1", ai_agent: "0", locked: "0" }
+    assert_select ".users-table tbody tr", count: 1
+  end
+
   test "admin filters combine with literal name search and survive account actions" do
     sign_in_as(@admin, password: "password")
     @regular_user.devices.destroy_all

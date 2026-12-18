@@ -2,7 +2,7 @@
   <%= collavre_stylesheet_link_tag 'collavre/comments_popup', media: 'all' %>
 <% end %>
 
-<h1 class="no-top-margin"><%= t('collavre.users.index_title') %></h1>
+<h1><%= t('collavre.users.index_title') %></h1>
 
 <%= render "admin/shared/tabs" %>
 
@@ -11,6 +11,13 @@
                         aria: { label: t("collavre.users.search_hint") } %>
   <label><%= check_box_tag :no_push, "1", @filters[:no_push] == "1" %> <%= t("collavre.users.push_token_absent") %></label>
   <label><%= check_box_tag :notifications, "1", @filters[:notifications] == "1" %> <%= t("collavre.users.filter_notifications") %></label>
+  <% choices = [[t("collavre.users.filter_all"), ""], [t("collavre.users.filter_yes"), "1"], [t("collavre.users.filter_no"), "0"]] %>
+  <% %i[locked admin ai_agent].each do |field| %>
+    <label>
+      <%= t("collavre.users.filter_#{field}") %>
+      <%= form.select field, choices, selected: @filters[field] %>
+    </label>
+  <% end %>
   <%= form.submit t("collavre.users.search_button"), name: nil, class: "btn btn-primary" %>
   <%= link_to t("collavre.users.reset_filters"), collavre.users_path %>
 <% end %>

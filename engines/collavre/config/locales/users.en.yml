@@ -162,6 +162,12 @@ en:
       confirm_grant_system_admin: Grant system admin access to this user?
       confirm_destroy: Are you sure you want to delete all of this user's data?
       search_hint: Name or email
+      filter_locked: "Locked"
+      filter_admin: "System admin"
+      filter_ai_agent: "AI agent"
+      filter_all: "All"
+      filter_yes: "Yes"
+      filter_no: "No"
       filter_notifications: Notifications enabled
       search_button: Search
       reset_filters: Reset
