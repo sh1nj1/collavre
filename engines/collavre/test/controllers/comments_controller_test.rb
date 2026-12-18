@@ -1803,6 +1803,21 @@ class CommentsControllerTest < ActionDispatch::IntegrationTest
     assert_select "#comment_#{reply.id} .inbox-chat-links a[href=?]", creatives_path(id: @creative.id, comment_id: delivered.id)
     assert_select ".inbox-reply-sent", count: 1
 
+    # Every message with a chat to answer in offers Reply where a sub-topic would start.
+    [ alarm, reply ].each do |message|
+      assert_select "#comment_#{message.id}[data-sub-topic-startable='false']" do
+        assert_select "button.inbox-reply-comment-btn[data-action='click->comment#replyInInbox']",
+                      text: I18n.t("collavre.comments.inbox_reply_button")
+        assert_select ".sub-topic-comment-btn", count: 0
+      end
+    end
+
+    # Answering the user's own earlier reply continues in the chat it was posted to.
+    post creative_comments_path(inbox),
+         params: { inbox_alarm_id: reply.id, comment: { content: "Follow-up", topic_id: alarm.topic_id } }
+    assert_response :created
+    assert_equal delivered, inbox.comments.find_by!(content: "Follow-up").inbox_reply.quoted_comment
+
     delivered.destroy!
     assert_nil reply.reload.inbox_reply_id
   end
@@ -1847,6 +1862,19 @@ class CommentsControllerTest < ActionDispatch::IntegrationTest
     assert newer.id > alarm.id
   end
 
+  test "inbox reply to a picked latest notification is refused when it has no chat to answer" do
+    inbox = Creative.inbox_for(@user)
+    alarm = inbox.comments.create!(topic: inbox.system_topic, content: "Notification", skip_default_user: true)
+    params = { inbox_alarm_id: alarm.id, comment: { content: "Lost answer", topic_id: alarm.topic_id } }
+
+    post creative_comments_path(inbox), params: params.merge(inbox_alarm_picked: "1")
+    assert_response :conflict
+    assert_not inbox.comments.exists?(content: "Lost answer")
+
+    post creative_comments_path(inbox), params: params
+    assert_response :created
+  end
+
   test "inbox reply without a displayed alarm is refused only while a notification exists" do
     inbox = Creative.inbox_for(@user)
     topic = inbox.system_topic
@@ -1854,7 +1882,12 @@ class CommentsControllerTest < ActionDispatch::IntegrationTest
 
     post creative_comments_path(inbox), params: params
     assert_response :created
-    assert_nil inbox.comments.find_by!(content: "Note").inbox_reply_id
+    note = inbox.comments.find_by!(content: "Note")
+    assert_nil note.inbox_reply_id
+    # Nothing to answer: neither a Reply button nor a sub-topic of the System topic.
+    assert_select "#comment_#{note.id}[data-sub-topic-startable='false']" do
+      assert_select ".inbox-reply-comment-btn, .sub-topic-comment-btn", count: 0
+    end
 
     original = @creative.comments.create!(user: @user, content: "Source")
     inbox.comments.create!(topic: topic, content: "Notification", skip_default_user: true, quoted_comment: original)

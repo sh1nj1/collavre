@@ -15,6 +15,7 @@ import { applyQuoteTarget, creativeQuoteSource, creativeQuoteTarget, scrollToQuo
 import { placeComment } from './sub_topic_source'
 import { setSubmitMode } from './submit_button_mode'
 import { borrowsComposer, endAttentionReply, settleAttentionReply } from './attention_reply'
+import { markInboxReplyTarget, pinInboxReplyTarget, unpinInboxReplyTarget, updateInboxReplyMode } from './inbox_reply_target'
 
 // In-flight comment sends, keyed by creative id. This lives at module scope —
 // not on the controller instance — so the duplicate-submit guard survives a
@@ -121,7 +122,7 @@ export default class extends Controller {
     this.handleTopicChange = this.handleTopicChange.bind(this)
     this.element.addEventListener('comments--topics:change', this.handleTopicChange)
 
-    this.handleListLoaded = () => this._updateInboxReplyMode()
+    this.handleListLoaded = () => this._updateInboxReplyMode({ listReloaded: true })
     this.element.addEventListener('comments--list:loaded', this.handleListLoaded)
 
     // A slash command with an input schema takes over the textarea and submits
@@ -209,6 +210,7 @@ export default class extends Controller {
     this._drafts._activeDraftKey = null
     this._drafts._activeDraftCreativeId = null
     this._drafts._awaitingEffectiveDraftKeyFor = null
+    this._inboxReplyPin = null
     this.stopSpeechRecognition()
     this.resetForm()
   }
@@ -934,8 +936,8 @@ export default class extends Controller {
     const isPrivate = this.privateCheckboxTarget?.checked ?? false
     if (isPrivate) formData.append('comment[private]', '1')
     appendRunOptions(this.formTarget, formData)
-    const effectiveTopicId = this.currentTopicId || this._mainTopicId
-    if (effectiveTopicId) formData.append('comment[topic_id]', effectiveTopicId)
+    // Same destination as an ordinary send, so an inbox question goes to the shown target.
+    appendCommentDestination(formData, this)
 
     const doFetch = buildCommentRequest(this.creativeId, formData)
 
@@ -1104,64 +1106,16 @@ export default class extends Controller {
       String(this.currentTopicId) === String(this._systemTopicId)
   }
 
-  _updateInboxReplyMode() {
-    if (this._attentionReply) return
-    if (!this._isInboxSystemTopic) {
-      this._inboxReplyMode = false
-      // Reset submit button if not in review mode
-      if (!this._reviewStore || this._reviewStore.isEmpty) {
-        setSubmitMode(this.submitTarget, null)
-      }
-      if (this._inboxReplyIndicator) {
-        this.quoteIndicatorTarget.style.display = 'none'
-        this.quoteIndicatorTextTarget.textContent = ''
-        this._inboxReplyIndicator = false
-      }
-      if (this.hasQuoteCancelButtonTarget) this.quoteCancelButtonTarget.style.display = ''
-      return
-    }
+  _updateInboxReplyMode(options) { updateInboxReplyMode(this, options) }
 
-    this._inboxReplyMode = true
+  // A message's own Reply button in the inbox System topic (comment#replyInInbox).
+  pinInboxReplyTarget(item) { return pinInboxReplyTarget(this, item) }
 
-    // Hide cancel button — inbox reply mode has no cancel action
-    if (this.hasQuoteCancelButtonTarget) {
-      this.quoteCancelButtonTarget.style.display = 'none'
-    }
-
-    // Find the latest alarm (system message) in the comment list
-    this._showInboxReplyTarget(this._findLatestAlarm())
-
-    setSubmitMode(this.submitTarget, 'inbox-reply', this._getI18nText('inboxReplyButton', 'Reply'))
-  }
-
-  _showInboxReplyTarget(latestAlarm) {
-    this._inboxAlarmId = latestAlarm?.closest('.comment-item')?.dataset.commentId
-    if (latestAlarm) {
-      const alarmText = latestAlarm.textContent?.trim() || ''
-      const truncated = alarmText.length > 100 ? alarmText.substring(0, 100) + '…' : alarmText
-      this.quoteIndicatorTarget.style.display = ''
-      this.quoteIndicatorTextTarget.textContent = truncated
-      this._inboxReplyIndicator = true
-    }
-  }
-
-  _findLatestAlarm() {
-    const list = document.getElementById('comments-list')
-    if (!list) return null
-
-    // System messages have data-user-id="" (no user)
-    const allComments = list.querySelectorAll('.comment-item')
-    let latest = null
-    for (const el of allComments) {
-      if (!el.dataset.userId) {
-        latest = el
-      }
-    }
-    // Get the content element from the latest system message
-    return latest?.querySelector('.comment-content') || null
-  }
+  // Called by a message when it is (re)rendered (comment#initialize).
+  markInboxReplyTarget() { markInboxReplyTarget(this) }
 
   cancelQuote(options) {
+    unpinInboxReplyTarget(this, options)
     this.quotedCommentIdTarget.value = ''
     this.quotedTextTarget.value = ''
     this.quoteIndicatorTarget.style.display = 'none'

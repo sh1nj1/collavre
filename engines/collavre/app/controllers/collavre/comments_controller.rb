@@ -272,7 +272,8 @@ module Collavre
     end
 
     def save_comment
-      return InboxReplyService.save(@comment, alarm_id: params[:inbox_alarm_id]) if inbox_system_comment?
+      picked = params[:inbox_alarm_picked].present?
+      return InboxReplyService.save(@comment, alarm_id: params[:inbox_alarm_id], picked: picked) if inbox_system_comment?
 
       response = ::Comments::CommandProcessor.new(comment: @comment, user: Current.user).call
       if response.present?

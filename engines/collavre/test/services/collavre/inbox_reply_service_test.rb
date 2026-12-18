@@ -189,6 +189,84 @@ module Collavre
       end
     end
 
+    test "a named older notification is answered instead of the latest one" do
+      newer_source = Comment.create!(creative: @creative, user: @other_user, content: "Newer", skip_dispatch: true)
+      Comment.create!(creative: @inbox, topic: @system_topic, content: "Newer notification",
+                      user: nil, skip_default_user: true, quoted_comment: newer_source)
+      reply = Comment.create!(creative: @inbox, topic: @system_topic, user: @user,
+                              content: "Answer to the older one", skip_dispatch: true)
+
+      posted = InboxReplyService.new(reply).call(alarm_id: @alarm.id.to_s)
+
+      assert_equal @original_comment, posted.quoted_comment
+      assert_equal posted.id, reply.reload.inbox_reply_id
+    end
+
+    test "naming the user's own earlier reply continues in the chat it was posted to" do
+      earlier = Comment.create!(creative: @inbox, topic: @system_topic, user: @user,
+                                content: "First answer", skip_dispatch: true)
+      delivered = InboxReplyService.call(earlier)
+      follow_up = Comment.create!(creative: @inbox, topic: @system_topic, user: @user,
+                                  content: "One more thing", skip_dispatch: true)
+
+      posted = InboxReplyService.new(follow_up).call(alarm_id: earlier.id)
+
+      assert_equal delivered, posted.quoted_comment
+      assert_equal delivered.topic_id, posted.topic_id
+      assert_equal @creative, posted.creative
+    end
+
+    test "a picked message that lost the chat it answers is refused" do
+      note = Comment.create!(creative: @inbox, topic: @system_topic, user: @user,
+                             content: "Just a note", skip_dispatch: true)
+      note.update_column(:inbox_reply_id, nil)
+      older = Comment.create!(creative: @inbox, topic: @system_topic, content: "Orphaned notification",
+                              user: nil, skip_default_user: true)
+      Comment.create!(creative: @inbox, topic: @system_topic, content: "Newer notification",
+                      user: nil, skip_default_user: true, quoted_comment: @original_comment)
+      reply = Comment.create!(creative: @inbox, topic: @system_topic, user: @user,
+                              content: "Reply to a note", skip_dispatch: true)
+
+      [ note.id, older.id ].each do |id|
+        assert_no_difference("Comment.count") do
+          assert_raises(InboxReplyService::DeliveryError) { InboxReplyService.new(reply).call(alarm_id: id) }
+        end
+      end
+    end
+
+    test "naming the latest notification posts nothing when it has no chat to answer" do
+      latest = Comment.create!(creative: @inbox, topic: @system_topic, content: "Plain notification",
+                               user: nil, skip_default_user: true)
+      reply = Comment.create!(creative: @inbox, topic: @system_topic, user: @user,
+                              content: "Note to self", skip_dispatch: true)
+
+      assert_no_difference("Comment.count") do
+        assert_nil InboxReplyService.new(reply).call(alarm_id: latest.id)
+      end
+    end
+
+    test "the latest notification is refused when it was picked and has no chat to answer" do
+      latest = Comment.create!(creative: @inbox, topic: @system_topic, content: "Plain notification",
+                               user: nil, skip_default_user: true)
+      reply = Comment.create!(creative: @inbox, topic: @system_topic, user: @user,
+                              content: "Answer", skip_dispatch: true)
+
+      assert_raises(InboxReplyService::DeliveryError) do
+        InboxReplyService.new(reply).call(alarm_id: latest.id, picked: true)
+      end
+    end
+
+    test "naming a message outside the topic or after the reply is refused" do
+      reply = Comment.create!(creative: @inbox, topic: @system_topic, user: @user,
+                              content: "Reply", skip_dispatch: true)
+      later = Comment.create!(creative: @inbox, topic: @system_topic, content: "Later notification",
+                              user: nil, skip_default_user: true, quoted_comment: @original_comment)
+
+      [ @original_comment.id, later.id ].each do |id|
+        assert_raises(InboxReplyService::DeliveryError) { InboxReplyService.new(reply).call(alarm_id: id) }
+      end
+    end
+
     test "does not cross-post when alarm has no quoted_comment" do
       @alarm.update!(quoted_comment: nil)
 

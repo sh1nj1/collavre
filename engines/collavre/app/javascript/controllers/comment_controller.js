@@ -99,6 +99,9 @@ export default class extends Controller {
     renderMermaidDiagrams(contentElement)
   }
 
+  // A re-rendered inbox reply target gets its highlight back.
+  initialize() { this.findFormController()?.markInboxReplyTarget() }
+
   connect() {
     if (!this._streamingTimeout) this._streamingTimeout = null
     const contentElement = this.element.querySelector('.comment-content')
@@ -303,9 +306,10 @@ export default class extends Controller {
     return this.application.getControllerForElementAndIdentifier(popup, 'comments--form')
   }
 
-  startSubTopic() {
-    startPickedSubTopic(this, 'sub_topic')
-  }
+  startSubTopic() { startPickedSubTopic(this, 'sub_topic') }
+
+  // Inbox System topic: answer this message instead of the latest notification.
+  replyInInbox() { this.findFormController()?.pinInboxReplyTarget(this.element) }
 
   _getSelectedTextInContent() {
     const selection = window.getSelection()

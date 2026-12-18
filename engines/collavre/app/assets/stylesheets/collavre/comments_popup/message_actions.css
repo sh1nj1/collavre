@@ -320,7 +320,7 @@
 }
 
 .comment-item:has(.comment-content-action-controls button:not([hidden])) > .comment-action-container
-    > :is(.convert-comment-btn, .edit-comment-btn, .sub-topic-comment-btn, .copy-comment-link-btn) {
+    > :is(.convert-comment-btn, .edit-comment-btn, .sub-topic-comment-btn, .inbox-reply-comment-btn, .copy-comment-link-btn) {
     min-width: 0;
     white-space: nowrap;
     overflow: hidden;
