@@ -50,7 +50,7 @@ class InboxReplyTest < ApplicationSystemTestCase
     older = notify.call("Older question")
     latest = notify.call("Latest question")
     sign_in_via_ui(user)
-    visit collavre.creatives_path(id: inbox.id, comment_id: latest.id)
+    visit collavre.creatives_path(id: inbox.id, topic_id: inbox.system_topic.id)
     indicator = '#comments-popup [data-comments--form-target="quoteIndicatorText"]'
     assert_selector indicator, text: "Notice: Latest question"
     assert_selector "#comment_#{latest.id}.inbox-reply-target"
