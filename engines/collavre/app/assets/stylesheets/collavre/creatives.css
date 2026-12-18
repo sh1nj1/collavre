@@ -827,7 +827,13 @@ creative-tree-row.chat-active .creative-row.selected {
 }
 
 .comments-btn .badge[data-count="0"] {
-    background: var(--color-brand);
+    top: 0;
+    right: 0;
+    min-width: 0;
+    width: 5px;
+    height: 5px;
+    padding: 0;
+    background: var(--text-muted);
 }
 
 /* Metadata popup styles — mirrors #comments-popup positioning */

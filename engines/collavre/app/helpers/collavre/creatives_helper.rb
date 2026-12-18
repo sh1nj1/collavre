@@ -100,6 +100,7 @@ module Collavre
       stream + button_tag(
         comment_icon + badge,
         name: "show-comments-btn",
+        aria: { label: t("collavre.comments.inbox_view_chat"), describedby: badge_id },
         data: { creative_id: creative.id, can_comment: true, creative_snippet: creative.creative_snippet },
         class: classes.join(" ")
       )
