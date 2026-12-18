@@ -22,12 +22,6 @@ module Collavre
 
       return if target_comments.size < 2
 
-      # Build AI prompt
-      system_prompt = InternalPrompt.fetch(:compress)
-      if extra_prompt.present?
-        system_prompt = [ system_prompt, InternalPrompt.fetch(:extra, instruction: extra_prompt) ].join("\n\n")
-      end
-
       # Find an AI agent on this creative (no fallback — agent is required)
       agent = resolve_ai_agent(creative, topic_id)
 
@@ -40,7 +34,7 @@ module Collavre
         return
       end
 
-      summary = ai_digest_comments(agent, target_comments, system_prompt: system_prompt,
+      summary = ai_digest_comments(agent, target_comments, system_prompt: compression_prompt(extra_prompt),
         creative: creative, topic_id: topic_id, requester: user)
       unless summary
         Rails.logger.error("[CompressJob] AI failed for topic #{topic_id}")
@@ -60,6 +54,13 @@ module Collavre
     end
 
     private
+
+    def compression_prompt(extra_prompt)
+      prompt = InternalPrompt.fetch(:compress)
+      return prompt unless extra_prompt.present?
+
+      [ prompt, InternalPrompt.fetch(:extra, instruction: extra_prompt) ].join("\n\n")
+    end
 
     def persist_summary(comments, summary_content, agent, user, compress_pattern)
       comments = lock_matching_comments(comments)
