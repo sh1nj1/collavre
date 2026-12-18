@@ -833,7 +833,7 @@ creative-tree-row.chat-active .creative-row.selected {
     width: 5px;
     height: 5px;
     padding: 0;
-    background: var(--text-muted);
+    background: var(--color-brand);
 }
 
 /* Metadata popup styles — mirrors #comments-popup positioning */
