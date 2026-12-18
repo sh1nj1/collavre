@@ -41,7 +41,7 @@
     width: min(360px, 92vw);
     min-width: 240px;
     overscroll-behavior: contain;
-    padding: var(--space-2);
+    padding: var(--space-3) var(--space-2);
 }
 
 .comment-user-popup .popup-menu-item {
@@ -54,7 +54,8 @@
     display: flex;
     align-items: center;
     gap: var(--space-2);
-    padding: var(--space-1) var(--space-2) var(--space-2);
+    padding: 0 var(--space-2);
+    margin-bottom: calc(var(--space-3) - var(--space-1));
 }
 
 .comment-user-popup-identity {

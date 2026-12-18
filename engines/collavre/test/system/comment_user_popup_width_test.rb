@@ -18,6 +18,10 @@ class CommentUserPopupWidthTest < ApplicationSystemTestCase
   test "avatar model and effort editor fits the responsive profile popup" do
     agent = users(:ai_bot)
     gateway = Collavre::AgentGateway.create!(owner: @user, name: "Popup layout",
+      runtime_reported_at: Time.current, runtime_manifest: { "subscriptionUsage" => {
+        "collectedAt" => Time.current.iso8601,
+        "codex" => { "fiveHour" => { "remaining" => 82 }, "weekly" => { "remaining" => 59 } }
+      } },
       base_url: "https://proxy.example.com", admin_key: "admin", completion_key: "completion")
     agent.update!(created_by_id: @user.id, llm_vendor: "cli_proxy", agent_gateway: gateway,
       llm_model: "paperclip/codex_local/a-very-long-model-name-for-layout", reasoning_effort: "high")
@@ -68,7 +72,13 @@ class CommentUserPopupWidthTest < ApplicationSystemTestCase
           const label = editor.querySelector('label[for^="agent-thinking-"]').getBoundingClientRect();
           const effort = editor.querySelector('select').getBoundingClientRect();
           const save = editor.querySelector('input[type="submit"]').getBoundingClientRect();
-          return { modelGap: label.top - model.bottom, saveGap: save.top - effort.bottom,
+          const title = editor.querySelector('h4').getBoundingClientRect();
+          const periods = editor.querySelectorAll('.subscription-period');
+          return { titleGap: title.top - editor.getBoundingClientRect().top - editor.clientTop,
+            usageGap: form.top - periods[1].getBoundingClientRect().bottom,
+            periodGap: periods[1].getBoundingClientRect().top - periods[0].getBoundingClientRect().bottom,
+            labelGap: effort.top - label.bottom,
+            modelGap: label.top - model.bottom, saveGap: save.top - effort.bottom,
             width: menu.getBoundingClientRect().width,
             scrollWidth: menu.scrollWidth, clientWidth: menu.clientWidth,
             fields: Array.from(editor.querySelectorAll('input[type="text"], select')).map(field => {
@@ -79,8 +89,9 @@ class CommentUserPopupWidthTest < ApplicationSystemTestCase
       JS
       assert_in_delta [ 360, width * 0.92 ].min, dimensions["width"], 1
       assert_equal dimensions["clientWidth"], dimensions["scrollWidth"]
-      assert_operator dimensions["modelGap"], :>, 0
-      assert_operator dimensions["saveGap"], :>, 0
+      %w[titleGap usageGap].each { |gap| assert_in_delta 16, dimensions[gap], 0.5 }
+      %w[periodGap modelGap saveGap].each { |gap| assert_in_delta 8, dimensions[gap], 0.5 }
+      assert_in_delta 4, dimensions["labelGap"], 0.5
       dimensions["fields"].each do |field|
         assert_in_delta field["formLeft"], field["left"], 1
         assert_in_delta field["formRight"], field["right"], 1

@@ -146,7 +146,8 @@
 }
 
 .comment-agent-model-editor {
-    padding: var(--space-2);
+    margin-top: calc(var(--space-3) - var(--space-1));
+    padding: var(--space-3) var(--space-2) 0;
     border-top: 1px solid var(--color-border);
 }
 
@@ -165,6 +166,10 @@
 .comment-agent-model-editor form > label,
 .comment-agent-model-editor input[type="submit"] {
     margin-top: var(--space-2);
+}
+
+.comment-agent-model-editor p:empty {
+    display: none;
 }
 
 .comment-agent-model-editor p {
