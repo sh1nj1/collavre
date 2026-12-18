@@ -221,6 +221,8 @@
 
 .attention-actions {
     display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
     justify-content: flex-end;
     gap: 0.3em;
     margin-top: 0.3em;
@@ -291,12 +293,14 @@
     font-size: var(--text-sm);
 }
 
-/* Later: a native disclosure, so the menu needs no script. */
+/* Keep the expanded options in the scrollable list, even on narrow screens. */
 .attention-snooze {
-    position: relative;
+    max-width: 100%;
 }
 
 .attention-snooze > summary {
+    width: fit-content;
+    margin-left: auto;
     list-style: none;
 }
 
@@ -305,22 +309,12 @@
 }
 
 .attention-snooze-menu {
-    position: absolute;
-    right: 0;
-    bottom: calc(100% + 4px);
-    z-index: 5;
-    min-width: 12em;
+    margin-top: 4px;
     padding: 4px;
     border: 1px solid var(--color-border);
     border-radius: 8px;
     background: var(--surface-secondary);
     box-shadow: var(--shadow-3);
-}
-
-/* The first rows have no room above them. */
-.attention-item:nth-child(-n + 2) .attention-snooze-menu {
-    top: calc(100% + 4px);
-    bottom: auto;
 }
 
 .attention-snooze-menu button {

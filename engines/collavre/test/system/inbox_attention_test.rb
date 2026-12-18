@@ -38,6 +38,19 @@ class InboxAttentionTest < ApplicationSystemTestCase
           controls.every(el => el.offsetTop === controls[0].offsetTop)
       })()
     JS
+    within ".attention-item.kind-approval" do
+      find(".attention-snooze summary").click
+      assert_selector ".attention-snooze-menu button", minimum: 3
+      assert page.evaluate_script(<<~JS)
+        (() => {
+          const menu = document.querySelector(".kind-approval .attention-snooze-menu").getBoundingClientRect()
+          const list = document.querySelector(".attention-list").getBoundingClientRect()
+          return menu.left >= list.left && menu.right <= list.right && menu.bottom <= list.bottom
+        })()
+      JS
+      find(".attention-snooze-menu button", text: "Tomorrow morning").click
+    end
+    assert_no_selector ".attention-item.kind-approval"
     find(".attention-filter[data-state='done']").click
     assert_selector ".attention-picker svg", count: 1
   ensure
@@ -52,7 +65,7 @@ class InboxAttentionTest < ApplicationSystemTestCase
     assert_selector ".topic-attention.active .topic-unread-badge", text: "2"
     assert_selector ".attention-pane .attention-item", count: 2
     assert_no_selector "#comments-list", visible: true
-    assert_selector ".attention-item.kind-approval .attention-label", text: "Approval"
+    assert_selector ".attention-item.kind-approval .pending-label", text: "Awaiting approval"
     assert_selector ".attention-item.kind-question .attention-age"
     assert_selector ".attention-item.kind-approval .attention-quote", text: "Deploy to production?"
 
@@ -74,7 +87,7 @@ class InboxAttentionTest < ApplicationSystemTestCase
     assert @approval.reload.action_executed_at.present?
 
     find(".attention-filter[data-state='done']").click
-    assert_selector ".attention-item.attention-done .attention-outcome", text: "Approved"
+    assert_selector ".attention-item.attention-done .approved-label", text: "Approved"
     find(".attention-kind").select("Question")
     assert_selector ".attention-empty", text: "No items of the selected type."
     find(".attention-kind").select("All types")

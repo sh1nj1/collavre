@@ -294,6 +294,10 @@ export default class extends Controller {
 
     // --- Row actions
 
+    showSnoozeOptions({ currentTarget }) {
+        if (currentTarget.open) currentTarget.scrollIntoView({ block: "nearest" })
+    }
+
     act(event) {
         const button = event.target.closest("[data-attention-action]")
         if (!button) return
