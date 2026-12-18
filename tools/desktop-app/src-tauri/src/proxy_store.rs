@@ -152,6 +152,8 @@ mod tests {
         let result = std::process::Command::new("powershell.exe")
             .env("TEST_FILE", data.path().join("credentials/proxy.json"))
             .args(["-NoProfile", "-Command", r#"
+                # Do not load PowerShell Core modules into Windows PowerShell.
+                $env:PSModulePath = "$PSHOME\Modules"
                 $acl = Get-Acl -LiteralPath $env:TEST_FILE -ErrorAction Stop
                 if (!$acl.AreAccessRulesProtected -or $acl.Access.Count -ne 1) { exit 1 }
                 if ($acl.Access[0].IdentityReference.Translate([System.Security.Principal.SecurityIdentifier]).Value -ne 'S-1-3-4') { exit 1 }

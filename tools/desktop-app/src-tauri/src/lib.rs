@@ -1995,12 +1995,15 @@ mod tests {
         for (key, expected) in [
             ("USER_IDENTITY_HMAC_SECRET", "identity-secret"),
             ("PROXY_ENVIRONMENT_MODE", "local"),
-            ("PROVISION_WORKSPACE_ROOT", "/tmp/proxy/workspaces"),
         ] {
             assert!(command.get_envs().any(|(name, value)| {
                 name == OsStr::new(key) && value == Some(OsStr::new(expected))
             }));
         }
+        let workspace = PathBuf::from("/tmp/proxy").join("workspaces");
+        assert!(command.get_envs().any(|(name, value)| {
+            name == OsStr::new("PROVISION_WORKSPACE_ROOT") && value == Some(workspace.as_os_str())
+        }));
         for key in [
             "USER_WORKER_MODE",
             "USER_WORKER_PROVISIONER_ENDPOINT",

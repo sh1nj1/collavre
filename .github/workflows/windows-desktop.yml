@@ -1,0 +1,99 @@
+name: Windows desktop AMD64
+
+on:
+  pull_request:
+    paths:
+      - .github/workflows/windows-desktop.yml
+      - tools/desktop-app/scripts/*windows*
+      - tools/desktop-app/src-tauri/**
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: Attach to the existing release for the selected desktop-v tag
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  installer:
+    runs-on: windows-2025
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Check release tag before building
+        if: inputs.publish
+        run: |
+          $version = (Get-Content tools/desktop-app/src-tauri/tauri.conf.json -Raw | ConvertFrom-Json).version
+          if ($env:GITHUB_REF -cne "refs/tags/desktop-v$version") {
+            throw "Select tag desktop-v$version to publish"
+          }
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: .ruby-version
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: tools/desktop-app/src-tauri
+      - run: ridk exec pacman -S --needed --noconfirm mingw-w64-ucrt-x86_64-openssl
+      - name: Test Windows staging
+        run: node --test tools/desktop-app/scripts/stage-windows.test.mjs
+      - name: Build unsigned installer and run Rust tests
+        run: tools/desktop-app/scripts/build-windows.ps1
+      - name: Verify AMD64 app, Ruby and Node
+        run: |
+          function Check-X64($path) {
+            $bytes = [IO.File]::ReadAllBytes($path)
+            $machine = [BitConverter]::ToUInt16($bytes, [BitConverter]::ToInt32($bytes,60)+4)
+            Write-Host "$path PE machine $machine"
+            if ($machine -ne 0x8664) { throw "Expected AMD64" }
+          }
+          $root = "$PWD/tools/desktop-app"
+          Check-X64 "$root/src-tauri/target/release/collavre-desktop.exe"
+          Check-X64 "$root/staging/app/tools/desktop-app/vendor/ruby/bin/ruby.exe"
+          Check-X64 "$root/staging/app/proxy/node/bin/node.exe"
+      - name: Test installation, startup, reinstall and shutdown
+        run: tools/desktop-app/scripts/test-windows.ps1
+      - name: Prepare installer and SHA-256
+        run: |
+          $version = (Get-Content tools/desktop-app/src-tauri/tauri.conf.json -Raw | ConvertFrom-Json).version
+          $files = @(Get-Item tools/desktop-app/src-tauri/target/release/bundle/nsis/*-setup.exe)
+          if ($files.Count -ne 1) { throw "Expected exactly one installer" }
+          $name = "Collavre-Desktop_${version}_x64-setup.exe"
+          New-Item -ItemType Directory release | Out-Null
+          Copy-Item $files[0].FullName "release/$name"
+          $hash = (Get-FileHash "release/$name" -Algorithm SHA256).Hash.ToLowerInvariant()
+          "$hash  $name" | Set-Content "release/$name.sha256" -Encoding ascii
+          Get-Content tools/desktop-app/staging/app/proxy/manifest.json
+      - uses: actions/upload-artifact@v7
+        with:
+          name: Collavre-Windows-x64
+          path: release/
+          if-no-files-found: error
+          compression-level: 0
+
+  publish:
+    if: github.event_name == 'workflow_dispatch' && inputs.publish
+    needs: installer
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: Collavre-Windows-x64
+          path: release
+      - name: Append verified files without replacing existing assets
+        working-directory: release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          [[ "$GITHUB_REF" == refs/tags/desktop-v* ]]
+          gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" >/dev/null
+          sha256sum --check ./*.sha256
+          gh release upload "$GITHUB_REF_NAME" ./*.exe ./*.sha256 --repo "$GITHUB_REPOSITORY"

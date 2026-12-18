@@ -272,6 +272,24 @@ permission to push `main`, tags, and releases.
 
 ## Windows x64 installer (experimental)
 
+In GitHub Actions, select **Windows desktop AMD64** and **Run workflow**.
+By default the run saves the unsigned installer and its SHA-256 file in
+the **Collavre-Windows-x64** artifact. Pull requests changing the workflow,
+Windows scripts or Tauri sources run the same build without publishing.
+
+To append both files to an existing GitHub release, select its
+`desktop-v<version>` tag and enable **publish**. The tag must contain the
+workflow and match the version in `src-tauri/tauri.conf.json`. For example:
+
+```sh
+gh workflow run windows-desktop.yml --ref desktop-v0.1.1-dev.9 -f publish=true
+```
+
+The build verifies AMD64 binaries and tests installation and reinstallation
+before a separate job checks the checksum and uploads both files. It leaves
+existing assets and release notes intact. Check the proxy manifest in the
+build log when writing the release notes.
+
 Build from a clean checkout at a short path in PowerShell 7.4 or newer. Use a
 clean x64 RubyInstaller 3.4.13 with Devkit and Bundler 2.6.2, x64 Node 24.11+
 and stable Rust MSVC with Visual Studio C++ Build Tools and the Windows SDK.
