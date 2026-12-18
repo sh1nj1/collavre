@@ -115,6 +115,7 @@ export function loadOlderComments() {
       if (!this.isCurrentPaginationContext(requestContext)) return false
       if (html.trim() === '') {
         this.allOlderLoaded = true
+        this.updateFirstMessageButton()
         return false
       }
       // Prepend to start (Visual Top)

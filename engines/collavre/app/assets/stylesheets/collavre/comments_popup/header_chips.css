@@ -82,6 +82,23 @@
     border-radius: var(--radius-2);
 }
 
+.message-navigation {
+    position: relative;
+    flex-shrink: 0;
+}
+
+#scroll-first-msg-btn {
+    position: absolute;
+    inset-inline: 0;
+    bottom: calc(100% + var(--space-1));
+    background-color: var(--color-section-bg);
+}
+
+#scroll-first-msg-btn:disabled {
+    cursor: default;
+    opacity: 0.45;
+}
+
 .scroll-prev-msg-btn,
 :is(.agent-stop-btn, .comment-stop-btn) {
     box-sizing: border-box;
@@ -104,7 +121,7 @@
     transition: background 0.15s, color 0.15s;
 }
 
-.scroll-prev-msg-btn:hover {
+.scroll-prev-msg-btn:enabled:hover {
     background: var(--color-section-bg);
     color: var(--color-text);
 }

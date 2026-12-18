@@ -34,6 +34,7 @@ export default class extends Controller {
   static targets = ['list', 'split', 'sourcePane']
 
   connect() {
+    this.firstMessageButton = this.element.querySelector('#scroll-first-msg-btn')
     this.selection = new Set()
     resetPaginationState(this)
     this.movingComments = false
@@ -201,14 +202,57 @@ export default class extends Controller {
     this.loadInitialComments()
   }
 
-  loadInitialComments() {
+  scrollToFirstMessage() {
+    if (!this.initialLoadComplete || this.selection.size) return
+    if (!this.allOlderLoaded) return this.loadInitialComments({ firstPage: true })
+    this.showFirstMessage()
+  }
+
+  showFirstMessage() {
+    const first = paginationItems(this.listTarget, this.currentTopicId)[0]
+    if (first) this.navigateToMessage(first)
+  }
+
+  updateFirstMessageButton() {
+    const button = this.firstMessageButton
+    if (!button) return
+    const list = this.listTarget
+    const first = list.querySelector('.comment-item:not(.sub-topic-reference)')
+    button.disabled = !this.initialLoadComplete || this.selection.size > 0 || !first ||
+      (this.allOlderLoaded && list.scrollTop <= first.offsetTop - list.offsetTop + 1)
+  }
+
+  positionLoadedMessages(firstPage, latestId, requestedHighlightId) {
+    if (firstPage) {
+      this.allOlderLoaded = true
+      this.allNewerLoaded = this.getMaxId() === latestId
+      this.listTarget.scrollTop = 0
+      this.showFirstMessage()
+    } else if (requestedHighlightId) {
+      // We are deep linking
+      this.allNewerLoaded = false // We are likely in middle
+      this.highlightComment(requestedHighlightId)
+      this.highlightAfterLoad = null
+      this.highlightCreativeId = null
+    } else {
+      // Standard load -> Scroll to bottom (latest)
+      this.scrollToBottom()
+      this.allNewerLoaded = true
+    }
+  }
+
+  loadInitialComments({ firstPage = false } = {}) {
     if (!this.creativeId) return
     if (this.selection.size > 0) return
 
     const requestVersion = beginCommentsReload(this)
+    this.updateFirstMessageButton()
+    const latestId = firstPage && this.allNewerLoaded ? this.getMaxId() : null
     const requestedHighlightId = this.highlightAfterLoad
     const params = requestedHighlightId ? { around_comment_id: requestedHighlightId } : {}
 
+    // The forward cursor returns one ascending page, regardless of topic length.
+    if (firstPage) params.after_id = 0
     const requestTopicId = this.currentTopicId || ""
     const requestCreativeId = this.creativeId
 
@@ -229,24 +273,15 @@ export default class extends Controller {
           String(this.currentTopicId || "") !== String(requestTopicId)) return
 
       replaceCommentsPreservingLogins(this.listTarget, html, this.currentTopicId)
-      this.subTopicSource?.adopt(this.listTarget)
+      if (!firstPage) this.subTopicSource?.adopt(this.listTarget)
       resetPaginationState(this)
       renderMarkdownInContainer(this.listTarget)
       this.popupController?.updatePosition()
 
-      if (requestedHighlightId) {
-        // We are deep linking
-        this.allNewerLoaded = false // We are likely in middle
-	this.highlightComment(requestedHighlightId)
-        this.highlightAfterLoad = null
-        this.highlightCreativeId = null
-      } else {
-        // Standard load -> Scroll to bottom (latest)
-        this.scrollToBottom()
-        this.allNewerLoaded = true
-      }
+      this.positionLoadedMessages(firstPage, latestId, requestedHighlightId)
 
       this.initialLoadComplete = true
+      this.updateFirstMessageButton()
       if (this.formController?.shouldAutoFocusOnOpen()) {
         this.formController.focusTextarea()
       }
@@ -466,6 +501,7 @@ export default class extends Controller {
 
     const { scrollTop, scrollHeight, clientHeight } = this.listTarget
 
+    this.updateFirstMessageButton()
     if (scrollTop < 50) {
       this.loadOlderComments()
     }
@@ -941,6 +977,7 @@ export default class extends Controller {
   }
 
   notifySelectionChange() {
+    this.updateFirstMessageButton()
     const size = this.selection.size
     this.formController?.onSelectionChanged({ size, moving: this.movingComments })
   }
