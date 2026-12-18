@@ -10,8 +10,11 @@ export function connectComposerInput(form) {
   }
   form.textareaTarget.addEventListener('input', form._autoResize)
 
+  // Capture phase: programmatic edits (e.g. speech input) dispatch input
+  // events that do not bubble, and resend mode must end before the textarea's
+  // own listeners decide whether the text can be saved as a draft.
   form.leaveResend = () => exitResend(form)
-  form.formTarget.addEventListener('input', form.leaveResend)
+  form.formTarget.addEventListener('input', form.leaveResend, true)
   form._drafts.connect()
 
   form.composerKeydown = (event) => {
@@ -38,7 +41,7 @@ export function connectComposerInput(form) {
 }
 
 export function disconnectComposerInput(form) {
-  form.formTarget.removeEventListener('input', form.leaveResend)
+  form.formTarget.removeEventListener('input', form.leaveResend, true)
   form.textareaTarget.removeEventListener('input', form._autoResize)
   form.textareaTarget.removeEventListener('keydown', form.composerKeydown)
 }

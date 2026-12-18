@@ -244,6 +244,18 @@ describe('FormController - clears message selection on send', () => {
       expect(fetch.mock.calls[0][0]).not.toMatch(/resend/)
     })
 
+    test('dictating over a suggestion leaves resend mode so the text is saved as a draft', () => {
+      controller._drafts._activeDraftKey = controller.creativeId
+      const persist = jest.spyOn(controller._drafts, '_persistDraftSnapshot')
+      prefillResend(listController)
+      controller.handleRecognitionResult({ resultIndex: 0, results: [[{ transcript: 'to staging' }]] })
+      expect(textarea.value).toBe('Deploy to staging')
+      expect(controller.resendSource).toBeNull()
+      expect(controller.submitTarget.dataset.submitMode).toBeUndefined()
+      controller._flushDraftSave()
+      expect(persist).toHaveBeenCalledWith(expect.objectContaining({ text: 'Deploy to staging' }))
+    })
+
     test('does not resend if the topic changes during confirmation', async () => {
       prefillResend(listController)
       send()
