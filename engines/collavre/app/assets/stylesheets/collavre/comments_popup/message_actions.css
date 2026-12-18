@@ -349,6 +349,7 @@
     margin-top: var(--space-2);
 }
 
+.kind-approval .attention-snooze > summary,
 :is(.approval-decisions, .attention-actions) :is(.approve-comment-btn, .deny-comment-btn) {
     padding: 0.45em 1.1em;
     font-size: 0.875rem;

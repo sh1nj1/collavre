@@ -39,7 +39,13 @@ class InboxAttentionTest < ApplicationSystemTestCase
       })()
     JS
     within ".attention-item.kind-approval" do
-      find(".attention-snooze summary").click
+      later = find(".attention-snooze summary")
+      %w[approve deny].each do |decision|
+        button = find(".#{decision}-comment-btn")
+        assert_equal button.native.size.height, later.native.size.height
+        assert_equal button.style("font-size", "padding"), later.style("font-size", "padding")
+      end
+      later.click
       assert_selector ".attention-snooze-menu button", minimum: 3
       assert page.evaluate_script(<<~JS)
         (() => {
