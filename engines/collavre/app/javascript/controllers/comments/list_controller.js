@@ -6,7 +6,7 @@ import { followTopicReference } from './topic_reference_navigation'
 import * as previousMessageNavigation from './previous_message_navigation'
 import { installSelectionActions } from './resend_action'
 import { approvalRequestOptions } from './approval_request_options'
-import { replaceCommentsPreservingLogins } from "./inline_login_preservation"
+import { renderInitialComments } from './render_initial_comments'
 import { createDragDropRegistry } from '../../lib/dnd/registry'
 import { getDragKind, readDragData, writeDragData } from '../../lib/dnd/envelope'
 import { Controller } from '@hotwired/stimulus'
@@ -214,31 +214,7 @@ export default class extends Controller {
   }
 
   updateFirstMessageButton() {
-    const button = this.firstMessageButton
-    if (!button) return
-    const list = this.listTarget
-    const first = list.querySelector('.comment-item:not(.sub-topic-reference)')
-    button.disabled = !this.initialLoadComplete || this.selection.size > 0 || !first ||
-      (this.allOlderLoaded && list.scrollTop <= first.offsetTop - list.offsetTop + 1)
-  }
-
-  positionLoadedMessages(firstPage, latestId, requestedHighlightId) {
-    if (firstPage) {
-      this.allOlderLoaded = true
-      this.allNewerLoaded = this.getMaxId() === latestId
-      this.listTarget.scrollTop = 0
-      this.showFirstMessage()
-    } else if (requestedHighlightId) {
-      // We are deep linking
-      this.allNewerLoaded = false // We are likely in middle
-      this.highlightComment(requestedHighlightId)
-      this.highlightAfterLoad = null
-      this.highlightCreativeId = null
-    } else {
-      // Standard load -> Scroll to bottom (latest)
-      this.scrollToBottom()
-      this.allNewerLoaded = true
-    }
+    previousMessageNavigation.updateFirstMessageButton(this)
   }
 
   loadInitialComments({ firstPage = false } = {}) {
@@ -272,22 +248,7 @@ export default class extends Controller {
       if (!this.isServerResolvedTopic(requestVersion) &&
           String(this.currentTopicId || "") !== String(requestTopicId)) return
 
-      replaceCommentsPreservingLogins(this.listTarget, html, this.currentTopicId)
-      if (!firstPage) this.subTopicSource?.adopt(this.listTarget)
-      resetPaginationState(this)
-      renderMarkdownInContainer(this.listTarget)
-      this.popupController?.updatePosition()
-
-      this.positionLoadedMessages(firstPage, latestId, requestedHighlightId)
-
-      this.initialLoadComplete = true
-      this.updateFirstMessageButton()
-      if (this.formController?.shouldAutoFocusOnOpen()) {
-        this.formController.focusTextarea()
-      }
-      this.element.dispatchEvent(new CustomEvent('comments--list:loaded', { bubbles: true }))
-      this.reportRenderedAllTopics()
-      this.markCommentsRead()
+      renderInitialComments(this, html, { firstPage, latestId, requestedHighlightId })
       return true
     }).catch((error) => {
       if (requestVersion !== this._loadCommentsVersion) return

@@ -153,3 +153,12 @@ export function loadOlderComments() {
 
   return this.loadingOlderPromise
 }
+
+export function updateFirstMessageButton(controller) {
+  const button = controller.firstMessageButton
+  if (!button) return
+  const list = controller.listTarget
+  const first = list.querySelector('.comment-item:not(.sub-topic-reference)')
+  button.disabled = !controller.initialLoadComplete || controller.selection.size > 0 || !first ||
+    (controller.allOlderLoaded && list.scrollTop <= first.offsetTop - list.offsetTop + 1)
+}
