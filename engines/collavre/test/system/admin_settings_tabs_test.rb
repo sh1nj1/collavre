@@ -34,6 +34,22 @@ class AdminSettingsTabsTest < ApplicationSystemTestCase
     assert_equal "jev-test", SystemSetting.screening_model
   end
 
+  test "the global agent prompt shows its length and token estimate while typing" do
+    admin = users(:one)
+    admin.update!(password: SystemHelpers::PASSWORD, email_verified_at: Time.current)
+    sign_in_via_ui(admin)
+    visit collavre.admin_ai_path
+    meter = "[data-controller='prompt-meter']:has(textarea[name='ai_agent_prompt_suffix']) [data-prompt-meter-target='output']"
+    assert_selector meter, text: I18n.t("admin.settings.ai_agent_prompt_meter", max: 8000).sub("__COUNT__", "0").sub("__TOKENS__", "0")
+
+    fill_in "ai_agent_prompt_suffix", with: "Reply in one line"
+    assert_selector meter, text: I18n.t("admin.settings.ai_agent_prompt_meter", max: 8000).sub("__COUNT__", "17").sub("__TOKENS__", "5")
+    save_section(collavre.admin_ai_path)
+
+    assert_equal "Reply in one line", SystemSetting.ai_agent_prompt_suffix
+    assert_field "ai_agent_prompt_suffix", with: "Reply in one line"
+  end
+
   private
 
   def save_section(path)

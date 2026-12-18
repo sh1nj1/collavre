@@ -75,6 +75,10 @@ module Collavre
     DEFAULT_JEV_ROUTING_TIMEOUT_MS = 500
     MAX_JEV_ROUTING_TIMEOUT_MS = 10_000
 
+    # Upper bound for each global agent prompt slot (AiAgent::GlobalPrompt);
+    # the text is added to every agent turn.
+    MAX_AI_AGENT_PROMPT_LENGTH = 8000
+
     validates :key, presence: true, uniqueness: true
 
     # Clear cache after save
@@ -289,6 +293,15 @@ module Collavre
     # uses its built-in defaults.
     def self.llm_tier_markers(tier)
       cached_value("llm_tier_#{tier}_markers").presence
+    end
+
+    # Global agent prompt slots, uncached; see AiAgent::GlobalPrompt.
+    def self.ai_agent_prompt_prefix
+      find_by(key: "ai_agent_prompt_prefix")&.value.to_s
+    end
+
+    def self.ai_agent_prompt_suffix
+      find_by(key: "ai_agent_prompt_suffix")&.value.to_s
     end
 
     def self.probability_setting(key, default)

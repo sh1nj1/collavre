@@ -362,8 +362,8 @@ module Collavre
         Topic.find_by(id: trigger_comment.topic_id)
       end
 
-      # Detects whether creative context or agent settings have changed
-      # since the agent's last reply in this topic. Used to decide whether
+      # Detects whether creative context, agent settings or the global prompt
+      # slots have changed since the agent's last reply in this topic. Used to decide whether
       # to re-send system prompt and context to the Gateway.
       #
       # Checks the injected creatives AND their rendered subtrees (descendants
@@ -386,7 +386,7 @@ module Collavre
                                    .exists?
         agent_changed = @agent.updated_at > last_reply_at
 
-        creative_changed || agent_changed
+        creative_changed || agent_changed || GlobalPrompt.changed_since?(last_reply_at)
       end
 
       # Collects the IDs of all creatives whose content is included in the
