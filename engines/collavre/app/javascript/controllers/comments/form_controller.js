@@ -15,7 +15,7 @@ import { applyQuoteTarget, creativeQuoteSource, creativeQuoteTarget, scrollToQuo
 import { placeComment } from './sub_topic_source'
 import { setSubmitMode } from './submit_button_mode'
 import { borrowsComposer, endAttentionReply, settleAttentionReply } from './attention_reply'
-import { findLatestAlarm, pinInboxReplyTarget, showInboxReplyTarget, unpinInboxReplyTarget, updateInboxReplyMode } from './inbox_reply_target'
+import { pinInboxReplyTarget, unpinInboxReplyTarget, updateInboxReplyMode } from './inbox_reply_target'
 
 // In-flight comment sends, keyed by creative id. This lives at module scope —
 // not on the controller instance — so the duplicate-submit guard survives a
@@ -1107,10 +1107,6 @@ export default class extends Controller {
   }
 
   _updateInboxReplyMode(options) { updateInboxReplyMode(this, options) }
-
-  _showInboxReplyTarget(alarm) { showInboxReplyTarget(this, alarm) }
-
-  _findLatestAlarm() { return findLatestAlarm() }
 
   // A message's own Reply button in the inbox System topic (comment#replyInInbox).
   pinInboxReplyTarget(item) { return pinInboxReplyTarget(this, item) }

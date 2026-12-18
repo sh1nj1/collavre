@@ -6,6 +6,7 @@ import { jest } from '@jest/globals'
 import { Application } from '@hotwired/stimulus'
 import FormController from '../form_controller'
 import { quoteSlide, quoteSlideSelection } from '../slide_quote'
+import { findLatestAlarm } from '../inbox_reply_target'
 import CommentController from '../../comment_controller'
 import chatDrafts from '../../../lib/chat_drafts'
 import { TOUCH_HANDLE_CLEARANCE } from '../../../lib/touch_selection_watch'
@@ -96,7 +97,7 @@ describe('FormController - Review Quote Chips', () => {
     list.innerHTML = html
     container.appendChild(list)
 
-    expect(controller._findLatestAlarm()?.textContent ?? null).toBe(expected)
+    expect(findLatestAlarm()?.textContent ?? null).toBe(expected)
   })
 
   // Helper accessors for the refactored store-based API
