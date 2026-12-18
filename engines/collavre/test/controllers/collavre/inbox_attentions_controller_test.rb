@@ -139,9 +139,18 @@ module Collavre
 
     test "empty states name the state or the filter" do
       get collavre.inbox_attentions_path
-      assert_select ".attention-empty", I18n.t("collavre.inbox_attention.empty.pending")
+      assert_select ".attention-empty.attention-all-clear[role='status']" do
+        assert_select "svg.attention-all-clear-icon[aria-hidden='true']"
+        assert_select ".attention-all-clear-title", I18n.t("collavre.inbox_attention.empty.pending")
+        assert_select ".attention-all-clear-hint", I18n.t("collavre.inbox_attention.empty.pending_hint")
+      end
+
+      get collavre.inbox_attentions_path(kind: "review")
+      assert_select ".attention-all-clear", 0
+      assert_select ".attention-empty", I18n.t("collavre.inbox_attention.empty.filtered")
 
       get collavre.inbox_attentions_path(state: "snoozed")
+      assert_select ".attention-all-clear", 0
       assert_select ".attention-empty", I18n.t("collavre.inbox_attention.empty.snoozed")
 
       get collavre.inbox_attentions_path(state: "done", kind: "review")

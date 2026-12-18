@@ -91,7 +91,7 @@ class InboxAttentionTest < ApplicationSystemTestCase
     find(".attention-item.kind-question [data-attention-action='reply']").click
     find("#new-comment-form textarea").set("Go with nine")
     find("#new-comment-form button[type='submit']").click
-    assert_selector ".attention-empty", text: "Nothing needs your attention."
+    assert_selector ".attention-all-clear", text: "You're all caught up"
     assert_no_selector ".topic-attention .topic-unread-badge", visible: true
     assert_no_selector "#desktop-inbox-attention-badge", visible: true
     assert @topic.comments.exists?(user: @user, content: "Go with nine")

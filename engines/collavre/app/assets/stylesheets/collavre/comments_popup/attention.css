@@ -267,6 +267,35 @@
     color: var(--text-muted);
 }
 
+/* Nothing waiting: a finished state, not a blank one. */
+.attention-all-clear {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 3em 2em;
+}
+
+.attention-all-clear-icon {
+    box-sizing: content-box;
+    padding: 14px;
+    margin-bottom: 1em;
+    border-radius: 50%;
+    background: color-mix(in srgb, var(--color-active) 14%, transparent);
+    color: var(--color-active);
+}
+
+.attention-all-clear-title {
+    margin: 0 0 0.35em;
+    font-size: 1.05em;
+    font-weight: 600;
+    color: var(--text-primary);
+}
+
+.attention-all-clear-hint {
+    margin: 0;
+    font-size: var(--text-sm);
+}
+
 /* Later: a native disclosure, so the menu needs no script. */
 .attention-snooze {
     position: relative;
