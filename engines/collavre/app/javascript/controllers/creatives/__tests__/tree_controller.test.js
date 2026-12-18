@@ -516,6 +516,21 @@ describe('CreativesTreeController pagination (load more)', () => {
     application.stop()
   })
 
+  test('refetches all rows when reconnecting a partial Turbo snapshot', async () => {
+    global.fetch = jest.fn().mockResolvedValue({
+      ok: true, json: async () => ({ creatives: [{ id: 1 }, { id: 2 }] }),
+    })
+    const { container, application } = installController()
+    container.dataset.loaded = 'true'
+    container.dataset.partialTree = 'true'
+    container.innerHTML = '<creative-tree-row></creative-tree-row>'
+    await flush()
+    await flush()
+    expect(global.fetch.mock.calls[0][1].headers['X-Tree-Page']).toBeUndefined()
+    expect(container.dataset.partialTree).toBeUndefined()
+    application.stop()
+  })
+
   test('requests direct tree pages and appends the cursor result under the same parent', async () => {
     global.fetch = jest.fn()
       .mockResolvedValueOnce({
@@ -527,9 +542,10 @@ describe('CreativesTreeController pagination (load more)', () => {
         json: async () => ({ creatives: [{ id: 2 }], pagination: { has_more: false } }),
       })
 
-    const { application } = installController()
+    const { container, application } = installController()
     await flush()
     await flush()
+    expect(container.dataset.partialTree).toBe('true')
     const observer = MockIntersectionObserver.instances[0]
     observer.triggerIntersect()
     await flush()
@@ -544,6 +560,13 @@ describe('CreativesTreeController pagination (load more)', () => {
     }
     expect(appendCreativeNodes.mock.calls[0][1]).toEqual([{ id: 2 }])
     expect(observer.disconnected).toBe(true)
+    expect(container.dataset.partialTree).toBeUndefined()
+    global.fetch.mockResolvedValueOnce({
+      ok: true, json: async () => ({ creatives: [{ id: 1 }, { id: 2 }] }),
+    })
+    application.getControllerForElementAndIdentifier(container, 'creatives--tree').load({ preserveView: true })
+    await flush()
+    expect(global.fetch.mock.calls[2][1].headers['X-Tree-Page']).toBeUndefined()
     application.stop()
   })
 

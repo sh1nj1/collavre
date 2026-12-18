@@ -1,7 +1,7 @@
 // Clients without automatic load-more support still receive the full tree.
-export function treeHeaders() {
+export function treeHeaders(preserveView = false) {
   const headers = { Accept: 'application/json' }
-  if (typeof IntersectionObserver !== 'undefined') headers['X-Tree-Page'] = '1'
+  if (!preserveView && typeof IntersectionObserver !== 'undefined') headers['X-Tree-Page'] = '1'
   return headers
 }
 

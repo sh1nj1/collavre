@@ -56,7 +56,10 @@ export default class extends ReloadableTree {
       this._drainPendingReload()
     }
     document.documentElement.classList.remove('creative-alignment-ready')
-    if (!this.hasCachedContent()) {
+    // Turbo snapshots clone rows but cannot clone the observer or its cursor.
+    if (this.element.dataset.partialTree) {
+      this.load({ preserveView: true })
+    } else if (!this.hasCachedContent()) {
       this.load()
     }
     this.queueAlignmentUpdate()
@@ -153,6 +156,8 @@ export default class extends ReloadableTree {
     // A superseding preserved load starts after the first load replaced the tree
     // with its loading placeholder. Keep the state captured from the real rows;
     // capturing the placeholder would overwrite it with empty expansion/focus.
+    // A saved selection or expansion may be beyond the first cursor page.
+    this._preserveView = preserveView
     this._pendingViewState = preserveView
       ? (this._pendingViewState || captureCreativeTreeViewState(this.element))
       : null
@@ -181,7 +186,7 @@ export default class extends ReloadableTree {
     if (viewRestoreGeneration !== this._viewRestoreGeneration) return
 
     fetch(this.urlValue, {
-      headers: treeHeaders(),
+      headers: treeHeaders(this._preserveView),
       signal: this.abortController.signal,
     })
       .then((response) => {
@@ -296,6 +301,8 @@ export default class extends ReloadableTree {
   _setupPagination(pagination) {
     this._teardownPagination()
     this._pagination = pagination || null
+    if (pagination?.next_cursor && pagination.has_more) this.element.dataset.partialTree = 'true'
+    else delete this.element.dataset.partialTree
     if (!this._pagination || !this._pagination.has_more) return
     if (typeof IntersectionObserver === 'undefined') return
     // Deleting every rendered row does not empty the feed while further pages are
@@ -361,6 +368,7 @@ export default class extends ReloadableTree {
           this._repositionSentinel()
         } else {
           this._pendingCronMessageDrafts = null
+          delete this.element.dataset.partialTree
           this._teardownPagination()
           // Last page in, and the rows that were on screen when it was requested
           // may since have been deleted. Nothing is pending any more, so an empty
@@ -431,6 +439,7 @@ export default class extends ReloadableTree {
   }
 
   showEmptyState() {
+    delete this.element.dataset.partialTree
     // The placeholder comes from the server-rendered <template> rather than an
     // HTML string on a data attribute: no innerHTML sink, and the button_to CSRF
     // token in the "request permission" variant survives.
