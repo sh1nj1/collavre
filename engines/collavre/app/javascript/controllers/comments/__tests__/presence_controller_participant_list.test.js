@@ -109,7 +109,8 @@ describe('CommentsPresenceController — pinned add/list buttons', () => {
         expect(handle.draggable).toBe(true)
         expect(handle.contains(agentMenu.querySelector('.comment-user-menu-trigger'))).toBe(true)
         expect(handle.contains(agentMenu.querySelector('.comment-user-popup'))).toBe(false)
-        expect(agentMenu.querySelector('.comment-user-popup-guide').textContent)
+        expect(agentMenu.querySelector('.comment-user-popup-guide')).toBeNull()
+        expect(agentMenu.querySelector('[data-comment-user-menu-target="primaryAgent"]').title)
             .toBe('Drag this avatar to a topic.')
     })
 

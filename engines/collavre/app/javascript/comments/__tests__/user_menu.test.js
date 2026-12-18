@@ -46,6 +46,7 @@ describe('createUserMenu', () => {
     expect(button.dataset.setText).toBe(LABELS.setPrimaryAgent)
     expect(button.dataset.clearText).toBe(LABELS.clearPrimaryAgent)
     expect(button.textContent).toBe(LABELS.setPrimaryAgent)
+    expect(button.title).toBe('')
     expect(button.disabled).toBe(true)
     expect(button.dataset.action).toBe('click->comment-user-menu#setPrimaryAgent')
     expect(menu.querySelector('.comment-user-menu-trigger').dataset.action)
@@ -103,9 +104,9 @@ describe('createUserMenu', () => {
     expect(menu.querySelector('.comment-user-popup-guide')).toBeNull()
   })
 
-  test('builds an offline draggable-agent menu with a default avatar and guide', () => {
+  test('builds an offline draggable-agent menu with a default avatar and a hover guide', () => {
     const menu = createUserMenu({
-      user: { ...USER, email: null, default_avatar: true },
+      user: { ...USER, email: null, default_avatar: true, ai_user: true },
       online: false,
       labels: LABELS,
       menuId: 'participant-user-menu-9',
@@ -117,7 +118,8 @@ describe('createUserMenu', () => {
     expect(menu.querySelector('.comment-presence-avatar').classList.contains('inactive')).toBe(true)
     expect(menu.querySelector('.comment-user-popup-status').classList.contains('is-online')).toBe(false)
     expect(menu.querySelector('[data-comment-user-menu-target="statusLabel"]').textContent).toBe('Offline')
-    expect(menu.querySelector('.comment-user-popup-guide').textContent).toBe(LABELS.dragGuide)
+    expect(menu.querySelector('.comment-user-popup-guide')).toBeNull()
+    expect(menu.querySelector('[data-comment-user-menu-target="primaryAgent"]').title).toBe(LABELS.dragGuide)
   })
 
   test('shows a checker error separately from ordinary offline state', () => {
