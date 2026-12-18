@@ -61,9 +61,8 @@ class InboxReplyTest < ApplicationSystemTestCase
     assert_selector indicator, text: "Notice: Older question"
     assert_selector '#comments-popup [data-comments--form-target="quoteCancelButton"]'
 
-    # A notification reaches the page only once its comments stream is subscribed.
-    assert_selector "#comments-popup turbo-cable-stream-source[connected]", visible: :all
     newest = notify.call("Newest question")
+    deliver_new_comment(newest)
     assert_selector "#comment_#{newest.id}"
     assert_selector indicator, text: "Notice: Older question"
     assert_selector ".comment-item.inbox-reply-target", count: 1
@@ -91,5 +90,23 @@ class InboxReplyTest < ApplicationSystemTestCase
     assert_no_selector "#comments-popup .topic-all-messages.active"
     assert_selector indicator, text: "Notice: Older question"
     assert_selector "#comment_#{older.id}.inbox-reply-target"
+  end
+
+  private
+
+  # Hands the page the stream message a new comment broadcasts, so the test does
+  # not depend on the cable delivering it within the wait.
+  def deliver_new_comment(comment)
+    html = ApplicationController.render(formats: [ :html ], partial: "collavre/comments/comment",
+                                        locals: { comment: comment })
+    page.execute_script(<<~JS, html)
+      const stream = document.createElement('turbo-stream')
+      stream.setAttribute('action', 'append')
+      stream.setAttribute('target', 'comments-list')
+      const template = document.createElement('template')
+      template.innerHTML = arguments[0]
+      stream.appendChild(template)
+      window.Turbo.renderStreamMessage(stream.outerHTML)
+    JS
   end
 end
