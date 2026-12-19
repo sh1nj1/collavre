@@ -10,7 +10,7 @@ module Collavre
       end
 
       def any?
-        SolidQueue::RecurringTask.where(static: false).any? do |task|
+        Collavre::Crons::RecurringTaskRepository.dynamic.any? do |task|
           parse_arguments(task)["topic_id"].to_i == topic_id
         end
       end

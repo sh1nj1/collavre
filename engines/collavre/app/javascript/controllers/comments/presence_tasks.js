@@ -30,11 +30,25 @@ export function cancelAgentTask(owner, taskId, agentId) {
     .catch((err) => console.warn('[presence] cancel agent task failed:', err))
 }
 
+const chipRequests = new WeakMap()
+
 export function clearChannelChips(owner) {
+  chipRequests.delete(owner)
   const target = owner.hasChannelChipsTarget ? owner.channelChipsTarget : null
   if (!target) return
   target.replaceChildren()
   delete target.dataset.topicId
+}
+
+function isActiveTopic(owner, topicId) {
+  const topics = owner.application.getControllerForElementAndIdentifier(owner.element, 'comments--topics')
+  return String(topics?.currentTopicId || '') === String(topicId)
+}
+
+function canRenderChips(owner, topicId, request, target) {
+  return chipRequests.get(owner) === request && request.creativeId === owner.creativeId &&
+    target.parentNode && owner.hasChannelChipsTarget && owner.channelChipsTarget === target &&
+    isActiveTopic(owner, topicId)
 }
 
 export function refreshChannelChips(owner, topicId) {
@@ -53,11 +67,9 @@ export function refreshChannelChips(owner, topicId) {
   //   paint chips for the wrong topic.
   // - After the user switches topics the container's data-topic-id is
   //   stale until something repaints it, blocking legit updates.
-  const topicsCtrl = owner.application.getControllerForElementAndIdentifier(
-    owner.element, 'comments--topics'
-  )
-  const activeTopicId = topicsCtrl?.currentTopicId || ''
-  if (String(activeTopicId) !== String(topicId)) return
+  if (!isActiveTopic(owner, topicId)) return
+  const request = { creativeId: owner.creativeId }
+  chipRequests.set(owner, request)
 
   fetch(`/creatives/${owner.creativeId}/topics/${topicId}/channel_chips`, {
     headers: { Accept: 'text/html', 'X-Requested-With': 'XMLHttpRequest' },
@@ -65,7 +77,7 @@ export function refreshChannelChips(owner, topicId) {
   })
     .then((r) => (r.ok ? r.text() : null))
     .then((html) => {
-      if (!html) return
+      if (!html || !canRenderChips(owner, topicId, request, target)) return
       // A newly attached channel (e.g. a fresh PR/Preview badge) is a "new
       // item" in the scroll row. Count chips before/after and scroll the new
       // one into view, but only when the user was already at the right edge.

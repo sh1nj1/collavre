@@ -109,10 +109,11 @@ module Collavre
     # infrastructure errors (timeout, connection failure) retry without
     # consuming an iteration. Returns whether the reply was handled here.
     def handle_error_reply(comment, child_creative, topic, parent_creative, loop_config, task)
-      if prompt_too_large_error?(comment)
+      case ProviderFailure.for_reply(task, comment)
+      when "prompt_too_large"
         update_loop_data(child_creative, state: "stuck", infra_retry_count: 0)
         post_loop_notice(child_creative, topic, I18n.t("collavre.trigger_loop.prompt_too_large"))
-      elsif infrastructure_error?(comment)
+      when "infrastructure"
         handle_infra_error(child_creative, topic, parent_creative, loop_config, task)
       else
         return false
@@ -124,63 +125,8 @@ module Collavre
     # These are NOT valid task results — the agent never actually worked.
     MAX_INFRA_RETRIES = 3
 
-    # Generic, vendor-neutral infrastructure-error signatures. Vendor engines
-    # register their own provider-specific signatures (e.g. an OpenClaw gateway
-    # error banner) via register_infrastructure_error_pattern, so core names no
-    # vendor here.
-    BUILTIN_INFRASTRUCTURE_ERROR_PATTERNS = [
-      /(?:request|connection|server)\s+timed?\s*out/i,
-      /connection\s*(refused|reset|closed)/i,
-      /internal\s*server\s*error/i,
-      /\b50[234]\b.*(?:error|gateway|unavailable)/i
-    ].freeze
-
-    # Reverse-tunnel gateway failures, worded as GatewayTunnel reports them.
-    # Matched only on the "⚠️ AI Error:" line so a reply that merely discusses
-    # a gateway failure (e.g. a fix summary) is not retried as one.
-    GATEWAY_ERROR_BANNER_PATTERN =
-      /Gateway error: |gateway shutting down|Gateway stopped responding|Gateway lost the request/
-
-    class << self
-      def registered_infrastructure_error_patterns
-        @registered_infrastructure_error_patterns ||= []
-      end
-
-      def register_infrastructure_error_pattern(pattern)
-        registered_infrastructure_error_patterns << pattern unless registered_infrastructure_error_patterns.include?(pattern)
-      end
-
-      def infrastructure_error_patterns
-        BUILTIN_INFRASTRUCTURE_ERROR_PATTERNS + registered_infrastructure_error_patterns
-      end
-    end
-
-    # Provider rejections of an oversized prompt, as AiClient#chat streams
-    # them into the reply ("⚠️ AI Error: ..."). Matched only on that error
-    # line so an agent merely discussing context limits does not stop a loop.
-    PROMPT_TOO_LARGE_PATTERNS = [
-      /input_too_large/i,
-      /context_length_exceeded/i,
-      /maximum context length/i,
-      /prompt is too long/i,
-      /input token count exceeds/i,
-      /exceeds the maximum (?:input )?length/i
-    ].freeze
-
-    def prompt_too_large_error?(comment)
-      error_line = ai_error_line(comment)
-      error_line.present? && PROMPT_TOO_LARGE_PATTERNS.any? { |pattern| error_line.match?(pattern) }
-    end
-
-    def infrastructure_error?(comment)
-      content = comment.content.to_s
-      return true if self.class.infrastructure_error_patterns.any? { |pattern| content.match?(pattern) }
-
-      ai_error_line(comment).to_s.match?(GATEWAY_ERROR_BANNER_PATTERN)
-    end
-
-    def ai_error_line(comment)
-      comment.content.to_s[/⚠️ AI Error:.*/]
+    def self.register_infrastructure_error_pattern(pattern)
+      ProviderFailure.register_infrastructure_error_pattern(pattern)
     end
 
     # Retry without consuming an iteration — the agent never actually worked.

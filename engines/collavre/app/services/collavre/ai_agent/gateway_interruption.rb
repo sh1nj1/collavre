@@ -14,9 +14,11 @@ module Collavre
       # backstop.
       RESUME_DELAY = 30.seconds
 
-      def call
+      private
+
+      def with_gateway_recovery
         @gateway_execution_generation = Orchestration::ExecutionFence.generation(@task)
-        super
+        yield
       rescue GatewayInterruptedError
         @streamer&.finalize
         suspended = Orchestration::TaskResumer.suspend!(

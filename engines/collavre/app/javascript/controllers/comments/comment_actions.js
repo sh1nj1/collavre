@@ -1,3 +1,4 @@
+import { setListTopic } from './chat_topic_session'
 import { approvalRequestOptions } from './approval_request_options'
 import { copyTextToClipboard } from '../../utils/clipboard'
 import creativesApi from '../../lib/api/creatives'
@@ -44,7 +45,7 @@ export function switchToTopic(owner, topicId) {
   if (topicsController?.selectTopic) {
     topicsController.selectTopic(topicId, { userInitiated: true })
   } else {
-    owner.currentTopicId = topicId
+    setListTopic(owner, topicId)
     owner.resetToLatest()
   }
 }

@@ -98,7 +98,7 @@ module Collavre
         assert_equal "pending", @task.reload.status
 
         assert_nothing_raised do
-          AiAgentJob.new.send(:fail_turn!, @task, old_generation, StandardError.new("late provider error"))
+          Collavre::AgentAttempt.new.send(:fail_turn!, @task, old_generation, StandardError.new("late provider error"))
         end
         assert_equal "pending", @task.reload.status
       end
@@ -109,7 +109,7 @@ module Collavre
         assert_equal "suspended", @task.reload.status
 
         assert_nothing_raised do
-          AiAgentJob.new.send(:fail_turn!, @task, generation, StandardError.new("late provider error"))
+          Collavre::AgentAttempt.new.send(:fail_turn!, @task, generation, StandardError.new("late provider error"))
         end
         assert_equal "suspended", @task.reload.status
       end
@@ -126,7 +126,7 @@ module Collavre
         tracker.reserve!(@task.id)
 
         Task.stub(:find_by, stale_row) do
-          AiAgentJob.new.send(:settle_attempt!, @task, old_generation, tracker)
+          Collavre::AgentAttempt.new.send(:settle_attempt!, @task, old_generation, tracker)
         end
         assert_equal 1, tracker.active_jobs
       ensure
@@ -140,7 +140,7 @@ module Collavre
         @task.update!(status: "done")
         assert_equal 1, tracker.active_jobs, "the reservation remains until the worker settles"
 
-        AiAgentJob.new.send(:settle_attempt!, @task, ExecutionFence.generation(@task), tracker)
+        Collavre::AgentAttempt.new.send(:settle_attempt!, @task, ExecutionFence.generation(@task), tracker)
         assert_equal 0, tracker.active_jobs
       ensure
         tracker&.reset!
@@ -153,7 +153,7 @@ module Collavre
         generation = ExecutionFence.generation(@task)
         @task.delete
 
-        AiAgentJob.new.send(:settle_attempt!, @task, generation, tracker)
+        Collavre::AgentAttempt.new.send(:settle_attempt!, @task, generation, tracker)
         assert_equal 0, tracker.active_jobs
       ensure
         tracker&.reset!
@@ -162,7 +162,7 @@ module Collavre
       test "an error on the current attempt still fails the turn and re-raises" do
         error = StandardError.new("provider error")
         raised = assert_raises(StandardError) do
-          AiAgentJob.new.send(:fail_turn!, @task, ExecutionFence.generation(@task), error)
+          Collavre::AgentAttempt.new.send(:fail_turn!, @task, ExecutionFence.generation(@task), error)
         end
         assert_same error, raised
         assert_equal "failed", @task.reload.status

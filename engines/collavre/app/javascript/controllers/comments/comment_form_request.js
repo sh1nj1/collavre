@@ -1,4 +1,4 @@
-import { refreshCsrfToken } from '../../lib/api/csrf_fetch'
+import csrfFetch, { refreshCsrfToken } from '../../lib/api/csrf_fetch'
 
 function parseCommentResponse(response) {
   if (response.ok) return response.text()
@@ -8,11 +8,7 @@ function parseCommentResponse(response) {
 }
 
 export function fetchCommentRequest(url, { method, body }) {
-  return fetch(url, {
-    method,
-    headers: { 'X-CSRF-Token': document.querySelector('meta[name=csrf-token]').content },
-    body,
-  })
+  return csrfFetch(url, { method, body, updateToken: false })
 }
 
 export function appendCommentDestination(formData, controller, editingId) {

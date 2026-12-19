@@ -240,6 +240,7 @@ class TopicsControllerTest < ActionDispatch::IntegrationTest
 
     post collavre.creative_topics_url(@creative), params: { topic: { name: "History" } }, as: :json
     assert_response :unprocessable_entity
+    assert_equal response.parsed_body.fetch("errors").fetch(0), response.parsed_body.fetch("error")
 
     patch collavre.creative_topic_url(@creative, history), params: { topic: { name: "Renamed" } }, as: :json
     assert_response :unprocessable_entity
@@ -520,6 +521,13 @@ class TopicsControllerTest < ActionDispatch::IntegrationTest
     assert_includes response.parsed_body.fetch("archived_topics").pluck("id"), main.id
   end
 
+  test "validation errors expose the first message and the complete list" do
+    post collavre.creative_topics_url(@creative), params: { topic: { name: "" } }, as: :json
+
+    assert_response :unprocessable_entity
+    assert_equal response.parsed_body.fetch("errors").fetch(0), response.parsed_body.fetch("error")
+  end
+
   test "should create topic and broadcast" do
     assert_difference("Topic.count") do
       post collavre.creative_topics_url(@creative), params: { topic: { name: "New Strategy" } }, as: :json
@@ -676,6 +684,7 @@ class TopicsControllerTest < ActionDispatch::IntegrationTest
 
     assert_response :unprocessable_entity
     assert_equal I18n.t("collavre.topics.invalid_topic_ids"), response.parsed_body["error"]
+    assert_equal [ response.parsed_body.fetch("error") ], response.parsed_body.fetch("errors")
   end
 
   test "should not reorder topics without permission" do

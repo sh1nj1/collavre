@@ -233,8 +233,7 @@ class CreativesControllerTest < ActionDispatch::IntegrationTest
       last_visited_creative_visit_sequence: 1
     )
 
-    Collavre::CreativesController.new.send(
-      :remember_last_visited_creative,
+    Collavre::CreativeVisitTracker.new(user, {}, {}).remember(
       earlier_creative,
       client_id: "first-browser",
       sequence: 1,

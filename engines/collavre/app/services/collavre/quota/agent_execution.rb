@@ -5,10 +5,12 @@ module Collavre
     # Keep the provider quota boundary outside the ordinary completion path:
     # quota never becomes a successful empty answer or an AI Error reply.
     module AgentExecution
-      def call
+      private
+
+      def with_quota_recovery
         Recovery.guard!(@task)
         @quota_execution_generation = Orchestration::ExecutionFence.generation(@task)
-        super
+        yield
       rescue ExceededError => error
         @streamer&.finalize
         result = Recovery.suspend!(@task, error, expected_generation: @quota_execution_generation)
@@ -20,10 +22,8 @@ module Collavre
         raise TaskSuspendedError
       end
 
-      private
-
-      def execute_llm_conversation
-        super.tap do
+      def track_quota_success
+        yield.tap do
           if @client.respond_to?(:last_handoff_failed?) && !@client.last_handoff_failed?
             Recovery.succeeded!(@agent, task: @task, execution_generation: @quota_execution_generation)
           end

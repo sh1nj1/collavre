@@ -234,11 +234,7 @@ module Collavre
       def self.record!(task, resolved)
         return if task.nil?
 
-        Task.transaction do
-          row = Task.lock.find_by(id: task.id)
-          payload = row&.trigger_event_payload
-          next unless payload.is_a?(Hash)
-
+        with_locked_payload(task) do |row, payload|
           anchor_id = payload.dig("comment", "id").to_i
           next if anchor_id.zero?
 
@@ -250,6 +246,17 @@ module Collavre
           task.reload unless task.equal?(row)
         end
       end
+
+      # Read from the locked row so stale callers cannot overwrite concurrent
+      # markers. Each operation owns its update and caller reload policy.
+      def self.with_locked_payload(task)
+        Task.transaction do
+          row = Task.lock.find_by(id: task.id)
+          payload = row&.trigger_event_payload
+          yield row, payload if payload.is_a?(Hash)
+        end
+      end
+      private_class_method :with_locked_payload
 
       def self.ids_in(payload)
         return [] unless payload.is_a?(Hash)
@@ -266,10 +273,7 @@ module Collavre
       def self.mark_handoff_failed!(task)
         return if task.nil?
 
-        Task.transaction do
-          row = Task.lock.find_by(id: task.id)
-          payload = row&.trigger_event_payload
-          next unless payload.is_a?(Hash)
+        with_locked_payload(task) do |row, payload|
           next if handoff_failed?(payload)
 
           row.update!(trigger_event_payload: payload.merge(HANDOFF_FAILED_KEY => true))
@@ -292,11 +296,7 @@ module Collavre
       def self.mark_handed_off!(task)
         return if task.nil?
 
-        Task.transaction do
-          row = Task.lock.find_by(id: task.id)
-          payload = row&.trigger_event_payload
-          next unless payload.is_a?(Hash)
-
+        with_locked_payload(task) do |row, payload|
           # Not `next if handed_off?`: a resumed attempt records the handoff a
           # second time, and what it carried this time is the point of asking.
           recorded = handed_off_ids_in(payload)
@@ -356,9 +356,7 @@ module Collavre
       def self.settle_worker!(task)
         return if task.nil?
 
-        Task.transaction do
-          row = Task.lock.find_by(id: task.id)
-          payload = row&.trigger_event_payload
+        with_locked_payload(task) do |row, payload|
           next unless worker_settling?(payload)
 
           row.update!(trigger_event_payload: payload.except(WORKER_SETTLING_KEY))
@@ -381,10 +379,7 @@ module Collavre
         return false if task.nil? || id.zero?
 
         claimed = false
-        Task.transaction do
-          row = Task.lock.find_by(id: task.id)
-          payload = row&.trigger_event_payload
-          next unless payload.is_a?(Hash)
+        with_locked_payload(task) do |row, payload|
           next if restored_ids_in(payload).include?(id) || rejected_restore_ids_in(payload).include?(id)
 
           restored = (restored_ids_in(payload) + [ id ]).uniq.sort
@@ -399,11 +394,7 @@ module Collavre
         id = comment_id.to_i
         return if task.nil? || id.zero?
 
-        Task.transaction do
-          row = Task.lock.find_by(id: task.id)
-          payload = row&.trigger_event_payload
-          next unless payload.is_a?(Hash)
-
+        with_locked_payload(task) do |row, payload|
           restored = restored_ids_in(payload) - [ id ]
           row.update!(trigger_event_payload: payload.merge(RESTORED_KEY => restored))
         end
@@ -437,10 +428,8 @@ module Collavre
         return false if covering.nil? || id.zero?
 
         claimed = false
-        Task.transaction do
-          task = Task.lock.find_by(id: covering.id)
-          payload = task&.trigger_event_payload
-          next unless task&.status.to_s.in?(IN_FLIGHT_STATUSES) && payload.is_a?(Hash)
+        with_locked_payload(covering) do |task, payload|
+          next unless task.status.to_s.in?(IN_FLIGHT_STATUSES)
 
           dropped = (dropped_ids_in(payload) + [ id ]).uniq.sort
           task.update!(trigger_event_payload: record_keep_drop(payload, task, id, context).merge(DROPPED_KEY => dropped))

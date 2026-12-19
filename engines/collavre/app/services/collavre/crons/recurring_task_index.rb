@@ -13,18 +13,10 @@ module Collavre
 
       def self.for_creatives(creatives)
         origin_ids = creatives.map { |creative| creative.origin_id || creative.id }.uniq
-        return new(scope: SolidQueue::RecurringTask.none) if origin_ids.empty?
-
-        creative_ids = origin_ids + Creative.where(origin_id: origin_ids).pluck(:id)
-        patterns = creative_ids.map do |creative_id|
-          "#{SolidQueue::RecurringTask.sanitize_sql_like("cron_#{creative_id}_")}%"
-        end
-        key_matches = SolidQueue::RecurringTask.arel_table[:key].matches_any(patterns, "\\")
-
-        new(scope: SolidQueue::RecurringTask.dynamic.where(key_matches))
+        new(scope: RecurringTaskRepository.for_origins(origin_ids))
       end
 
-      def initialize(scope: SolidQueue::RecurringTask.dynamic)
+      def initialize(scope: RecurringTaskRepository.dynamic)
         @scope = scope
       end
 

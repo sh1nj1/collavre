@@ -1,3 +1,4 @@
+import { applyFormTopic } from './chat_topic_session'
 import { connectComposerInput, disconnectComposerInput } from './composer_input'
 import { exitResend } from './resend_prefill'
 import { registerMessageLinkDrop } from './message_link_drop'
@@ -111,11 +112,7 @@ export default class extends Controller {
   handleTopicChange(event) {
     if (event.detail.readOnly || String(this.currentTopicId) !== String(event.detail.topicId)) exitResend(this, true)
     this._drafts.handleTopicChange()
-    this.currentTopicId = event.detail.topicId
-    this.readOnlyTopic = event.detail.readOnly || false
-    this._isInbox = event.detail.isInbox || false
-    this._systemTopicId = event.detail.systemTopicId || null
-    this._mainTopicId = event.detail.mainTopicId || null
+    applyFormTopic(this, event.detail)
     this.updateFormVisibility()
     this._updateInboxReplyMode()
   }

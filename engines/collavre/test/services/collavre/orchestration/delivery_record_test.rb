@@ -47,6 +47,18 @@ module Collavre
         )
       end
 
+      test "stale handoff writes preserve restore claims and skip a missing row" do
+        turn = task_for(comment("anchor"))
+        stale = Task.find(turn.id)
+        assert DeliveryRecord.claim_restore!(turn, 123)
+        DeliveryRecord.mark_handed_off!(stale)
+        assert_equal [ 123 ], DeliveryRecord.restored_ids_in(stale.trigger_event_payload)
+        assert DeliveryRecord.handed_off?(stale.trigger_event_payload)
+
+        turn.delete
+        assert_equal false, DeliveryRecord.claim_restore!(stale, 456)
+      end
+
       def session_agent
         @session_agent ||= Collavre::User.create!(
           name: "delivery-session-agent",

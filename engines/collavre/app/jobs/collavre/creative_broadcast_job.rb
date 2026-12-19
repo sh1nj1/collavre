@@ -38,12 +38,10 @@ module Collavre
         broadcast_destroyed(
           creative_id,
           current_user_id,
-          payload.deep_symbolize_keys,
+          (payload || {}).deep_symbolize_keys,
           options.deep_symbolize_keys
         )
       end
-    rescue StandardError => e
-      Rails.logger.error "[CreativeBroadcastJob] ERROR #{action} creative##{creative_id}: #{e.message}\n#{e.backtrace.first(5).join("\n")}"
     end
 
     private
@@ -118,6 +116,11 @@ module Collavre
       end
     end
 
+    def destroy_linked_map(options)
+      # Active Job serializes user IDs as strings, then deep_symbolize_keys converts them to symbols.
+      (options[:destroy_linked_map] || {}).transform_keys { |key| key.to_s.to_i }
+    end
+
     def broadcast_destroyed(creative_id, current_user_id, payload, options)
       user_ids = options[:destroy_user_ids] || []
       return if user_ids.empty?
@@ -126,7 +129,7 @@ module Collavre
       users = users.reject { |u| current_user_id && u.id == current_user_id }
       return if users.empty?
 
-      linked_map = (options[:destroy_linked_map] || {}).transform_keys(&:to_i)
+      linked_map = destroy_linked_map(options)
 
       # Batch-load linked creatives for ancestor remapping
       ancestor_origin_ids = (payload[:ancestors] || []).filter_map { |ancestor| ancestor[:origin_id] || ancestor[:id] }

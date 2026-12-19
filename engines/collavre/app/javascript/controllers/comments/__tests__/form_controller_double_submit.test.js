@@ -173,11 +173,11 @@ describe('FormController - double submit on slow API', () => {
     const first = global.fetch.mock.calls[0]
     const refresh = global.fetch.mock.calls[1]
     const retry = global.fetch.mock.calls[2]
-    expect(first[1].headers['X-CSRF-Token']).toBe('test-token')
+    expect(first[1].headers.get('X-CSRF-Token')).toBe('test-token')
     expect(refresh[1].method).toBe('HEAD')
     expect(retry[0]).toBe(first[0])
     expect(retry[1].body).toBe(first[1].body)
-    expect(retry[1].headers['X-CSRF-Token']).toBe('fresh-token')
+    expect(retry[1].headers.get('X-CSRF-Token')).toBe('fresh-token')
     expect(controller._hasRetried).toBe(false)
   })
 
