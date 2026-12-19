@@ -186,6 +186,19 @@ module Collavre
     after_create_commit :dispatch_to_orchestration
     include TriggerLoopResume, AttentionTracking
 
+    after_create_commit { ActiveSupport::Notifications.instrument("comment.created.collavre", comment: self) }
+    after_update_commit(if: :saved_change_to_content?) do
+      ActiveSupport::Notifications.instrument("comment.content_updated.collavre", comment: self)
+    end
+    # Subscribers can snapshot dependent rows before database cascades remove them.
+    before_destroy do
+      @destruction_context = {}
+      ActiveSupport::Notifications.instrument("comment.destroying.collavre", comment: self, context: @destruction_context)
+    end
+    after_destroy_commit do
+      ActiveSupport::Notifications.instrument("comment.destroyed.collavre", comment: self, context: @destruction_context)
+    end
+
     validates :content, presence: true, unless: -> { images.attached? }
     validate :creative_must_be_origin_creative
     validate :images_must_be_images
