@@ -75,8 +75,9 @@ module Collavre
     test "withdrawal does not overwrite a task completed after the active scan" do
       task = Task.create!(name: "Paused turn", status: :pending_approval, agent: @agent, creative: @creative,
         trigger_event_payload: { "comment" => { "id" => @comment.id } })
-      complete = ->(candidate) { Task.where(id: candidate.id).update_all(status: "done"); false }
-      @comment.stub(:reanchor_coalesced_task, complete) do
+      snapshot = Task.find(task.id)
+      Task.where(id: task.id).update_all(status: "done")
+      @comment.stub(:active_tasks_for_withdrawal, [ snapshot ]) do
         Collavre::Orchestration::AgentOrchestrator.stub(:dequeue_next_for_topic, ->(*) { flunk "No cancellation occurred" }) do
           @comment.update!(private: true)
         end
