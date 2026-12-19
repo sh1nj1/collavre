@@ -111,8 +111,7 @@ export default class extends Controller {
 
     // Horizontal swipe on header for chat navigation
     if (this.hasHeaderTarget) {
-      this.headerTarget.addEventListener('touchstart', this.handleHeaderTouchStart, { passive: true })
-      this.headerTarget.addEventListener('touchend', this.handleHeaderTouchEnd)
+      this._addSwipeListeners(this.headerTarget)
     }
 
     if (this.hasCloseButtonTarget) {
@@ -192,8 +191,7 @@ export default class extends Controller {
     document.removeEventListener('click', this.handleDropdownOutsideClick)
     this._clearLongPressTimer()
     if (this.hasHeaderTarget) {
-      this.headerTarget.removeEventListener('touchstart', this.handleHeaderTouchStart)
-      this.headerTarget.removeEventListener('touchend', this.handleHeaderTouchEnd)
+      this._removeSwipeListeners(this.headerTarget)
     }
     window.removeEventListener('mousemove', this.handleResizeMove)
     window.removeEventListener('mouseup', this.handleResizeStop)
@@ -649,6 +647,16 @@ export default class extends Controller {
   _updateNavButtons() { return navigation._updateNavButtons(this) }
   _setupNavLongPress() { return navigation._setupNavLongPress(this) }
   _clearLongPressTimer() { return navigation._clearLongPressTimer(this) }
+
+  _addSwipeListeners(el) {
+    el.addEventListener('touchstart', this.handleHeaderTouchStart, { passive: true })
+    el.addEventListener('touchend', this.handleHeaderTouchEnd)
+  }
+
+  _removeSwipeListeners(el) {
+    el.removeEventListener('touchstart', this.handleHeaderTouchStart)
+    el.removeEventListener('touchend', this.handleHeaderTouchEnd)
+  }
 
   handleHeaderTouchStart = (event) => {
     if (event.touches.length !== 1) return
