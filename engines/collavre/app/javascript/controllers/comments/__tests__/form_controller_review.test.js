@@ -1636,7 +1636,7 @@ describe('FormController - Review Quote Chips', () => {
         expect(fetchMock).toHaveBeenCalledTimes(retry ? 3 : 1)
         if (retry) {
           expect(fetchMock.mock.calls[2][1].body).toBe(body)
-          expect(fetchMock.mock.calls[2][1].headers['X-CSRF-Token']).toBe('question-fresh')
+          expect(fetchMock.mock.calls[2][1].headers.get('X-CSRF-Token')).toBe('question-fresh')
         }
         expect(controller._hasRetried).toBe(false)
         expect(controller.sending).toBe(false)

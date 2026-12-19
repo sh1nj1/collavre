@@ -40,7 +40,7 @@ export async function refreshCsrfToken({ signal } = {}) {
 }
 
 export default function csrfFetch(input, options = {}) {
-  const { headers: incomingHeaders, credentials, ...rest } = options
+  const { headers: incomingHeaders, credentials, updateToken = true, ...rest } = options
   const headers = new Headers(incomingHeaders || undefined)
   const token = readCsrfToken()
 
@@ -53,7 +53,7 @@ export default function csrfFetch(input, options = {}) {
     headers,
     ...rest,
   }).then((response) => {
-    updateCsrfTokenFromResponse(response)
+    if (updateToken) updateCsrfTokenFromResponse(response)
     return response
   })
 }
