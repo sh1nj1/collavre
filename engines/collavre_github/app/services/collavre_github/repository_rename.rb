@@ -57,55 +57,11 @@ module CollavreGithub
       stored_names_by_creative = Hash.new { |hash, key| hash[key] = [] }
       links.each do |link|
         stored_full_name = link.repository_full_name.to_s
-        collision_resolution = resolve_repository_rename_collision(
-          link: link,
-          new_full_name: new_full_name,
-          repository_id: repository_id
-        )
-        unless collision_resolution.nil?
-          if collision_resolution
-            renamed_creative_ids << link.creative_id
-            stored_names_by_creative[stored_full_name.downcase] << link.creative_id
-          end
-          next
-        end
+        result = rename_link(link, repository_id, new_full_name)
+        next unless result
 
-        if link.repository_full_name == new_full_name &&
-            link.repository_id.to_s == repository_id.to_s
-          renamed_creative_ids << link.creative_id
-          next
-        end
-
-        conflicting_link = CollavreGithub::RepositoryLink.identity_conflict_in_link_scope(
-          creative: link.creative,
-          full_name: new_full_name,
-          repository_id: repository_id,
-          excluding_id: link.id
-        )
-        if conflicting_link
-          Rails.logger.warn(
-            "[CollavreGithub] rename collision for link #{link.id}: #{new_full_name} in " \
-            "creative #{link.creative_id} belongs to repository #{conflicting_link.repository_id.inspect}"
-          )
-          next
-        end
-
-        begin
-          CollavreGithub::RepositoryLink.transaction(requires_new: true) do
-            link.update_columns(repository_full_name: new_full_name, repository_id: repository_id)
-          end
-          renamed_creative_ids << link.creative_id
-          stored_names_by_creative[stored_full_name.downcase] << link.creative_id
-        rescue ActiveRecord::RecordNotUnique
-          if resolve_repository_rename_collision(
-            link: link,
-            new_full_name: new_full_name,
-            repository_id: repository_id
-          )
-            renamed_creative_ids << link.creative_id
-            stored_names_by_creative[stored_full_name.downcase] << link.creative_id
-          end
-        end
+        renamed_creative_ids << link.creative_id
+        stored_names_by_creative[stored_full_name.downcase] << link.creative_id unless result == :unchanged
       end
 
       if old_full_name
@@ -113,6 +69,36 @@ module CollavreGithub
       end
       stored_names_by_creative.each do |stored_name, creative_ids|
         rename_channels(stored_name, new_full_name, creative_ids.uniq, repository_id)
+      end
+    end
+
+    def rename_link(link, repository_id, new_full_name)
+      identity = { link: link, new_full_name: new_full_name, repository_id: repository_id }
+      resolution = resolve_repository_rename_collision(**identity)
+      return resolution unless resolution.nil?
+      return :unchanged if link.repository_full_name == new_full_name && link.repository_id.to_s == repository_id.to_s
+
+      conflicting_link = CollavreGithub::RepositoryLink.identity_conflict_in_link_scope(
+        creative: link.creative,
+        full_name: new_full_name,
+        repository_id: repository_id,
+        excluding_id: link.id
+      )
+      if conflicting_link
+        Rails.logger.warn(
+          "[CollavreGithub] rename collision for link #{link.id}: #{new_full_name} in " \
+          "creative #{link.creative_id} belongs to repository #{conflicting_link.repository_id.inspect}"
+        )
+        return false
+      end
+
+      begin
+        RepositoryLink.transaction(requires_new: true) do
+          link.update_columns(repository_full_name: new_full_name, repository_id: repository_id)
+        end
+        true
+      rescue ActiveRecord::RecordNotUnique
+        resolve_repository_rename_collision(**identity)
       end
     end
 

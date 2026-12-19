@@ -37,21 +37,7 @@ module Collavre
           # Must check permission to avoid leaking metadata (og:title, etc.) to unauthorized users
           if params[:id].present?
             assign_index_creative_permissions
-            if Current.user
-              @last_visited_creative_client_id = visit_tracker.client_id
-              @last_visited_creative_visit_sequence = visit_tracker.sequence_from_header
-              unless request.head? || turbo_prefetch_request?
-                @last_visited_creative_visit_sequence = visit_tracker.remember(
-                  @parent_creative,
-                  client_id: @last_visited_creative_client_id,
-                  sequence: @last_visited_creative_visit_sequence,
-                  received_at: visit_received_at
-                )
-              end
-              @last_visited_creative_token = visit_tracker.token_for(
-                @parent_creative, @last_visited_creative_client_id, @last_visited_creative_visit_sequence
-              )
-            end
+            track_index_visit(visit_received_at) if Current.user
           end
           @creatives = []  # CSR will fetch via JSON
           @shared_list = @parent_creative ? @parent_creative.all_shared_users : []
@@ -428,6 +414,22 @@ module Collavre
 
 
     private
+      def track_index_visit(visit_received_at)
+        @last_visited_creative_client_id = visit_tracker.client_id
+        @last_visited_creative_visit_sequence = visit_tracker.sequence_from_header
+        unless request.head? || turbo_prefetch_request?
+          @last_visited_creative_visit_sequence = visit_tracker.remember(
+            @parent_creative,
+            client_id: @last_visited_creative_client_id,
+            sequence: @last_visited_creative_visit_sequence,
+            received_at: visit_received_at
+          )
+        end
+        @last_visited_creative_token = visit_tracker.token_for(
+          @parent_creative, @last_visited_creative_client_id, @last_visited_creative_visit_sequence
+        )
+      end
+
       def visit_tracker
         @visit_tracker ||= CreativeVisitTracker.new(Current.user, session, request.headers)
       end

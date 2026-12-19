@@ -250,6 +250,17 @@ module Collavre
       assert permissions.dig(@shared_user.id, @child.id)
     end
 
+    test "destroyed broadcasts preserve linked IDs after key symbolization" do
+      received = []
+      capture = ->(*, attributes:, **) { received << JSON.parse(attributes.fetch(:data)) }
+      Turbo::StreamsChannel.stub(:broadcast_action_to, capture) do
+        CreativeBroadcastJob.perform_now(@child.id, "destroyed", options: {
+          destroy_user_ids: [ @shared_user.id ], destroy_linked_map: { @shared_user.id.to_s => 42 }
+        })
+      end
+      assert_equal [ 42 ], received.map { |event| event.dig("creative", "linked_id") }
+    end
+
     # --- destroyed action ---
 
     test "destroyed action does not raise with valid options" do
