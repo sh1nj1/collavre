@@ -1,0 +1,5 @@
+/* Defaults for hosts that load the editor without the app theme. */
+:root {
+  --lexical-image-accent: #3b82f6;
+  --lexical-image-surface: #fff;
+}

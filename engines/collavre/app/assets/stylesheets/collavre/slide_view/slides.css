@@ -1,0 +1,323 @@
+#slide-view {
+  /* The space a slide may fill: the viewport minus padding and the fixed controls. */
+  --slide-view-height: 100dvh;
+  --slide-padding: var(--space-7);
+  --slide-controls-space: var(--space-7);
+  --slide-avail-h: calc(var(--slide-view-height) - 2 * var(--slide-padding) - var(--slide-controls-space));
+
+  height: var(--slide-view-height);
+  display: flex;
+  overflow: auto;
+  padding: var(--slide-padding) var(--slide-padding) calc(var(--slide-padding) + var(--slide-controls-space));
+  box-sizing: border-box;
+}
+
+#slide-content {
+  margin: auto;
+  max-width: 100%;
+  min-width: 0;
+  font-size: 150%;
+}
+
+/* Media shrinks to fit the slide while keeping its aspect ratio; small media keeps its size. */
+#slide-content :is(img, video, iframe):not(.ppt-slide *) {
+  max-width: 100%;
+  max-height: var(--slide-avail-h);
+  height: auto;
+  object-fit: contain;
+  vertical-align: top;
+}
+
+#slide-content figure {
+  margin: 0;
+}
+
+/* The tree view's indentation allowance does not apply here; keep only the readable width. */
+#slide-content > .creative-content {
+  min-width: 0;
+  max-width: min(100%, calc(var(--max-width) - 160px));
+  margin-block: 0;
+  padding-top: 0;
+}
+
+/* Outer margins would push a full-height image past the screen. */
+#slide-content > .creative-content > :first-child { margin-top: 0; }
+#slide-content > .creative-content > :last-child { margin-bottom: 0; }
+
+#slide-content .trix-content {
+    line-height: 1.8;
+}
+
+/* ─── Creative slides (modules/slide_layout) ────────────────────────
+   One column of the same width on every slide, so the left edge never jumps;
+   type follows the room the slide has (cq units: the window minus the chat) and
+   --slide-scale shrinks it when a crowded slide would otherwise scroll.
+   Presentation slides (.ppt-slide) keep their own layout: every rule here skips them. */
+#slide-view[data-root-id] {
+  container-type: size;
+}
+
+#slide-view[data-root-id] #slide-content:not(:has(.ppt-slide)) {
+  --slide-column: 80rem;
+
+  width: min(100%, var(--slide-column));
+  font-size: calc(clamp(1.0625rem, min(2.5cqw, 4.4cqh), 2.25rem) * var(--slide-scale, 1));
+}
+
+#slide-view[data-root-id] #slide-content > .creative-content:not(:has(.ppt-slide)) {
+  max-width: none;
+  font-weight: 400;
+  line-height: 1.6;
+  /* Korean breaks between words, not inside them; long identifiers still wrap. */
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+  /* Justified descriptions would stretch the few words a slide line holds. */
+  text-align: start;
+}
+
+#slide-content > .creative-content:not(:has(.ppt-slide)) :is(p, ul, ol) {
+  margin: 0;
+}
+
+#slide-content > .creative-content:not(:has(.ppt-slide)) :is(p, ul, ol):not(:last-child) {
+  margin-bottom: 0.7em;
+}
+
+#slide-content > .creative-content:not(:has(.ppt-slide)) :is(ul, ol) {
+  padding-left: 1.3em;
+}
+
+#slide-content > .creative-content:not(:has(.ppt-slide)) li + li {
+  margin-top: 0.45em;
+}
+
+#slide-content .slide-title {
+  display: block;
+  margin: 0 0 0.75em;
+  font-size: 1.5em;
+  font-weight: 700;
+  line-height: 1.25;
+  letter-spacing: -0.01em;
+  text-wrap: balance;
+}
+
+#slide-content .slide-cover .slide-title {
+  margin-bottom: 0.4em;
+  font-size: 2em;
+}
+
+#slide-content .slide-cover .slide-line {
+  color: var(--text-muted);
+}
+
+/* Lines of one paragraph (<br> runs) sit apart like list items. */
+#slide-content .slide-line {
+  display: block;
+}
+
+#slide-content .slide-line + br + .slide-line {
+  margin-top: 0.5em;
+}
+
+#slide-content :is(.slide-title, .slide-line) + br {
+  display: none;
+}
+
+/* A bold-only line heads the lines after it. */
+#slide-content .slide-line + br + .slide-label {
+  margin-top: 1em;
+}
+
+#slide-content .slide-label + br + .slide-line:not(.slide-label) {
+  margin-top: 0.15em;
+}
+
+/* Tables wrap inside the column instead of running off it. */
+#slide-content > .creative-content:not(:has(.ppt-slide)) .table-download-wrapper {
+  overflow: visible;
+  margin: 0;
+}
+
+#slide-content > .creative-content:not(:has(.ppt-slide)) table {
+  font-size: 0.85em;
+}
+
+#slide-content > .creative-content:not(:has(.ppt-slide)) table :is(th, td) {
+  padding: 0.5em 0.8em;
+  white-space: normal;
+  word-break: keep-all;
+  vertical-align: top;
+}
+
+#slide-content > .creative-content:not(:has(.ppt-slide)) .table-download-toolbar {
+  position: absolute;
+  right: 0;
+  bottom: 100%;
+  font-size: 0.875rem;
+}
+
+#slide-controls {
+  position: fixed;
+  bottom: var(--space-2);
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 10;
+  display: flex;
+  gap: var(--space-2);
+  align-items: center;
+}
+
+/* The centered Creative slide toolbar can use both sides of the viewport. */
+#slide-view[data-root-id] + #slide-controls {
+  width: max-content;
+  max-width: calc(100% - 2 * var(--space-2));
+  box-sizing: border-box;
+  padding: var(--space-1) var(--space-3);
+  border: 1px solid var(--border-color);
+  border-radius: 999px;
+  background: var(--surface-bg);
+}
+
+#slide-counter {
+  pointer-events: none;
+  /* The controls now carry PDD too; keep "2 / 4" on one line on phones. */
+  white-space: nowrap;
+}
+
+#slide-goto {
+  text-decoration: none;
+}
+
+/* Previous / next slide, at the two ends of the controls. */
+.slide-nav {
+  display: inline-flex;
+  align-items: center;
+  background: none;
+  border: 0;
+  padding: 0;
+  color: inherit;
+  cursor: pointer;
+}
+
+.slide-nav svg {
+  width: 20px;
+  height: 20px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.slide-nav:disabled {
+  cursor: default;
+  opacity: 0.3;
+}
+
+/* PDD slide approval (modules/slide_approval): the toggle and the deck's rate. */
+#slide-approval {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  white-space: nowrap;
+}
+
+#slide-approval[hidden],
+#slide-approve-toggle[hidden] {
+  display: none;
+}
+
+#slide-approve-toggle {
+  border: 1px solid var(--border-color);
+  border-radius: 999px;
+  padding: 0 var(--space-2);
+  background: var(--surface-bg);
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+#slide-approve-toggle[aria-pressed="true"] {
+  border-color: var(--color-success);
+  color: var(--color-success);
+}
+
+#slide-approve-toggle:disabled {
+  cursor: progress;
+  opacity: 0.6;
+}
+
+/* "PDD" start (docs/features/pdd.md), right after the chat button. */
+#slide-pdd-start {
+  border: 1px solid var(--color-brand);
+  border-radius: 999px;
+  padding: 0 var(--space-2);
+  background: var(--surface-bg);
+  color: var(--color-brand);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+#slide-pdd-start:disabled {
+  cursor: progress;
+  opacity: 0.6;
+}
+
+#slide-approval-rate {
+  font-size: 0.875em;
+  opacity: 0.8;
+}
+
+#slide-swipe {
+  display: none;
+}
+
+#slide-caption {
+  display: none;
+}
+
+#slide-timer {
+  display: none;
+}
+
+@media (display-mode: fullscreen) {
+  #slide-view {
+    --slide-padding: var(--space-2);
+  }
+}
+
+@media (max-width: 768px) {
+  #slide-view {
+    /* The swipe area covers the bottom 20% and already hosts the controls. */
+    --slide-view-height: 80dvh;
+    --slide-padding: var(--space-3);
+    --slide-controls-space: 0px;
+  }
+
+  #slide-swipe {
+    display: flex;
+    position: fixed;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    height: 20dvh;
+    background: var(--border-color);
+    align-items: center;
+    justify-content: center;
+  }
+
+  #slide-caption {
+    display: block;
+    pointer-events: none;
+    padding: var(--space-2);
+    text-align: center;
+    white-space: pre-wrap;
+  }
+
+  #slide-timer {
+    display: block;
+    margin-top: var(--space-2);
+    font-variant-numeric: tabular-nums;
+  }
+}

@@ -1,0 +1,395 @@
+/*
+ * Rich text styles for the Lexical-based inline editor and persisted Action Text content.
+ */
+
+.lexical-inline-editor {
+  background: var(--surface-section, var(--surface-bg));
+  border-radius: 8px;
+  padding: var(--space-2);
+}
+
+/* The editor chunk loads on first edit; hold one line so the form does not jump. */
+.lexical-inline-editor:empty {
+  min-height: 1.5em;
+}
+
+.inline-edit-form-shell {
+  background: var(--surface-section, var(--surface-bg));
+  border: 1px solid var(--border-color);
+  border-radius: 8px;
+  padding: 0 0 var(--space-3) 0;
+}
+
+/* Slide layouts cannot be edited in the inline editor (slide_lock.js) */
+.inline-slide-notice {
+  margin: var(--space-2);
+  padding: 0.6rem 0.75rem;
+  border: 1px dashed var(--border-color);
+  border-radius: var(--radius-2);
+  color: var(--text-secondary);
+  font-size: 0.9rem;
+  outline: none;
+}
+
+/* Markdown Editor */
+.markdown-editor-wrapper {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-2);
+}
+
+@media (min-width: 768px) {
+  .markdown-editor-wrapper {
+    flex-direction: row;
+    align-items: stretch;
+  }
+
+  .markdown-editor-wrapper > .markdown-editor-textarea,
+  .markdown-editor-wrapper > .markdown-preview {
+    flex: 1 1 0;
+    min-width: 0;
+  }
+}
+
+.markdown-editor-textarea {
+  width: 100%;
+  min-height: 6rem;
+  padding: 0.6rem 0.75rem;
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-2);
+  background: var(--surface-section, var(--surface-bg));
+  color: var(--text-primary);
+  font-family: ui-monospace, SFMono-Regular, SFMono, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+  font-size: 0.9rem;
+  line-height: 1.5;
+  resize: vertical;
+  outline: none;
+  box-sizing: border-box;
+}
+
+.markdown-editor-textarea:focus {
+  border-color: var(--color-active);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--color-active) 15%, transparent);
+}
+
+.markdown-preview {
+  padding: 0.6rem 0.75rem;
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-2);
+  background: var(--surface-btn, var(--surface-bg));
+  min-height: 2rem;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+  word-break: normal;
+}
+
+.markdown-preview:empty::before {
+  content: attr(data-placeholder);
+  color: var(--text-muted);
+  font-style: italic;
+}
+
+.markdown-preview h1, .markdown-preview h2, .markdown-preview h3 {
+  margin: 0 0 var(--space-2) 0;
+}
+
+.markdown-preview ul, .markdown-preview ol {
+  margin: 0 0 0.75rem 1.25rem;
+  padding: 0;
+}
+
+.markdown-preview blockquote {
+  border-left: 3px solid var(--border-color);
+  margin: 0 0 0.75rem 0;
+  padding-left: 0.75rem;
+  color: var(--text-muted);
+}
+
+.markdown-preview table {
+  border-collapse: collapse;
+  margin: 0 0 0.75rem 0;
+}
+
+.markdown-preview th, .markdown-preview td {
+  border: 1px solid var(--border-color);
+  padding: 0.35rem 0.6rem;
+}
+
+.markdown-preview img {
+  max-width: 100%;
+  height: auto;
+}
+
+.lexical-editor-shell {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.lexical-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+.lexical-toolbar-color {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+.lexical-toolbar-color__trigger {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  height: 30px;
+}
+
+.lexical-toolbar-color__swatch {
+  width: 0.9rem;
+  height: 0.9rem;
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-1);
+  box-sizing: border-box;
+  display: inline-block;
+}
+
+.lexical-toolbar-color__popover {
+  position: absolute;
+  top: calc(100% + 0.35rem);
+  left: 0;
+  z-index: 10;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-2);
+  background: var(--surface-section);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-2);
+  box-shadow: var(--shadow-3);
+  min-width: 180px;
+}
+
+.lexical-toolbar-color__tokens {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: var(--space-1);
+}
+
+.lexical-toolbar-color__token-btn {
+  width: 28px;
+  height: 28px;
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-2);
+  cursor: pointer;
+  padding: 0;
+  transition: transform 0.1s var(--ease-out-2);
+}
+
+.lexical-toolbar-color__token-btn:hover {
+  transform: scale(1.15);
+  border-color: var(--color-active);
+}
+
+.lexical-toolbar-color__token-btn.active {
+  box-shadow: 0 0 0 2px var(--color-active);
+}
+
+.lexical-toolbar-color__custom-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  border-top: 1px solid var(--border-color);
+  padding-top: var(--space-2);
+}
+
+.lexical-toolbar-color__popover input[type="color"] {
+  appearance: none;
+  cursor: pointer;
+  border: none;
+  width: var(--space-7);
+  height: var(--space-7);
+  padding: 0;
+  background: transparent;
+  flex-shrink: 0;
+}
+
+.lexical-toolbar-btn--small {
+  min-width: auto;
+  height: 24px;
+  padding: 0 var(--space-1);
+  font-size: var(--text-00);
+}
+
+.lexical-toolbar-btn {
+  appearance: none;
+  background: transparent;
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-2);
+  color: var(--text-secondary);
+  cursor: pointer;
+  font-size: var(--text-0);
+  font-weight: var(--weight-6);
+  line-height: 1;
+  height: 30px;
+  min-width: 30px;
+  padding: 0 var(--space-2);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: background 0.15s var(--ease-out-2), color 0.15s var(--ease-out-2), border-color 0.15s var(--ease-out-2);
+}
+
+.lexical-toolbar-btn:hover,
+.lexical-toolbar-btn:focus-visible {
+  background: var(--surface-hover);
+  color: var(--text-primary);
+  border-color: var(--text-muted);
+  outline: none;
+}
+
+.lexical-toolbar-btn.active {
+  background: var(--color-active);
+  border-color: var(--color-accent-border);
+  color: var(--color-accent-text);
+}
+
+.lexical-toolbar-btn:disabled {
+  opacity: 0.4;
+  color: var(--text-muted);
+  cursor: not-allowed;
+  pointer-events: none;
+}
+
+.lexical-toolbar-separator {
+  align-self: stretch;
+  border-left: 1px solid var(--border-color);
+  margin-inline: var(--space-1);
+}
+
+.lexical-editor-inner {
+  position: relative;
+}
+
+.lexical-content-editable {
+  min-height: 6rem;
+  outline: none;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  word-break: normal;
+}
+
+.lexical-placeholder {
+  color: var(--text-muted);
+  left: 0.75rem;
+  pointer-events: none;
+  position: absolute;
+  top: 0.6rem;
+}
+
+/* Tables: editor theme classes plus the matching display tags, mirroring the
+   pattern used for the other .lexical-* rules below. */
+.lexical-table-wrapper {
+  overflow-x: auto;
+  margin: 0.75rem 0;
+}
+
+.lexical-table,
+.creative-content table {
+  border-collapse: collapse;
+  table-layout: fixed;
+  width: 100%;
+  margin: 0.75rem 0;
+}
+
+.lexical-table-cell,
+.creative-content th,
+.creative-content td {
+  border: 1px solid var(--border-color);
+  padding: 0.35rem 0.5rem;
+  min-width: 4.5rem;
+  vertical-align: top;
+  text-align: start;
+  position: relative;
+  overflow-wrap: anywhere;
+  word-break: normal;
+}
+
+.lexical-table-cell-header,
+.creative-content th {
+  background-color: var(--surface-hover);
+  font-weight: var(--weight-6);
+}
+
+.lexical-table-selected {
+  outline: 2px solid var(--color-link);
+  outline-offset: -1px;
+}
+
+.lexical-table-selection *::selection {
+  background-color: transparent;
+}
+
+/* Cell-boundary add-row / add-column buttons (portaled to <body>). */
+.lexical-table-add-rows,
+.lexical-table-add-columns {
+  position: absolute;
+  z-index: 5;
+  border: 1px solid var(--border-color);
+  background-color: var(--surface-section);
+  cursor: pointer;
+  padding: 0;
+}
+
+.lexical-table-add-rows::after,
+.lexical-table-add-columns::after {
+  content: "+";
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 100%;
+  color: var(--text-muted);
+  font-size: 0.9rem;
+  line-height: 1;
+}
+
+.lexical-table-add-rows:hover,
+.lexical-table-add-columns:hover {
+  background-color: var(--surface-hover);
+}
+
+/* Cell-gutter delete-row / delete-column buttons. Shown on cell hover in the
+   hovered row's left gutter / column's top gutter (mousemove-driven, same proven
+   mechanism as the "+" buttons — no focus/selection dependency). */
+.lexical-table-delete-rows,
+.lexical-table-delete-columns {
+  position: absolute;
+  z-index: 5;
+  border: 1px solid var(--border-color);
+  background-color: var(--surface-section);
+  cursor: pointer;
+  padding: 0;
+}
+
+.lexical-table-delete-rows::after,
+.lexical-table-delete-columns::after {
+  content: "×";
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 100%;
+  color: var(--text-muted);
+  font-size: 0.9rem;
+  line-height: 1;
+}
+
+.lexical-table-delete-rows:hover,
+.lexical-table-delete-columns:hover {
+  background-color: var(--danger-surface, var(--surface-hover));
+  color: var(--danger-text, var(--text-primary));
+}

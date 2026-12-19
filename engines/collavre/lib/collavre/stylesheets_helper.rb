@@ -50,6 +50,23 @@ module Collavre
     # also keeps a manifest at its own name that @imports the partials, for
     # hosts that link or @import it directly; keep the two lists in sync.
     COLLAVRE_STYLESHEET_GROUPS = {
+      "collavre/actiontext" => %w[
+        collavre/actiontext/design_tokens
+        collavre/actiontext/editor
+        collavre/actiontext/content
+      ].freeze,
+      "collavre/popup" => %w[
+        collavre/popup/menus
+        collavre/popup/creative_picker
+      ].freeze,
+      "collavre/landing" => %w[
+        collavre/landing/hero
+        collavre/landing/sections
+      ].freeze,
+      "collavre/slide_view" => %w[
+        collavre/slide_view/slides
+        collavre/slide_view/viewer
+      ].freeze,
       "collavre/creatives" => %w[
         collavre/creatives/design_tokens
         collavre/creatives/header
@@ -69,6 +86,7 @@ module Collavre
         collavre/comments_popup/message_actions
         collavre/comments_popup/composer
         collavre/comments_popup/header_chips
+        collavre/comments_popup/context_chips
         collavre/comments_popup/topic_chips
         collavre/comments_popup/sub_topics
         collavre/comments_popup/creative_history
