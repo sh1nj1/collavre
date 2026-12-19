@@ -10,8 +10,8 @@ module Collavre
     include AiAgent::TurnScreening
     include AiAgent::PreDispatch
     include AiAgent::LostSuspensionRelease
-    prepend Quota::AgentExecution
-    prepend AiAgent::GatewayInterruption
+    include Quota::AgentExecution
+    include AiAgent::GatewayInterruption
     # Compatibility alias for constants moved to AgentLifecycleManager
     CANCEL_CHECK_INTERVAL = AiAgent::AgentLifecycleManager::CANCEL_CHECK_INTERVAL
 
@@ -23,6 +23,14 @@ module Collavre
     end
 
     def call
+      with_gateway_recovery do
+        with_quota_recovery { execute_turn }
+      end
+    end
+
+    private
+
+    def execute_turn
       begin
         Creatives::AgentTurnHistory.call(@agent, workspace_user, @task) do
           execute_authorized_conversation
@@ -47,8 +55,6 @@ module Collavre
       raise
     end
 
-    private
-
     def handle_approval_pending(error)
       summary = generate_approval_summary(error) unless error.is_a?(ApprovalGatePendingError)
       AiAgent::ApprovalHandler.for(error).new(
@@ -59,6 +65,10 @@ module Collavre
     end
 
     def execute_llm_conversation
+      track_quota_success { run_conversation }
+    end
+
+    def run_conversation
       start_llm_turn!
       messages_data = build_judged_messages
       log_action("prompt_generated", messages_data.slice(:messages, :history_omitted, :history_truncated))
