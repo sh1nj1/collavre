@@ -102,12 +102,7 @@ module Collavre
         .limit(per_page)
 
       page_ids = paged_users.map(&:id)
-      existing_contacts = Current.user.contacts.where(contact_user_id: page_ids).index_by(&:contact_user_id)
-      @contacts = paged_users.map do |user|
-        contact = existing_contacts[user.id] || Collavre::Contact.new(user: Current.user)
-        contact.contact_user = user
-        contact
-      end
+      @contacts = contacts_for_page(paged_users, page_ids)
 
       shares_from_me = shared_by_me_scope
         .where(user_id: page_ids)
@@ -127,6 +122,15 @@ module Collavre
 
       @shared_with_me = shares_to_me.group_by(&:sharer_id)
                                     .transform_values { |shares| shares.map(&:creative) }
+    end
+
+    def contacts_for_page(paged_users, page_ids)
+      existing_contacts = Current.user.contacts.where(contact_user_id: page_ids).index_by(&:contact_user_id)
+      paged_users.map do |user|
+        contact = existing_contacts[user.id] || Collavre::Contact.new(user: Current.user)
+        contact.contact_user = user
+        contact
+      end
     end
 
     def prepare_org_chart
