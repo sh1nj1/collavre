@@ -1,22 +1,17 @@
 module CollavreSlack
-  module SlackDispatchable
-    extend ActiveSupport::Concern
+  class CommentSubscriber
+    include ErrorLoggable
+    delegate :creative, :creative_id, :user, :id, :content, to: :@comment
 
-    included do
-      include ErrorLoggable
-
-      after_create_commit :dispatch_to_slack_channels
-      after_update_commit :update_slack_messages, if: :saved_change_to_content?
-      before_destroy :prepare_slack_message_deletion
-      after_destroy_commit :delete_slack_messages
+    def initialize(payload)
+      @comment = payload.fetch(:comment)
+      @context = payload[:context] || {}
     end
 
-    private
-
-    def dispatch_to_slack_channels
+    def created
       with_slack_error_handling("Failed to dispatch to Slack") do
         # Don't dispatch if this comment came from Slack (prevent loop)
-        if instance_variable_get(:@from_slack)
+        if @comment.instance_variable_get(:@from_slack)
           Rails.logger.info("[CollavreSlack] Skipping dispatch - comment came from Slack")
           return
         end
@@ -34,14 +29,14 @@ module CollavreSlack
         links.find_each do |link|
           Rails.logger.info("[CollavreSlack] Dispatching to channel #{link.channel_name} (#{link.channel_id})")
           dispatcher = CollavreSlack::SlackMessageDispatcher.new(channel_link: link)
-          dispatcher.enqueue(message: format_slack_message, sender: user, comment: self)
+          dispatcher.enqueue(message: format_slack_message, sender: user, comment: @comment)
         end
       end
     end
 
-    def update_slack_messages
+    def content_updated
       with_slack_error_handling("Failed to update Slack messages") do
-        return if instance_variable_get(:@from_slack)
+        return if @comment.instance_variable_get(:@from_slack)
 
         comment_links = CollavreSlack::SlackCommentLink.where(comment_id: id)
         return if comment_links.empty?
@@ -55,19 +50,19 @@ module CollavreSlack
       end
     end
 
-    def prepare_slack_message_deletion
+    def destroying
       with_slack_error_handling("Failed to prepare Slack message deletion") do
         Rails.logger.info("[CollavreSlack] prepare_slack_message_deletion called for comment #{id}")
-        return if instance_variable_get(:@from_slack)
+        return if @comment.instance_variable_get(:@from_slack)
 
         # Save link info before the comment is deleted
         # The database will cascade delete the records, but we need the info for Slack API
         comment_links = CollavreSlack::SlackCommentLink.where(comment_id: id)
         Rails.logger.info("[CollavreSlack] Found #{comment_links.count} slack comment links")
-        @slack_links_to_delete = comment_links.map do |link|
+        @context[:slack_links] = comment_links.map do |link|
           { slack_channel_link_id: link.slack_channel_link_id, message_ts: link.message_ts }
         end
-        Rails.logger.info("[CollavreSlack] Saved #{@slack_links_to_delete.size} links for deletion")
+        Rails.logger.info("[CollavreSlack] Saved #{@context[:slack_links].size} links for deletion")
       end
     end
 
@@ -77,12 +72,12 @@ module CollavreSlack
       "[#{sender_name}] #{message_text}"
     end
 
-    def delete_slack_messages
+    def destroyed
       with_slack_error_handling("Failed to delete Slack messages") do
         Rails.logger.info("[CollavreSlack] delete_slack_messages called")
-        return if instance_variable_get(:@from_slack)
+        return if @comment.instance_variable_get(:@from_slack)
 
-        links_to_delete = instance_variable_get(:@slack_links_to_delete) || []
+        links_to_delete = @context[:slack_links] || []
         Rails.logger.info("[CollavreSlack] Links to delete: #{links_to_delete.size}")
         return if links_to_delete.empty?
 

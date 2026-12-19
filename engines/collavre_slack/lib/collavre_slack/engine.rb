@@ -58,12 +58,14 @@ module CollavreSlack
 
     # Hook into Comment and CommentReaction to dispatch to Slack
     initializer "collavre_slack.comment_hooks", after: :load_config_initializers do
-      Rails.application.config.to_prepare do
-        if defined?(Collavre::Comment) && !Collavre::Comment.included_modules.include?(CollavreSlack::SlackDispatchable)
-          Collavre::Comment.include(CollavreSlack::SlackDispatchable)
-          Rails.logger.info("[CollavreSlack] SlackDispatchable included in Collavre::Comment")
+      # Register once, resolving the subscriber class on each event for Rails reloads.
+      %w[created content_updated destroying destroyed].each do |event|
+        ActiveSupport::Notifications.subscribe("comment.#{event}.collavre") do |notification|
+          CollavreSlack::CommentSubscriber.new(notification.payload).public_send(event)
         end
+      end
 
+      Rails.application.config.to_prepare do
         if defined?(Collavre::CommentReaction) && !Collavre::CommentReaction.included_modules.include?(CollavreSlack::SlackReactionDispatchable)
           Collavre::CommentReaction.include(CollavreSlack::SlackReactionDispatchable)
           Rails.logger.info("[CollavreSlack] SlackReactionDispatchable included in Collavre::CommentReaction")
