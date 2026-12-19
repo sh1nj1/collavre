@@ -1,7 +1,7 @@
 /** @jest-environment jsdom */
 import { jest } from '@jest/globals'
 import history from '../../../lib/chat_history'
-import * as nav from '../popup_navigation'
+import PopupController from '../popup_controller'
 
 let host, menu, back
 
@@ -11,13 +11,14 @@ beforeEach(() => {
   back = document.createElement('button')
   document.body.append(menu, back)
   host = {
+    __proto__: PopupController.prototype,
     element: document.createElement('div'),
     hasNavBackTarget: true, navBackTarget: back,
     hasNavContainerTarget: true, navContainerTarget: menu,
     hasNavDropdownTarget: true, navDropdownTarget: menu,
     open: jest.fn(), openForCreative: jest.fn(), _navigateToEntry: jest.fn(),
   }
-  for (const [key, fn] of Object.entries(nav)) host[key] ??= fn.bind(null, host)
+  host.handleDropdownOutsideClick = host.handleDropdownOutsideClick.bind(host)
   history.clear()
   history.push({ creativeId: 1, snippet: '<b>First</b>' })
   history.push({ creativeId: 2, snippet: 'Second' })
@@ -88,9 +89,9 @@ test.each([['mousedown', 'mouseup', 'mouseleave'], ['touchstart', 'touchend', 't
 
 test('opens a visible tree row or falls back to the stored creative and permissions', async () => {
   document.body.innerHTML = '<creative-tree-row creative-id="1"><button name="show-comments-btn"></button></creative-tree-row>'
-  await nav._navigateToEntry(host, { creativeId: '1' })
+  await PopupController.prototype._navigateToEntry.call(host, { creativeId: '1' })
   expect(host.open).toHaveBeenCalledWith(document.querySelector('button'), { creativeId: '1' })
-  await nav._navigateToEntry(host, { creativeId: '9', canComment: true, snippet: 'Other' })
+  await PopupController.prototype._navigateToEntry.call(host, { creativeId: '9', canComment: true, snippet: 'Other' })
   expect(host.openForCreative).toHaveBeenCalledTimes(1)
   expect(host.element.dataset).toMatchObject({ creativeId: '9', canComment: 'true', creativeSnippet: 'Other' })
   expect(host._isNavigating).toBe(false)
@@ -100,7 +101,7 @@ test.each(['back', 'forward'])('skips a stale chat when moving %s', async direct
   jest.spyOn(console, 'warn').mockImplementation(() => {})
   history.push({ creativeId: 3 })
   host.openForCreative.mockRejectedValueOnce(new Error('gone'))
-  await nav._navigateToEntry(host, { creativeId: '2' }, direction)
+  await PopupController.prototype._navigateToEntry.call(host, { creativeId: '2' }, direction)
   expect(history.recentList().map(entry => entry.creativeId)).toEqual(['1', '3'])
   expect(host._navigateToEntry).toHaveBeenCalledWith(expect.any(Object), direction)
   expect(host._isNavigating).toBe(false)

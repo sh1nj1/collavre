@@ -4,8 +4,7 @@ import { jest } from '@jest/globals'
 const confirmDialog = jest.fn()
 const alertDialog = jest.fn()
 jest.unstable_mockModule('../../../lib/utils/dialog', () => ({ confirmDialog, alertDialog }))
-const { mergeSelectedComments, branchSelectedComments, openMoveModal, moveSelectedComments } =
-  await import('../comment_selection_actions')
+const { default: ListController } = await import('../list_controller')
 
 const originalFetch = global.fetch
 let host
@@ -15,6 +14,8 @@ beforeEach(() => {
   global.fetch = jest.fn()
   confirmDialog.mockResolvedValue(true)
   host = {
+    __proto__: ListController.prototype,
+    application: {},
     element: document.createElement('div'), selection: new Set(['11', '12']),
     creativeId: '7', currentTopicId: '9', clearSelection: jest.fn(),
     notifySelectionChange: jest.fn(), switchToTopic: jest.fn(), loadInitialComments: jest.fn(),
@@ -30,14 +31,14 @@ afterEach(() => {
 
 test('merge requires two messages and confirmation, then waits for broadcast', async () => {
   host.selection.delete('12')
-  await mergeSelectedComments(host)
+  await host.mergeSelectedComments()
   expect(confirmDialog).not.toHaveBeenCalled()
   host.selection.add('12')
   confirmDialog.mockResolvedValueOnce(false)
-  await mergeSelectedComments(host)
+  await host.mergeSelectedComments()
   expect(fetch).not.toHaveBeenCalled()
   fetch.mockResolvedValueOnce({ status: 202 })
-  await mergeSelectedComments(host)
+  await host.mergeSelectedComments()
   expect(fetch).toHaveBeenCalledWith('/creatives/7/comments/merge', expect.objectContaining({
     body: JSON.stringify({ comment_ids: ['11', '12'] }),
   }))
@@ -47,30 +48,29 @@ test('merge requires two messages and confirmation, then waits for broadcast', a
 
 test('branch includes the current topic and switches to the returned topic', async () => {
   fetch.mockResolvedValue({ ok: true, json: async () => ({ topic: { id: 16 } }) })
-  await branchSelectedComments(host)
+  await host.branchSelectedComments()
   expect(JSON.parse(fetch.mock.calls[0][1].body)).toEqual({ comment_ids: ['11', '12'], topic_id: '9' })
   expect(host.clearSelection).toHaveBeenCalled()
   expect(host.switchToTopic).toHaveBeenCalledWith(16)
 })
 
-test.each([mergeSelectedComments, branchSelectedComments])('%p preserves selection on request errors', async action => {
+test.each(['mergeSelectedComments', 'branchSelectedComments'])('%p preserves selection on request errors', async action => {
   jest.spyOn(console, 'error').mockImplementation(() => {})
   fetch.mockResolvedValueOnce({ ok: false, json: async () => ({ error: 'rejected' }) })
-  await action(host)
+  await host[action]()
   expect(alertDialog).toHaveBeenCalledWith('rejected')
   fetch.mockRejectedValueOnce(new Error('offline'))
-  await action(host)
+  await host[action]()
   expect(alertDialog).toHaveBeenCalledTimes(2)
   expect(host.clearSelection).not.toHaveBeenCalled()
 })
 
 test('move opens one picker and refreshes the list after choosing a target', async () => {
   const open = jest.fn()
-  host.application = { getControllerForElementAndIdentifier: () => ({ open }) }
-  host.moveSelectedComments = id => moveSelectedComments(host, id)
+  host.application.getControllerForElementAndIdentifier = () => ({ open })
   const event = { currentTarget: document.createElement('button') }
-  openMoveModal(host, event)
-  openMoveModal(host, event)
+  host.openMoveModal(event)
+  host.openMoveModal(event)
   expect(open).toHaveBeenCalledTimes(1)
   const [, select, close] = open.mock.calls[0]
   fetch.mockResolvedValue({ ok: true, json: async () => ({}) })
@@ -86,23 +86,22 @@ test('move opens one picker and refreshes the list after choosing a target', asy
 
 test('missing destinations release the move guard', () => {
   jest.spyOn(console, 'error').mockImplementation(() => {})
-  host.application = { getControllerForElementAndIdentifier: () => null }
-  openMoveModal(host, {})
+  host.application.getControllerForElementAndIdentifier = () => null
+  host.openMoveModal({})
   expect(host.movingComments).toBe(false)
   document.body.replaceChildren()
-  openMoveModal(host, {})
+  host.openMoveModal({})
   expect(host.movingComments).toBe(false)
   host.selection.clear()
-  openMoveModal(host, {})
+  host.openMoveModal({})
   expect(alertDialog).toHaveBeenCalled()
 })
 
 test('the bulk selector precedes the typing row and toggles all messages', async () => {
-  const { updateSelectionActionBar, selectAll } = await import('../comment_selection_actions')
+  const { updateSelectionActionBar } = await import('../comment_selection_actions')
   host.element.innerHTML = '<div id="typing-indicator-row"></div><input class="comment-select-checkbox">'
   host.listTarget = host.element
   host.selectCheckboxes = jest.fn()
-  host.selectAll = () => selectAll(host)
   updateSelectionActionBar(host)
   const bar = host.element.firstElementChild
   expect(bar.className).toBe('selection-action-bar')

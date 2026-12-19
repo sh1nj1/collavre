@@ -1,6 +1,6 @@
 /** @jest-environment jsdom */
 import { jest } from '@jest/globals'
-import * as voice from '../composer_voice'
+import FormController from '../form_controller'
 
 class Recognition extends EventTarget {
   start = jest.fn()
@@ -12,13 +12,17 @@ let host
 beforeEach(() => {
   window.SpeechRecognition = Recognition
   host = {
+    __proto__: FormController.prototype,
     element: document.createElement('div'),
     voiceButtonTarget: document.createElement('button'),
     textareaTarget: document.createElement('textarea'),
     focusTextarea: jest.fn(),
   }
+  host.handleRecognitionStart = host.handleRecognitionStart.bind(host)
+  host.handleRecognitionEnd = host.handleRecognitionEnd.bind(host)
+  host.handleRecognitionError = host.handleRecognitionError.bind(host)
+  host.handleRecognitionResult = host.handleRecognitionResult.bind(host)
   Object.assign(host.element.dataset, { voiceStopText: 'Stop', voiceStartText: 'Start' })
-  for (const [key, fn] of Object.entries(voice)) host[key] = fn.bind(null, host)
 })
 afterEach(() => {
   delete window.SpeechRecognition

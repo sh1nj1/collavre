@@ -1,18 +1,19 @@
 /** @jest-environment jsdom */
+import PopupController from '../popup_controller'
 import { jest } from '@jest/globals'
 import * as layout from '../popup_layout'
-import * as lock from '../popup_wake_lock'
 
 let host
 beforeEach(() => {
   host = {
+    __proto__: PopupController.prototype,
+    application: { getControllerForElementAndIdentifier: () => null },
     element: document.createElement('div'),
     isDocked: () => false, isMobile: () => false, isFullscreen: () => false,
     syncDockedUI: jest.fn(), close: jest.fn(),
   }
-  for (const [key, fn] of Object.entries({ ...layout, ...lock })) {
-    if (typeof fn === 'function') host[key] ??= fn.bind(null, host)
-  }
+  host.handleResizeMove = host.handleResizeMove.bind(host)
+  host.handleResizeStop = host.handleResizeStop.bind(host)
 })
 afterEach(() => {
   localStorage.removeItem(layout.SIZE_STORAGE_KEY)
@@ -77,8 +78,7 @@ test('a browser release clears the lock and a rejected reacquisition can be retr
   expect(log).toHaveBeenCalledTimes(2)
 })
 
-test('clearing a docked chat cancels pending opens and hides editor overlap in fullscreen', async () => {
-  const { resetDockedToEmpty, handleEditingStart } = await import('../popup_opening')
+test('clearing a docked chat cancels pending opens and hides editor overlap in fullscreen', () => {
   const open = jest.fn()
   jest.useFakeTimers()
   try {
@@ -87,16 +87,16 @@ test('clearing a docked chat cancels pending opens and hides editor overlap in f
       dockedOpenTimeout: setTimeout(open, 100), closeChildControllers: jest.fn(),
       _hideNavDropdown: jest.fn(), dispatchPopupClosed: jest.fn(), showPopup: jest.fn(),
     })
-    resetDockedToEmpty(host)
+    host.resetDockedToEmpty()
     jest.advanceTimersByTime(150)
     expect(open).not.toHaveBeenCalled()
     expect(host.dockedOpenTimeout).toBeNull()
     host.element.style.display = 'flex'
     host.isFullscreen = () => true
-    handleEditingStart(host)
+    host.handleEditingStart()
     expect(host.element.classList.contains('editor-behind')).toBe(false)
     host.isFullscreen = () => false
-    handleEditingStart(host)
+    host.handleEditingStart()
     expect(host.element.classList.contains('editor-behind')).toBe(true)
   } finally {
     jest.useRealTimers()

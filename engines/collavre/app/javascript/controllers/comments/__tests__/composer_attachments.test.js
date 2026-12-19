@@ -1,6 +1,7 @@
 /** @jest-environment jsdom */
+import FormController from '../form_controller'
 import { jest } from '@jest/globals'
-import { handlePaste, updateAttachmentList, removeImageAttachment, extractImageFiles, handleDrop, handleImageChange, handleImageButtonClick } from '../composer_attachments'
+import { handlePaste, extractImageFiles, handleDrop } from '../composer_attachments'
 
 const image = new File(['image'], 'photo.png', { type: 'image/png' })
 const text = new File(['note'], 'note.txt', { type: 'text/plain' })
@@ -27,10 +28,10 @@ test('a second picker selection preserves earlier attachments even if the input 
     updateAttachmentList: jest.fn()
   }
   const event = { preventDefault: jest.fn() }
-  handleImageButtonClick(owner, event)
+  FormController.prototype.handleImageButtonClick.call(owner, event)
   expect(event.preventDefault).toHaveBeenCalled()
   expect(owner.imageInputTarget.click).toHaveBeenCalled()
-  handleImageChange(owner)
+  FormController.prototype.handleImageChange.call(owner)
   expect(owner.setImageFiles).toHaveBeenCalledWith([image])
   expect(owner.cachedImageFiles).toBeNull()
   expect(owner.updateAttachmentList).toHaveBeenCalledTimes(1)
@@ -73,8 +74,8 @@ test('remove buttons keep their attachment index and hide an empty list', () => 
     currentImageFiles: () => files,
     setImageFiles: updated => { files = updated },
     attachmentListTarget: list,
-    removeImageAttachment: index => removeImageAttachment(host, index),
-    updateAttachmentList: () => updateAttachmentList(host),
+    removeImageAttachment: FormController.prototype.removeImageAttachment,
+    updateAttachmentList: FormController.prototype.updateAttachmentList,
   }
   host.updateAttachmentList()
   list.querySelectorAll('button')[1].click()

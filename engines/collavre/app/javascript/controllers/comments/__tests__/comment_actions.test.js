@@ -11,7 +11,7 @@ jest.unstable_mockModule('../../../lib/utils/dialog', () => ({ confirmDialog, al
 jest.unstable_mockModule('../../../utils/clipboard', () => ({ copyTextToClipboard }))
 jest.unstable_mockModule('../../../lib/api/creatives', () => ({ default: { loadChildren } }))
 jest.unstable_mockModule('../../../creatives/tree_renderer', () => ({ renderCreativeTree, dispatchCreativeTreeUpdated }))
-const actions = await import('../comment_actions')
+const { default: ListController } = await import('../list_controller')
 
 let host, row, button
 const originalFetch = global.fetch
@@ -23,8 +23,11 @@ beforeEach(() => {
   document.body.innerHTML = '<div class="comment-item" id="comment_2"><button data-comment-id="2"></button></div>'
   row = document.getElementById('comment_2')
   button = row.querySelector('button')
-  host = { element: document.body, creativeId: 1, currentTopicId: 'a/b', resetToLatest: jest.fn(), loadInitialComments: jest.fn() }
-  for (const [key, fn] of Object.entries(actions)) host[key] = fn.bind(null, host)
+  host = {
+    __proto__: ListController.prototype,
+    application: {}, popupController: null, formController: null,
+    element: document.body, creativeId: 1, currentTopicId: 'a/b', resetToLatest: jest.fn(), loadInitialComments: jest.fn(),
+  }
 })
 
 afterEach(() => {
@@ -68,7 +71,7 @@ test('switch uses the topic controller when available and reloads otherwise', ()
 
 test('conversion honors cancellation and refreshes the tree when no children container exists', async () => {
   const load = jest.fn()
-  host.application = { getControllerForElementAndIdentifier: () => ({ load }) }
+  host.application.getControllerForElementAndIdentifier = () => ({ load })
   document.body.insertAdjacentHTML('beforeend', '<div id="creatives"></div>')
   confirmDialog.mockResolvedValueOnce(false).mockResolvedValueOnce(true)
   await host.convertComment(button)
