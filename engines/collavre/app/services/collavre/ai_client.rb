@@ -1,7 +1,7 @@
 module Collavre
   class AiClient
     include ErrorHandling
-    include Decision, ProviderContext
+    include Decision, ProviderContext, ProviderAdapters
     include AiUsageTracking, AiApprovalSummary, ApprovalGate, CliToolEvents
     SYSTEM_INSTRUCTIONS = <<~PROMPT.freeze
       You are a senior expert teammate. Respond:
@@ -134,6 +134,16 @@ module Collavre
     end
 
     def chat(contents, tools: [], &block)
+      @last_handoff_failed = false
+      @handed_off = false
+      data = normalize_messages_input(contents)
+      adapter = self.class.adapter_registry[vendor]
+      return chat_with_adapter(adapter, data, &block) if adapter
+
+      chat_with_ruby_llm(data[:messages], tools: tools, &block)
+    end
+
+    private def chat_with_ruby_llm(contents, tools:, &block)
       @last_handoff_failed = false
       @handed_off = false
       response_content = +""
