@@ -211,7 +211,7 @@ test('shared live append and replace use the existing reader controller', async 
   sharedRow.setAttribute('creative-id', '2')
   sharedRow.descriptionHtml = originalRow.descriptionHtml
   document.body.append(sharedRow)
-  await tick()
+  await nextScan()
   expect(controller.rows.has(sharedRow)).toBe(true)
   row = sharedRow
   fetchMock.mockResolvedValue(response('completed', pairs))
@@ -223,7 +223,7 @@ test('shared live append and replace use the existing reader controller', async 
   replacement.descriptionHtml = originalRow.descriptionHtml
   sharedRow.replaceWith(replacement)
   row = replacement
-  await tick()
+  await nextScan()
   expect(controller.rows.has(sharedRow)).toBe(false)
   expect(controller.rows.has(replacement)).toBe(true)
   intersection([{ target: replacement, isIntersecting: true }])
@@ -405,7 +405,7 @@ test('chat navigation aborts stale requests and preserves the newly assigned tit
   title.textContent = 'New title'
   title.dataset.originalLabel = 'New title'
   title.dataset.creativeId = '2'
-  await tick()
+  await nextScan()
   expect(previous.abort.signal.aborted).toBe(true)
   expect(title.textContent).toBe('New title')
   expect(controller.rows.get(title).id).toBe('2')
@@ -417,7 +417,7 @@ test('chat navigation aborts stale requests and preserves the newly assigned tit
   title.textContent = 'Comments'
   delete title.dataset.creativeId
   delete title.dataset.originalLabel
-  await tick()
+  await nextScan()
   expect(controller.rows.has(title)).toBe(false)
   expect(title.textContent).toBe('Comments')
 })
@@ -664,4 +664,18 @@ test.each(['cooldown', 'poll'])('manual failed %s result preserves one-click ret
   expect(controller.menuButton.textContent).toBe('Show original')
   controller.menuButton.click()
   expect(row.querySelector('h1').textContent).toBe('English title')
+})
+
+async function nextScan() {
+  await Promise.resolve()
+  await new Promise(resolve => requestAnimationFrame(resolve))
+}
+
+test('separate mutation batches share one frame', async () => {
+  const scan = jest.spyOn(controller, 'scan')
+  document.body.append('a')
+  await Promise.resolve()
+  document.body.append('b')
+  await nextScan()
+  expect(scan).toHaveBeenCalledTimes(1)
 })
