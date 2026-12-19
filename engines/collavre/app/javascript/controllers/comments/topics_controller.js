@@ -1,5 +1,4 @@
 import { Controller } from "@hotwired/stimulus"
-import { createSubscription } from "../../services/cable"
 import PopupToggleGuard from '../../lib/popup_toggle_guard'
 import TopicSelectionRestoreState from './topics/selection_restore_state'
 import ReloadTopicSelection from './topics/reload_topic_selection'
@@ -27,6 +26,9 @@ import { reconcileLastTopicSnapshot } from './topics/last_topic_snapshot'
 import * as subTopics from './topics/sub_topics'
 import * as subTopicList from './topics/sub_topic_list_popup'
 import { topicI18n } from './topics/topic_i18n'
+import * as selectionActions from './topic_selection_actions'
+import * as subscription from './topic_subscription'
+import * as saveActions from './topic_save_actions'
 
 // Orchestrates the topic strip of the comments popup. The controller owns the
 // topic caches, the selection and its persistence, and the TopicsChannel
@@ -334,70 +336,8 @@ export default class extends Controller {
         }
     }
 
-    // keepEmptySelection: the caller established that All Messages is an
-    // intentional selection, either from a pick that outran this load or from
-    // the explicit All Messages server preference. It names no topic,
-    // so it cannot be restored from a topic list and must be reapplied. Without
-    // this the Main fallback below treats it as "nothing selected", navigates
-    // away from it and persists Main. A prior interim restore may also have
-    // dispatched Main, so reapplying sends the authoritative empty selection
-    // to downstream controllers again.
-    restoreSelection({ keepEmptySelection = this._explicitAllMessagesSelection } = {}) {
-        const lastTopicId = sources.currentTopicIdOf(this)
-        // A deep link controls this popup's view, but it is not a replacement
-        // for the saved preference. Replaying the linked selection after a
-        // preference broadcast must therefore update the UI without writing the
-        // link back over that newer server value.
-        const preservePreference = this.hasDeepLinkSelection
-        // archiveTopic() switched away from this topic on purpose. The server
-        // preference still names it until the debounced save lands, so accept
-        // the local intent over the stale server answer for that window.
-        if (lastTopicId && String(lastTopicId) !== this.archivedAwayTopicId) {
-            // Validate against the topic data, not the rendered DOM. An archived
-            // topic is still readable and writable — archiving hides it from the
-            // strip, it does not close the conversation. A DOM lookup would bounce
-            // the user back to Main every time the archived section is collapsed,
-            // because collapsed chips are never rendered. selectTopic expands the
-            // section when the selection lands inside it.
-            const known = [ ...(this.topics || []), ...(this.archivedTopics || []) ]
-            if (known.some(t => String(t.id) === String(lastTopicId))) {
-                // Restoring is not a navigation, so it must not undo a collapse
-                // the user chose while sitting in this very topic. Only
-                // restoreSelection is suppressed; every other selectTopic caller
-                // is the user going somewhere, and reveals normally.
-                const reveal = this.archivedCollapsedTopicId !== String(lastTopicId)
-                this.selectTopic(lastTopicId, { reveal, pick: false, persist: !preservePreference })
-                return
-            }
-        }
-
-        if (keepEmptySelection && !lastTopicId) {
-            this.selectTopic("", { pick: false, persist: !preservePreference })
-            return
-        }
-
-        if (preservePreference && !lastTopicId) {
-            this.selectTopic("", { pick: false, persist: false })
-            return
-        }
-
-        sources.restoreFallback(this, preservePreference)
-    }
-
-    // An archived topic can be opened from the topic strip, the topic-list popup,
-    // a deep link, or a restored last-topic. Expand the archived section from this
-    // one choke point so the strip always shows which topic is open.
-    revealArchivedTopic(id) {
-        if (!id || this.showingArchived) return
-        if (!this.isArchivedTopic(id)) return
-
-        // Reaching here is a deliberate navigation into the section, so an
-        // earlier collapse no longer describes what the user wants.
-        this.archivedCollapsedTopicId = null
-        this.showingArchived = true
-        loadArchive(this)
-        this.renderTopics(this.topics, this.canManageTopics, this.canCreateTopic, this.canSetPrimaryAgent)
-    }
+    restoreSelection(...args) { return selectionActions.restoreSelection(this, ...args) }
+    revealArchivedTopic(id) { return selectionActions.revealArchivedTopic(this, id) }
 
     renderTopics(topics, canManage = false, canCreateTopic = canManage, canSetPrimaryAgent = canManage, sourceCreativeId = this._topicsCreativeId || this.creativeId) {
         const cronMessageDrafts = captureCronMessageDrafts(this.listTarget)
@@ -420,15 +360,10 @@ export default class extends Controller {
     // --- Server actions (./topics/topic_mutation_actions, ./topics/topic_creation_actions)
 
     saveTopicOrder(topicIds) { return mutations.saveTopicOrder(this, topicIds) }
-
     deleteTopic(event) { return mutations.deleteTopic(this, event) }
-
     archiveTopic(event) { return mutations.archiveTopic(this, event) }
-
     unarchiveTopic(event) { return mutations.unarchiveTopic(this, event) }
-
     updateTopic(topicId, name) { return mutations.updateTopic(this, topicId, name) }
-
     createTopic(name, options) { return creation.createTopic(this, name, options) }
 
     createTopicAndMoveComments(commentIds, topicName = null) {
@@ -436,11 +371,8 @@ export default class extends Controller {
     }
 
     createTopicWithAgent(agent) { return creation.createTopicWithAgent(this, agent) }
-
     clearTopicPrimaryAgent(event) { return creation.clearTopicPrimaryAgent(this, event) }
-
     setTopicPrimaryAgent(topicId, agent) { return creation.setTopicPrimaryAgent(this, topicId, agent) }
-
     startTopicFromQuote(text) { return creation.createTopicFromQuote(this, text) }
 
     // --- Sub-topics (./topics/sub_topics)
@@ -510,84 +442,10 @@ export default class extends Controller {
 
     cancelEdit(event) { inputs.cancelEdit(this, event) }
 
-    // --- Selection
-
-    select(event) {
-        // Ignore if clicking on delete button (though stopPropagation should handle it)
-        if (event.target.closest('.delete-topic-btn')) return
-        if (event.target.closest('.cron-badge-wrapper')) return
-        // Ignore if clicking on edit input
-        if (event.target.closest('.topic-edit-input')) return
-
-        // Navigate to source topic when clicking branch icon
-        if (event.target.closest('.topic-branch-icon')) {
-            const sourceTopicId = event.currentTarget.dataset.sourceTopicId
-            if (sourceTopicId) {
-                this.selectTopic(sourceTopicId, { userInitiated: true })
-                return
-            }
-        }
-
-        const id = event.currentTarget.dataset.id
-
-        // If clicking on already active topic (not Main), show edit mode
-        const selectedTopic = [ ...(this.topics || []), ...(this.archivedTopics || []) ]
-            .find(topic => String(topic.id) === String(id))
-        if (id && String(this.currentTopicId) === String(id) && this.canManageTopics && !selectedTopic?.read_only) {
-            this.showEditInput(event.currentTarget, id)
-            return
-        }
-
-        this.selectTopic(id, { userInitiated: true })
-    }
-
-    selectTopic(id, { reveal = true, pick = true, persist = true, userInitiated = false, inboxFallback } = {}) {
-        // Only restoreSelection() is guarded, so reaching selectTopic with this
-        // id means the user deliberately went back into the archived topic.
-        // The transition is over.
-        if (this.archivedAwayTopicId && String(id) === this.archivedAwayTopicId) {
-            this.archivedAwayTopicId = null
-        }
-        if (reveal) this.revealArchivedTopic(id)
-        this.updateSelectionUI(id, { pick, persist, pending: pick, userInitiated })
-        if (userInitiated && pick && persist) this.reloadTopicSelection.remember(id)
-        unread.clearSelectionBadge(this, id, pick)
-        this.dispatch("change", { detail: sources.selectionDetail(this, id, { inboxFallback, pick, userInitiated }) })
-    }
-
-    changeDetail(id, inboxFallback = false) {
-        const topic = [ ...(this.topics || []), ...(this.archivedTopics || []) ]
-            .find(candidate => String(candidate.id) === String(id))
-        return {
-            topicId: id,
-            isInbox: this.isInbox,
-            ...(this.attentionTopicId && { attentionTopicId: this.attentionTopicId, attentionCount: this.attentionCount }),
-            ...(inboxFallback && { inboxFallback }),
-            systemTopicId: this.systemTopicId,
-            mainTopicId: this.mainTopicId,
-            readOnly: topic?.read_only || false,
-        }
-    }
-
-    updateSelectionUI(id, { pick = true, persist = true, pending = false, userInitiated = false } = {}) {
-        if (userInitiated) this._topicScrollInterrupted = false
-        this.applySelection(id, { pick, persist, pending })
-        // Update UI. A sub-topic has no chip, so its topic's chip stands for it.
-        const chipId = subTopics.familyRootId(this, id)
-        if (chipId && this.listTarget.querySelector('.topic-more') &&
-            !Array.from(this.listTarget.querySelectorAll('.topic-tag')).some(el => el.dataset.id === chipId)) {
-            this.renderTopics(this.topics, this.canManageTopics, this.canCreateTopic, this.canSetPrimaryAgent)
-        }
-        this.listTarget.querySelectorAll('.topic-tag[data-id]').forEach(el => {
-            const isActive = String(el.dataset.id) === String(id) || (Boolean(chipId) && el.dataset.id === chipId)
-            el.classList.toggle('active', isActive)
-            if (isActive) {
-                el.classList.remove('has-new-messages')
-            }
-        })
-        subTopics.renderSubTopicCrumb(this)
-        this.scrollToActiveTopic()
-    }
+    select(event) { return selectionActions.select(this, event) }
+    selectTopic(...args) { return selectionActions.selectTopic(this, ...args) }
+    changeDetail(...args) { return selectionActions.changeDetail(this, ...args) }
+    updateSelectionUI(...args) { return selectionActions.updateSelectionUI(this, ...args) }
 
     scrollToActiveTopic() {
         const activeEl = this.listTarget.querySelector('.topic-tag.active')
@@ -600,19 +458,7 @@ export default class extends Controller {
 
     handleTopicScrollInput() { scroll.interruptProgrammaticScroll(this) }
 
-    handleTopicMoved(event) {
-        const { sourceCreativeId, topicId } = event.detail
-        // Reload topics if the moved topic belonged to the currently viewed creative
-        if (String(sourceCreativeId) === String(this.creativeId)) {
-            // If we were viewing the moved topic, switch to Main
-            if (String(this.currentTopicId) === String(topicId)) {
-                this._topicScrollInterrupted = false
-                this.fallbackFromRemovedTopic(topicId)
-                this.dispatch("change", { detail: { topicId: "", mainTopicId: this.mainTopicId } })
-            }
-            this.loadTopics()
-        }
-    }
+    handleTopicMoved(event) { return selectionActions.handleTopicMoved(this, event) }
 
     // Priority: overrideTopicId (one-shot, set by deep-link) → URL topic_id → serverLastTopicId.
     // See ./topics/selection_sources.
@@ -624,24 +470,7 @@ export default class extends Controller {
         return sources.hasDeepLinkSelection(this)
     }
 
-    // Deletion and move tombstones mean "fall back to Main", not that the user
-    // picked All Messages. Do not queue a blank preference save while the topic
-    // reload is still pending, because the server records blank saves as an
-    // explicit All Messages choice.
-    fallbackFromRemovedTopic(topicId) {
-        this.cancelPendingSaveLastTopic()
-        if (String(this._pendingPick?.topicId) === String(topicId)) this._pendingPick = null
-        // A link only protects a distinct saved preference behind it. If both
-        // sources name the removed topic, releasing the link would otherwise
-        // expose that same dead preference and select it again.
-        const preservePreference = this.hasDeepLinkSelection &&
-            String(this.serverLastTopicId) !== String(topicId)
-        sources.releaseDeepLinkSelection(this, topicId)
-        if (!preservePreference) {
-            this.serverLastTopicId = ""
-            this._explicitAllMessagesSelection = false
-        }
-    }
+    fallbackFromRemovedTopic(topicId) { return selectionActions.fallbackFromRemovedTopic(this, topicId) }
 
     setOverrideTopicId(id) {
         this.overrideTopicId = id ? String(id) : ""
@@ -655,40 +484,8 @@ export default class extends Controller {
         this.applySelection(id)
     }
 
-    // A pick records new intent and releases conflicting selection sources.
-    // Restores keep those sources and only save a changed preference.
-    applySelection(id, { pick = true, persist = true, pending = false } = {}) {
-        if (persist) this.serverLastTopicId = id ? String(id) : ""
-        if (pick) {
-            // selectTopic marks picks as pending; a blank direct setter is a
-            // programmatic fallback after deletion/archive and should retain
-            // the established Main fallback instead of becoming All Messages.
-            if (id || pending) this._explicitAllMessagesSelection = !id
-            // Writing only the preference leaves the two sources that outrank it
-            // in the getter still naming the topic being left, so the getter
-            // keeps answering with it: the next renderTopics() lights the old
-            // chip and the next restoreSelection() navigates back to it. Both
-            // are one-shot pointers at a topic to open, and this selection has
-            // moved off it. Dropped only when they disagree — a deep link that
-            // resolved to the topic now being selected must keep outranking the
-            // stale server last_topic_id for the rest of the popup session.
-            sources.releaseSelectionSourcesOtherThan(this, this.serverLastTopicId)
-            this.selectionState.recordPick(
-                this._renderedCreativeId,
-                this.serverLastTopicId,
-                { pending }
-            )
-        }
-        if (persist && (pick || !this.restoresSavedPreference(id))) this.debounceSaveLastTopic(id)
-    }
-
-    // A restore of the topic the server is already known to hold has nothing
-    // to save. Saving it anyway is not harmless: it is a new revision from
-    // this session, and when it lands late it takes the user's other session
-    // back off whatever was picked there in the meantime.
-    restoresSavedPreference(id) {
-        return Boolean(id) && String(id) === this.lastKnownRemoteTopicIdFor(this.effectiveCreativeId)
-    }
+    applySelection(...args) { return selectionActions.applySelection(this, ...args) }
+    restoresSavedPreference(id) { return selectionActions.restoresSavedPreference(this, id) }
 
     // Bumped on every selection so an in-flight loadTopics() can tell whether
     // its answer predates a pick the user has since made.
@@ -718,62 +515,10 @@ export default class extends Controller {
         return this.selectionState.outranks(epoch, creativeId, topics, archivedTopics)
     }
 
-    debounceSaveLastTopic(id) {
-        this.cancelPendingSaveLastTopic()
-        // A linked shell can close before this debounce fires. Closing clears
-        // the cached effective origin, and reopening another shell before the
-        // callback runs would otherwise claim that shell's raw id even though
-        // the save belongs to the stream selected here. Capture the requested
-        // creative too: it is the PATCH endpoint, not the effective stream.
-        const effectiveCreativeId = this.effectiveCreativeId
-        const creativeId = this.creativeId
-        this._saveLastTopicTimer = setTimeout(() => {
-            this.flushSaveLastTopic(id, effectiveCreativeId, creativeId)
-        }, 500)
-    }
-
-    // Drop a queued save without sending it. The timer closes over the id it
-    // was scheduled with, so a save that is no longer wanted cannot be talked
-    // out of its value — only cancelled.
-    cancelPendingSaveLastTopic() {
-        if (this._saveLastTopicTimer !== undefined && this._saveLastTopicTimer !== null) {
-            clearTimeout(this._saveLastTopicTimer)
-            this._saveLastTopicTimer = null
-        }
-    }
-
-    async flushSaveLastTopic(
-        id,
-        claimedEffectiveCreativeId = this.effectiveCreativeId,
-        requestedCreativeId = this.creativeId
-    ) {
-        this.cancelPendingSaveLastTopic()
-        if (!requestedCreativeId) return
-
-        const creativeId = requestedCreativeId
-        const effectiveCreativeId = claimedEffectiveCreativeId
-        const clientId = this.newLastTopicSaveClientId()
-        const pendingPick = this._pendingPick
-        // The subscription the echo of this save would arrive on. The claim is
-        // taken inside the callback below, which runs whenever the save ahead
-        // of it finishes — by then the stream may already be a different one,
-        // and a claim taken against a stream we have left is owed a message
-        // that cannot arrive.
-        const generation = this.subscriptionGenerationFor(effectiveCreativeId)
-        // One save at a time. Two PATCHes in flight together are persisted in
-        // whatever order the server finishes them, so the preference that
-        // sticks need not be the last one picked. Waiting for the one in
-        // flight is what makes the order they were picked in the order they
-        // are written.
-		const context = {
-			id, creativeId, effectiveCreativeId, clientId, pendingPick, generation,
-		}
-		return this.lastTopicSave.enqueue(context)
-	}
-
-    newLastTopicSaveClientId() {
-        return this.saveOrderState.nextClientId()
-    }
+    debounceSaveLastTopic(id) { return saveActions.debounceSaveLastTopic(this, id) }
+    cancelPendingSaveLastTopic() { return saveActions.cancelPendingSaveLastTopic(this) }
+    flushSaveLastTopic(...args) { return saveActions.flushSaveLastTopic(this, ...args) }
+    newLastTopicSaveClientId() { return saveActions.newLastTopicSaveClientId(this) }
 
     saveLastTopicWithTimeout(creativeId, topicId, clientId) {
         return saveLastTopicWithTimeout(creativeId, topicId, clientId)
@@ -886,14 +631,7 @@ export default class extends Controller {
         return this.saveOrderState.deferredReconciliations
     }
 
-    retryDeferredLastTopicReconciliation(creativeId) {
-        const streamCreativeId = String(creativeId)
-        if (!this.deferredLastTopicReconciliations.has(streamCreativeId) ||
-            String(this.effectiveCreativeId) !== streamCreativeId) return
-
-        this.deferredLastTopicReconciliations.delete(streamCreativeId)
-        this.loadTopics()
-    }
+    retryDeferredLastTopicReconciliation(creativeId) { return saveActions.retryDeferredLastTopicReconciliation(this, creativeId) }
 
     // Bumped for an individual stream when that stream is permanently gone. A
     // popup can temporarily subscribe to another creative, so invalidating that
@@ -907,60 +645,9 @@ export default class extends Controller {
         return this.saveOrderState.subscriptionGenerations
     }
 
-    // The legacy key is adopted only as a stand-in for a preference the server
-    // does not hold yet. A winning empty pick or a revisioned cleared preference
-    // is an All Messages selection — it just names no topic, so adopting the
-    // legacy value would hand the user back a topic they did not ask for and
-    // persist it. The caller knows whether the empty value is intentional.
-    //
-    // The key still goes either way: an intentional empty selection supersedes
-    // it, so leaving it behind would only re-apply a value the user moved off.
-    migrateLocalStorage({ keepEmptySelection = false } = {}) {
-        const key = `collavre_creative_${this.creativeId}_last_topic`
-        const localValue = localStorage.getItem(key)
-        if (localValue && !this.serverLastTopicId && !keepEmptySelection) {
-            this.serverLastTopicId = localValue
-            // The migration is a save like any other. Giving it a client id
-            // prevents its broadcast from being mistaken for another session's
-            // update if the user chooses a topic before that echo arrives.
-            this.flushSaveLastTopic(localValue)
-        }
-        localStorage.removeItem(key)
-    }
-
-    subscribe({ preservePendingSelfEchoes = false } = {}) {
-        const creativeId = this.creativeId
-        if (!creativeId) return
-
-        if (this.topicsSubscription && this.subscribedCreativeId === String(creativeId)) return
-
-        if (this.topicsSubscription) this.unsubscribe({ preservePendingSelfEchoes })
-
-        this.subscribedCreativeId = String(creativeId)
-        this.topicsSubscription = createSubscription(
-            { channel: 'TopicsChannel', creative_id: this.creativeId },
-            {
-                received: (data) => this.handleTopicMessage(data),
-                disconnected: () => this.selfEchoClaims.handleSubscriptionDisconnected(),
-                // A refused subscription is different: it is not retried, so
-                // nothing outstanding or queued on this stream can ever settle.
-                // Claims for another creative may still settle if the popup returns.
-                rejected: () => this.selfEchoClaims.dropForCreative(creativeId),
-            }
-        )
-    }
-
-    unsubscribe({ preservePendingSelfEchoes = false } = {}) {
-        if (this.topicsSubscription) {
-            this.topicsSubscription.unsubscribe()
-            this.topicsSubscription = null
-        }
-        this.subscribedCreativeId = null
-        // The stream is per creative, so echoes still owed to us on the one we
-        // are leaving are not coming and nothing can settle their claims.
-        // Unlike a dropped connection, there is no reconnect to wait for.
-        if (!preservePendingSelfEchoes) this.selfEchoClaims.dropAll()
-    }
+    migrateLocalStorage(...args) { return subscription.migrateLocalStorage(this, ...args) }
+    subscribe(...args) { return subscription.subscribe(this, ...args) }
+    unsubscribe(...args) { return subscription.unsubscribe(this, ...args) }
 
     handleTopicMessage(data) {
         if (!data) return

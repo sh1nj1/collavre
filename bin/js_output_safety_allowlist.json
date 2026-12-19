@@ -30,6 +30,18 @@
       "target.innerHTML = renderCommentMarkdown(text)": 1
     }
   },
+  "engines/collavre/app/javascript/controllers/comments/comment_actions.js": {
+    "reason": "The loading dataset comes from the Rails loading partial. Pagination and comment actions return rendered comment partials.",
+    "expressions": {
+      "existing.outerHTML = html": 2
+    }
+  },
+  "engines/collavre/app/javascript/controllers/comments/comment_pagination.js": {
+    "reason": "The loading dataset comes from the Rails loading partial. Pagination and comment actions return rendered comment partials.",
+    "expressions": {
+      "owner.listTarget.insertAdjacentHTML('beforeend', html)": 1
+    }
+  },
   "engines/collavre/app/javascript/controllers/comments/contexts_controller.js": {
     "reason": "Context chips use fixed SVG and escape labels, tooltips and context IDs. The toggle count is numeric.",
     "expressions": {
@@ -47,12 +59,10 @@
   "engines/collavre/app/javascript/controllers/comments/list_controller.js": {
     "reason": "The loading dataset comes from the Rails loading partial. Pagination and comment actions return rendered comment partials.",
     "expressions": {
-      "this.listTarget.innerHTML = this.element.dataset.loadingHtml || '<div class=\"comments-loading\" role=\"status\" data-controller=\"comments--loading\"><span class=\"creative-loading-indicator\" aria-hidden=\"true\"><span class=\"creative-loading-dot\">.</span><span class=\"creative-loading-dot\">.</span><span class=\"creative-loading-dot\">.</span></span></div>'": 3,
-      "this.listTarget.insertAdjacentHTML('beforeend', html)": 1,
-      "existing.outerHTML = html": 2
+      "this.listTarget.innerHTML = this.element.dataset.loadingHtml || '<div class=\"comments-loading\" role=\"status\" data-controller=\"comments--loading\"><span class=\"creative-loading-indicator\" aria-hidden=\"true\"><span class=\"creative-loading-dot\">.</span><span class=\"creative-loading-dot\">.</span><span class=\"creative-loading-dot\">.</span></span></div>'": 3
     }
   },
-  "engines/collavre/app/javascript/controllers/comments/presence_controller.js": {
+  "engines/collavre/app/javascript/controllers/comments/presence_tasks.js": {
     "reason": "TopicsController renders the channel chips partial for the current topic.",
     "expressions": {
       "target.outerHTML = html": 1

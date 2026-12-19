@@ -92,6 +92,20 @@ describe('FormController - clears message selection on send', () => {
 
   const send = () => controller.handleSend(new Event('click', { cancelable: true }))
 
+  test('sending from a historical page reloads the latest page instead of appending across a gap', async () => {
+    listController.allNewerLoaded = false
+    listController.resetToLatest = jest.fn()
+    controller.renderCommentHtml = jest.fn()
+    controller.clearImageAttachments = jest.fn() // jsdom cannot assign the mock DataTransfer files.
+
+    controller.textareaTarget.value = 'hello'
+    fetch.mockResolvedValueOnce({ ok: true, text: async () => '<div>sent</div>' })
+    send()
+    await new Promise(resolve => setTimeout(resolve, 0))
+    expect(listController.resetToLatest).toHaveBeenCalledTimes(1)
+    expect(controller.renderCommentHtml).not.toHaveBeenCalled()
+  })
+
   test('sending a message clears the selected messages', () => {
     listController.selection.add('1')
     controller.textareaTarget.value = 'hello'

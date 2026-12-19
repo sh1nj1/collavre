@@ -4,25 +4,19 @@ import { safeHtml } from '../../lib/html_escape.js'
 import { finishTextSelection, setMessageSelection, startsTextSelection, toggleSelectionFromMessage } from './message_selection'
 import { followTopicReference } from './topic_reference_navigation'
 import * as previousMessageNavigation from './previous_message_navigation'
-import { installSelectionActions } from './resend_action'
-import { approvalRequestOptions } from './approval_request_options'
-import { renderInitialComments } from './render_initial_comments'
 import { createDragDropRegistry } from '../../lib/dnd/registry'
-import { getDragKind, readDragData, writeDragData } from '../../lib/dnd/envelope'
+import { getDragKind, readDragData } from '../../lib/dnd/envelope'
 import { Controller } from '@hotwired/stimulus'
-import { copyTextToClipboard } from '../../utils/clipboard'
-import { attachBundleDragImage } from '../../lib/dnd/bundle_image'
-import { renderMarkdownInContainer } from '../../lib/utils/markdown'
-import creativesApi from '../../lib/api/creatives'
-import { renderCreativeTree, dispatchCreativeTreeUpdated } from '../../creatives/tree_renderer'
 import { updateCsrfTokenFromResponse } from '../../lib/api/csrf_fetch'
 import { throwCommentListError, syncCommentListProgress } from './comment_list_response'
-import { alertDialog, confirmDialog } from '../../lib/utils/dialog'
-import { hideCommentsOptimistically } from './optimistic_removal'
 import CommentReadTracker from './comment_read_tracker'
 import PrevMessageNavigator from './prev_message_navigator'
-import { beginCommentsReload, paginationItems, resetPaginationState } from './pagination_state'
+import { paginationItems, resetPaginationState } from './pagination_state'
 import SubTopicSource from './sub_topic_source'
+import * as selectionActions from './comment_selection_actions'
+import * as actions from './comment_actions'
+import * as pages from './comment_pagination'
+
 // CommonPopup is now used via TopicSearchController (Stimulus)
 
 // Gestures that mean the user moved the list themselves, invalidating the
@@ -217,107 +211,14 @@ export default class extends Controller {
     previousMessageNavigation.updateFirstMessageButton(this)
   }
 
-  loadInitialComments({ firstPage = false } = {}) {
-    if (!this.creativeId) return
-    if (this.selection.size > 0) return
-
-    const requestVersion = beginCommentsReload(this)
-    this.updateFirstMessageButton()
-    const latestId = firstPage && this.allNewerLoaded ? this.getMaxId() : null
-    const requestedHighlightId = this.highlightAfterLoad
-    const params = requestedHighlightId ? { around_comment_id: requestedHighlightId } : {}
-
-    // The forward cursor returns one ascending page, regardless of topic length.
-    if (firstPage) params.after_id = 0
-    const requestTopicId = this.currentTopicId || ""
-    const requestCreativeId = this.creativeId
-
-    // Resolves true when this load rendered, false when it rendered an error,
-    // and undefined when it was superseded. Callers may ignore it.
-    return this.fetchComments(params, { loadVersion: requestVersion }).then((html) => {
-      // Discard stale responses if creative or topic changed while fetching.
-      // This prevents a race condition where switching creatives causes
-      // the old creative's comments to overwrite the new creative's list.
-      if (requestVersion !== this._loadCommentsVersion) return
-      if (this.creativeId !== requestCreativeId) return
-      // A server-resolved deep link moves currentTopicId off the topic this
-      // request asked for. That is this request's own answer, not a stale one,
-      // so the topic guard has to let it through — otherwise the list sits on
-      // "Loading..." forever for every comment link pointing outside the
-      // restored topic.
-      if (!this.isServerResolvedTopic(requestVersion) &&
-          String(this.currentTopicId || "") !== String(requestTopicId)) return
-
-      renderInitialComments(this, html, { firstPage, latestId, requestedHighlightId })
-      return true
-    }).catch((error) => {
-      if (requestVersion !== this._loadCommentsVersion) return
-      if (this.creativeId !== requestCreativeId) return
-      if (!this.isServerResolvedTopic(requestVersion) &&
-          String(this.currentTopicId || "") !== String(requestTopicId)) return
-      this.listTarget.innerHTML = safeHtml`<div class="comments-list-error">${error.message}</div>`
-      return false
-    })
-  }
-
-  // fetchComments stamps the version of the request whose own response carried
-  // an X-Topic-Id that moved the selection. Only that request may ignore the
-  // stale-topic guard; every other load compares unequal and stays guarded.
-  isServerResolvedTopic(requestVersion) {
-    return this._serverTopicRequestVersion !== undefined &&
-      this._serverTopicRequestVersion === requestVersion
-  }
-
-  loadOlderComments() {
-    return previousMessageNavigation.loadOlderComments.call(this)
-  }
+  loadInitialComments(...args) { return pages.loadInitialComments(this, ...args) }
+  isServerResolvedTopic(requestVersion) { return pages.isServerResolvedTopic(this, requestVersion) }
+  loadOlderComments() { return pages.loadOlderComments(this) }
   loadQuoteHistory = loadQuoteHistory
 
-  loadNewerComments() {
-    if (this.loadingNewer || this.allNewerLoaded || !this.creativeId) return
-    const maxId = this.getMaxId()
-    if (!maxId) return
-
-    const requestContext = this.paginationRequestContext()
-    this.loadingNewer = true
-
-    this.fetchComments({ after_id: maxId }, { pagination: true })
-      .then((html) => {
-        if (!this.isCurrentPaginationContext(requestContext)) return
-        if (html.trim() === '') {
-
-          this.allNewerLoaded = true
-          return
-        }
-        // Append to end (Visual Bottom)
-        this.listTarget.insertAdjacentHTML('beforeend', html)
-        renderMarkdownInContainer(this.listTarget)
-        const addedTopic = this.recordRenderedAllTopicWatermarks(
-          this.listTarget.querySelectorAll('.comment-item'),
-          { includeNewTopics: true },
-        )
-        if (addedTopic) this.reportRenderedAllTopics()
-        this.markCommentsRead()
-      })
-      .finally(() => {
-        if (this.isCurrentPaginationContext(requestContext)) this.loadingNewer = false
-      })
-  }
-
-  paginationRequestContext() {
-    return {
-      creativeId: this.creativeId,
-      topicId: this.currentTopicId || null,
-      loadVersion: this._loadCommentsVersion,
-    }
-  }
-
-  isCurrentPaginationContext({ creativeId, topicId, loadVersion }) {
-    return this.element.isConnected &&
-      this.creativeId === creativeId &&
-      (this.currentTopicId || null) === topicId &&
-      this._loadCommentsVersion === loadVersion
-  }
+  loadNewerComments() { return pages.loadNewerComments(this) }
+  paginationRequestContext() { return pages.paginationRequestContext(this) }
+  isCurrentPaginationContext(...args) { return pages.isCurrentPaginationContext(this, ...args) }
 
   fetchComments(params = {}, { loadVersion, pagination = false } = {}) {
     const urlParams = new URLSearchParams(params)
@@ -663,153 +564,10 @@ export default class extends Controller {
     this.updateSelectionActionBar()
   }
 
-  updateSelectionActionBar() {
-    // Remove existing bar
-    const existing = this.element.querySelector('.selection-action-bar')
-    if (existing) existing.remove()
-
-    if (this.selection.size === 0) return
-
-    const count = this.selection.size
-    const total = this.listTarget.querySelectorAll('.comment-select-checkbox').length
-    const allSelected = count === total
-    const i18n = (key, fallback) => this.element.dataset[key] || fallback
-
-    const bar = document.createElement('div')
-    bar.className = 'selection-action-bar'
-    bar.innerHTML = safeHtml`
-      <div class="selection-action-bar-main">
-        <label class="selection-action-bar-select-all"><input type="checkbox" class="selection-action-bar-select-all-checkbox"> ${i18n('selectionSelectAllText', 'All')}</label>
-        <span class="selection-action-bar-count">${i18n('selectionCountText', '{count}/{total}개 선택').replace('{count}', count).replace('{total}', total)}</span>
-        <button type="button" class="selection-action-bar-btn selection-action-delete" title="${i18n('selectionDeleteText', 'Delete')}">🗑 ${i18n('selectionDeleteText', 'Delete')}</button>
-        <button type="button" class="selection-action-bar-btn selection-action-merge" title="${i18n('selectionMergeText', 'Merge')}">🔗 ${i18n('selectionMergeText', 'Merge')}</button>
-        <button type="button" class="selection-action-bar-btn selection-action-move" title="${i18n('selectionMoveText', 'Move')}">📤 ${i18n('selectionMoveText', 'Move')}</button>
-        <button type="button" class="selection-action-bar-btn selection-action-topic" title="${i18n('selectionTopicMoveText', 'Move to topic')}">🏷 ${i18n('selectionTopicMoveText', 'Move to topic')}</button>
-        <button type="button" class="selection-action-bar-btn selection-action-branch" title="${i18n('selectionBranchText', 'Branch')}">🌿 ${i18n('selectionBranchText', 'Branch')}</button>
-        <button type="button" class="selection-action-bar-close" title="${i18n('selectionCloseText', 'Cancel')}">✕</button>
-      </div>
-      <div class="selection-action-bar-hint no-touch">
-        💡 ${i18n('selectionDragHintText', 'Drag & drop to move to topic')}
-      </div>
-    `
-
-    installSelectionActions(this, bar)
-
-    // Set indeterminate state if partially selected
-    const selectAllCheckbox = bar.querySelector('.selection-action-bar-select-all-checkbox')
-    selectAllCheckbox.checked = allSelected
-    bar.querySelector('.selection-action-merge').disabled = count < 2
-    selectAllCheckbox.indeterminate = !allSelected
-
-    // Select All toggle handler
-    selectAllCheckbox.addEventListener('change', () => {
-      if (selectAllCheckbox.checked) {
-        this.selectAll()
-      } else {
-        this.clearSelection()
-      }
-    })
-
-
-
-    const typingRow = this.element.querySelector('#typing-indicator-row') || this.element.querySelector('#typing-indicator')
-    if (typingRow) {
-      typingRow.parentNode.insertBefore(bar, typingRow)
-    } else {
-      this.element.appendChild(bar)
-    }
-  }
-
-  async deleteSelectedComments() {
-    if (this.selection.size === 0) return
-    const confirmText = this.element.dataset.batchDeleteConfirmText || 'Are you sure you want to delete the selected messages?'
-    if (!(await confirmDialog(confirmText, { danger: true }))) return
-
-    const removal = hideCommentsOptimistically(Array.from(this.selection))
-    try {
-      const response = await fetch(`/creatives/${this.creativeId}/comments/batch_destroy`, {
-        method: 'DELETE',
-        headers: {
-          'X-CSRF-Token': document.querySelector('meta[name=csrf-token]').content,
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({ comment_ids: removal.ids }),
-      })
-      if (response.ok) {
-        removal.commit()
-        this.clearSelection()
-      } else {
-        removal.restore()
-        const data = await response.json().catch(() => ({}))
-        alertDialog(data.error || 'Failed to delete comments')
-      }
-    } catch (error) {
-      removal.restore()
-      console.error('Error deleting comments:', error)
-      alertDialog('Failed to delete comments')
-    }
-  }
-
-  async mergeSelectedComments() {
-    if (this.selection.size < 2) return
-    const confirmText = this.element.dataset.mergeConfirmText || 'Merge the selected messages into one?'
-    if (!(await confirmDialog(confirmText, { danger: true }))) return
-
-    const commentIds = Array.from(this.selection)
-    try {
-      const response = await fetch(`/creatives/${this.creativeId}/comments/merge`, {
-        method: 'POST',
-        headers: {
-          'X-CSRF-Token': document.querySelector('meta[name=csrf-token]').content,
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({ comment_ids: commentIds }),
-      })
-      if (response.ok || response.status === 202) {
-        this.clearSelection()
-        // Job is async — the merged comment will update via broadcast
-      } else {
-        const data = await response.json().catch(() => ({}))
-        alertDialog(data.error || 'Failed to merge comments')
-      }
-    } catch (error) {
-      console.error('Error merging comments:', error)
-      alertDialog('Failed to merge comments')
-    }
-  }
-
-  async branchSelectedComments() {
-    if (this.selection.size === 0) return
-
-    const commentIds = Array.from(this.selection)
-    try {
-      const body = { comment_ids: commentIds }
-      if (this.currentTopicId) body.topic_id = this.currentTopicId
-
-      const response = await fetch(`/creatives/${this.creativeId}/comments/branch`, {
-        method: 'POST',
-        headers: {
-          'X-CSRF-Token': document.querySelector('meta[name=csrf-token]').content,
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify(body),
-      })
-      if (response.ok) {
-        const data = await response.json()
-        this.clearSelection()
-        // Switch to the new branched topic
-        if (data.topic?.id) {
-          this.switchToTopic(data.topic.id)
-        }
-      } else {
-        const data = await response.json().catch(() => ({}))
-        alertDialog(data.error || 'Failed to branch comments')
-      }
-    } catch (error) {
-      console.error('Error branching comments:', error)
-      alertDialog('Failed to branch comments')
-    }
-  }
+  updateSelectionActionBar() { return selectionActions.updateSelectionActionBar(this) }
+  deleteSelectedComments() { return selectionActions.deleteSelectedComments(this) }
+  mergeSelectedComments() { return selectionActions.mergeSelectedComments(this) }
+  branchSelectedComments() { return selectionActions.branchSelectedComments(this) }
 
   openTopicSearchPopup(event) {
     if (this.selection.size === 0) return
@@ -872,299 +630,25 @@ export default class extends Controller {
     })
   }
 
-  updateDraggableState() {
-    this.listTarget.querySelectorAll('.comment-item').forEach((item) => {
-      const checkbox = item.querySelector('.comment-select-checkbox')
-      if (checkbox?.checked) {
-        item.setAttribute('draggable', 'true')
-      } else {
-        item.removeAttribute('draggable')
-      }
-    })
-  }
-
-  handleDragStart(event) {
-    const item = event.target.closest('.comment-item')
-    if (!item || this.selection.size === 0) {
-      event.preventDefault()
-      return
-    }
-
-    // Include all selected comment IDs
-    const commentIds = Array.from(this.selection)
-    writeDragData(event.dataTransfer, { kind: 'comments', ids: commentIds, payload: {} })
-    event.dataTransfer.effectAllowed = 'move'
-
-    // Add visual feedback
-    this.listTarget.classList.add('dragging-comments')
-    
-    // Create bundle drag image for multi-select
-    if (commentIds.length > 1) {
-      const bodyEl = item.querySelector('.comment-body')
-      const text = bodyEl ? bodyEl.textContent.trim() : ''
-      attachBundleDragImage(event, commentIds.length, text)
-    }
-  }
-
-  async handleMoveToTopic(event) {
-    const { commentIds, targetTopicId } = event.detail
-    if (!commentIds || commentIds.length === 0 || !this.creativeId) return
-
-    try {
-      const response = await fetch(`/creatives/${this.creativeId}/comments/move`, {
-        method: 'POST',
-        headers: {
-          'X-CSRF-Token': document.querySelector('meta[name=csrf-token]').content,
-          'Content-Type': 'application/json',
-          Accept: 'application/json'
-        },
-        body: JSON.stringify({ 
-          comment_ids: commentIds, 
-          target_topic_id: targetTopicId 
-        })
-      })
-
-      if (response.ok) {
-        this.clearSelection()
-        this.loadInitialComments()
-      } else {
-        const data = await response.json()
-        alertDialog(data.error || this.element.dataset.moveErrorText || 'Failed to move comments')
-      }
-    } catch (error) {
-      console.error('Error moving comments to topic:', error)
-      alertDialog(this.element.dataset.moveErrorText || 'Failed to move comments')
-    }
-  }
-
-  notifySelectionChange() {
-    this.updateFirstMessageButton()
-    const size = this.selection.size
-    this.formController?.onSelectionChanged({ size, moving: this.movingComments })
-  }
-
-  selectAll() {
-    this.selectCheckboxes(this.listTarget.querySelectorAll('.comment-select-checkbox'))
-  }
-
-  selectCheckboxes(checkboxes) {
-    for (const checkbox of checkboxes) {
-      if (checkbox.checked) continue
-      checkbox.checked = true
-      setMessageSelection(checkbox, this.selection)
-    }
-    this.notifySelectionChange()
-    this.updateSelectionActionBar()
-  }
-
-  clearSelection() {
-    this.selection.clear()
-    this.listTarget.querySelectorAll('.comment-select-checkbox').forEach((checkbox) => {
-      checkbox.checked = false
-      const item = checkbox.closest('.comment-item')
-      if (item) item.classList.remove('selected-for-move')
-    })
-    this.notifySelectionChange()
-    // Remove action bar
-    const bar = this.element.querySelector('.selection-action-bar')
-    if (bar) bar.remove()
-  }
-
-  copyCommentLink(button) {
-    let url = button.getAttribute('data-comment-url')
-    const commentId = button.getAttribute('data-comment-id')
-    if (!url && commentId && this.creativeId) {
-      const baseUrl = new URL(`${window.location.origin}/creatives/${this.creativeId}`)
-      baseUrl.searchParams.set('comment_id', commentId)
-      if (this.currentTopicId) {
-        baseUrl.searchParams.set('topic_id', this.currentTopicId)
-      }
-      // baseUrl.hash = `comment_${commentId}` // Hash handled by generic routing, but safe to add
-      url = baseUrl.toString()
-    }
-    if (!url) return
-    const commentElement = button.closest('.comment-item')
-    copyTextToClipboard(url)
-      .then(() => this.showCopyFeedback(commentElement, this.element.dataset.copyLinkSuccessText))
-      .catch(() => this.showCopyFeedback(commentElement, this.element.dataset.copyLinkErrorText))
-  }
-
-  showCopyFeedback(commentElement, message) {
-    if (!commentElement || !message) return
-    const existing = commentElement.querySelector('.comment-copy-notice')
-    if (existing) existing.remove()
-    const notice = document.createElement('div')
-    notice.className = 'comment-copy-notice'
-    notice.textContent = message
-    commentElement.appendChild(notice)
-    requestAnimationFrame(() => {
-      notice.classList.add('visible')
-    })
-    setTimeout(() => notice.classList.remove('visible'), 2000)
-    setTimeout(() => notice.remove(), 2400)
-  }
-
-  switchToTopic(topicId) {
-    if (!topicId) return
-    const topicsController = this.popupController?.topicsController
-    if (topicsController?.selectTopic) {
-      topicsController.selectTopic(topicId, { userInitiated: true })
-    } else {
-      this.currentTopicId = topicId
-      this.resetToLatest()
-    }
-  }
-
-  topicQueryString() {
-    return this.currentTopicId ? `?topic_id=${encodeURIComponent(this.currentTopicId)}` : ''
-  }
-
-  // API Methods
-
-  async convertComment(button) {
-    // ... (Existing logic) ...
-    if (!(await confirmDialog(this.element.dataset.convertConfirmText))) return
-    const commentId = button.getAttribute('data-comment-id')
-    fetch(`/creatives/${this.creativeId}/comments/${commentId}/convert`, {
-      method: 'POST',
-      headers: { 'X-CSRF-Token': document.querySelector('meta[name=csrf-token]').content },
-    }).then((response) => {
-      if (response.ok) {
-        // Conversion usually converts to creative, so maybe reload or redirect?
-        // Original code reloaded initial comments. Safe to do:
-        this.loadInitialComments()
-        this.reloadCreativeChildren()
-      }
-    })
-  }
-
-  reloadCreativeChildren() {
-    if (!this.creativeId) return Promise.resolve()
-    const container = document.getElementById(`creative-children-${this.creativeId}`)
-    const loadUrl = container?.dataset?.loadUrl
-    if (!container || !loadUrl) {
-      this.reloadCreativeTree()
-      return Promise.resolve()
-    }
-
-    return creativesApi.loadChildren(loadUrl).then((data) => {
-      const nodes = Array.isArray(data?.creatives) ? data.creatives : []
-      renderCreativeTree(container, nodes, { replace: false })
-      container.dataset.loaded = 'true'
-      dispatchCreativeTreeUpdated(container)
-    })
-  }
-
-  reloadCreativeTree() {
-    const treeElement = document.getElementById('creatives')
-    if (!treeElement) return
-    const controller = this.application.getControllerForElementAndIdentifier(treeElement, 'creatives--tree')
-    controller?.load?.()
-  }
-
-  decideComment(button, action) {
-    if (button.disabled) return
-    button.disabled = true
-    const commentId = button.getAttribute('data-comment-id')
-    const topicQuery = this.topicQueryString()
-    fetch(`/creatives/${this.creativeId}/comments/${commentId}/${action}${topicQuery}`, approvalRequestOptions(button))
-      .then(r => r.ok ? r.text() : r.json().then(j => { throw new Error(j.error) }))
-      .then(html => {
-        if (!html) { button.disabled = false; return; }
-        const existing = document.getElementById(`comment_${commentId}`)
-        if (existing) existing.outerHTML = html
-      })
-      .catch(e => { alertDialog(e.message); button.disabled = false; })
-  }
-
-  editComment(button) {
-    const commentId = button.getAttribute('data-comment-id')
-    const content = button.getAttribute('data-comment-content')
-    const isPrivate = button.getAttribute('data-comment-private') === 'true'
-    this.formController?.startEditing({ id: commentId, content, private: isPrivate })
-  }
-
-  updateCommentAction(form) {
-    // ... (Existing logic) ...
-    // Simplified for brevity, assume keeping original logic structure
-    const submitButton = form.querySelector('.save-comment-action-btn')
-    if (submitButton) submitButton.disabled = true
-    const textarea = form.querySelector('.comment-action-edit-textarea')
-    const commentId = form.getAttribute('data-comment-id')
-
-    const topicQuery = this.topicQueryString()
-    fetch(`/creatives/${this.creativeId}/comments/${commentId}/update_action${topicQuery}`, {
-      method: 'PATCH',
-      headers: { 'X-CSRF-Token': document.querySelector('meta[name=csrf-token]').content, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ comment: { action: textarea.value } })
-    }).then(r => r.ok ? r.text() : Promise.reject())
-      .then(html => {
-        const existing = document.getElementById(`comment_${commentId}`)
-        if (existing) existing.outerHTML = html
-      })
-      .catch((error) => {
-        console.error(error)
-        alertDialog(this.element.dataset.actionUpdateErrorText || 'Failed to update action')
-      })
-      .finally(() => { if (submitButton) submitButton.disabled = false })
-  }
-
-  // Move Modal Logic
-  openMoveModal(event) {
-    if (this.movingComments) return
-    if (this.selection.size === 0) {
-      alertDialog(this.element.dataset.moveNoSelectionText || "No Selection")
-      return
-    }
-    this.movingComments = true
-    this.notifySelectionChange()
-
-    // Reuse the existing link-creative-modal and its controller
-    const modal = document.getElementById('link-creative-modal')
-    if (!modal) {
-      console.error('link-creative-modal not found')
-      this.movingComments = false
-      this.notifySelectionChange()
-      return
-    }
-
-    const controller = this.application.getControllerForElementAndIdentifier(modal, 'link-creative')
-    if (!controller) {
-      console.error('link-creative controller not found')
-      this.movingComments = false
-      this.notifySelectionChange()
-      return
-    }
-
-    const btnRect = event.currentTarget.getBoundingClientRect()
-    controller.open(
-      btnRect,
-      (item) => {
-        // onSelect — move comments to selected creative
-        this.moveSelectedComments(item.id)
-      },
-      () => {
-        // onClose
-        this.movingComments = false
-        this.notifySelectionChange()
-      }
-    )
-  }
-
-  moveSelectedComments(targetId) {
-    // ... existing logic ...
-    const commentIds = Array.from(this.selection)
-    fetch(`/creatives/${this.creativeId}/comments/move`, {
-      method: 'POST',
-      headers: { 'X-CSRF-Token': document.querySelector('meta[name=csrf-token]').content, 'Content-Type': 'application/json', Accept: 'application/json' },
-      body: JSON.stringify({ comment_ids: commentIds, target_creative_id: targetId })
-    }).then(r => r.ok ? r.json() : Promise.reject())
-      .then(() => {
-        this.clearSelection()
-        this.loadInitialComments()
-      })
-      .finally(() => { this.movingComments = false })
-  }
+  updateDraggableState() { return selectionActions.updateDraggableState(this) }
+  handleDragStart(event) { return selectionActions.handleDragStart(this, event) }
+  handleMoveToTopic(event) { return selectionActions.handleMoveToTopic(this, event) }
+  notifySelectionChange() { return selectionActions.notifySelectionChange(this) }
+  selectAll() { return selectionActions.selectAll(this) }
+  selectCheckboxes(checkboxes) { return selectionActions.selectCheckboxes(this, checkboxes) }
+  clearSelection() { return selectionActions.clearSelection(this) }
+  copyCommentLink(button) { return actions.copyCommentLink(this, button) }
+  showCopyFeedback(commentElement, message) { return actions.showCopyFeedback(this, commentElement, message) }
+  switchToTopic(topicId) { return actions.switchToTopic(this, topicId) }
+  topicQueryString() { return actions.topicQueryString(this) }
+  convertComment(button) { return actions.convertComment(this, button) }
+  reloadCreativeChildren() { return actions.reloadCreativeChildren(this) }
+  reloadCreativeTree() { return actions.reloadCreativeTree(this) }
+  decideComment(button, action) { return actions.decideComment(this, button, action) }
+  editComment(button) { return actions.editComment(this, button) }
+  updateCommentAction(form) { return actions.updateCommentAction(this, form) }
+  openMoveModal(event) { return selectionActions.openMoveModal(this, event) }
+  moveSelectedComments(targetId) { return selectionActions.moveSelectedComments(this, targetId) }
 
   scrollToPreviousMessage() {
     return previousMessageNavigation.scrollToPreviousMessage.call(this)
@@ -1209,33 +693,8 @@ export default class extends Controller {
 
   getActionContainer(element) { return element?.closest('.comment-action-block') }
 
-  openActionEditor(container) {
-    if (!container) return
-    const json = container.querySelector('.comment-action-json')
-    const md = container.querySelector('.comment-action-markdown')
-    const form = container.querySelector('.comment-action-edit-form')
-    const btn = container.querySelector('.edit-comment-action-btn')
-    const txt = form?.querySelector('.comment-action-edit-textarea')
-    if (!form || !txt) return
-    if (json) txt.value = json.textContent || ''
-    form.style.display = 'block'
-    if (btn) btn.style.display = 'none'
-    if (json) json.style.display = 'none'
-    if (md) md.style.display = 'none'
-    txt.focus()
-  }
-
-  closeActionEditor(container) {
-    if (!container) return
-    const json = container.querySelector('.comment-action-json')
-    const md = container.querySelector('.comment-action-markdown')
-    const form = container.querySelector('.comment-action-edit-form')
-    const btn = container.querySelector('.edit-comment-action-btn')
-    if (form) form.style.display = 'none'
-    if (json) json.style.display = ''
-    if (md) md.style.display = ''
-    if (btn) btn.style.display = ''
-  }
+  openActionEditor(container) { return actions.openActionEditor(this, container) }
+  closeActionEditor(container) { return actions.closeActionEditor(this, container) }
 
   observeListMutations() {
     if (!window.MutationObserver) return

@@ -1,27 +1,19 @@
 import { viewingTopicPayload } from './viewing_topic'
-import { safeHtml } from '../../lib/html_escape.js'
-import { entityListPopup, closeEntityListPopup, toggleEntityListPopup } from '../../lib/entity_list_popup'
 import { createDragDropRegistry } from '../../lib/dnd/registry'
 import { getDragKind, readDragData, writeDragData } from '../../lib/dnd/envelope'
 import { Controller } from '@hotwired/stimulus'
 import { createSubscription } from '../../services/cable'
-import csrfFetch from '../../lib/api/csrf_fetch'
 import { alertDialog } from '../../lib/utils/dialog'
 import PopupToggleGuard from '../../lib/popup_toggle_guard'
-import { elementAnchor } from '../../lib/common_popup'
 import ParticipantRefresh from '../../comments/participant_refresh'
-import { createUserMenu, healthStateFor, healthStateForUserId, userMenuLabels } from '../../comments/user_menu'
-import { buildTypingEntry } from './typing_entry'
+import { userMenuLabels } from '../../comments/user_menu'
+import * as participants from './participant_display'
+import * as tasks from './presence_tasks'
+import * as loading from './participant_loading'
 
 const TYPING_TIMEOUT = 3000
-const AGENT_TASK_POLL_INTERVAL = 15000 // Poll active task statuses every 15s
 const STREAMING_HEARTBEAT_TIMEOUT = 5000 // Transition streaming → thinking if no heartbeat
 const PRESENCE_HEARTBEAT_INTERVAL = 30000
-// The only answers that are evidence the reader lost access to the creative.
-// Everything else a failed fetch can report — offline, a 500, a proxy's error
-// page — is evidence about the network, not about the participant list.
-const ACCESS_DENIED_STATUSES = [401, 403, 404]
-const PARTICIPANT_LIST_MODAL_ID = 'participant-list-modal'
 
 // agent_status values that keep a task registered. thinking/streaming are the
 // agent producing output; pending_approval is it paused on a tool approval,
@@ -284,72 +276,10 @@ export default class extends Controller {
     this.presenceSubscription.perform('running_agents', { topic_id: this.selectedTopicId })
   }
 
-  loadParticipants(creativeId = this.creativeId, { preserveMenus = false } = {}) {
-    if (!creativeId) return
-    const loadVersion = ++this._participantLoadVersion
-    return fetch(`/creatives/${creativeId}/comments/participants`, {
-      cache: 'no-store',
-      headers: { Accept: 'application/json' },
-    })
-      .then(async (response) => {
-        if (!response.ok) {
-          const payload = await response.json().catch(() => ({}))
-          const error = new Error(payload.error || this.element.dataset.noPermissionText || 'No permission')
-          error.status = response.status
-          throw error
-        }
-        return response.json()
-      })
-      .then((data) => {
-        if (!this._isCurrentParticipantLoad(loadVersion, creativeId)) return
-        this.participantsData = data.users
-        this.participantRefresh.scheduleDeadline(data.users, () => {
-          this.renderParticipants(this.currentPresentIds, { preserveMenus: true })
-          this.dispatchPresenceChanged(this.currentPresentIds)
-        })
-        this.canShare = data.can_share
-        this.formController?.setCommentPermission(data.can_comment)
-        this.renderParticipants(this.currentPresentIds, { preserveMenus })
-        // Agent liveness arrives with the participant list, not over the presence
-        // stream, so the avatars rendered on each message need to be told.
-        this.dispatchPresenceChanged(this.currentPresentIds)
-        this.renderTypingIndicator()
-      })
-      .catch((error) => {
-        if (!this._isCurrentParticipantLoad(loadVersion, creativeId)) return
-        // A background refresh nobody asked for must not destroy what is on
-        // screen. A dropped connection or a 500 says nothing about who the
-        // participants are, so the last good snapshot stays and the open profile
-        // menu with it; only an answer that refuses the read clears the strip.
-        const accessDenied = ACCESS_DENIED_STATUSES.includes(error?.status)
-        if (preserveMenus && !accessDenied) return
-        if (accessDenied) {
-          this.handleAccessRevoked()
-          return
-        }
-        this.participantsData = []
-        this.canShare = false
-        this.renderParticipants([])
-        this.renderTypingIndicator()
-      })
-  }
-
-  // Chat presence and agent liveness answer different questions and must stay
-  // separate: `presentIds` is who has this creative open, and it alone drives
-  // read receipts. An agent is online when its gateway says it can run, whether
-  // or not anyone is watching.
-  participantHealthState(user, presentIds) { return healthStateFor(user, presentIds, this.participantUserMenuLabels) }
-
-  // The same answer by id, for the avatars rendered on each message: an agent in
-  // the message list and the same agent in the participant strip must not
-  // disagree about whether it is online or why its health is unknown.
-  userHealthState(userId, presentIds = this.currentPresentIds) {
-    return healthStateForUserId(this.participantsData, userId, presentIds, this.participantUserMenuLabels)
-  }
-
-  _isCurrentParticipantLoad(loadVersion, creativeId) {
-    return loadVersion === this._participantLoadVersion && String(creativeId) === String(this.creativeId)
-  }
+  loadParticipants(...args) { return loading.loadParticipants(this, ...args) }
+  participantHealthState(user, presentIds) { return loading.participantHealthState(this, user, presentIds) }
+  userHealthState(...args) { return loading.userHealthState(this, ...args) }
+  _isCurrentParticipantLoad(loadVersion, creativeId) { return loading._isCurrentParticipantLoad(this, loadVersion, creativeId) }
 
   subscribe() {
     if (!this.creativeId) return
@@ -527,80 +457,14 @@ export default class extends Controller {
     }
   }
 
-  renderParticipants(presentIds, { preserveMenus = false } = {}) {
-    if (!this.hasParticipantsTarget || !this.participantsData) {
-      if (this.hasParticipantsTarget) this.participantsTarget.replaceChildren()
-      this.updateParticipantActionButtons(presentIds)
-      return
-    }
-    if (preserveMenus && this.updateRenderedParticipantPresence(presentIds)) {
-      this.updateParticipantActionButtons(presentIds)
-      this.updateReadReceiptPresence(presentIds)
-      return
-    }
-    this.participantsTarget.replaceChildren()
-    this.participantsData.forEach((user) => {
-      const state = this.participantHealthState(user, presentIds)
-      const wrapper = createUserMenu({
-        user,
-        online: state.online,
-        healthStatus: state.kind,
-        statusText: state.label,
-        labels: this.participantUserMenuLabels,
-        menuId: `participant-user-menu-${user.id}`,
-        draggable: Boolean(user.ai_user)
-      })
-
-      this.participantsTarget.appendChild(wrapper)
-    })
-
-    this.updateParticipantActionButtons(presentIds)
-    this.updateReadReceiptPresence(presentIds)
-  }
-
-  updateRenderedParticipantPresence(presentIds) {
-    const menus = Array.from(this.participantsTarget.querySelectorAll('.comment-user-menu'))
-    const usersById = new Map(this.participantsData.map(user => [String(user.id), user]))
-    const orderedUsers = menus.map(menu => usersById.get(menu.dataset.commentUserMenuUserIdValue))
-    if (menus.length !== this.participantsData.length || orderedUsers.includes(undefined)) return false
-
-    this.participantsData = orderedUsers
-    menus.forEach((menu, index) => {
-      const state = this.participantHealthState(orderedUsers[index], presentIds)
-      menu.querySelector('.comment-presence-avatar')?.classList.toggle('inactive', !state.online)
-      const status = menu.querySelector('.comment-user-popup-status')
-      const statusLabel = menu.querySelector('[data-comment-user-menu-target="statusLabel"]')
-      if (status && statusLabel) {
-        status.classList.remove('is-online', 'is-offline', 'is-unknown', 'is-check_error')
-        status.classList.add(`is-${state.kind}`)
-        statusLabel.textContent = state.label
-      }
-    })
-    return true
-  }
+  renderParticipants(...args) { return participants.renderParticipants(this, ...args) }
+  updateRenderedParticipantPresence(presentIds) { return participants.updateRenderedParticipantPresence(this, presentIds) }
 
   get participantUserMenuLabels() {
     return userMenuLabels(this.element)
   }
 
-  // The add and list buttons are pinned outside the horizontally scrolling avatar
-  // strip, so they stay reachable however many participants there are.
-  updateParticipantActionButtons(presentIds = this.currentPresentIds) {
-    if (this.hasAddParticipantButtonTarget) {
-      const canOpenShare = Boolean(this.canShare && this.creativeId)
-      this.addParticipantButtonTarget.style.display = canOpenShare ? '' : 'none'
-      if (canOpenShare) {
-        this.addParticipantButtonTarget.dataset.shareModalUrlParam = `/creatives/${this.creativeId}/creative_shares`
-      } else {
-        delete this.addParticipantButtonTarget.dataset.shareModalUrlParam
-      }
-    }
-    if (this.hasParticipantListButtonTarget) {
-      const hasParticipants = (this.participantsData || []).length > 0
-      this.participantListButtonTarget.style.display = hasParticipants ? '' : 'none'
-    }
-    this.refreshOpenParticipantListPopup(presentIds)
-  }
+  updateParticipantActionButtons(...args) { return participants.updateParticipantActionButtons(this, ...args) }
 
   // --- Participant list popup (mirrors the topic list button) ---
   get participantListToggleGuard() {
@@ -608,153 +472,19 @@ export default class extends Controller {
     return this._participantListToggleGuard
   }
 
-  prepareParticipantListToggle(event) {
-    this.participantListToggleGuard.prepare(event, Boolean(this._participantListPopup()?.popup?.isOpen()))
-  }
-
-  finishParticipantListToggle(event) {
-    this.participantListToggleGuard.finish(event)
-  }
-
-  cancelParticipantListToggle(event = {}) {
-    this.participantListToggleGuard.cancel(event)
-  }
-
-  _participantListPopup() {
-    return entityListPopup(this, PARTICIPANT_LIST_MODAL_ID)
-  }
-
-  _closeParticipantListPopup() {
-    closeEntityListPopup(this, PARTICIPANT_LIST_MODAL_ID)
-    this._participantListToggleGuard?.cancel()
-    this.setParticipantListButtonExpanded(false)
-  }
-
-  openParticipantListPopup(event) {
-    if (this.participantListToggleGuard.consume()) return
-
-    const anchor = elementAnchor(event.currentTarget)
-
-    const openWith = (popup) => {
-      popup.openForItems(
-        this.participantListItems(),
-        anchor,
-        (item) => this.selectParticipantListItem(item),
-        this.element
-      )
-      this.setParticipantListButtonExpanded(true)
-    }
-
-    toggleEntityListPopup({
-      owner: this,
-      id: PARTICIPANT_LIST_MODAL_ID,
-      placeholder: this.element.dataset.participantSearchPlaceholderText || 'Search users...',
-      open: openWith,
-      setExpanded: (expanded) => this.setParticipantListButtonExpanded(expanded)
-    })
-  }
-
-  participantListItems(presentIds = this.currentPresentIds) {
-    const present = presentIds || []
-    return (this.participantsData || []).map((user) => {
-      // Offline reads the same here as it does on the avatar strip.
-      const state = this.participantHealthState(user, present)
-      return {
-        id: user.id,
-        label: user.name,
-        avatarUrl: user.avatar_url,
-        iconKey: user.avatar_url ? null : 'user',
-        muted: !state.online,
-        statusLabel: state.label
-      }
-    })
-  }
-
-  // Selecting from the searchable list opens the same profile menu as the avatar strip.
-  selectParticipantListItem(item) {
-    const menu = Array.from(this.participantsTarget.querySelectorAll('[data-comment-user-menu-user-id-value]'))
-      .find((element) => element.dataset.commentUserMenuUserIdValue === String(item.id))
-    if (!menu) return
-
-    const popupMenu = this.application.getControllerForElementAndIdentifier(menu, 'popup-menu')
-    // Let the list-item click finish bubbling before popup-menu installs its
-    // document click listener; otherwise that same click immediately hides it.
-    requestAnimationFrame(() => popupMenu?.show())
-  }
-
-  refreshOpenParticipantListPopup(presentIds = this.currentPresentIds) {
-    const modal = this.element.querySelector(`#${PARTICIPANT_LIST_MODAL_ID}`)
-    const popup = modal && this.application.getControllerForElementAndIdentifier(modal, 'entity-list')
-    if (popup?.popup?.isOpen()) popup.updateItems(this.participantListItems(presentIds))
-  }
-
-  handleParticipantListClose(event) {
-    if (event.target?.id !== PARTICIPANT_LIST_MODAL_ID) return
-    this.setParticipantListButtonExpanded(false)
-  }
-
-  setParticipantListButtonExpanded(expanded) {
-    if (this.hasParticipantListButtonTarget) {
-      this.participantListButtonTarget.setAttribute('aria-expanded', String(expanded))
-    }
-  }
-
-
-  renderTypingIndicator({ newItem = false, force = false } = {}) {
-    if (!this.hasTypingIndicatorTarget) return
-
-    // Capture stick-to-end BEFORE mutating the DOM: only auto-scroll a newly
-    // added item into view when the user was already parked at the right edge,
-    // so we never yank them away from a chip they scrolled back to look at.
-    // `force` overrides that guard for cases where the scroll is always wanted
-    // (e.g. the local user's own typing indicator first appearing).
-    const stickToEnd = force || (newItem && this.isScrollRowAtEnd())
-
-    this.typingIndicatorTarget.replaceChildren()
-
-    const ids = Object.keys(this.typingUsers)
-    if (ids.length === 0) {
-      this.typingIndicatorTarget.style.opacity = '0'
-      this.typingIndicatorTarget.style.pointerEvents = 'auto'
-      return
-    }
-
-    this.typingIndicatorTarget.style.opacity = '1'
-
-    // Add stop button first (before avatars/names) for active agent tasks
-    const hasActiveTask = ids.some((id) => this.activeAgentTasks[id]?.length > 0)
-    if (hasActiveTask) {
-      const stopBtn = document.createElement('button')
-      stopBtn.type = 'button'
-      stopBtn.className = 'agent-stop-btn'
-      stopBtn.title = this.typingIndicatorTarget.dataset.stopAgentText || 'Stop'
-      stopBtn.innerHTML = safeHtml`<span class="agent-stop-icon">\u25A0</span> ${stopBtn.title}`
-      stopBtn.addEventListener('click', () => {
-        ids.forEach((id) => {
-          const tasks = this.activeAgentTasks[id]
-          if (tasks?.length > 0) {
-            // Cancel the last (most recent) task
-            this.cancelAgentTask(tasks[tasks.length - 1], id)
-          }
-        })
-      })
-      this.typingIndicatorTarget.appendChild(stopBtn)
-    }
-
-    ids.forEach((id) => this.typingIndicatorTarget.appendChild(this.typingEntry(id)))
-
-    if (stickToEnd) this.scrollRowToEnd()
-  }
-
-  typingEntry(id) {
-    return buildTypingEntry({
-      name: this.typingUsers[id],
-      user: this.participantsData?.find((participant) => String(participant.id) === id),
-      isAgent: !!this.agentStates[id] || this.activeAgentTasks[id]?.length > 0,
-      agentState: this.agentStates[id],
-      labels: this.typingIndicatorTarget.dataset,
-    })
-  }
+  prepareParticipantListToggle(event) { return participants.prepareParticipantListToggle(this, event) }
+  finishParticipantListToggle(event) { return participants.finishParticipantListToggle(this, event) }
+  cancelParticipantListToggle(...args) { return participants.cancelParticipantListToggle(this, ...args) }
+  _participantListPopup() { return participants._participantListPopup(this) }
+  _closeParticipantListPopup() { return participants._closeParticipantListPopup(this) }
+  openParticipantListPopup(event) { return participants.openParticipantListPopup(this, event) }
+  participantListItems(...args) { return participants.participantListItems(this, ...args) }
+  selectParticipantListItem(item) { return participants.selectParticipantListItem(this, item) }
+  refreshOpenParticipantListPopup(...args) { return participants.refreshOpenParticipantListPopup(this, ...args) }
+  handleParticipantListClose(event) { return participants.handleParticipantListClose(this, event) }
+  setParticipantListButtonExpanded(expanded) { return participants.setParticipantListButtonExpanded(this, expanded) }
+  renderTypingIndicator(...args) { return participants.renderTypingIndicator(this, ...args) }
+  typingEntry(id) { return participants.typingEntry(this, id) }
 
   // Distance (px) from the right edge still counted as "at the end". A small
   // slack absorbs sub-pixel rounding and momentum scroll so stick-to-end stays
@@ -781,98 +511,13 @@ export default class extends Controller {
     el.scrollLeft = el.scrollWidth
   }
 
-  syncGlobalAgentTasks() {
-    // no-op: stop button is now server-rendered per comment via task_id
-  }
-
-  cancelAllAgentTasks() {
-    const agentIds = Object.keys(this.activeAgentTasks)
-    if (agentIds.length === 0) return false
-    agentIds.forEach((agentId) => {
-      const tasks = this.activeAgentTasks[agentId]
-      if (tasks?.length > 0) {
-        this.cancelAgentTask(tasks[tasks.length - 1], agentId)
-      }
-    })
-    return true
-  }
-
-  cancelAgentTask(taskId, agentId) {
-    csrfFetch(`/tasks/${taskId}/cancel`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-    })
-      .then((response) => {
-        if (response.ok) {
-          this.dropAgentTask(agentId, taskId)
-          this.maybeStopAgentTaskPoll()
-          this.syncGlobalAgentTasks()
-          this.renderTypingIndicator()
-        }
-      })
-      .catch((err) => console.warn('[presence] cancel agent task failed:', err))
-  }
-
-  clearChannelChips() {
-    const target = this.hasChannelChipsTarget ? this.channelChipsTarget : null
-    if (!target) return
-    target.replaceChildren()
-    delete target.dataset.topicId
-  }
-
-  refreshChannelChips(topicId) {
-    const target = this.hasChannelChipsTarget ? this.channelChipsTarget : null
-    if (!target) return
-    if (!this.creativeId) return
-    if (!topicId) {
-      this.clearChannelChips()
-      return
-    }
-
-    // Source of truth for "what the user is looking at" is the topics
-    // controller's currentTopicId, NOT the chip container's data-topic-id:
-    // - On initial popup open the container is empty (no data-topic-id),
-    //   so a stray broadcast for any topic in the same creative used to
-    //   paint chips for the wrong topic.
-    // - After the user switches topics the container's data-topic-id is
-    //   stale until something repaints it, blocking legit updates.
-    const topicsCtrl = this.application.getControllerForElementAndIdentifier(
-      this.element, 'comments--topics'
-    )
-    const activeTopicId = topicsCtrl?.currentTopicId || ''
-    if (String(activeTopicId) !== String(topicId)) return
-
-    fetch(`/creatives/${this.creativeId}/topics/${topicId}/channel_chips`, {
-      headers: { Accept: 'text/html', 'X-Requested-With': 'XMLHttpRequest' },
-      credentials: 'same-origin',
-    })
-      .then((r) => (r.ok ? r.text() : null))
-      .then((html) => {
-        if (!html) return
-        // A newly attached channel (e.g. a fresh PR/Preview badge) is a "new
-        // item" in the scroll row. Count chips before/after and scroll the new
-        // one into view, but only when the user was already at the right edge.
-        const row = this.scrollRowElement
-        const prevChipCount = row ? row.querySelectorAll('.channel-chip').length : 0
-        const wasAtEnd = this.isScrollRowAtEnd()
-        target.outerHTML = html
-        const newChipCount = row ? row.querySelectorAll('.channel-chip').length : 0
-        if (wasAtEnd && newChipCount > prevChipCount) this.scrollRowToEnd()
-      })
-      .catch((err) => console.warn('[presence] refresh channel chips failed:', err))
-  }
-
-  detachChannel(event) {
-    const btn = event.currentTarget
-    const id = btn.dataset.channelId
-    if (!id) return
-    csrfFetch(`/channels/${id}`, {
-      method: 'DELETE',
-      headers: { Accept: 'application/json' },
-    })
-      .then((response) => response.status === 204 && !response.redirected && btn.closest('.channel-chip')?.remove())
-      .catch((err) => console.warn('[presence] detach channel failed:', err))
-  }
+  // Stop buttons are rendered by the server for each task.
+  syncGlobalAgentTasks() {}
+  cancelAllAgentTasks() { return tasks.cancelAllAgentTasks(this) }
+  cancelAgentTask(taskId, agentId) { return tasks.cancelAgentTask(this, taskId, agentId) }
+  clearChannelChips() { return tasks.clearChannelChips(this) }
+  refreshChannelChips(topicId) { return tasks.refreshChannelChips(this, topicId) }
+  detachChannel(event) { return tasks.detachChannel(this, event) }
 
   clearTypingTimers() {
     Object.values(this.typingTimers).forEach((timer) => clearTimeout(timer))
@@ -913,64 +558,10 @@ export default class extends Controller {
     this.streamingHeartbeatTimers = {}
   }
 
-  // ── Agent task status polling ──────────────────────────
-
-  startAgentTaskPoll() {
-    if (this.agentTaskPollHandle) return
-    this.agentTaskPollHandle = setInterval(() => this.pollAgentTaskStatuses(), AGENT_TASK_POLL_INTERVAL)
-  }
-
-  stopAgentTaskPoll() {
-    if (this.agentTaskPollHandle) {
-      clearInterval(this.agentTaskPollHandle)
-      this.agentTaskPollHandle = null
-    }
-  }
-
-  maybeStopAgentTaskPoll() {
-    if (Object.keys(this.activeAgentTasks).length === 0) this.stopAgentTaskPoll()
-  }
-
-  pollAgentTaskStatuses() {
-    const allTaskIds = Object.values(this.activeAgentTasks).flat()
-    if (allTaskIds.length === 0) {
-      this.stopAgentTaskPoll()
-      return
-    }
-    const requestedTaskIds = new Set(allTaskIds)
-
-    csrfFetch(`/tasks/active_statuses?task_ids=${allTaskIds.join(',')}`, {
-      headers: { Accept: 'application/json' },
-    })
-      .then((response) => {
-        if (!response.ok) return null
-        return response.json()
-      })
-      .then((data) => {
-        if (!data) return
-        // Task#active? decides what still deserves an indicator and a Stop
-        // button, so the client never has to know the status vocabulary.
-        const activeTaskIds = new Set(data.tasks.filter((t) => t.active).map((t) => t.id))
-
-        // This response only speaks for the ids it was asked about. A task that
-        // an agent_status message appended while the request was in flight was
-        // never requested, so its absence here means nothing — keep it until a
-        // poll that actually asked about it says otherwise.
-        let changed = false
-        Object.keys(this.activeAgentTasks).forEach((agentId) => {
-          const before = this.activeAgentTasks[agentId].length
-          this.activeAgentTasks[agentId] = this.activeAgentTasks[agentId].filter(
-            (taskId) => activeTaskIds.has(taskId) || !requestedTaskIds.has(taskId),
-          )
-          if (this.activeAgentTasks[agentId].length !== before) changed = true
-          if (this.activeAgentTasks[agentId].length === 0) this.dropAgent(agentId)
-        })
-
-        if (changed) this.renderTypingIndicator()
-        this.maybeStopAgentTaskPoll()
-      })
-      .catch((err) => console.warn('[presence] poll agent task statuses failed:', err))
-  }
+  startAgentTaskPoll() { return tasks.startAgentTaskPoll(this) }
+  stopAgentTaskPoll() { return tasks.stopAgentTaskPoll(this) }
+  maybeStopAgentTaskPoll() { return tasks.maybeStopAgentTaskPoll(this) }
+  pollAgentTaskStatuses() { return tasks.pollAgentTaskStatuses(this) }
 
   handleInput() {
     this.typing()

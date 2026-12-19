@@ -49,3 +49,8 @@ test.each(['approve', 'deny'])('%s buttons of a creative change set are left to 
   expect(event.preventDefault).not.toHaveBeenCalled()
   expect(fetch).not.toHaveBeenCalled()
 })
+
+test('missing CSRF metadata prevents a request', () => {
+  document.head.replaceChildren()
+  expect(() => approvalRequestOptions(document.querySelector('button'))).toThrow('Missing CSRF meta tag')
+})
