@@ -1,3 +1,4 @@
+// @ts-check
 /**
  * Creates a stacked-card "bundle" drag image for multi-select drag operations.
  *
@@ -32,7 +33,7 @@ export function createBundleDragImage(count, previewText) {
   if (count > 1) {
     const badge = document.createElement('span')
     badge.className = 'drag-bundle-badge'
-    badge.textContent = count
+    badge.textContent = String(count)
     container.appendChild(badge)
   }
 
@@ -47,6 +48,7 @@ export function createBundleDragImage(count, previewText) {
  * @param {string} previewText - Text preview for the front card
  */
 export function attachBundleDragImage(event, count, previewText) {
+  if (!event.dataTransfer) return
   const dragImage = createBundleDragImage(count, previewText)
   document.body.appendChild(dragImage)
   event.dataTransfer.setDragImage(dragImage, 24, 24)

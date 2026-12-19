@@ -1,3 +1,4 @@
+// @ts-check
 // Text offsets of a quote inside a source body (a creative row's content or a
 // chat message's content). Offsets count only document text: UI inside the
 // body (buttons, inputs, media, progress) is skipped, so they stay stable when
@@ -7,6 +8,7 @@ export const NON_TEXT_SELECTOR = 'button, input, select, textarea, img, video, a
 
 const WHITESPACE = /\s/u
 
+/** @param {Element | null} body */
 export function textNodesIn(body) {
   if (!body) return []
   const doc = body.ownerDocument
@@ -17,19 +19,25 @@ export function textNodesIn(body) {
     },
   })
   const nodes = []
-  while (walker.nextNode()) nodes.push(walker.currentNode)
+  while (walker.nextNode()) nodes.push(/** @type {Text} */ (walker.currentNode))
   return nodes
 }
 
+/** @param {Element | null} body */
 export function bodyText(body) {
   return textNodesIn(body).map(node => node.data).join('')
 }
 
+/** @param {string} text */
 export function compactText(text) {
   return String(text || '').replace(/\s+/gu, '')
 }
 
 // [from, to] of a text node covered by `range`; empty when it is not.
+/**
+ * @param {Text} node
+ * @param {Range} range
+ */
 function coveredSpan(node, range) {
   if (!range.intersectsNode(node)) return [0, 0]
   const from = node === range.startContainer ? range.startOffset : 0
@@ -39,10 +47,14 @@ function coveredSpan(node, range) {
 
 // {start, end, text} of the part of `range` inside `body`, trimmed of
 // surrounding whitespace; null when the range covers no text of the body.
+/**
+ * @param {Element} body
+ * @param {Range} range
+ */
 export function rangeOffsetsIn(body, range) {
   let pos = 0
   let start = null
-  let end = null
+  let end = 0
   let text = ''
   for (const node of textNodesIn(body)) {
     const [from, to] = coveredSpan(node, range)
@@ -61,6 +73,11 @@ export function rangeOffsetsIn(body, range) {
 
 // DOM ranges covering [start, end) of the body text, one per text node so
 // skipped UI between them is never painted. Empty when out of bounds.
+/**
+ * @param {Element} body
+ * @param {number} start
+ * @param {number} end
+ */
 export function domRangesAt(body, start, end) {
   const nodes = textNodesIn(body)
   const total = nodes.reduce((sum, node) => sum + node.length, 0)
@@ -86,11 +103,16 @@ export function domRangesAt(body, start, end) {
 // Where `text` sits across `bodies` (searched as one text, in the given
 // order), ignoring whitespace so line breaks and spacing from the selection
 // do not matter: [{body, start, end}] per body it covers, or [] when absent.
+/**
+ * @param {Element[]} bodies
+ * @param {string} text
+ */
 export function findTextIn(bodies, text) {
   const needle = compactText(text)
   if (!needle) return []
 
   let haystack = ''
+  /** @type {Array<[number, number]>} */
   const positions = []
   bodies.forEach((body, index) => {
     const content = bodyText(body)
@@ -104,6 +126,7 @@ export function findTextIn(bodies, text) {
   const at = haystack.indexOf(needle)
   if (at < 0) return []
 
+  /** @type {Array<{index: number, body: Element, start: number, end: number}>} */
   const segments = []
   for (let i = at; i < at + needle.length; i++) {
     const [index, offset] = positions[i]
