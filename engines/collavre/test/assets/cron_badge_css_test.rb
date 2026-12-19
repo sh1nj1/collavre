@@ -18,7 +18,7 @@ class CronBadgeCssTest < ActiveSupport::TestCase
   ].freeze
 
   setup do
-    @css = STYLESHEET_DIR.join("creatives.css").read
+    @css = STYLESHEET_DIR.join("creatives/cron_and_drag.css").read
     @defined_tokens = STYLESHEET_DIR.join("design_tokens.css").read.scan(/^\s*(--[a-z0-9-]+):/).flatten.to_set
   end
 
@@ -45,7 +45,7 @@ class CronBadgeCssTest < ActiveSupport::TestCase
 
   def rule_body(selector)
     match = @css.match(/^#{Regexp.escape(selector)}\s*\{(.*?)\}/m)
-    assert match, "#{selector} rule not found in creatives.css"
+    assert match, "#{selector} rule not found in creatives/cron_and_drag.css"
     match[1]
   end
 end

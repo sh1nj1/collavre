@@ -1,0 +1,246 @@
+/* Wrapper for progressHtml so DOM can be synced back to Lit state
+   after Turbo Streams mutations (e.g. badge count updates).
+   display:contents ensures no layout impact. */
+.creative-progress-area {
+    display: contents;
+}
+
+.cron-badge-wrapper {
+    display: inline-flex;
+    position: relative;
+}
+
+.creative-row-end > .progress-toggle-wrap,
+.creative-row-end > .cron-badge-wrapper {
+    align-self: center;
+}
+
+.creative-cron-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-1);
+    margin-left: var(--space-1);
+    padding: 0 var(--space-2);
+    border-radius: var(--radius-round, 9999px);
+    background: transparent;
+
+    /* Inherit the host row's text color instead of pinning --text-muted.
+       On a selected topic chip the background flips to --color-secondary-active
+       and the chip text to --color-badge-text; a pinned muted grey left the
+       count at ~1.1:1 contrast there, invisible in dark mode. Inheriting keeps
+       the count on whatever token the surrounding text already resolved to. */
+    color: inherit;
+    font-size: var(--text-0);
+    white-space: nowrap;
+    border: 0;
+    cursor: pointer;
+    line-height: 1.5;
+}
+
+.popup-menu.cron-badge-popup {
+    width: min(360px, calc(100vw - 8px));
+    max-height: min(480px, calc(100vh - 8px));
+    padding: var(--space-3);
+    overflow-y: auto;
+    cursor: default;
+    color: var(--text-primary);
+    white-space: normal;
+}
+
+.cron-badge-popup-title,
+.cron-task,
+.cron-task-field,
+.cron-task-label,
+.cron-task-message {
+    display: block;
+}
+
+.cron-badge-popup-title {
+    margin-bottom: var(--space-2);
+    font-size: var(--text-1);
+}
+
+.cron-task {
+    padding: var(--space-2) 0;
+    border-top: var(--border-1) solid var(--border-color);
+}
+
+.cron-task:first-of-type {
+    border-top: 0;
+}
+
+.cron-task-field {
+    margin-bottom: var(--space-2);
+}
+
+.cron-task-label {
+    margin-bottom: var(--space-1);
+    color: var(--text-muted);
+    font-size: var(--text-0);
+    font-weight: var(--weight-6);
+}
+
+.cron-task code,
+.cron-task time,
+.cron-task-message {
+    font-size: var(--text-0);
+}
+
+.cron-task-message {
+    max-height: 8em;
+    overflow-y: auto;
+    overflow-wrap: anywhere;
+    white-space: pre-wrap;
+}
+
+.cron-task-message-input {
+    box-sizing: border-box;
+    width: 100%;
+    min-height: 5em;
+    padding: var(--space-2);
+    border: var(--border-1) solid var(--border-color);
+    border-radius: var(--radius-2);
+    background: var(--surface-input);
+    color: var(--text-primary);
+    font: inherit;
+    font-size: var(--text-0);
+    resize: vertical;
+}
+
+.cron-task-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+}
+
+.cron-task-paused-status {
+    font-weight: 600;
+}
+
+.cron-task:not(.cron-task--paused) .cron-task-paused-status,
+.cron-task--paused .cron-task-next-run {
+    display: none;
+}
+
+.cron-task--paused code {
+    opacity: 0.6;
+}
+
+.cron-task-save,
+.cron-task-pause-toggle,
+.cron-task-delete {
+    flex: 1;
+    justify-content: center;
+}
+
+.cron-task-actions button:disabled {
+    cursor: default;
+    opacity: 0.7;
+}
+
+.creative-type-editor {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+    min-width: 0;
+    max-width: 100%;
+}
+
+.creative-type-editor input[role="combobox"] {
+    box-sizing: border-box;
+    flex: 1 1 var(--space-12);
+    width: 100%;
+    min-width: 0;
+    margin: 0;
+    padding: var(--space-1) var(--space-2);
+    border: var(--border-1) solid var(--border-color);
+    border-radius: var(--radius-2);
+    background: var(--surface-input);
+    color: var(--text-input);
+    font: inherit;
+}
+
+.creative-type-editor input[role="combobox"],
+.creative-type-editor .btn {
+    min-height: var(--space-7);
+}
+
+.creative-type-editor label {
+    margin: 0;
+}
+
+.creative-type-editor [role="alert"]:not(:empty) {
+    flex-basis: 100%;
+    color: var(--color-danger);
+    overflow-wrap: anywhere;
+}
+
+.creative-type-editor button:disabled {
+    cursor: default;
+    opacity: 0.7;
+}
+
+/* ─── Bundle drag image (shared by creatives + comments) ─── */
+
+.drag-bundle-image {
+    position: fixed;
+    top: -1000px;
+    left: -1000px;
+    width: 220px;
+    pointer-events: none;
+}
+
+.drag-bundle-card {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 42px;
+    border-radius: var(--radius-2);
+    border: var(--border-1) solid var(--border-muted);
+    background-color: var(--surface-base);
+    box-shadow: var(--shadow-2);
+}
+
+.drag-bundle-card--back {
+    transform: translate(6px, -6px) rotate(2deg);
+    opacity: 0.5;
+}
+
+.drag-bundle-card--mid {
+    transform: translate(3px, -3px) rotate(1deg);
+    opacity: 0.75;
+}
+
+.drag-bundle-card--front {
+    position: relative;
+    box-sizing: border-box;
+    line-height: 42px;
+    padding: 0 var(--space-3);
+    font-size: var(--text-1);
+    font-weight: 500;
+    color: var(--text-primary);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    background-color: var(--surface-base);
+}
+
+.drag-bundle-badge {
+    position: absolute;
+    top: -8px;
+    right: -8px;
+    min-width: 22px;
+    height: 22px;
+    padding: 0 6px;
+    border-radius: var(--radius-round);
+    background-color: var(--color-active);
+    color: var(--color-badge-text);
+    font-size: var(--text-0);
+    font-weight: 700;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    box-shadow: var(--shadow-2);
+}

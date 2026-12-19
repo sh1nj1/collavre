@@ -1,0 +1,176 @@
+/* ── Title text: larger than default h1 ── */
+.creative-tree-title .page-title {
+    font-size: var(--text-5, 2rem);
+}
+
+
+/* Constrain images within creative-row to prevent overflow */
+.creative-row img {
+    max-width: 100%;
+    height: auto;
+    display: block;
+}
+
+.creative-origin-link {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 4px;
+    border-radius: var(--radius-round);
+    transition: background-color 0.2s ease;
+}
+
+.creative-origin-link:hover,
+.creative-origin-link:focus {
+    background-color: var(--surface-hover);
+}
+
+.creative-origin-link-icon {
+    width: 16px;
+    height: 16px;
+}
+
+.creative-row-start h1 {
+    font-size: var(--creative-h1-size, 1.3em);
+    font-weight: var(--creative-h1-weight, bold);
+    color: var(--creative-h1-color, inherit);
+    line-height: var(--creative-h1-lh, 1.3);
+    margin: 0;
+}
+
+.creative-row-start h2 {
+    font-size: var(--creative-h2-size, 1.2em);
+    font-weight: var(--creative-h2-weight, bold);
+    color: var(--creative-h2-color, inherit);
+    line-height: var(--creative-h2-lh, 1.3);
+    margin: 0;
+}
+
+.creative-row-start h3 {
+    font-size: var(--creative-h3-size, 1.1em);
+    font-weight: var(--creative-h3-weight, bold);
+    color: var(--creative-h3-color, inherit);
+    line-height: var(--creative-h3-lh, 1.3);
+    margin: 0;
+}
+
+.creative-row-start h4,
+.creative-row-start h5,
+.creative-row-start h6 {
+    margin: 0;
+}
+
+/* Childless items (level 1-3 without children) rendered as plain text */
+.creative-childless .creative-content {
+    font-size: var(--creative-childless-size, 1em);
+    font-weight: var(--creative-childless-weight, 400);
+}
+
+/* Dynamic vertical centering: calc((font-size × line-height − icon-size) / 2)
+   Scoped to .creative-row-start to avoid affecting .creative-row-end buttons. */
+.level-1 .creative-row-start > .creative-action-btn,
+.level-1 .select-creative-checkbox,
+.level-1 .creative-toggle-btn {
+    margin-top: calc((var(--creative-h1-size, 1.3em) * var(--creative-h1-lh, 1.3) - var(--creative-icon-size, 16px)) / 2);
+}
+
+.level-2 .creative-row-start > .creative-action-btn,
+.level-2 .select-creative-checkbox,
+.level-2 .creative-toggle-btn {
+    margin-top: calc((var(--creative-h2-size, 1.2em) * var(--creative-h2-lh, 1.3) - var(--creative-icon-size, 16px)) / 2);
+}
+
+.level-3 .creative-row-start > .creative-action-btn,
+.level-3 .select-creative-checkbox,
+.level-3 .creative-toggle-btn {
+    margin-top: calc((var(--creative-h3-size, 1.1em) * var(--creative-h3-lh, 1.3) - var(--creative-icon-size, 16px)) / 2);
+}
+
+/* Childless items (level 1-3 without children) use body font size.
+   Scoped to .creative-row-start to avoid affecting .creative-row-end buttons. */
+.level-1:has(.creative-childless) .creative-row-start > .creative-action-btn,
+.level-2:has(.creative-childless) .creative-row-start > .creative-action-btn,
+.level-3:has(.creative-childless) .creative-row-start > .creative-action-btn,
+.level-1:has(.creative-childless) .creative-toggle-btn,
+.level-2:has(.creative-childless) .creative-toggle-btn,
+.level-3:has(.creative-childless) .creative-toggle-btn,
+.level-1:has(.creative-childless) .select-creative-checkbox,
+.level-2:has(.creative-childless) .select-creative-checkbox,
+.level-3:has(.creative-childless) .select-creative-checkbox {
+    margin-top: calc((1em * var(--creative-body-lh, 1.5) - var(--creative-icon-size, 16px)) / 2);
+}
+
+
+.indent1,
+.indent2,
+.indent3 {
+    display: flex;
+    align-items: flex-start;
+    margin-left: 0;
+}
+
+.comments-btn {
+    width: 28px;
+    height: 28px;
+    position: relative;
+    color: var(--text-primary);
+}
+
+/* Add spacing for headings via row padding to preserve alignment */
+.creative-row.level-1 {
+    padding-top: 6px;
+    padding-bottom: 6px;
+    background-color: var(--creative-h1-bg, transparent);
+}
+
+.creative-row.level-2 {
+    padding-top: 6px;
+    padding-bottom: 6px;
+    background-color: var(--creative-h2-bg, transparent);
+}
+
+.creative-row.level-3 {
+    padding-top: 6px;
+    padding-bottom: 6px;
+    background-color: var(--creative-h3-bg, transparent);
+}
+
+.comment-icon {
+    width: 100%;
+    height: 100%;
+    color: var(--text-primary);
+}
+
+.comments-btn.no-comments {
+    visibility: hidden;
+}
+
+@media (hover: hover) and (not (any-pointer: coarse)) {
+    .creative-row:hover .comments-btn.no-comments {
+        visibility: visible;
+        opacity: 1.0;
+    }
+}
+
+@media (max-width: 768px), (hover: none), (any-pointer: coarse) {
+    .comments-btn.no-comments {
+        visibility: visible;
+        opacity: 0.2;
+    }
+}
+
+.comments-btn .badge {
+    position: absolute;
+    top: -4px;
+    right: -4px;
+}
+
+.comments-btn .badge[data-count="0"] {
+    top: 0;
+    right: 0;
+    min-width: 0;
+    width: 5px;
+    height: 5px;
+    padding: 0;
+    background: var(--color-brand);
+}
