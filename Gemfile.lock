@@ -60,6 +60,7 @@ PATH
       liquid
       nokogiri
       rails (>= 8.0)
+      rails_mcp_engine (~> 0.5.0)
       ruby_llm (~> 2.2.3)
       rubyzip (< 4.0)
       stimulus-rails
