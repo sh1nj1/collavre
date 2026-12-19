@@ -886,8 +886,9 @@ module Collavre
 
       test "ordinary cancellation tolerates a task removed before its reanchor lock" do
         task = Task.create!(name: "Concurrent deletion", agent: @agent, status: "pending")
-        @comment.stub(:reanchor_locked_task, ->(*) { raise ActiveRecord::RecordNotFound }) do
-          assert_not @comment.send(:reanchor_coalesced_task, task)
+        withdrawal = Orchestration::CommentWithdrawal.new(@comment)
+        withdrawal.stub(:reanchor_locked_task, ->(*) { raise ActiveRecord::RecordNotFound }) do
+          assert_not withdrawal.send(:reanchor_coalesced_task, task)
         end
       end
 
