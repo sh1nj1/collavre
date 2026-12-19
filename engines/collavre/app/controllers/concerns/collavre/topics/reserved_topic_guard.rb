@@ -38,7 +38,7 @@ module Collavre
       end
 
       def reject_reserved_topic!
-        render json: { error: I18n.t("collavre.topics.reserved_name") }, status: :unprocessable_entity
+        render_topic_errors(I18n.t("collavre.topics.reserved_name"))
       end
 
       def pin_history_topic_last!

@@ -1,3 +1,4 @@
+import { acceptTopicChange, resolveServerTopic, setListTopic } from './chat_topic_session'
 import { highlightComment } from './comment_highlight'
 import { loadQuoteHistory } from '../../lib/quote_history'
 import { safeHtml } from '../../lib/html_escape.js'
@@ -86,22 +87,7 @@ export default class extends Controller {
   }
 
   handleTopicChange(event) {
-    const nextTopicId = event.detail.topicId
-    if (
-      this.currentTopicId !== undefined &&
-      String(this.currentTopicId || '') === String(nextTopicId || '')
-    ) return
-
-    // During notifyChildControllers, topic loading fires change events before
-    // onPopupOpened sets up highlightAfterLoad. Suppress these to avoid a
-    // race where a non-highlight load overwrites the deep-link highlight load.
-    if (this.suppressTopicChangeLoad) {
-      this.flushPendingRead()
-      this.currentTopicId = nextTopicId
-      return
-    }
-    this.flushPendingRead()
-    this.currentTopicId = nextTopicId
+    if (!acceptTopicChange(this, event.detail.topicId)) return
     // A user-selected topic supersedes any outstanding deep-link window.
     // The old request is discarded by the topic/version guards below, while
     // this replacement load starts from the selected topic's latest messages.
@@ -156,7 +142,7 @@ export default class extends Controller {
     this.highlightCreativeId = this.highlightAfterLoad ? normalizedCreativeId : null
 
     if (topicId !== undefined) {
-      this.currentTopicId = topicId
+      setListTopic(this, topicId)
     }
 
     // Clear URL param after using it once to avoid stuck state
@@ -255,47 +241,7 @@ export default class extends Controller {
       // answer would leave the surviving load rendering into a selection it never
       // asked for.
       if (serverTopicId !== null && serverTopicId !== undefined && !pagination && !superseded) {
-        // Server says we are in this topic. 
-        // If it differs from current, update state.
-
-        // Normalize IDs to handle undefined/null/empty string consistently
-        const currentStr = (this.currentTopicId || "").toString()
-        const serverStr = serverTopicId.toString()
-
-        if (currentStr !== serverStr) {
-          this.currentTopicId = serverTopicId
-          // Tell loadInitialComments' stale-topic guard that this switch is the
-          // answer to the load it is still awaiting. Stamp the version of the
-          // request that actually carried the header, not the controller's
-          // latest: reading the latest would hand the exemption to a newer load
-          // that never asked for a topic switch.
-          this._serverTopicRequestVersion = loadVersion
-          // Notify topics controller to update UI
-          const event = new CustomEvent("comments--topics:update-selection", { detail: { topicId: serverTopicId } })
-          window.dispatchEvent(event)
-          // Ideally direct controller access, but event bus is safer if decoupled.
-          // Or access via popupController?
-          if (this.popupController && this.popupController.topicsController) {
-            // Deep link / around_comment_id resolution from server must win over
-            // saved topic state for the current popup session.
-            this.popupController.topicsController.setOverrideTopicId(serverTopicId)
-            // Go through selectTopic, not updateSelectionUI: a deep link can resolve
-            // to an archived topic, whose chip exists only while the archived section
-            // is expanded, and form_controller learns the active topic solely from the
-            // change event — without it a reply posts into the previously selected
-            // conversation. The reload this event would normally trigger is already
-            // ruled out: this.currentTopicId was set to serverTopicId just above, so
-            // handleTopicChange's equality guard returns before resetToLatest() can
-            // discard the highlight window.
-            this.popupController.topicsController.selectTopic(serverTopicId)
-
-            // Also update data attribute for CSS scoping
-            this.listTarget.dataset.currentTopicId = serverTopicId || ""
-          }
-        } else {
-          // Ensure data attribute is synced even if no change detected (e.g. initial load)
-          this.listTarget.dataset.currentTopicId = this.currentTopicId || ""
-        }
+        resolveServerTopic(this, serverTopicId, loadVersion)
       }
       return response.text()
     })

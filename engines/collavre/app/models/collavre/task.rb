@@ -278,7 +278,7 @@ module Collavre
     end
 
     def terminal_status?
-      status.in?(%w[done cancelled failed])
+      status.in?(%w[done cancelled failed escalated])
     end
 
     def broadcast_stop_button_removal

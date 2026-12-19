@@ -109,21 +109,13 @@ module Tools
     end
 
     def persist_task(topic:, creative_id:, key:, schedule:, message:, description:, once:)
-      SolidQueue::RecurringTask.create!(
-        key: key,
-        class_name: "Collavre::CronActionJob",
-        schedule: schedule,
-        queue_name: "default",
-        static: false,
-        description: description || "Cron job for creative #{creative_id}",
-        arguments: [ {
-          creative_id: creative_id,
-          topic_id: topic.id,
-          agent_id: Current.user.id,
+      Crons::RecurringTaskRepository.create!(
+        key: key, schedule: schedule, description: description,
+        arguments: {
+          topic_id: topic.id, creative_id: creative_id, agent_id: Current.user.id,
           usage_requester_attribution: LlmUsage::Attribution.current_requesters,
-          message: message,
-          once: once
-        } ]
+          message: message, once: once
+        }
       )
     end
 

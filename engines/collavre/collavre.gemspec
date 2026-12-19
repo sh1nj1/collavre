@@ -19,6 +19,7 @@ Gem::Specification.new do |spec|
 
   # Core dependencies - required for the engine to function
   spec.add_dependency "rails", ">= 8.0"
+  spec.add_dependency "rails_mcp_engine", "~> 0.5.0"
   spec.add_dependency "closure_tree"           # Hierarchical tree structure for creatives
   spec.add_dependency "view_component"         # ViewComponent for reusable UI components
   spec.add_dependency "turbo-rails"            # Hotwire Turbo for real-time updates

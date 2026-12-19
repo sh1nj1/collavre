@@ -37,19 +37,7 @@ module Collavre
           # Must check permission to avoid leaking metadata (og:title, etc.) to unauthorized users
           if params[:id].present?
             assign_index_creative_permissions
-            if Current.user
-              @last_visited_creative_client_id = last_visited_creative_client_id
-              @last_visited_creative_visit_sequence = last_visited_creative_visit_sequence
-              unless request.head? || turbo_prefetch_request?
-                @last_visited_creative_visit_sequence = remember_last_visited_creative(
-                  @parent_creative,
-                  client_id: @last_visited_creative_client_id,
-                  sequence: @last_visited_creative_visit_sequence,
-                  received_at: visit_received_at
-                )
-              end
-              @last_visited_creative_token = last_visited_creative_token
-            end
+            track_index_visit(visit_received_at) if Current.user
           end
           @creatives = []  # CSR will fetch via JSON
           @shared_list = @parent_creative ? @parent_creative.all_shared_users : []
@@ -74,7 +62,7 @@ module Collavre
           else
             {}
           end
-          index_result = ::Creatives::IndexQuery.new(user: Current.user, params: index_query_params).call
+          index_result = Collavre::Creatives::IndexQuery.new(user: Current.user, params: index_query_params).call
           @creatives = index_result.creatives || []
           @parent_creative = index_result.parent_creative
           @shared_creative = index_result.shared_creative
@@ -410,10 +398,10 @@ module Collavre
       visit_received_at = Time.current
       return head :forbidden unless @creative.has_permission?(Current.user, :read)
 
-      visit = restored_visit
+      visit = visit_tracker.restore(@creative, params[:visit_token])
       return head :unprocessable_entity unless visit
 
-      remember_last_visited_creative(@creative, **visit, received_at: visit_received_at)
+      visit_tracker.remember(@creative, **visit, received_at: visit_received_at)
       head :no_content
     end
 
@@ -421,83 +409,29 @@ module Collavre
     # Reserving does not change the remembered Creative, so a cancelled request
     # leaves only a harmless gap in the sequence.
     def next_last_visited_sequence
-      render json: { sequence: issue_last_visited_creative_sequence }
+      render json: { sequence: visit_tracker.issue_sequence }
     end
 
 
     private
-      def remember_last_visited_creative(creative, client_id:, sequence:, received_at:)
-        return unless Current.user && creative
-
-        Current.user.with_lock do
-          same_client = Current.user.last_visited_creative_client_id == client_id
-          sequence ||= issue_last_visited_creative_sequence_locked
-          return sequence if same_client && Current.user.last_visited_creative_visit_sequence.to_i >= sequence
-          return sequence if !same_client && Current.user.last_visited_creative_at &&
-            Current.user.last_visited_creative_at >= received_at
-
-          Current.user.update_columns(
-            last_visited_creative_id: creative.id,
-            # A request can wait on this lock after it reaches Rails. Retain
-            # its arrival time so an older request from another browser session
-            # cannot overwrite a Creative recorded by a later-arriving visit.
-            last_visited_creative_at: received_at,
-            last_visited_creative_client_id: client_id,
-            last_visited_creative_visit_sequence: sequence
+      def track_index_visit(visit_received_at)
+        @last_visited_creative_client_id = visit_tracker.client_id
+        @last_visited_creative_visit_sequence = visit_tracker.sequence_from_header
+        unless request.head? || turbo_prefetch_request?
+          @last_visited_creative_visit_sequence = visit_tracker.remember(
+            @parent_creative,
+            client_id: @last_visited_creative_client_id,
+            sequence: @last_visited_creative_visit_sequence,
+            received_at: visit_received_at
           )
-          sequence
         end
+        @last_visited_creative_token = visit_tracker.token_for(
+          @parent_creative, @last_visited_creative_client_id, @last_visited_creative_visit_sequence
+        )
       end
 
-      def issue_last_visited_creative_sequence
-        Current.user.with_lock { issue_last_visited_creative_sequence_locked }
-      end
-
-      def issue_last_visited_creative_sequence_locked
-        sequence = [
-          Current.user.last_visited_creative_issued_sequence.to_i,
-          Current.user.last_visited_creative_visit_sequence.to_i
-        ].max + 1
-        Current.user.update_column(:last_visited_creative_issued_sequence, sequence)
-        sequence
-      end
-
-      def last_visited_creative_client_id
-        session[:last_visited_creative_client_id] ||= SecureRandom.uuid
-      end
-
-      def last_visited_creative_visit_sequence
-        supplied_sequence = request.headers["X-Collavre-Last-Visited-Creative-Sequence"].to_i
-        supplied_sequence if supplied_sequence.positive? && visit_token_client_id == last_visited_creative_client_id
-      end
-
-      def last_visited_creative_token
-        return unless @parent_creative && @last_visited_creative_client_id && @last_visited_creative_visit_sequence
-
-        Rails.application.message_verifier(:last_visited_creative).generate({
-          "creative_id" => @parent_creative.id,
-          "client_id" => @last_visited_creative_client_id,
-          "sequence" => @last_visited_creative_visit_sequence
-        })
-      end
-
-      def restored_visit
-        visit = Rails.application.message_verifier(:last_visited_creative).verified(params[:visit_token])
-        sequence = request.headers["X-Collavre-Last-Visited-Creative-Sequence"].to_i
-        return unless visit.is_a?(Hash) && visit["creative_id"] == @creative.id &&
-          visit["client_id"] == last_visited_creative_client_id
-
-        { client_id: visit.fetch("client_id"), sequence: sequence.positive? ? sequence : nil }
-      rescue ActiveSupport::MessageVerifier::InvalidSignature, KeyError, ArgumentError
-        nil
-      end
-
-      def visit_token_client_id
-        token = request.headers["X-Collavre-Last-Visited-Creative-Token"]
-        visit = Rails.application.message_verifier(:last_visited_creative).verified(token)
-        visit["client_id"] if visit.is_a?(Hash)
-      rescue ActiveSupport::MessageVerifier::InvalidSignature
-        nil
+      def visit_tracker
+        @visit_tracker ||= CreativeVisitTracker.new(Current.user, session, request.headers)
       end
 
       def build_tree(collection, params:, expanded_state_map:, level:, select_mode: false, allowed_creative_ids: nil, progress_map: nil)

@@ -295,7 +295,7 @@ module Collavre
                      "premise: the fold cancelled the late comment's own waiter"
         assert_includes waiter.reload.trigger_event_payload[TaskCoalescer::PAYLOAD_KEY], late.id
 
-        assert anchor.send(:reanchor_coalesced_task, snapshot),
+        assert CommentWithdrawal.new(anchor).send(:reanchor_coalesced_task, snapshot),
                "the folded comment is still unanswered work — the turn must survive"
 
         payload = waiter.reload.trigger_event_payload
@@ -317,7 +317,7 @@ module Collavre
         snapshot = Task.find(waiter.id)
         Task.where(id: waiter.id).update_all(status: "running")
 
-        assert_not second.send(:reanchor_coalesced_task, snapshot),
+        assert_not CommentWithdrawal.new(second).send(:reanchor_coalesced_task, snapshot),
                    "a turn that has already started is not ours to re-target"
         assert_equal second.id, waiter.reload.trigger_event_payload.dig("comment", "id")
         assert_includes waiter.trigger_event_payload[TaskCoalescer::PAYLOAD_KEY], first.id
