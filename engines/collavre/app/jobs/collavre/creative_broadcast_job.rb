@@ -38,12 +38,10 @@ module Collavre
         broadcast_destroyed(
           creative_id,
           current_user_id,
-          payload.deep_symbolize_keys,
+          (payload || {}).deep_symbolize_keys,
           options.deep_symbolize_keys
         )
       end
-    rescue StandardError => e
-      Rails.logger.error "[CreativeBroadcastJob] ERROR #{action} creative##{creative_id}: #{e.message}\n#{e.backtrace.first(5).join("\n")}"
     end
 
     private
