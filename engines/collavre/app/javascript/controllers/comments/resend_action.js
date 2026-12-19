@@ -35,14 +35,26 @@ async function confirmResend(controller, comment) {
   const list = controller.listTarget
   const scrollTop = list?.scrollTop
   const labels = controller.element.dataset
-  comment.classList.add('resend-source')
-  controller.notifyProgrammaticScroll?.()
-  comment.scrollIntoView?.({ block: 'center' })
+  // A same-topic refresh can replace the row while the dialog is open.
+  // Follow its DOM id for highlighting only. Posting still rechecks the source.
+  let highlighted = comment
+  const observer = new MutationObserver(() => {
+    const current = document.getElementById(comment.id)
+    if (!current || current === highlighted || !list.contains(current)) return
+    highlighted.classList.remove('resend-source')
+    highlighted = current
+    highlighted.classList.add('resend-source')
+  })
+  highlighted.classList.add('resend-source')
+  if (list) observer.observe(list, { childList: true, subtree: true })
   try {
+    controller.notifyProgrammaticScroll?.()
+    comment.scrollIntoView?.({ block: 'center' })
     return await confirmDialog(labels.resendConfirmation, { danger: true, confirmText: labels.resendLabel })
   } finally {
-    comment.classList.remove('resend-source')
-    if (list && comment.isConnected) list.scrollTop = scrollTop
+    observer.disconnect()
+    highlighted.classList.remove('resend-source')
+    if (list && highlighted.isConnected) list.scrollTop = scrollTop
   }
 }
 
