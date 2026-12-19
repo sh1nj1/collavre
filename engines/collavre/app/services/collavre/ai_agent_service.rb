@@ -102,6 +102,7 @@ module Collavre
 
       @lifecycle_manager.broadcast_status("thinking")
 
+      generation = Orchestration::ExecutionFence.generation(@task)
       @client = build_ai_client(resolved[:system_prompt])
       Current.set(agent_lifecycle: @lifecycle_manager) { stream_with_handoff(resolved) }
 
@@ -119,6 +120,9 @@ module Collavre
       log_action("completion", { response: @streamer.content })
 
       finalized_comment = finalize_response
+      if @client.respond_to?(:failure_kind)
+        ProviderFailure.record(@task, finalized_comment, @client.failure_kind, generation)
+      end
       # Stop/failure can land while the finalizer persists and broadcasts the
       # reply. Revalidate before dispatching that reply to other agents.
       @lifecycle_manager.check_cancelled!(force: true)
