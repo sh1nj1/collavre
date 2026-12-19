@@ -1,3 +1,4 @@
+// @ts-check
 import { Controller } from "@hotwired/stimulus"
 
 // Shared behaviour for every "the list is empty" placeholder rendered inside
@@ -16,7 +17,7 @@ export default class extends Controller {
       // Match .comment-item rather than "any added node" so the placeholder
       // stays put when something else touches the list.
       const commentArrived = mutations.some((mutation) =>
-        [ ...mutation.addedNodes ].some((node) => node.nodeType === 1 && node.matches(".comment-item")),
+        [ ...mutation.addedNodes ].some((node) => node instanceof Element && node.matches(".comment-item")),
       )
       if (commentArrived) this.element.remove()
     })

@@ -1,5 +1,10 @@
+// @ts-check
 import { invalidateCreativeTree } from '../../../lib/creative_tree_invalidation'
 
+/**
+ * @param {{loadTopics: () => void, dispatch: (name: string, options: CustomEventInit) => void}} controller
+ * @param {{action?: string, cron_changed?: boolean, topic_id?: string | number | null}} data
+ */
 export function handleTopicNotification(controller, data) {
     if (data.action === "cron_changed" || data.cron_changed) {
         invalidateCreativeTree()

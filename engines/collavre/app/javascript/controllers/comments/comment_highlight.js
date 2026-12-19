@@ -1,5 +1,10 @@
+// @ts-check
 import { applyPendingQuoteSource } from '../../lib/quote_source_highlight'
 
+/**
+ * @this {{prevMsgNavigator?: {notifyProgrammaticScroll: () => void}, stickToBottom: boolean}}
+ * @param {string | number} commentId
+ */
 export function highlightComment(commentId) {
   const comment = document.getElementById(`comment_${commentId}`)
   if (!comment) return

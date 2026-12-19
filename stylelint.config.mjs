@@ -40,6 +40,10 @@ export default {
     'declaration-block-no-duplicate-properties': [true, { severity: 'warning' }],
     'color-hex-length': null,
   },
+  overrides: [{
+    files: ['engines/collavre/app/assets/stylesheets/collavre/creatives/*.css'],
+    rules: { 'selector-max-compound-selectors': 4 },
+  }],
   ignoreFiles: [
     '**/node_modules/**',
     '**/vendor/**',

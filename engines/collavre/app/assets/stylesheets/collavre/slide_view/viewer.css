@@ -1,0 +1,391 @@
+/* Presentation slides fill the screen, limited by whichever side runs out first. */
+#slide-content:has(.ppt-slide) {
+  width: 100%;
+}
+
+/* Slides with media or a presentation use the whole width instead of the reading width. */
+#slide-content:has(.ppt-slide, img, video, iframe) > .creative-content {
+  max-width: none;
+}
+
+#slide-view .ppt-slide {
+  --ppt-ratio: 16 / 9;
+
+  width: min(100%, calc(var(--slide-avail-h) * var(--ppt-ratio)));
+  max-width: none;
+  margin: 0 auto;
+  border: 0;
+  border-radius: 0;
+}
+
+#slide-view .ppt-slide--standard { --ppt-ratio: 4 / 3; }
+#slide-view .ppt-slide--square { --ppt-ratio: 1; }
+#slide-view .ppt-slide--portrait { --ppt-ratio: 3 / 4; }
+
+#slide-content .ppt-slide-notes {
+  display: none;
+}
+
+.ppt-viewer {
+  position: relative;
+  cursor: zoom-in;
+  background: var(--surface-bg);
+}
+.ppt-viewer:fullscreen {
+  cursor: default;
+  width: 100%;
+  height: 100%;
+}
+.ppt-viewer-slide[hidden] { display: none; }
+.ppt-viewer .ppt-slide-notes { display: none; }
+.ppt-viewer #slide-content { width: 100%; }
+
+/* Overlay controls keep the inline preview focused on the slide. */
+.ppt-viewer #slide-view {
+  --slide-view-height: 100dvh;
+  --slide-padding: 0px;
+  --slide-controls-space: 0px;
+}
+.ppt-viewer #slide-controls {
+  position: absolute;
+  inset: 0;
+  transform: none;
+  background: transparent;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 120ms ease;
+}
+.ppt-viewer #slide-controls :is(button, a) {
+  pointer-events: none;
+  position: absolute;
+  background: transparent;
+  border: 0;
+  color: white;
+  filter: drop-shadow(0 1px 2px black);
+  padding: 12px;
+  cursor: pointer;
+}
+.ppt-viewer #slide-controls svg {
+  width: 32px;
+  height: 32px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+}
+.ppt-viewer #slide-controls [data-ppt-previous],
+.ppt-viewer #slide-controls [data-ppt-next] {
+  top: 50%;
+  transform: translateY(-50%);
+}
+.ppt-viewer [data-ppt-previous] { left: 0; }
+.ppt-viewer [data-ppt-next] { right: 0; }
+.ppt-viewer .ppt-viewer-download {
+  top: 0;
+  right: 56px;
+}
+.ppt-viewer [data-ppt-close] {
+  top: 0;
+  right: 0;
+}
+.ppt-viewer [data-ppt-fullscreen] {
+  bottom: 0;
+  right: 0;
+}
+.ppt-viewer [data-ppt-counter] {
+  position: absolute;
+  bottom: 12px;
+  left: 50%;
+  transform: translateX(-50%);
+  color: white;
+  text-shadow: 0 1px 2px black;
+}
+.ppt-viewer [data-ppt-error] {
+  position: absolute;
+  bottom: 48px;
+}
+.ppt-viewer:not(:fullscreen) [data-ppt-close],
+.ppt-viewer:fullscreen [data-ppt-fullscreen] { display: none; }
+
+@media (hover: hover) {
+  .ppt-viewer:not(:fullscreen):hover #slide-controls,
+  .ppt-viewer:not(:fullscreen):focus-visible #slide-controls,
+  .ppt-viewer:not(:fullscreen) #slide-controls:focus-within { opacity: 1; }
+  .ppt-viewer:not(:fullscreen):hover #slide-controls :is(button, a),
+  .ppt-viewer:not(:fullscreen):focus-visible #slide-controls :is(button, a),
+  .ppt-viewer:not(:fullscreen) #slide-controls:focus-within :is(button, a) { pointer-events: auto; }
+  .ppt-viewer [data-ppt-fullscreen] { display: none; }
+}
+.ppt-viewer.ppt-controls-visible #slide-controls,
+.ppt-viewer #slide-controls:has(:focus-visible) { opacity: 1; }
+.ppt-viewer.ppt-controls-visible #slide-controls :is(button, a),
+.ppt-viewer #slide-controls:has(:focus-visible) :is(button, a) { pointer-events: auto; }
+
+/* Fractional iframe dimensions can round a slide past the viewport by a pixel.
+   Inline presentations need no scrolling; a classic scrollbar would shrink the slide. */
+/* stylelint-disable-next-line selector-not-notation -- Keep this override above the document viewer rules. */
+.ppt-viewer:not(:fullscreen):not(.document-viewer) #slide-view {
+  overflow: hidden;
+}
+
+/* Inline slides follow their frame width; fullscreen still fits both axes. */
+.ppt-viewer:not(:fullscreen) #slide-view .ppt-slide {
+  width: 100%;
+}
+
+.document-viewer { height: 100dvh; }
+.document-viewer:not(.pdf-viewer) { cursor: default; }
+.pdf-viewer #slide-view { height: 100dvh; }
+.pdf-viewer [data-pdf-zoom] {
+  bottom: 0;
+  left: 0;
+}
+.document-viewer #slide-content {
+  position: relative;
+  height: 100%;
+}
+.document-viewer #slide-content .document-viewer-content {
+  width: 100%;
+  height: 100%;
+  max-height: none;
+  border: 0;
+  background: white;
+}
+.document-viewer:not(.pdf-viewer) #slide-view { height: calc(100dvh - 44px); }
+.document-viewer:not(.pdf-viewer) #slide-controls {
+  position: relative;
+  left: 0;
+  bottom: 0;
+  height: 44px;
+  gap: 4px;
+  justify-content: center;
+  font-size: 14px;
+  opacity: 1;
+  background: var(--surface-bg);
+}
+.document-viewer:not(.pdf-viewer) #slide-controls :is(button, a) {
+  position: static;
+  pointer-events: auto;
+  padding: 6px;
+  font: inherit;
+  color: var(--text-color);
+  filter: none;
+}
+.document-viewer:not(.pdf-viewer) #slide-controls svg {
+  width: 24px;
+  height: 24px;
+}
+.document-viewer:not(.pdf-viewer) #slide-controls [data-ppt-fullscreen]:not([hidden]) { display: block; }
+.document-viewer:not(.pdf-viewer):fullscreen #slide-controls [data-ppt-fullscreen] { display: none; }
+.document-viewer:not(.pdf-viewer) #slide-controls [data-ppt-previous],
+.document-viewer:not(.pdf-viewer) #slide-controls [data-ppt-next],
+.document-viewer:not(.pdf-viewer) #slide-controls [data-ppt-counter] {
+  position: static;
+  transform: none;
+}
+.document-viewer:not(.pdf-viewer) #slide-controls [data-ppt-counter] {
+  color: var(--text-color);
+  text-shadow: none;
+  white-space: nowrap;
+}
+.pdf-document {
+  height: 100%;
+  overflow: auto;
+  text-align: center;
+}
+.pdf-document canvas {
+  max-width: none;
+  background: white;
+}
+
+.document-viewer [data-document-error]:not([hidden]) {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: 16px;
+  box-sizing: border-box;
+  background: var(--surface-bg);
+  color: var(--text-color);
+  text-align: center;
+}
+
+/* ─── Slide chat (modules/slide_chat) ───────────────────────────────
+   Wide screens split: the slide shrinks to the left of the chat so both stay
+   readable. Narrow screens overlay the chat as a bottom sheet over the slide. */
+#slide-chat-toggle {
+  display: inline-flex;
+  align-items: center;
+  background: none;
+  border: 0;
+  padding: 0 var(--space-1);
+  color: inherit;
+  cursor: pointer;
+}
+
+#slide-chat-toggle .comment-icon {
+  width: 20px;
+  height: 20px;
+  color: currentColor;
+}
+
+/* The chat's width beside the slide; modules/slide_chat_resize sets the one
+   chosen with the divider on <body>. */
+body {
+  --slide-chat-width: min(504px, 48vw);
+}
+
+#slide-chat {
+  position: fixed;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  width: var(--slide-chat-width);
+  z-index: 20;
+  display: flex;
+  flex-direction: column;
+  border-left: 1px solid var(--border-color);
+  background: var(--surface-bg);
+}
+
+#slide-chat[hidden] {
+  display: none;
+}
+
+.slide-chat-frame {
+  flex: 1;
+  width: 100%;
+  border: 0;
+}
+
+/* The divider straddles the chat's left edge; a wider band than the line is grabbable. */
+.slide-chat-divider {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: -5px;
+  width: 9px;
+  z-index: 1;
+  cursor: col-resize;
+  touch-action: none;
+}
+
+.slide-chat-divider::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 3px;
+  width: 3px;
+  background: transparent;
+  transition: background-color 120ms ease;
+}
+
+.slide-chat-divider:hover::after,
+.slide-chat-divider:focus-visible::after,
+body.slide-chat-resizing .slide-chat-divider::after {
+  background: var(--color-brand);
+}
+
+.slide-chat-divider:focus-visible {
+  outline: none;
+}
+
+/* While dragging, the frame must not take the pointer, nor the slide its text selection. */
+body.slide-chat-resizing {
+  cursor: col-resize;
+  user-select: none;
+}
+
+body.slide-chat-resizing .slide-chat-frame {
+  pointer-events: none;
+}
+
+/* Review / Ask under a selection in the slide (modules/slide_selection); the
+   chat's own popup styles live in the chat page, not in this layout. */
+.quote-selection-popup {
+  position: fixed;
+  z-index: 30;
+  padding: 0.3em;
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-2);
+  background: var(--surface-section);
+  box-shadow: var(--shadow-3);
+}
+
+.quote-selection-popup ul {
+  display: flex;
+  gap: 0.2em;
+}
+
+.quote-selection-popup .common-popup-item {
+  padding: 0.3em 0.8em;
+  border-radius: var(--radius-2);
+  font-size: 0.85em;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.quote-selection-popup .common-popup-item:hover,
+.quote-selection-popup .common-popup-item.active {
+  background: var(--surface-hover);
+}
+
+body.slide-chat-open #slide-view {
+  margin-right: var(--slide-chat-width);
+}
+
+body.slide-chat-open #slide-controls {
+  left: calc((100% - var(--slide-chat-width)) / 2);
+}
+
+@media (max-width: 900px) {
+  #slide-chat {
+    top: auto;
+    left: 0;
+    width: auto;
+    height: 65dvh;
+    border-left: 0;
+    border-top: 1px solid var(--border-color);
+    box-shadow: 0 -4px 16px rgb(0 0 0 / 15%);
+  }
+
+  .slide-chat-divider {
+    display: none;
+  }
+
+  /* The slide fits the space above the sheet instead of hiding behind it. */
+  body.slide-chat-open #slide-view {
+    --slide-view-height: 35dvh;
+    --slide-controls-space: 0px;
+
+    margin-right: 0;
+  }
+
+  /* Paging stays reachable above the sheet: the controls sit on its top edge. */
+  body.slide-chat-open #slide-controls {
+    left: 50%;
+    bottom: calc(65dvh + var(--space-2));
+  }
+}
+
+/* Touch screens page by swiping; a band of the swipe area moves above the sheet. */
+@media (max-width: 768px) {
+  body.slide-chat-open #slide-view {
+    --slide-view-height: 27dvh;
+  }
+
+  body.slide-chat-open #slide-swipe {
+    bottom: 65dvh;
+    height: 8dvh;
+  }
+
+  body.slide-chat-open #slide-caption,
+  body.slide-chat-open #slide-timer {
+    display: none;
+  }
+}
+
+/* A quote selected in the slide chat, highlighted on its slide (modules/slide_reveal). */
+::highlight(quote-source) {
+  background-color: var(--color-highlight);
+}

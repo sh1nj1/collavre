@@ -1,9 +1,11 @@
+// @ts-check
 // Fence-language normalization. Pure string mapping with no highlighter
 // imports, so the eagerly loaded markdown renderer can label code blocks
 // without pulling Prism / highlight.js into the initial bundle.
 
 // Canonicalize fence aliases to the Prism grammar name. highlight.js uses a few
 // different names (xml↔markup, shell↔bash) so detection results are mapped too.
+/** @type {Readonly<Record<string, string | undefined>>} */
 export const FENCE_ALIAS = {
   rb: "ruby",
   py: "python",
@@ -21,6 +23,7 @@ export const FENCE_ALIAS = {
   golang: "go"
 }
 
+/** @param {unknown} lang */
 export function normalizeFenceLang(lang) {
   if (!lang) return ""
   const l = String(lang).trim().toLowerCase()

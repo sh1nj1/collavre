@@ -1,3 +1,5 @@
+// @ts-check
+/** @param {unknown} value */
 function coerceNumber(value) {
   if (value === null || value === undefined) return null
   const parsed = Number(value)
@@ -5,9 +7,10 @@ function coerceNumber(value) {
   return parsed
 }
 
+/** @param {unknown} bytes */
 export function formatFileSize(bytes) {
   const value = coerceNumber(bytes)
-  if (!Number.isFinite(value) || value <= 0) return ""
+  if (value === null || value <= 0) return ""
   const units = ["B", "KB", "MB", "GB", "TB"]
   let size = value
   let unitIndex = 0

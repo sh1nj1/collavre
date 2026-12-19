@@ -1,0 +1,120 @@
+/* Contact management */
+.table-scroll {
+    overflow-x: auto;
+}
+
+.contacts-table,
+.users-table {
+    width: 100%;
+    min-width: 720px;
+    border-collapse: collapse;
+}
+
+.contacts-table th,
+.contacts-table td,
+.users-table th,
+.users-table td {
+    padding: 0.5em;
+    text-align: left;
+    border-bottom: 1px solid var(--color-border);
+    vertical-align: top;
+}
+
+.users-filters {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.75rem;
+    margin-block: 1rem;
+}
+
+.users-table {
+    white-space: nowrap;
+    min-width: 960px;
+}
+
+.users-table th:last-child,
+.users-table td:last-child {
+    min-width: 280px;
+}
+
+.contacts-table th:nth-child(1),
+.contacts-table td:nth-child(1) {
+    min-width: 48px;
+    /* avatar */
+}
+
+.contacts-table th:nth-child(2),
+.contacts-table td:nth-child(2) {
+    min-width: 82px;
+    /* name */
+}
+
+.contacts-table th:nth-child(3),
+.contacts-table td:nth-child(3) {
+    min-width: 160px;
+    /* email */
+}
+
+.contacts-table th:nth-child(6),
+.contacts-table td:nth-child(6) {
+    min-width: 140px;
+    /* actions */
+}
+
+.creative-cell {
+    min-width: 200px;
+}
+
+.creative-chip {
+    display: inline-block;
+    background: color-mix(in srgb, var(--color-success) 12%, transparent);
+    color: var(--color-success);
+    border-radius: 999px;
+    padding: 0.3em 0.7em;
+    margin: 0 0.25em 0.25em 0;
+    font-size: 0.85rem;
+    font-weight: 600;
+    white-space: nowrap;
+    text-decoration: none;
+    border: 1px solid color-mix(in srgb, var(--color-success) 30%, transparent);
+}
+
+.creative-chip:hover,
+.creative-chip:focus-visible {
+    filter: brightness(var(--hover-brightness));
+    outline: none;
+}
+
+.contact-pagination {
+    margin-top: 1em;
+    display: flex;
+    align-items: center;
+    gap: 0.75em;
+}
+
+.pagination-button {
+    color: var(--color-text);
+    background: var(--color-bg);
+    text-decoration: none;
+    padding: 0.35em 0.75em;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-2);
+    font-weight: var(--weight-6);
+}
+
+.pagination-button:hover,
+.pagination-button:focus-visible {
+    filter: brightness(var(--hover-brightness));
+    outline: none;
+}
+
+.pagination-status {
+    color: var(--text-muted);
+}
+
+@media (max-width: 768px) {
+    .contacts-table {
+        min-width: 600px;
+    }
+}

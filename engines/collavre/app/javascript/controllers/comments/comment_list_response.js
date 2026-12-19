@@ -1,3 +1,8 @@
+// @ts-check
+/**
+ * @param {Response} response
+ * @param {HTMLElement} element
+ */
 export async function throwCommentListError(response, element) {
   let message = element.dataset.noPermissionText || 'No permission'
   try {
@@ -9,12 +14,18 @@ export async function throwCommentListError(response, element) {
   throw new Error(message)
 }
 
+/**
+ * @param {{element: HTMLElement, creativeId: string | number}} controller
+ * @param {Response} response
+ * @param {{creativeId: string | number, superseded?: boolean, pagination?: boolean}} options
+ */
 export function syncCommentListProgress(controller, response, { creativeId, superseded, pagination }) {
   if (superseded || pagination || creativeId !== controller.creativeId) return
   const { element } = controller
   if (String(creativeId) !== element.dataset.creativeId) return
 
   const progress = response.headers.get('X-Creative-Progress')
+  /** @type {(HTMLElement & {value: number}) | null} */
   const bar = element.querySelector('creative-header-progress')
   if (bar && progress !== null && !bar.hasAttribute('data-row-progress')) bar.value = Number(progress)
 }

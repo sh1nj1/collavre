@@ -6,7 +6,9 @@ class PptShapeLayersTest < ApplicationSystemTestCase
     # when a previous system test left the shared browser at a mobile size.
     resize_window_to
     visit "about:blank"
-    stylesheet = Collavre::Engine.root.join("app/assets/stylesheets/collavre/creatives.css").read
+    stylesheet = Collavre::StylesheetsHelper::COLLAVRE_STYLESHEET_GROUPS.fetch("collavre/creatives").map do |partial|
+      Collavre::Engine.root.join("app/assets/stylesheets/#{partial}.css").read
+    end.join("\n")
     renderer = Collavre::Engine.root.join("app/javascript/lib/ppt_media.js").read.gsub("export function", "function")
     execute_script(<<~JS, stylesheet, renderer)
       document.head.innerHTML = '<style></style>';

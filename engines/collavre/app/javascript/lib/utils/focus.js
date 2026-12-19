@@ -1,5 +1,7 @@
+// @ts-check
 // Presence stays active until a close/save finishes, even while the form is hidden.
 // Keep the node rather than a boolean so a workspace replacement releases it.
+/** @type {HTMLElement | null} */
 let editingCreative = null
 document.addEventListener('creative-editing:start', () => {
   editingCreative = document.getElementById('inline-edit-form')
@@ -8,6 +10,10 @@ document.addEventListener('creative-editing:stop', () => { editingCreative = nul
 document.addEventListener('turbo:before-cache', () => { editingCreative = null })
 
 // Check at execution time: focus may change while a frame is queued.
+/**
+ * @param {HTMLElement & {disabled?: boolean}} target
+ * @param {{explicit?: boolean, openingControl?: Element | null}} [options]
+ */
 export function focusWhenAvailable(target, { explicit = false, openingControl = null } = {}) {
   const focus = () => {
     if (!isVisible(target) || target.disabled) return
@@ -19,15 +25,20 @@ export function focusWhenAvailable(target, { explicit = false, openingControl = 
   else requestAnimationFrame(focus)
 }
 
+/** @param {HTMLElement | null} element */
 function isVisible(element) {
   if (!element?.isConnected) return false
-  for (let node = element; node; node = node.parentElement) {
+  for (let node = /** @type {HTMLElement | null} */ (element); node; node = node.parentElement) {
     const style = window.getComputedStyle(node)
     if (node.hidden || node.inert || style.display === 'none' || style.visibility === 'hidden') return false
   }
   return true
 }
 
+/**
+ * @param {HTMLElement} target
+ * @param {Element | null} openingControl
+ */
 function autoFocusBlocked(target, openingControl) {
   const active = document.activeElement
   if (active !== target && active !== openingControl && active?.closest('button, a[href], [tabindex], input, textarea, select, [contenteditable]:not([contenteditable="false"])')) return true

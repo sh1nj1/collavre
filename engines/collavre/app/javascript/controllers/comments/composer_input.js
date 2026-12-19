@@ -1,5 +1,21 @@
+// @ts-check
 import { exitResend } from './resend_prefill'
 
+/**
+ * @typedef {object} ComposerInput
+ * @property {HTMLTextAreaElement} textareaTarget
+ * @property {HTMLFormElement} formTarget
+ * @property {{connect: () => void}} _drafts
+ * @property {() => void} _autoResize
+ * @property {() => void} leaveResend
+ * @property {(event: KeyboardEvent) => void} composerKeydown
+ * @property {(event: KeyboardEvent) => void} handleSend
+ * @property {() => boolean} isMentionMenuVisible
+ * @property {{cancelAllAgentTasks: () => void} | null} presenceController
+ * @property {{content: string} | null} resendSource
+ */
+
+/** @param {ComposerInput} form */
 export function connectComposerInput(form) {
   // Auto-resize textarea
   form._autoResize = () => {
@@ -40,6 +56,7 @@ export function connectComposerInput(form) {
   form.textareaTarget.addEventListener('keydown', form.composerKeydown)
 }
 
+/** @param {ComposerInput} form */
 export function disconnectComposerInput(form) {
   form.formTarget.removeEventListener('input', form.leaveResend, true)
   form.textareaTarget.removeEventListener('input', form._autoResize)

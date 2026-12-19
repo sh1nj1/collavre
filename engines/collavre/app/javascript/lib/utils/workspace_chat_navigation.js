@@ -1,3 +1,5 @@
+// @ts-check
+/** @param {string | URL} value */
 export function commentIdFromUrl(value) {
   const url = new URL(value, window.location.origin)
   const params = url.searchParams
@@ -10,12 +12,17 @@ export function commentIdFromUrl(value) {
   return url.hash.match(/^#comment_(\d+)$/)?.[1]
 }
 
+/** @param {string | URL} value */
 export function commentsRequestedFromUrl(value) {
   const url = new URL(value, window.location.origin)
   if (url.searchParams.get('open_comments') === 'true') return true
   return Boolean(commentIdFromUrl(url))
 }
 
+/**
+ * @param {string | URL | null | undefined} requestUrl
+ * @param {boolean} authoritative
+ */
 export function workspaceChatOptions(requestUrl, authoritative) {
   const url = requestUrl || window.location.href
   return {

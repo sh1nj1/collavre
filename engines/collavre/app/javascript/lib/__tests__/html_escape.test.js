@@ -1,4 +1,4 @@
-import { escapeHtmlText, escapeHtmlDoubleQuoted, escapeHtmlAttribute } from '../html_escape'
+import { escapeHtmlText, escapeHtmlDoubleQuoted, escapeHtmlAttribute, safeHtml } from '../html_escape'
 import EntityListController from '../../controllers/entity_list_controller'
 import TopicListController from '../../controllers/topic_list_controller'
 import TopicSearchController from '../../controllers/topic_search_controller'
@@ -24,4 +24,10 @@ test.each([null, undefined, 0, false, '', value])('preserves topic list and sear
 test('topic search retains string-only input contract and create wrapper', () => {
     expect(() => TopicSearchController.prototype.renderItem({ label: 3 })).toThrow(TypeError)
     expect(TopicSearchController.prototype.renderItem({ label: value, isCreate: true })).toBe(`<span class="topic-create-option">${escapeHtmlText(value)}</span>`)
+})
+
+test('template interpolation preserves zero and false and omits nullish values', () => {
+  expect(safeHtml`<span title="${'"&'}">${0}${null}${false}${undefined}${'<b>'}</span>`)
+    .toBe('<span title="&quot;&amp;">0false&lt;b&gt;</span>')
+  expect(safeHtml`<hr>`).toBe('<hr>')
 })

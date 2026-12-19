@@ -55,7 +55,7 @@ class Collavre::StylesheetsHelperTest < ActionView::TestCase
     partials.zip(popup_hrefs).each do |partial, href|
       assert_includes href, partial
     end
-    assert_operator hrefs.index { |href| href.match?(%r{/collavre/popup[-.]}) },
+    assert_operator hrefs.index { |href| href.include?("collavre/popup/creative_picker") },
                     :<, hrefs.index { |href| href.include?(partials.first) }
     assert_operator hrefs.index { |href| href.include?(partials.last) },
                     :<, hrefs.index { |href| href.include?("collavre/workspace") }

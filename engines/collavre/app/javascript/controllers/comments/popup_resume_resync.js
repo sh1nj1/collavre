@@ -1,3 +1,4 @@
+// @ts-check
 // Returning to the window fires `focus` and `visibilitychange` back to back.
 // Each used to reload the comments list, so the server rendered it twice and
 // the first response was discarded. resumeResync coalesces resume signals
@@ -10,8 +11,13 @@
 // ignored while the popup is closed.
 export const RESUME_RESYNC_DEDUPE_MS = 1000
 
+/** @type {WeakMap<object, {lastAt: number | undefined, token: number}>} */
 const states = new WeakMap()
 
+/**
+ * @param {{element: HTMLElement, listController?: {loadInitialComments: () => Promise<boolean | void>}}} popup
+ * @param {{force?: boolean}} [options]
+ */
 export function resumeResync(popup, { force = false } = {}) {
   if (popup.element.style.display !== 'flex') return
 

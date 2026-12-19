@@ -1,0 +1,263 @@
+/* ============================================================================
+ * Creative tree — actionable empty state
+ * engines/collavre/app/views/collavre/creatives/_empty_state.html.erb
+ * Uses semantic tokens only, so dark mode (body.dark-mode) is automatic.
+ * ============================================================================ */
+.creative-empty-state {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
+    padding: var(--space-7) var(--space-3) var(--space-8);
+}
+
+/* The disc is painted by a gradient rather than by a border-radius background
+ * on purpose. Some Android devices (reproduced on a Galaxy S24 / Android 16,
+ * screenshot measured pixel by pixel) draw the *last* corner of a rounded-rect
+ * background fill — bottom-left — as the straight chord of its arc instead of
+ * the arc, which reads as a folded-over corner. It is the fill only; rounded
+ * borders on the same page come out correct. It is also independent of the
+ * radius value: `1e5px`, `9999px` and `50%` all resolve to the identical used
+ * radius (exactly 28 for this 56px box), so swapping the radius cannot help.
+ * A gradient never asks the rasteriser for a rounded rect in the first place.
+ *
+ * So: no border-radius on this rule. Putting one back reinstates the rounded
+ * background clip, and the artifact with it.
+ */
+.creative-empty-state-icon {
+    width: 56px;
+    height: 56px;
+    background: radial-gradient(circle closest-side,
+                                var(--surface-btn) calc(100% - 0.5px),
+                                transparent 100%);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    margin-bottom: var(--space-3);
+    color: var(--text-muted);
+}
+
+.creative-empty-state-icon svg {
+    width: 28px;
+    height: 28px;
+}
+
+.creative-empty-state-heading {
+    font-size: var(--text-3);
+    font-weight: var(--weight-6);
+    color: var(--text-primary);
+    margin: 0 0 var(--space-4);
+}
+
+/* --- Concept card: "what's a creative?" --- */
+.creative-empty-state-concept {
+    margin: 0 0 var(--space-4);
+    padding: var(--space-3) var(--space-4) var(--space-4);
+    border: 1px solid var(--border-color);
+    background: var(--surface-bg);
+    border-radius: 8px;
+    max-width: 560px;
+    width: 100%;
+}
+
+.creative-empty-state-concept-title {
+    font-size: var(--text-1);
+    font-weight: var(--weight-6);
+    color: var(--text-primary);
+    margin-bottom: var(--space-3);
+}
+
+.creative-empty-state-concept-diagram {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: var(--space-2);
+    flex-wrap: wrap;
+}
+
+.creative-empty-state-facet {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 5px;
+    /* Wide enough that the longest label (empty_state_facet_task) wraps to two
+       lines at --text-0 instead of shredding into a four-line stack. */
+    width: 108px;
+}
+
+.creative-empty-state-facet-chip {
+    width: 44px;
+    height: 44px;
+    border-radius: 10px;
+    border: 1px solid var(--border-color);
+    background: var(--surface-section);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: var(--text-muted);
+}
+
+.creative-empty-state-facet-chip svg {
+    width: 20px;
+    height: 20px;
+}
+
+.creative-empty-state-facet-label {
+    font-size: var(--text-0);
+    color: var(--text-muted);
+    line-height: 1.3;
+    text-align: center;
+    /* CJK text breaks mid-word by default; wrap at spaces instead. */
+    word-break: keep-all;
+}
+
+.creative-empty-state-op {
+    color: var(--text-muted);
+    font-weight: var(--weight-6);
+    font-size: var(--text-1);
+    padding: 0 2px;
+    align-self: flex-start;
+    margin-top: 12px;
+}
+
+/* Glues each operator to the term it introduces, so a diagram too narrow for one
+   row wraps before an operator instead of leaving one dangling at a row end. */
+.creative-empty-state-term {
+    display: flex;
+    align-items: flex-start;
+    gap: var(--space-2);
+}
+
+/* Center the "=" beside the shorter result block instead of using the facet
+   chip offset. */
+.creative-empty-state-result .creative-empty-state-op {
+    align-self: center;
+    margin-top: 0;
+}
+
+.creative-empty-state-block {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 5px;
+    border: 1.5px solid var(--color-active);
+    border-radius: 10px;
+    padding: 8px 12px;
+    background: var(--surface-section);
+}
+
+.creative-empty-state-block-icons {
+    display: flex;
+    gap: 6px;
+    color: var(--color-active);
+}
+
+.creative-empty-state-block-icons svg {
+    width: 15px;
+    height: 15px;
+}
+
+.creative-empty-state-block-label {
+    font-size: var(--text-0);
+    font-weight: var(--weight-6);
+    color: var(--text-primary);
+}
+
+.creative-empty-state-concept-caption {
+    font-size: var(--text-1);
+    color: var(--text-muted);
+    line-height: 1.55;
+    margin: var(--space-3) 0 0;
+    text-align: center;
+}
+
+/* --- Writable CTAs --- */
+.creative-empty-state-actions-row {
+    display: flex;
+    gap: var(--space-2);
+    flex-wrap: wrap;
+    justify-content: center;
+}
+
+.add-creative-btn--cta {
+    gap: 6px;
+}
+
+.add-creative-btn--cta svg {
+    width: 14px;
+    height: 14px;
+}
+
+.add-creative-btn-kbd {
+    font-family: inherit;
+    font-size: 10px;
+    background: rgba(255, 255, 255, 0.22);
+    border-radius: 3px;
+    padding: 1px 5px;
+    margin-left: 2px;
+}
+
+/* --- Read-only variant: write-access request --- */
+.creative-empty-state-readonly {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: var(--space-2);
+}
+
+.creative-empty-state-readonly-message {
+    font-size: var(--text-0);
+    color: var(--text-muted);
+    margin: 0;
+    max-width: 340px;
+}
+
+/* Author-origin `display` beats the UA stylesheet's `[hidden] { display: none }`
+   regardless of selector specificity, so the [hidden] overrides below are
+   required or these elements would always render even while hidden — the
+   request button carries the global `.btn` class (display: inline-flex from
+   dark_mode.css), and the pending pill sets its own inline-flex below. */
+.creative-empty-state-readonly .btn[hidden],
+.creative-empty-state-request-pending[hidden] {
+    display: none;
+}
+
+.creative-empty-state-request-pending {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-size: var(--text-0);
+    color: var(--text-muted);
+    border: 1px solid var(--border-color);
+    border-radius: 999px;
+    padding: 6px 14px;
+    background: var(--surface-btn);
+}
+
+.creative-empty-state-request-pending-dot {
+    width: 7px;
+    height: 7px;
+    border-radius: var(--radius-round);
+    background: var(--color-brand);
+    animation: creative-empty-state-pulse 1.6s ease-in-out infinite;
+}
+
+@keyframes creative-empty-state-pulse {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.35; }
+}
+
+/* --- Unauthenticated variant: sign up / log in --- */
+.creative-empty-state-loggedout {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: var(--space-2);
+}
+
+.creative-empty-state-loggedout-message {
+    font-size: var(--text-0);
+    color: var(--text-muted);
+    margin: 0;
+    max-width: 340px;
+}

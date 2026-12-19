@@ -158,7 +158,7 @@ test.each([true, false])('queued render determines error state after an earlier 
 
 test('PDF failures overlay the document area and remain hidden after recovery', async () => {
   const style = document.createElement('style')
-  style.textContent = readFileSync('engines/collavre/app/assets/stylesheets/collavre/slide_view.css', 'utf8')
+  style.textContent = readFileSync('engines/collavre/app/assets/stylesheets/collavre/slide_view/viewer.css', 'utf8')
   document.head.append(style)
   const viewer = setup()
   viewer.classList.add('document-viewer')

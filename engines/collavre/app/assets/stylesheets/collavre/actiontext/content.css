@@ -1,0 +1,454 @@
+/* The .lexical-* classes are the editor theme (contenteditable). Markdown is now
+   the canonical persisted/displayed form, so .creative-content renders plain
+   semantic tags without those classes — mirror each rule onto the matching
+   element so the display view matches the editor. .lexical-* kept for the
+   editor and for legacy class-bearing HTML saved before the markdown switch.
+   .creative-title-content is the title (h1) display of the same description HTML,
+   so it needs the identical mirror — otherwise a markdown title renders a plain
+   <p> with the browser-default margin and the single-line title style breaks. */
+.lexical-paragraph,
+.creative-content p,
+.creative-title-content p {
+  margin: 0 0 0 0;
+}
+
+.lexical-heading-h1,
+.lexical-heading-h2,
+.lexical-heading-h3,
+.creative-content h1,
+.creative-content h2,
+.creative-content h3,
+.creative-title-content h1,
+.creative-title-content h2,
+.creative-title-content h3 {
+  font-weight: var(--weight-6);
+  margin: 0 0 var(--space-2) 0;
+}
+
+.lexical-heading-h1,
+.creative-content h1,
+.creative-title-content h1 {
+  font-size: 1.35rem;
+}
+
+.lexical-heading-h2,
+.creative-content h2,
+.creative-title-content h2 {
+  font-size: 1.2rem;
+}
+
+.lexical-heading-h3,
+.creative-content h3,
+.creative-title-content h3 {
+  font-size: 1.1rem;
+}
+
+.lexical-quote,
+.creative-content blockquote,
+.creative-title-content blockquote {
+  border-left: var(--space-1) solid var(--border-color);
+  color: var(--text-muted);
+  margin: 0 0 0.75rem 0;
+  padding-left: 0.75rem;
+}
+
+.lexical-list-ul,
+.lexical-list-ol,
+.creative-content ul,
+.creative-content ol,
+.creative-title-content ul,
+.creative-title-content ol {
+  margin: 0 0 0.75rem 1.25rem;
+  padding: 0;
+}
+
+.lexical-list-item,
+.creative-content li,
+.creative-title-content li {
+  margin: 0.35rem 0;
+}
+
+/* The wrapper <li> Lexical emits for a nested list holds no text of its own;
+   hiding its marker prevents a stray bullet from appearing above the sub-list. */
+.lexical-nested-list-item {
+  list-style-type: none;
+}
+
+/* Content links only — the clickable creative-row anchor is an ancestor of
+   .creative-content, not a descendant, so this never restyles the row wrapper.
+   a[download] is excluded: attachment chips carry their own .attachment-link style. */
+.lexical-link,
+.creative-content a:not([download]),
+.creative-title-content a:not([download]) {
+  color: var(--color-link);
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+}
+
+.lexical-text-bold,
+.creative-content strong,
+.creative-content b,
+.creative-title-content strong,
+.creative-title-content b {
+  font-weight: var(--weight-6);
+}
+
+.lexical-text-italic,
+.creative-content em,
+.creative-content i,
+.creative-title-content em,
+.creative-title-content i {
+  font-style: italic;
+}
+
+.lexical-text-underline,
+.creative-content u,
+.creative-title-content u {
+  text-decoration: underline;
+}
+
+.lexical-text-strike,
+.creative-content s,
+.creative-content del,
+.creative-title-content s,
+.creative-title-content del {
+  text-decoration: line-through;
+}
+
+.lexical-text-code {
+  background: rgba(135, 143, 161, 0.15);
+  border-radius: var(--radius-1);
+  font-family: ui-monospace, SFMono-Regular, SFMono, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+  font-size: 0.9em;
+  padding: 0.1em 0.3em;
+}
+
+/* Match the rendered/preview/comment code-block container in code_highlight.css
+ * (.creative-content pre et al.) exactly — same font, size, line-height, padding,
+ * border — so a code block looks identical in the editor and every rendered surface.
+ * Token colors are already shared via the global `.lexical-token-*` rules; this
+ * aligns the box so edit mode and view mode no longer diverge in font/size. */
+.lexical-code-block {
+  display: block;
+  background: var(--color-code-bg);
+  border: var(--border-1) solid var(--border-color);
+  border-radius: var(--radius-2);
+  color: var(--color-code-text);
+  font-family: var(--font-mono);
+  font-size: var(--text-0);
+  line-height: var(--leading-3);
+  margin: var(--space-2) 0;
+  overflow-x: auto;
+  padding: var(--space-2) var(--space-3);
+  white-space: pre;
+}
+
+.lexical-code-block span {
+  background: transparent;
+  border: 0;
+}
+
+.lexical-code-block code {
+  display: block;
+  white-space: inherit;
+}
+
+/*
+ * Code block syntax highlighting inside the Lexical editor.
+ *
+ * The editor tokenizes code with Prism (@lexical/code) and tags each token
+ * with a `.lexical-token-*` class, while the persisted/rendered creative is
+ * highlighted with highlight.js (`.hljs-*`, see code_highlight.css). To keep
+ * the editing view identical to the rendered view, both surfaces share the
+ * single GitHub-style palette defined as `--syntax-*` in code_highlight.css
+ * (loaded alongside this sheet via collavre_stylesheets). Each Prism token
+ * below maps to the same `--syntax-*` color its highlight.js equivalent uses,
+ * so light/dark/auto themes stay in sync with one source of truth — no
+ * duplicate `--lexical-token-*` variables to drift.
+ */
+.lexical-token-comment,
+.lexical-token-prolog,
+.lexical-token-doctype,
+.lexical-token-cdata {
+  color: var(--syntax-comment);
+  font-style: italic;
+}
+
+.lexical-token-keyword,
+.lexical-token-atrule,
+.lexical-token-namespace {
+  color: var(--syntax-keyword);
+}
+
+.lexical-token-string,
+.lexical-token-char,
+.lexical-token-url {
+  color: var(--syntax-string);
+}
+
+.lexical-token-number,
+.lexical-token-boolean,
+.lexical-token-constant,
+.lexical-token-symbol {
+  color: var(--syntax-number);
+}
+
+.lexical-token-builtin {
+  color: var(--syntax-builtin);
+}
+
+.lexical-token-function,
+.lexical-token-class,
+.lexical-token-classname {
+  color: var(--syntax-title);
+}
+
+.lexical-token-attr,
+.lexical-token-property {
+  color: var(--syntax-attr);
+}
+
+.lexical-token-variable {
+  color: var(--syntax-variable);
+}
+
+.lexical-token-regex {
+  color: var(--syntax-regexp);
+}
+
+.lexical-token-tag {
+  color: var(--syntax-tag);
+}
+
+.lexical-token-selector {
+  color: var(--syntax-selector);
+}
+
+/* highlight.js renders `.hljs-meta` (CSS !important) with color only, no
+   bold — match that so the editor doesn't diverge from the rendered view. */
+.lexical-token-important {
+  color: var(--syntax-meta);
+}
+
+/* highlight.js leaves operators and punctuation at the default code color;
+   match that here instead of the old custom operator hue. */
+.lexical-token-punctuation,
+.lexical-token-operator,
+.lexical-token-entity {
+  color: var(--color-code-text);
+}
+
+.lexical-token-deleted {
+  color: var(--syntax-deletion-text);
+  background: var(--syntax-deletion-bg);
+}
+
+.lexical-token-inserted {
+  color: var(--syntax-addition-text);
+  background: var(--syntax-addition-bg);
+}
+
+/*
+ * Persisted Action Text content retains the historical .trix-content class.
+ */
+.trix-content {
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+  word-break: normal;
+}
+
+.trix-content * {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+.trix-content h1 {
+  font-size: 1.2em;
+  line-height: 1.2;
+}
+
+.trix-content blockquote {
+  border: 0 solid var(--border-color);
+  border-left-width: 0.3em;
+  margin-left: 0.3em;
+  padding-left: 0.6em;
+}
+
+.trix-content [dir=rtl] blockquote,
+.trix-content blockquote[dir=rtl] {
+  border-width: 0;
+  border-right-width: 0.3em;
+  margin-right: 0.3em;
+  padding-right: 0.6em;
+}
+
+.trix-content li {
+  margin-left: 1em;
+}
+
+.trix-content [dir=rtl] li {
+  margin-right: 1em;
+}
+
+.trix-content pre {
+  display: inline-block;
+  width: 100%;
+  vertical-align: top;
+  font-family: monospace;
+  font-size: 0.9em;
+  padding: 0.5em;
+  white-space: pre;
+  background-color: var(--surface-btn);
+  color: var(--text-primary);
+  overflow-x: auto;
+}
+
+.trix-content img {
+  max-width: 100%;
+  height: auto;
+}
+
+.trix-content .attachment {
+  display: inline-block;
+  position: relative;
+  max-width: 100%;
+}
+
+.trix-content .attachment a {
+  color: inherit;
+  text-decoration: none;
+}
+
+.trix-content .attachment a:hover,
+.trix-content .attachment a:visited:hover {
+  color: inherit;
+}
+
+.trix-content .attachment__caption {
+  text-align: center;
+}
+
+.trix-content .attachment__caption .attachment__name+.attachment__size::before {
+  content: " \2022 ";
+}
+
+.trix-content .attachment--preview {
+  width: 100%;
+  text-align: center;
+}
+
+.trix-content .attachment--preview .attachment__caption {
+  color: var(--text-muted);
+  font-size: 0.9em;
+  line-height: 1.2;
+}
+
+.trix-content .attachment--file {
+  color: var(--text-primary);
+  line-height: 1;
+  margin: 0 2px 2px 2px;
+  padding: 0.4em 1em;
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-2);
+}
+
+.trix-content .attachment-gallery {
+  display: flex;
+  flex-wrap: wrap;
+  position: relative;
+}
+
+.trix-content .attachment-gallery .attachment {
+  flex: 1 0 33%;
+  padding: 0 0.5em;
+  max-width: 33%;
+}
+
+.trix-content .attachment-gallery.attachment-gallery--2 .attachment,
+.trix-content .attachment-gallery.attachment-gallery--4 .attachment {
+  flex-basis: 50%;
+  max-width: 50%;
+}
+
+/* ── Lexical Image Resizer ── */
+
+.lexical-image-container {
+  position: relative;
+  display: inline-block;
+  cursor: default;
+  user-select: none;
+  line-height: 0;
+}
+
+.lexical-image-container img {
+  display: block;
+}
+
+.lexical-image-selected {
+  outline: 2px solid var(--color-active, var(--lexical-image-accent));
+  outline-offset: 2px;
+  border-radius: var(--radius-1, 2px);
+}
+
+.lexical-image-resizing {
+  cursor: nwse-resize;
+}
+
+.lexical-image-handle {
+  position: absolute;
+  width: 10px;
+  height: 10px;
+  background: var(--surface-bg, var(--lexical-image-surface));
+  border: 2px solid var(--color-active, var(--lexical-image-accent));
+  border-radius: var(--radius-1, 2px);
+  z-index: 2;
+  box-sizing: border-box;
+}
+
+.lexical-image-handle--nw {
+  top: -5px;
+  left: -5px;
+  cursor: nwse-resize;
+}
+
+.lexical-image-handle--ne {
+  top: -5px;
+  right: -5px;
+  cursor: nesw-resize;
+}
+
+.lexical-image-handle--sw {
+  bottom: -5px;
+  left: -5px;
+  cursor: nesw-resize;
+}
+
+.lexical-image-handle--se {
+  bottom: -5px;
+  right: -5px;
+  cursor: nwse-resize;
+}
+
+.lexical-emoji-picker {
+  position: relative;
+}
+
+.lexical-emoji-picker__popup {
+  position: absolute;
+  top: calc(100% + 0.35rem);
+  left: 0;
+  z-index: 20;
+  display: grid;
+  gap: var(--space-1);
+  padding: var(--space-2);
+  box-sizing: border-box;
+  width: min(300px, calc(100vw - 16px));
+  grid-template-columns: repeat(8, minmax(0, 1fr));
+  max-height: 240px;
+  overflow-y: auto;
+  background: var(--surface-section);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-2);
+  box-shadow: var(--shadow-3);
+}

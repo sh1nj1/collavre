@@ -1,6 +1,8 @@
+// @ts-check
 // The pane overlays a real topic. Remember which one so a different saved
 // conversation (for example, from another device) takes precedence.
 export default class AttentionSelection {
+    /** @param {string | number} inboxId */
     constructor(inboxId) {
         this.key = `collavre:attention:${inboxId}`
     }
@@ -14,10 +16,12 @@ export default class AttentionSelection {
         }
     }
 
+    /** @param {string | null} topicId */
     matches(topicId) {
         return this.savedTopicId() === topicId
     }
 
+    /** @param {string | null} topicId */
     remember(topicId) {
         this.topicId = topicId
         try {

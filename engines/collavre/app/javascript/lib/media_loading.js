@@ -1,6 +1,7 @@
+// @ts-check
 export function mediaLoadingProps() {
   return {className: 'media-loading', role: 'status',
-    'aria-label': document.querySelector('meta[name="document-loading"]')?.content || ''}
+    'aria-label': document.querySelector('meta[name="document-loading"]')?.getAttribute('content') || ''}
 }
 
 export function createMediaLoading() {
@@ -11,6 +12,10 @@ export function createMediaLoading() {
   return loading
 }
 
+/**
+ * @param {HTMLImageElement & {parentElement: HTMLElement}} image
+ * @param {{fullSrc: string, alt?: string}} options
+ */
 export function loadImageWithPlaceholder(image, {fullSrc, alt}) {
   image.parentElement.querySelector('.media-loading')?.remove()
   const loading = createMediaLoading()

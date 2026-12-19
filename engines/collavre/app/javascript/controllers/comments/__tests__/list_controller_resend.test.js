@@ -53,6 +53,24 @@ describe('CommentsListController resend action integration', () => {
     expect(controller.element.querySelector('.selection-action-bar')).toBeNull()
   })
 
+  test('a list refresh keeps the source highlighted only while confirmation is open', async () => {
+    controller.updateSelectionActionBar()
+    controller.element.querySelector('.selection-action-resend').click()
+    const original = document.getElementById('comment_10')
+    const replacement = document.createElement('div')
+    replacement.id = original.id
+    original.replaceWith(replacement)
+    await Promise.resolve()
+    expect(replacement.classList.contains('resend-source')).toBe(true)
+    expect(document.getElementById('comment_11').classList.contains('resend-source')).toBe(false)
+
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))
+    await new Promise(resolve => setTimeout(resolve, 0))
+    expect(replacement.classList.contains('resend-source')).toBe(false)
+    expect(original.classList.contains('resend-source')).toBe(false)
+    expect(fetch).not.toHaveBeenCalled()
+  })
+
   test.each([['11'], ['10', '11']])('disables resend for selection %j', (...ids) => {
     controller.selection = new Set(ids)
     controller.updateSelectionActionBar()

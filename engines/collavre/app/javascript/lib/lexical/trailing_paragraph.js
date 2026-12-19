@@ -1,3 +1,4 @@
+// @ts-check
 import { mergeRegister } from "@lexical/utils"
 import {
   $createParagraphNode,
@@ -19,6 +20,7 @@ import {
 // trailing decorator.
 //
 // Must run inside an editor.update()/transform.
+/** @param {RootNode} root */
 export function ensureTrailingParagraph(root) {
   const last = root.getLastChild()
   if (last !== null && $isDecoratorNode(last)) {
@@ -31,6 +33,7 @@ export function ensureTrailingParagraph(root) {
 // Mobile keyboards can dispatch character deletion without a Backspace keydown.
 // Keep the caret in the empty paragraph: Lexical's default backspace removes
 // the paragraph and selects the attachment, leaving no usable mobile caret.
+/** @param {boolean} isBackward */
 function $deleteAttachmentBeforeEmptyParagraph(isBackward) {
   const selection = $getSelection()
   if (!isBackward || !$isRangeSelection(selection) || !selection.isCollapsed()) return false
@@ -49,6 +52,7 @@ function $deleteAttachmentBeforeEmptyParagraph(isBackward) {
 // pasting an image as the last block, would otherwise re-trap the caret.
 // Appending leaves the root dirty, so the transform re-runs once more and then
 // no-ops (last child is now the paragraph) — it terminates.
+/** @param {import("lexical").LexicalEditor} editor */
 export function registerTrailingParagraph(editor) {
   return mergeRegister(
     editor.registerNodeTransform(RootNode, ensureTrailingParagraph),

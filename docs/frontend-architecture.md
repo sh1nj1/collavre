@@ -111,9 +111,27 @@ To opt a file in:
    `@ts-ignore`, and leave the file unchecked rather than silencing it
    wholesale.
 
-Start with small, pure modules (no DOM-heavy or third-party imports). The
-current examples are `modules/creative_progress.js` and
-`modules/html_content_empty.js`.
+For a pure decision with no DOM access, see
+`controllers/comments/submitted_draft_policy.js`. For a module that needs
+Stimulus targets, describe the properties it uses with a local JSDoc type,
+as in `controllers/comments/composer_attachments.js`.
+
+### Changing comments, the editor and creative styles
+
+Keep Stimulus actions and lifecycle hooks on the controller. Pass the
+controller explicitly to helpers that coordinate DOM updates. In the composer,
+`composer_submission.js` snapshots draft revisions before sending and
+`submitted_draft_policy.js` selects the action on success. Cover changes to
+that policy with the decision table in its unit test and the form draft tests.
+
+The editor registers its initial import and code highlighting plugins in
+`components/InlineLexicalPlugins.jsx`. Put selection transforms under
+`lib/lexical` and test them with a Lexical editor inside a discrete update.
+
+Edit the ordered files under `stylesheets/collavre/creatives/`. When adding
+a partial, update both the compatibility manifest and
+`COLLAVRE_STYLESHEET_GROUPS` in the same order. The helper test checks both
+lists. Stylelint limits these partials to four compound selectors per selector.
 
 ## How to add a new screen
 

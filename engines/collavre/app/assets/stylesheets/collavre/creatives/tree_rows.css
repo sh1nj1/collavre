@@ -1,0 +1,282 @@
+/* Tree Lines */
+.tree-line {
+    width: 10px;
+    /* Indentation width matching toggle button */
+    min-width: 10px;
+    display: flex;
+    justify-content: center;
+    position: relative;
+    align-self: stretch;
+    /* Stretch to full height of the row */
+}
+
+.tree-line::before {
+    content: '';
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: 50%;
+    width: 1px;
+    background-color: var(--creative-tree-line-color, var(--border-color));
+    opacity: var(--creative-tree-line-opacity, 0.5);
+}
+
+.creative-content {
+    min-width: min(50vw, var(--max-width) / 2);
+    max-width: calc(min(100vw, var(--max-width)) - 160px);
+    padding-top: 2px;
+    /* Slight adjustment for text baseline */
+    overflow-wrap: anywhere;
+    word-break: normal;
+}
+
+.creative-description-justified .creative-content {
+    text-align: justify;
+}
+
+/* Keep multiline headings readable, including headings within descriptions. */
+.creative-description-justified :is(h1, h2, h3, h4, h5, h6) .creative-content,
+.creative-description-justified :is(h1, h2, h3, h4, h5, h6).creative-content,
+.creative-description-justified .creative-content :is(h1, h2, h3, h4, h5, h6) {
+    text-align: left;
+}
+
+/* Allow attachments, images, and videos to be interactive independently of the
+   parent link. Without pointer-events on the video, the clickable creative row
+   would swallow clicks on the native playback controls (play/pause/fullscreen). */
+.creative-content a[download],
+.creative-content img,
+.creative-content video {
+    pointer-events: auto;
+    position: relative;
+    z-index: var(--layer-1);
+}
+
+.creative-content video,
+.creative-title-content video {
+    max-width: 100%;
+    height: auto;
+    border-radius: var(--radius-2);
+}
+
+/* Let the title's flex wrappers shrink around wide videos. */
+.creative-tree-title :is(.creative-row-start, .page-title, .creative-title-content):has(video) {
+    min-width: 0;
+}
+
+.creative-row:hover .creative-content {
+    cursor: pointer;
+}
+
+@media (max-width: 768px) {
+    .creative-content {
+        min-width: min(50vw, var(--max-width) / 2);
+        max-width: calc(min(100vw, var(--max-width)) - 110px);
+    }
+}
+
+/* make it as same as <li> tag */
+.creative-tree-bullet {
+    width: var(--creative-bullet-size, 5px);
+    height: var(--creative-bullet-size, 5px);
+    min-width: var(--creative-bullet-size, 5px);
+    min-height: var(--creative-bullet-size, 5px);
+    max-width: var(--creative-bullet-size, 5px);
+    max-height: var(--creative-bullet-size, 5px);
+    border-radius: 50%;
+    background: var(--creative-bullet-color, currentColor);
+    margin-left: 4px;
+    margin-right: 8px;
+    flex: 0 0 var(--creative-bullet-size, 5px);
+    margin-top: calc((1em * var(--creative-body-lh, 1.5) - var(--creative-bullet-size, 5px)) / 2);
+}
+
+.creative-row-end {
+    margin-left: 10px;
+    color: var(--text-muted);
+    font-size: 0.9em;
+    white-space: nowrap;
+    display: flex;
+    align-items: flex-start;
+}
+
+/* Reset row-start vertical centering for buttons inside row-end.
+   Uses .creative-row to boost specificity above .level-N rules. */
+.creative-row .creative-row-end .creative-action-btn,
+.creative-row .creative-row-end .comments-btn {
+    margin-top: 0;
+}
+
+.creative-tags {
+    margin-left: 10px;
+    text-align: right;
+    white-space: nowrap;
+    display: flex;
+    flex-wrap: wrap;
+}
+
+.creative-progress-complete,
+.creative-progress-incomplete {
+    color: var(--color-brand);
+}
+
+.creative-progress-incomplete {
+    color: var(--text-muted);
+}
+
+/* Leaf creatives with binary progress are directly actionable. The checkbox and
+   the completion mark share one grid cell so the control keeps a single width
+   whichever state is showing. */
+.progress-toggle-wrap {
+    cursor: pointer;
+    display: inline-grid;
+    grid-template-areas: "progress-state";
+    align-items: center;
+    justify-items: center;
+    min-width: 1.5em;
+}
+
+.progress-toggle-wrap > * {
+    grid-area: progress-state;
+}
+
+.progress-toggle-checkbox {
+    width: 1em;
+    height: 1em;
+    margin: 0;
+    cursor: pointer;
+    accent-color: var(--color-brand);
+    transition: opacity 0.12s ease;
+}
+
+/* A completed leaf shows the admin completion mark (blank by default) instead of
+   a checked box, so finished rows read as quietly as completed parent rows. */
+.progress-toggle-mark {
+    color: var(--color-brand);
+    white-space: nowrap;
+    opacity: 0;
+    transition: opacity 0.12s ease;
+}
+
+.progress-toggle-wrap[data-current-progress="1"] .progress-toggle-checkbox {
+    opacity: 0;
+}
+
+.progress-toggle-wrap[data-current-progress="1"] .progress-toggle-mark {
+    opacity: 1;
+}
+
+/* Hover or keyboard focus brings the checked box back, so an accidental
+   completion is undone in place instead of through the inline editor. */
+.progress-toggle-wrap[data-current-progress="1"]:hover .progress-toggle-checkbox,
+.progress-toggle-wrap[data-current-progress="1"]:focus-within .progress-toggle-checkbox {
+    opacity: 1;
+}
+
+.progress-toggle-wrap[data-current-progress="1"]:hover .progress-toggle-mark,
+.progress-toggle-wrap[data-current-progress="1"]:focus-within .progress-toggle-mark {
+    opacity: 0;
+}
+
+/* On pointer devices, incomplete leaves keep their checkbox visible so the
+   next action is always apparent. Completed leaves stay quiet at rest and swap
+   their completion mark for the checked box when the row is hovered. */
+@media (hover: hover) {
+    .creative-row:hover .progress-toggle-wrap[data-current-progress="1"] .progress-toggle-checkbox,
+    .creative-row .progress-toggle-wrap[data-current-progress="1"]:focus-within .progress-toggle-checkbox {
+        opacity: 1;
+    }
+
+    .creative-row:hover .progress-toggle-wrap[data-current-progress="1"] .progress-toggle-mark,
+    .creative-row .progress-toggle-wrap[data-current-progress="1"]:focus-within .progress-toggle-mark {
+        opacity: 0;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .progress-toggle-checkbox,
+    .progress-toggle-mark {
+        transition: none;
+    }
+}
+
+.progress-toggle-saving {
+    opacity: 0.5;
+    pointer-events: none;
+}
+
+.creative-row-start {
+    display: flex;
+    align-items: flex-start;
+    flex-grow: 1;
+}
+
+.creative-loading-indicator {
+    display: inline-flex;
+    align-items: baseline;
+    margin-left: 0.5em;
+    color: var(--text-muted);
+    min-width: 1.5em;
+}
+
+.creative-loading-dot {
+    font-weight: var(--weight-7);
+    display: inline-block;
+    width: 1.05em;
+    text-align: center;
+    font-size: 0.55em;
+}
+
+.creative-tree-loading-placeholder {
+    min-height: 80px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: var(--text-muted);
+    font-size: 1.2em;
+    letter-spacing: 2px;
+
+    /*
+     * Hold the dots back for the first ~180ms. Most tree fetches resolve well
+     * inside that window, and an indicator that appears and vanishes again is
+     * itself the flicker we are trying to remove; a slow fetch still gets
+     * feedback.
+     *
+     * Deliberately animated *up* from transparent rather than declaring
+     * `opacity: 0` on the element: where animations are suppressed
+     * (reduced-motion overrides, headless test harnesses) the placeholder falls
+     * back to fully visible instead of disappearing altogether.
+     */
+    animation: creative-tree-loading-fade-in 300ms ease-out;
+}
+
+@keyframes creative-tree-loading-fade-in {
+    0%,
+    60% {
+        opacity: 0;
+    }
+
+    100% {
+        opacity: 1;
+    }
+}
+
+.creative-tree-loading-placeholder .creative-loading-indicator {
+    margin-left: 0;
+    font-size: 1.5em;
+}
+
+.creative-action-btn {
+    margin-left: 0px;
+    font-size: var(--text-1);
+    cursor: pointer;
+    background: none;
+    border: none;
+    align-items: center;
+    justify-content: center;
+    line-height: 1;
+    display: inline-flex;
+    flex-shrink: 0;
+    /* Default vertical centering for body-text rows (level 4+) */
+    margin-top: calc((1em * var(--creative-body-lh, 1.5) - var(--creative-icon-size, 16px)) / 2);
+}

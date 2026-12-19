@@ -1,0 +1,383 @@
+/* ─── Sections (shared) ─────────────────────────────────────────────────────── */
+.landing-section {
+  padding: var(--space-10) 0;
+}
+
+.landing-section-title {                /* L2 */
+  font-size: var(--text-5);
+  font-weight: var(--weight-7);
+  text-align: center;
+  letter-spacing: -0.02em;
+  margin-bottom: var(--space-3);
+}
+
+.landing-section-sub {                  /* L4 */
+  font-size: var(--text-2);
+  color: var(--text-muted);
+  text-align: center;
+  max-width: 560px;
+  margin: 0 auto var(--space-8);
+}
+
+/* ─── Problem Section ───────────────────────────────────────────────────────── */
+.landing-problem {
+  background: var(--surface-section);
+}
+
+/* Three tools, three cards — one row on desktop. */
+.landing-problem-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: var(--space-5);
+  max-width: 900px;
+  margin: var(--space-7) auto 0;
+}
+
+.landing-problem-card {
+  padding: var(--space-5);
+  border-radius: var(--radius-3);
+  border: var(--border-1) solid var(--border-color);
+  background: var(--surface-bg);
+  transition: border-color 0.2s var(--ease-2);
+}
+
+.landing-problem-card:hover {
+  border-color: var(--text-muted);
+}
+
+.landing-problem-icon {
+  font-size: var(--text-5);             /* L2 — emoji decorative */
+  display: block;
+  margin-bottom: var(--space-3);
+}
+
+.landing-problem-card h3 {             /* L3 */
+  font-size: var(--text-3);
+  font-weight: var(--weight-6);
+  margin-bottom: var(--space-2);
+}
+
+.landing-problem-card p {              /* L4 */
+  font-size: var(--text-2);
+  color: var(--text-muted);
+  line-height: var(--leading-2);
+}
+
+/* ─── Features Grid ─────────────────────────────────────────────────────────── */
+.landing-features {
+  background: var(--surface-bg);
+}
+
+.landing-features-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+  gap: var(--space-5);
+}
+
+.landing-feature-card {
+  padding: var(--space-5);
+  border-radius: var(--radius-3);
+  border: var(--border-1) solid var(--border-color);
+  background: var(--surface-section);
+  transition: all 0.25s var(--ease-2);
+}
+
+.landing-feature-card:hover {
+  transform: translateY(-2px);
+  box-shadow: var(--shadow-2);
+  border-color: var(--color-active);
+}
+
+.landing-feature-icon {
+  font-size: var(--text-5);             /* L2 — emoji decorative */
+  margin-bottom: var(--space-3);
+}
+
+.landing-feature-card h2,
+.landing-feature-card h3 {             /* L3 */
+  font-size: var(--text-3);
+  font-weight: var(--weight-6);
+  margin-bottom: var(--space-2);
+}
+
+.landing-feature-card p {              /* L4 */
+  font-size: var(--text-2);
+  color: var(--text-muted);
+  line-height: var(--leading-2);
+}
+
+/* ─── CTA Section ───────────────────────────────────────────────────────────── */
+.landing-cta {
+  text-align: center;
+  padding: var(--space-11) 0;
+  background: var(--surface-bg);
+}
+
+.landing-cta-title {                    /* L1 */
+  font-size: var(--text-7);
+  font-weight: var(--weight-8);
+  letter-spacing: 0.02em;
+  margin-bottom: var(--space-3);
+}
+
+.landing-cta-sub {                     /* L4 */
+  font-size: var(--text-2);
+  color: var(--text-muted);
+  margin-bottom: var(--space-7);
+  max-width: 480px;
+  margin-left: auto;
+  margin-right: auto;
+}
+
+/* ─── Footer (center-aligned) ───────────────────────────────────────────────── */
+.landing-footer {
+  border-top: var(--border-1) solid var(--border-color);
+  padding: var(--space-5) 0;
+}
+
+.landing-footer-inner {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-2);
+  text-align: center;
+}
+
+.landing-footer-copy {                 /* L4 */
+  font-size: var(--text-2);
+  color: var(--text-muted);
+}
+
+/* ─── Demo: Theme-aware video switching ────────────────────────────────────── */
+.landing-demo-dark { display: none; }
+
+body.dark-mode .landing-demo-light { display: none; }
+body.dark-mode .landing-demo-dark { display: block; }
+
+@media (prefers-color-scheme: dark) {
+  body:not(.light-mode) .landing-demo-light { display: none; }
+  body:not(.light-mode) .landing-demo-dark { display: block; }
+}
+
+/* ─── Interface: the product still ─────────────────────────────────────────── */
+.landing-shot-frame {
+  max-width: 980px;
+  margin: 0 auto;
+  border-radius: var(--radius-4);
+  border: var(--border-1) solid var(--border-color);
+  background: var(--surface-section);
+  overflow: hidden;
+  box-shadow: var(--shadow-3);
+}
+
+.landing-shot-img {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+/* Same light/dark pairing the demo video uses: the screenshot is app chrome, so a
+   light shot on a dark page reads as a bug, not as a screenshot. */
+.landing-shot-dark { display: none; }
+
+body.dark-mode .landing-shot-light { display: none; }
+body.dark-mode .landing-shot-dark { display: block; }
+
+@media (prefers-color-scheme: dark) {
+  body:not(.light-mode) .landing-shot-light { display: none; }
+  body:not(.light-mode) .landing-shot-dark { display: block; }
+}
+
+.landing-interface-points {
+  list-style: none;
+  padding: 0;
+  margin: var(--space-5) auto 0;
+  max-width: 980px;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-3) var(--space-5);
+}
+
+.landing-interface-points li {
+  position: relative;
+  padding-left: var(--space-4);
+  font-size: var(--text-2);
+  color: var(--text-muted);
+  line-height: var(--leading-2);
+}
+
+.landing-interface-points li::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 0.6em;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--color-accent, var(--text-muted));
+}
+
+@media (max-width: 780px) {
+  .landing-interface-points { grid-template-columns: 1fr; }
+}
+
+/* ─── Responsive ────────────────────────────────────────────────────────────── */
+@media (max-width: 640px) {
+  .landing-container {
+    padding: 0 var(--space-3);
+  }
+
+  .landing-hero {
+    padding: var(--space-9) 0 var(--space-7);
+  }
+
+  .landing-hero-title {                  /* L1 scaled down on mobile */
+    font-size: var(--text-5);
+  }
+
+  .landing-hero-brand {                 /* L1 scaled down on mobile */
+    font-size: var(--text-5);
+  }
+
+  .landing-hero-glow {
+    width: 350px;
+    height: 350px;
+  }
+
+  .landing-section {
+    padding: var(--space-8) 0;
+  }
+
+  .landing-features-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .landing-cta-title {                  /* L1 scaled down on mobile */
+    font-size: var(--text-5);
+  }
+}
+
+/* ─── Entrance animations ───────────────────────────────────────────────────── */
+@keyframes landing-fade-up {
+  from {
+    opacity: 0;
+    transform: translateY(20px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.landing-hero-title,
+.landing-hero-sub,
+.landing-hero-brand,
+.landing-hero-actions {
+  animation: landing-fade-up 0.6s var(--ease-out-3) both;
+}
+
+.landing-hero-title { animation-delay: 0s; }
+.landing-hero-sub { animation-delay: 0.1s; }
+.landing-hero-brand { animation-delay: 0.2s; }
+.landing-hero-actions { animation-delay: 0.3s; }
+
+/* ─── Feature Guides (/features, /features/:key) ─────────────────────────────
+   The public long-form counterpart to the empty-chat feature cards. Shares the
+   landing layout and tokens so a guide reached from a shared link reads as the
+   same product surface as the landing page it sits beside. */
+.landing-features-more {
+  margin-top: var(--space-6);
+  text-align: center;
+}
+
+.feature-guide-breadcrumb {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  font-size: var(--text-1);
+  color: var(--text-muted);
+  margin-bottom: var(--space-6);
+}
+
+.feature-guide-breadcrumb a {
+  color: var(--text-muted);
+  text-decoration: none;
+}
+
+.feature-guide-breadcrumb a:hover {
+  color: var(--color-active);
+  text-decoration: underline;
+}
+
+/* The whole card is the link, so strip the anchor's own presentation and let
+   .landing-feature-card keep supplying it. */
+.feature-guide-link-card {
+  display: block;
+  color: inherit;
+  text-decoration: none;
+}
+
+.feature-guide-more {
+  display: inline-block;
+  margin-top: var(--space-3);
+  font-size: var(--text-1);
+  font-weight: var(--weight-6);
+  color: var(--color-active);
+}
+
+/* A guide is read top to bottom rather than scanned, so it drops the centered
+   landing rhythm for a single measured column. */
+.feature-guide-container {
+  max-width: 720px;
+}
+
+.feature-guide-header {
+  text-align: center;
+  margin-bottom: var(--space-8);
+}
+
+.feature-guide-title {                  /* L2 */
+  font-size: var(--text-5);
+  font-weight: var(--weight-7);
+  margin-bottom: var(--space-3);
+}
+
+.feature-guide-tagline {                /* L4 */
+  font-size: var(--text-3);
+  color: var(--text-muted);
+  line-height: var(--leading-2);
+}
+
+.feature-guide-section {
+  margin-bottom: var(--space-7);
+}
+
+.feature-guide-heading {                /* L3 */
+  font-size: var(--text-3);
+  font-weight: var(--weight-6);
+  margin-bottom: var(--space-3);
+}
+
+.feature-guide-body {                   /* L4 */
+  font-size: var(--text-2);
+  color: var(--text-muted);
+  line-height: var(--leading-3);
+}
+
+.feature-guide-tips {
+  padding-left: var(--space-5);
+  margin: 0;
+}
+
+.feature-guide-tips li {                /* L4 */
+  font-size: var(--text-2);
+  color: var(--text-muted);
+  line-height: var(--leading-3);
+  margin-bottom: var(--space-2);
+}
+
+.feature-guide-back {
+  text-align: center;
+  margin-top: var(--space-8);
+}

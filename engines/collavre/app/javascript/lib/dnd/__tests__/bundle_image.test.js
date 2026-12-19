@@ -30,3 +30,8 @@ test('native and touch transfers receive the image before its next-frame cleanup
     global.requestAnimationFrame = originalFrame
   }
 })
+
+test('a drag without a transfer leaves no orphaned preview', () => {
+  attachBundleDragImage({ dataTransfer: null }, 2, 'Selected')
+  expect(document.querySelector('.drag-bundle-image')).toBeNull()
+})

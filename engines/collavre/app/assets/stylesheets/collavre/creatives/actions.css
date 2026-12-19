@@ -1,0 +1,193 @@
+/* Ensure inline editor actions use the correct text color */
+#actions-inline-editor .creative-action-btn {
+    color: var(--text-primary);
+}
+
+.creative-action-btn:disabled,
+.popup-menu-toggle:disabled,
+.popup-menu .popup-menu-item:disabled {
+    opacity: 0.4;
+    color: var(--text-muted);
+    cursor: not-allowed;
+    filter: grayscale(100%);
+}
+
+.creative-action-btn:disabled .icon-svg,
+.popup-menu-toggle:disabled .icon-svg,
+.popup-menu .popup-menu-item:disabled .icon-svg {
+    opacity: 0.75;
+}
+
+.popup-menu-toggle:disabled {
+    pointer-events: none;
+}
+
+#voice-comments-btn.voice-input-active {
+    background-color: var(--color-brand);
+    color: var(--surface-bg);
+    border-radius: var(--radius-2);
+    padding: 4px 8px;
+}
+
+.creative-toggle-btn {
+    width: 16px;
+    height: 16px;
+    margin-right: 4px;
+    margin-top: calc((1em * var(--creative-body-lh, 1.5) - var(--creative-icon-size, 16px)) / 2);
+    visibility: hidden;
+    /* Hidden by default on desktop */
+    /* Total width is 20px (16 + 4) */
+    color: var(--text-secondary);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+}
+
+
+@media (hover: hover) and (not (any-pointer: coarse)) {
+    .creative-row:hover .creative-toggle-btn {
+        visibility: visible;
+    }
+}
+
+creative-tree-row:not([expanded]) .creative-toggle-btn {
+    visibility: visible;
+}
+
+
+.add-creative-btn {
+    font-size: 18px;
+    font-weight: var(--weight-7);
+    text-decoration: none;
+}
+
+
+/* Replaced creative-row-actions visibility logic with direct targeting */
+.edit-inline-btn {
+    visibility: hidden;
+    opacity: 0;
+    color: var(--text-primary);
+    transition: opacity 0.2s ease;
+    width: 20px;
+    /* Fixed width for alignment */
+}
+
+@media (hover: hover) and (not (any-pointer: coarse)) {
+    .creative-row:hover .edit-inline-btn {
+        color: var(--text-primary);
+        visibility: visible;
+        opacity: 1;
+    }
+}
+
+/* Touch taps must not reveal hidden descendants through emulated hover. */
+@media (hover: none), (any-pointer: coarse) {
+    .creative-toggle-btn,
+    .edit-inline-btn {
+        visibility: visible;
+        opacity: 1;
+    }
+}
+
+@media (max-width: 768px) {
+    .creative-toggle-btn {
+        visibility: visible !important;
+    }
+
+    .edit-inline-btn {
+        max-width: 0;
+        opacity: 0;
+        overflow: hidden;
+        pointer-events: none;
+        transform: translateX(10px);
+        transition: max-width 0.3s ease, opacity 0.3s ease, transform 0.3s ease;
+    }
+
+    .creative-row.show-edit .edit-inline-btn {
+        max-width: 40px;
+        opacity: 1;
+        transform: translateX(0);
+        pointer-events: auto;
+        visibility: visible;
+    }
+}
+
+.creative-divider {
+    position: relative;
+    /* width: 6px; */
+    margin-right: 2px;
+    background-color: var(--border-color);
+    display: flex;
+    align-items: center;
+    align-self: stretch;
+}
+
+/* to prevent border height from affecting layout, add virtual border */
+@media (max-width: 768px) {
+
+    .creative-divider::before,
+    .creative-divider::after {
+        content: "";
+        position: absolute;
+        left: 0;
+        width: 100%;
+        height: 6px;
+        /* border thickness */
+        background: var(--surface-bg);
+    }
+
+    .creative-divider::before {
+        top: 0;
+    }
+
+    .creative-divider::after {
+        bottom: 0;
+    }
+}
+
+.select-creative-checkbox {
+    margin-left: 6px;
+    width: 16px;
+    height: 16px;
+    cursor: pointer;
+    visibility: visible;
+    margin-top: calc((1em * var(--creative-body-lh, 1.5) - var(--creative-icon-size, 16px)) / 2);
+}
+
+.creative-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    padding: 2px 0;
+}
+
+.creative-row.selected {
+    background-color: var(--border-drag-over);
+}
+
+creative-tree-row.chat-active .creative-row {
+    box-shadow: inset 3px 0 0 var(--color-active);
+}
+
+@media (hover: hover) {
+    .creative-row:hover {
+        box-shadow: inset 3px 0 0 var(--color-active);
+    }
+}
+
+creative-tree-row.chat-active:where(:not(.quote-source-selected)) .creative-row {
+    background-color: color-mix(in srgb, var(--color-active) 6%, transparent);
+}
+
+creative-tree-row[is-title]:not(.chat-active) .creative-row {
+    background-color: transparent;
+}
+
+creative-tree-row.chat-active .creative-row.selected {
+    background-color: var(--border-drag-over);
+}
+
+.page-title {
+    margin-left: var(--creative-row-text-offset);
+    font-size: 1.4em;
+}

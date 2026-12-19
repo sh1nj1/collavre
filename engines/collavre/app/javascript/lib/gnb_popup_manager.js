@@ -1,3 +1,4 @@
+// @ts-check
 // GNB Popup Manager
 // Ensures only one GNB popup/panel is visible at a time.
 // Each popup registers itself and dispatches 'gnb:popup-open' when opening.
@@ -16,12 +17,13 @@ export function notifyPopupOpen(id) {
 /**
  * Register a close handler that fires when another popup opens.
  * @param {string} id - Unique identifier for this popup
- * @param {Function} closeFn - Function to call to close this popup
- * @returns {Function} Cleanup function to remove the listener
+ * @param {() => void} closeFn - Function to call to close this popup
+ * @returns {() => void} Cleanup function to remove the listener
  */
 export function onOtherPopupOpen(id, closeFn) {
+  /** @param {Event} event */
   const handler = (event) => {
-    if (event.detail.id !== id) {
+    if (event instanceof CustomEvent && event.detail.id !== id) {
       closeFn()
     }
   }

@@ -1,9 +1,14 @@
+// @ts-check
 import { mediaLoadingProps } from "../media_loading"
 // Keep persisted attachments as links; both display paths derive the same viewer.
+/**
+ * @param {string} src
+ * @param {string} filename
+ */
 export function pptAttachmentProps(src, filename) {
   if (!/\.(pptx|md|html|pdf)$/i.test(filename)) return null
   const match = String(src).match(/^(?:https?:\/\/[^/]+)?\/(?:[^/?#]+\/)*(?:rails\/active_storage\/blobs\/(?:redirect\/|proxy\/)?|public-assets\/blobs\/)([^/?#]+)\//)
-  const template = document.querySelector('meta[name="ppt-preview-url-template"]')?.content
+  const template = document.querySelector('meta[name="ppt-preview-url-template"]')?.getAttribute('content')
   if (!match || !template) return null
   return {
     className: 'document-preview-frame',

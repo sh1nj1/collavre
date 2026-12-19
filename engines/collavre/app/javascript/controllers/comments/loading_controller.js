@@ -1,8 +1,10 @@
+// @ts-check
 import { Controller } from '@hotwired/stimulus'
 import { parseEmojis } from '../../utils/emoji_parser'
 
 export default class extends Controller {
   connect() {
+    /** @type {HTMLElement | null} */
     this.popup = this.element.closest('#comments-popup')
     if (this.popup) {
       this.visibilityObserver = new MutationObserver(() => this.syncAnimation())
@@ -42,7 +44,7 @@ export default class extends Controller {
   }
 
   stopAnimation() {
-    clearInterval(this.animationInterval)
+    if (this.animationInterval != null) clearInterval(this.animationInterval)
     this.animationInterval = null
   }
 }

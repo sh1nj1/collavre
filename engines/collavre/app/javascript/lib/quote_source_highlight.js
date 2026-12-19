@@ -234,6 +234,11 @@ function visit(url, win) {
 }
 
 // After opening the quoted creative, highlight once its rows have rendered.
+/**
+ * @param {Document} [doc]
+ * @param {Window} [win]
+ * @param {string | number | null} [commentId]
+ */
 export function applyPendingQuoteSource(doc = document, win = window, commentId = null) {
   const quotes = takePending(win, commentId)
   if (!quotes?.length) return false

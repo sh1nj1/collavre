@@ -174,7 +174,7 @@ test('document viewers initialize fullscreen without presentation navigation', a
 
 test('document fullscreen control stays hidden when fullscreen is unsupported', () => {
   const style = document.createElement('style')
-  style.textContent = readFileSync('engines/collavre/app/assets/stylesheets/collavre/slide_view.css', 'utf8')
+  style.textContent = readFileSync('engines/collavre/app/assets/stylesheets/collavre/slide_view/viewer.css', 'utf8')
   document.head.append(style)
   const viewer = setup(false)
   viewer.classList.add('document-viewer')
@@ -193,7 +193,7 @@ test('document fullscreen control stays hidden when fullscreen is unsupported', 
 
 test('PDF controls share the PPT overlay layout instead of the document toolbar', () => {
   const style = document.createElement('style')
-  style.textContent = readFileSync('engines/collavre/app/assets/stylesheets/collavre/slide_view.css', 'utf8')
+  style.textContent = readFileSync('engines/collavre/app/assets/stylesheets/collavre/slide_view/viewer.css', 'utf8')
   document.head.append(style)
   const viewer = setup()
   viewer.classList.add('document-viewer', 'pdf-viewer')

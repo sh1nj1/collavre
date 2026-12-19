@@ -87,6 +87,12 @@ describe('quotesForTrigger', () => {
       .toEqual([{ ...anchors[1], scopeId: 1 }])
   })
 
+  test('a quote outside the content wrapper still resolves by text', () => {
+    const item = message({ creativeId: 1, anchors }, '<blockquote>Delta</blockquote>')
+    expect(quotesForTrigger(item.querySelector('blockquote')).quotes)
+      .toEqual([{ ...anchors[1], scopeId: 1 }])
+  })
+
   test('identical blockquotes use their respective anchors', () => {
     const duplicates = [anchors[0], { ...anchors[0], ranges: [{ id: 3, start: 10, end: 14 }] }]
     const item = message({ creativeId: 1, anchors: duplicates },
@@ -311,6 +317,18 @@ describe('clicking a quote', () => {
     } finally {
       delete Range.prototype.getClientRects
       if (layout === 'document') delete document.scrollingElement
+    }
+  })
+
+  test('a document without a scrolling element still paints the quote', () => {
+    Object.defineProperty(document, 'scrollingElement', { configurable: true, value: null })
+    Range.prototype.getClientRects = () => [{ top: 740, height: 20 }]
+    try {
+      click(quote)
+      expect(painted()).toEqual(['beta'])
+    } finally {
+      delete Range.prototype.getClientRects
+      delete document.scrollingElement
     }
   })
 

@@ -1,3 +1,8 @@
+// @ts-check
+/**
+ * @param {Element | null} container
+ * @param {number} [targetWidth]
+ */
 export function updateResponsiveImages(container, targetWidth) {
     if (!container) return
 
@@ -28,7 +33,7 @@ export function updateResponsiveImages(container, targetWidth) {
 
             if (currentW && Math.abs(Number(currentW) - targetW) < 50) return
 
-            url.searchParams.set("w", targetW)
+            url.searchParams.set("w", String(targetW))
             // url.searchParams.set("h", ...) // Height is usually auto based on aspect ratio
 
             // Update src only if changed

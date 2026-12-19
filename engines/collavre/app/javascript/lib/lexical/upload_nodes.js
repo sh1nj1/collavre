@@ -1,3 +1,4 @@
+// @ts-check
 import { ImageNode } from "./image_node"
 import { AttachmentNode } from "./attachment_node"
 import { VideoNode } from "./video_node"

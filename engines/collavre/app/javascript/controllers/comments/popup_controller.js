@@ -1,21 +1,20 @@
-import { clearTopicStrip, handleCreativeChatClick, resetOpeningTopic } from './creative_chat_navigation'
-import { setCreativeTitle } from "collavre/lib/creative_title"
+import { handleCreativeChatClick, resetOpeningTopic } from './creative_chat_navigation'
 import { Controller } from '@hotwired/stimulus'
-import { clearChatActiveRow, disconnectCreativeProgress, markChatActiveRow, observeCreativeProgress } from './popup_creative_progress'
-import chatHistory from '../../lib/chat_history'
+import { clearChatActiveRow, disconnectCreativeProgress } from './popup_creative_progress'
 import chatDrafts from '../../lib/chat_drafts'
 import PopupFullscreen from './popup_fullscreen'
-import { canStartDismissSwipe } from './popup_swipe'
 import PopupMobileHistory from './popup_mobile_history'
 import { openingFocusOptions } from './popup_focus'
 import { openFromUrl, scheduleOpenFromUrl, clearPendingOpenFromUrl } from './popup_url_open'
 import { resumeResync } from './popup_resume_resync'
 import { enterDockedMode, saveDockedChat } from './popup_docked_mode'
+import * as navigation from './popup_navigation'
+import * as layout from './popup_layout'
+import * as wakeLock from './popup_wake_lock'
+import * as opening from './popup_opening'
 
-const SIZE_STORAGE_KEY = 'commentsPopupSize'
 const CREATIVE_CLICK_EVENT = 'creative-comments-click'
 const CREATIVE_DESTROYED_EVENT = 'creative-destroyed'
-const LONG_PRESS_MS = 500
 
 export default class extends Controller {
   static targets = [
@@ -141,7 +140,7 @@ export default class extends Controller {
         this.formController?.discardDraft()
         chatDrafts.clearAll()
         try {
-          window.localStorage.removeItem(SIZE_STORAGE_KEY)
+          window.localStorage.removeItem(layout.SIZE_STORAGE_KEY)
         } catch {
           // Storage can be unavailable on restricted origins; logout must continue.
         }
@@ -238,158 +237,18 @@ export default class extends Controller {
     handleCreativeChatClick(this, event.detail || {})
   }
 
-  reloadDockedHighlight(creativeId, highlightId) {
-    this.openGeneration += 1
-    const listController = this.listController
-    // This direct reload supersedes any full open that is still waiting for
-    // topics. That open will stop at its generation check, so release the
-    // suppression it installed before starting the replacement highlight load.
-    if (listController) listController.suppressTopicChangeLoad = false
-    const existingComment = document.getElementById(`comment_${highlightId}`)
-    if (existingComment && listController?.listTarget?.contains(existingComment)) {
-      listController.highlightComment(highlightId)
-      return
-    }
-
-    listController?.onPopupOpened({
-      creativeId,
-      highlightId,
-      topicId: this.topicsController?.currentTopicId,
-    })
-  }
-
-  resetDockedToEmpty() {
-    this.openGeneration += 1
-
-    if (this.isFullscreen()) this._exitFullscreenState()
-
-    if (this.dockedOpenTimeout) {
-      window.clearTimeout(this.dockedOpenTimeout)
-      this.dockedOpenTimeout = null
-    }
-
-    this.currentButton = null
-    this.element.dataset.creativeId = ''
-    this.element.dataset.canComment = 'false'
-    this.element.dataset.creativeSnippet = ''
-    setCreativeTitle(this.titleTarget, this.element.dataset.defaultTitle || '', '')
-    observeCreativeProgress(this)
-    clearChatActiveRow()
-    this._hideNavDropdown()
-
-    if (this.listController) this.listController.creativeId = null
-    this.closeChildControllers()
-    this.formController?.setCommentPermission(false)
-    clearTopicStrip(this.element)
-    if (this.hasListTarget) {
-      this.listTarget.classList.add('docked-empty')
-      this.listTarget.textContent = this.element.dataset.dockedEmptyText || ''
-    }
-    this.showPopup()
-    this.dispatchPopupClosed()
-  }
-
-  handleCreativeDestroyed(event) {
-    const destroyedIds = event.detail?.creativeIds || []
-
-    // Remove destroyed creatives from navigation history
-    destroyedIds.forEach(id => chatHistory.remove(id))
-    this._updateNavButtons()
-
-    if (this.element.style.display !== 'flex') return
-    if (destroyedIds.includes(this.element.dataset.creativeId)) {
-      if (this.isDocked() && !this.isFullscreen()) {
-        this.resetDockedToEmpty()
-      } else {
-        this.close()
-      }
-    }
-  }
-
-  handleEditingStart() {
-    if (this.element.style.display === 'flex' && !this.isFullscreen()) {
-      this.element.classList.add('editor-behind')
-    }
-  }
+  reloadDockedHighlight(creativeId, highlightId) { return opening.reloadDockedHighlight(this, creativeId, highlightId) }
+  resetDockedToEmpty() { return opening.resetDockedToEmpty(this) }
+  handleCreativeDestroyed(event) { return opening.handleCreativeDestroyed(this, event) }
+  handleEditingStart() { return opening.handleEditingStart(this) }
 
   handleEditingStop() {
     this.element.classList.remove('editor-behind')
   }
 
-  async open(button, { creativeId, highlightId, topicId } = {}) {
-    const openGeneration = ++this.openGeneration
-    if (this.hasListTarget) this.listTarget.classList.remove('docked-empty')
-    this.currentButton = button
-    const resolvedCreativeId = creativeId || button?.dataset.creativeId
-    const canComment = button.dataset.canComment === 'true'
-    const snippet = setCreativeTitle(this.titleTarget, button.dataset.creativeSnippet || '', resolvedCreativeId)
-
-    this.element.dataset.creativeId = resolvedCreativeId || ''
-    this.element.dataset.canComment = canComment ? 'true' : 'false'
-    this.element.dataset.autoFocusOnOpen = button?.dataset.autoFocusOnOpen || 'true'
-
-    markChatActiveRow(this, resolvedCreativeId)
-
-    this.prepareSize()
-
-    this.showPopup()
-    this.updatePosition()
-
-    const opened = await this.notifyChildControllers({ creativeId: resolvedCreativeId, canComment, highlightId, topicId, openGeneration })
-    if (!opened) return
-
-    // Track in chat navigation history (skip if navigating via back/forward)
-    if (!this._isNavigating) {
-      chatHistory.push({ creativeId: resolvedCreativeId, snippet, canComment })
-    }
-    this._updateNavButtons()
-
-    this.dispatchPopupOpened(resolvedCreativeId, highlightId || topicId)
-  }
-
-  async openForCreative({ highlightId, trackHistory = true } = {}) {
-    const openGeneration = ++this.openGeneration
-    if (this.hasListTarget) this.listTarget.classList.remove('docked-empty')
-    const resolvedCreativeId = this.element.dataset.creativeId
-    const canComment = this.element.dataset.canComment === 'true'
-    const snippet = setCreativeTitle(this.titleTarget, this.element.dataset.creativeSnippet || '', resolvedCreativeId)
-
-    this.currentButton = null
-    this.element.dataset.creativeId = resolvedCreativeId || ''
-    this.element.dataset.canComment = canComment ? 'true' : 'false'
-    this.element.dataset.autoFocusOnOpen = 'true'
-
-    markChatActiveRow(this, resolvedCreativeId)
-
-    this.showPopup({ trackHistory })
-
-    const opened = await this.notifyChildControllers({
-      creativeId: resolvedCreativeId,
-      canComment,
-      highlightId,
-      openGeneration,
-    })
-    if (!opened) return
-
-    // Track in chat navigation history
-    if (!this._isNavigating) {
-      chatHistory.push({ creativeId: resolvedCreativeId, snippet, canComment })
-    }
-    this._updateNavButtons()
-
-    this.dispatchPopupOpened(resolvedCreativeId, highlightId)
-  }
-
-  dispatchPopupOpened(creativeId, linkTarget) {
-    this.element.dispatchEvent(new CustomEvent('comments-popup:opened', {
-      bubbles: true,
-      detail: {
-        creativeId,
-        restoreSelection: !linkTarget && !this.topicsController?.hasDeepLinkSelection,
-        badgeContainer: this.element.querySelector('[data-integration-badges]')
-      }
-    }))
-  }
+  open(...args) { return opening.open(this, ...args) }
+  openForCreative(...args) { return opening.openForCreative(this, ...args) }
+  dispatchPopupOpened(creativeId, linkTarget) { return opening.dispatchPopupOpened(this, creativeId, linkTarget) }
 
   async notifyChildControllers({ creativeId, canComment, highlightId, topicId, openGeneration }) {
     const focusOptions = openingFocusOptions(this.currentButton)
@@ -516,7 +375,7 @@ export default class extends Controller {
   prepareSize() {
     if (this.isDocked()) return
 
-    const stored = window.localStorage.getItem(SIZE_STORAGE_KEY)
+    const stored = window.localStorage.getItem(layout.SIZE_STORAGE_KEY)
     if (!stored) return
     try {
       const parsed = JSON.parse(stored)
@@ -529,19 +388,7 @@ export default class extends Controller {
     }
   }
 
-
-
-  showPopup({ trackHistory = true } = {}) {
-    this.element.style.display = 'flex'
-    if (trackHistory) this.mobileHistory.open()
-    if (this.isDocked()) {
-      this.element.classList.add('docked')
-      this.syncDockedUI()
-    } else if (this.isMobile()) {
-      this.element.classList.add('open')
-    }
-    this._syncWakeLock()
-  }
+  showPopup(...args) { return layout.showPopup(this, ...args) }
 
   isFullscreen() {
     return this.element.dataset.fullscreen === 'true'
@@ -579,180 +426,18 @@ export default class extends Controller {
     enterDockedMode(this, options)
   }
 
-  handleDockedMediaChange(event) {
-    if (event.matches) {
-      if (this.mobileFullscreen) this._exitFullscreenState()
-      this.mobileHistory.close()
-      this.enterDockedMode()
-    } else {
-      this.element.classList.remove('docked', 'docked-collapsed')
-      this.syncDockedUI()
-      this.close()
-    }
-  }
-
-  toggleDocked() {
-    if (!this.isDocked()) return
-
-    if (this.element.classList.contains('docked-collapsed')) {
-      this.expandDocked()
-      return
-    }
-
-    this.element.classList.add('docked-collapsed')
-    this.syncDockedUI()
-    this._syncWakeLock()
-  }
-
-  expandDocked({ scrollToBottom = true } = {}) {
-    if (!this.isDocked()) return
-    if (!this.element.classList.contains('docked-collapsed')) return
-
-    this.element.classList.remove('docked-collapsed')
-    this.syncDockedUI()
-    this._syncWakeLock()
-    if (scrollToBottom) requestAnimationFrame(() => this.listController?.scrollToBottom())
-  }
-
-  syncDockedUI() {
-    if (!this.hasCloseButtonTarget) return
-
-    if (!this.isDocked()) {
-      const label = this.element.dataset.closeLabel || ''
-      this.closeIconTarget.style.display = ''
-      this.expandDockedIconTarget.style.display = 'none'
-      this.closeButtonTarget.setAttribute('aria-label', label)
-      this.closeButtonTarget.title = label
-      return
-    }
-
-    const collapsed = this.element.classList.contains('docked-collapsed')
-    const label = collapsed
-      ? (this.element.dataset.expandDockedLabel || '')
-      : (this.element.dataset.collapseDockedLabel || '')
-    this.closeIconTarget.style.display = collapsed ? 'none' : ''
-    this.expandDockedIconTarget.style.display = collapsed ? '' : 'none'
-    this.closeButtonTarget.setAttribute('aria-label', label)
-    this.closeButtonTarget.title = label
-  }
-
-  updatePosition() {
-    if (this.isDocked() || this.isFullscreen() || !this.currentButton || this.isMobile() || this.element.dataset.resized === 'true') return
-    const rect = this.currentButton.getBoundingClientRect()
-    const popupWidth = this.element.offsetWidth
-    const popupHeight = this.element.offsetHeight
-    const gap = 8
-
-    let top = rect.bottom + 4
-    const bottom = top + popupHeight
-    if (bottom > window.innerHeight) {
-      top = Math.max(4, window.innerHeight - popupHeight - 4)
-    }
-    this.element.style.top = `${top}px`
-
-    // If there's enough space to the right of the button, align popup to the right
-    // so the creative list on the left remains visible
-    const spaceRight = window.innerWidth - rect.right - gap
-    if (spaceRight >= popupWidth) {
-      this.element.style.left = `${rect.right + gap}px`
-      this.element.style.right = ''
-    } else {
-      this.element.style.right = `${window.innerWidth - rect.right + 24}px`
-      this.element.style.left = ''
-    }
-  }
-
-  startResize(event, direction) {
-    if (this.isDocked()) return
-
-    event.preventDefault()
-    const rect = this.element.getBoundingClientRect()
-    this.resizeStartX = event.clientX
-    this.resizeStartY = event.clientY
-    this.startWidth = rect.width
-    this.startHeight = rect.height
-    this.startLeft = rect.left
-    this.startTop = rect.top
-    this.startBottom = this.startTop + this.startHeight
-    // this.reservedHeight = this.computeReservedHeight()
-    this.element.style.left = `${this.startLeft}px`
-    this.element.style.right = ''
-    this.resizing = direction
-    this.element.dataset.resized = 'true'
-    window.addEventListener('mousemove', this.handleResizeMove)
-    window.addEventListener('mouseup', this.handleResizeStop)
-  }
-
-  handleResizeMove(event) {
-    if (!this.resizing) return
-    const dx = event.clientX - this.resizeStartX
-    const dy = event.clientY - this.resizeStartY
-
-    let newWidth = this.startWidth
-    let newLeft = this.startLeft
-
-    if (this.resizing === 'left') {
-      newWidth = Math.max(200, this.startWidth - dx)
-      newLeft = this.startLeft + dx
-      if (newWidth === 200) newLeft = this.startLeft + (this.startWidth - 200)
-      this.element.style.left = `${newLeft}px`
-    } else if (this.resizing === 'right') {
-      newWidth = Math.max(200, this.startWidth + dx)
-    }
-
-    this.element.style.width = `${newWidth}px`
-
-    let newTop = this.startTop + dy
-    let newHeight = this.startBottom - newTop
-    if (newHeight < 200) {
-      newHeight = 200
-      newTop = this.startBottom - 200
-    }
-
-    this.element.style.top = `${newTop}px`
-    this.element.style.height = `${newHeight}px`
-    // this.listController?.setListHeight(newHeight - this.reservedHeight)
-  }
-
-  handleResizeStop() {
-    if (this.resizing) {
-      window.localStorage.setItem(
-        SIZE_STORAGE_KEY,
-        JSON.stringify({ width: this.element.style.width, height: this.element.style.height })
-      )
-    }
-    this.resizing = null
-    window.removeEventListener('mousemove', this.handleResizeMove)
-    window.removeEventListener('mouseup', this.handleResizeStop)
-  }
-
-  handleTouchStart(event) {
-    this.touchStartY = null
-    if (!this.isMobile() || event.touches.length !== 1) return
-
-    if (!canStartDismissSwipe(this, event.target)) return
-    if (document.getElementById('share-creative-modal')?.style.display === 'flex') return
-
-    this.touchStartY = event.touches[0].clientY
-  }
-
-  handleTouchEnd(event) {
-    if (this.touchStartY === null) return
-    const diffY = event.changedTouches[0].clientY - this.touchStartY
-    if (diffY > 50) {
-      this.close()
-    }
-    this.touchStartY = null
-  }
-
-  handleCloseButtonTouchStart(event) {
-    event.preventDefault()
-  }
-
-  handleCloseButtonTouchEnd(event) {
-    event.preventDefault()
-    this.close()
-  }
+  handleDockedMediaChange(event) { return layout.handleDockedMediaChange(this, event) }
+  toggleDocked() { return layout.toggleDocked(this) }
+  expandDocked(...args) { return layout.expandDocked(this, ...args) }
+  syncDockedUI() { return layout.syncDockedUI(this) }
+  updatePosition() { return layout.updatePosition(this) }
+  startResize(event, direction) { return layout.startResize(this, event, direction) }
+  handleResizeMove(event) { return layout.handleResizeMove(this, event) }
+  handleResizeStop() { return layout.handleResizeStop(this) }
+  handleTouchStart(event) { return layout.handleTouchStart(this, event) }
+  handleTouchEnd(event) { return layout.handleTouchEnd(this, event) }
+  handleCloseButtonTouchStart(event) { return layout.handleCloseButtonTouchStart(this, event) }
+  handleCloseButtonTouchEnd(event) { return layout.handleCloseButtonTouchEnd(this, event) }
 
   handleOnline() {
     // Coming back online is a real state change: always refetch, even if a
@@ -939,83 +624,10 @@ export default class extends Controller {
     return { element: null, axis: null }
   }
 
-  // ── Chat Navigation ───────────────────────────────────────────────
-
-  navigateBack() {
-    if (this._longPressTriggered) {
-      this._longPressTriggered = false
-      return
-    }
-    const entry = chatHistory.prev()
-    if (!entry) return
-    this._navigateToEntry(entry, 'back')
-  }
-
-  navigateForward() {
-    const entry = chatHistory.next()
-    if (!entry) return
-    this._navigateToEntry(entry, 'forward')
-  }
-
-  showRecentChats(event) {
-    event.preventDefault()
-    const list = chatHistory.recentList().filter(entry => !entry.isCurrent)
-    if (list.length === 0) return
-
-    if (!this.hasNavDropdownTarget) return
-    const dropdown = this.navDropdownTarget
-    dropdown.replaceChildren()
-
-    list.forEach((entry, index) => {
-      const item = document.createElement('div')
-      item.className = 'chat-nav-dropdown-item'
-
-      const label = document.createElement('button')
-      label.type = 'button'
-      label.className = 'chat-nav-dropdown-label'
-      label.textContent = entry.snippet || `Creative #${entry.creativeId}`
-      label.addEventListener('click', () => {
-        this._hideNavDropdown()
-        const target = chatHistory.goTo(entry.index)
-        if (target) this._navigateToEntry(target)
-      })
-      item.appendChild(label)
-
-      const removeBtn = document.createElement('button')
-      removeBtn.type = 'button'
-      removeBtn.className = 'chat-nav-dropdown-remove'
-      removeBtn.textContent = '×'
-      removeBtn.title = this._i18n('remove_from_history')
-      removeBtn.addEventListener('click', (e) => {
-        e.stopPropagation()
-        chatHistory.remove(entry.creativeId)
-        this._updateNavButtons()
-        // Re-render dropdown if still enough items
-        const remaining = chatHistory.recentList().filter(e => !e.isCurrent)
-        if (remaining.length > 0) {
-          this.showRecentChats(new Event('contextmenu', { bubbles: true }))
-        } else {
-          this._hideNavDropdown()
-        }
-      })
-      item.appendChild(removeBtn)
-
-      dropdown.appendChild(item)
-    })
-
-    dropdown.style.display = 'block'
-
-    // Close dropdown on outside click (deferred to avoid immediate trigger)
-    requestAnimationFrame(() => {
-      document.addEventListener('click', this.handleDropdownOutsideClick)
-    })
-  }
-
-  handleDropdownOutsideClick(event) {
-    if (this.hasNavContainerTarget && !this.navContainerTarget.contains(event.target)) {
-      this._hideNavDropdown()
-    }
-  }
+  navigateBack() { return navigation.navigateBack(this) }
+  navigateForward() { return navigation.navigateForward(this) }
+  showRecentChats(event) { return navigation.showRecentChats(this, event) }
+  handleDropdownOutsideClick(event) { return navigation.handleDropdownOutsideClick(this, event) }
 
   handleChatNavKeydown(event) {
     // Only when popup is visible
@@ -1036,78 +648,10 @@ export default class extends Controller {
     }
   }
 
-  async _navigateToEntry(entry, direction = 'forward') {
-    this._isNavigating = true
-    try {
-      // Try to find the button for this creative in the tree
-      const row = document.querySelector(`creative-tree-row[creative-id="${entry.creativeId}"]`)
-      const button = row?.querySelector('[name="show-comments-btn"]')
-
-      if (button) {
-        await this.open(button, { creativeId: entry.creativeId })
-      } else {
-        // Creative not in current view — open directly via openForCreative
-        this.element.dataset.creativeId = entry.creativeId
-        this.element.dataset.canComment = entry.canComment ? 'true' : 'false'
-        this.element.dataset.creativeSnippet = entry.snippet || ''
-        await this.openForCreative()
-      }
-    } catch (error) {
-      // Creative likely deleted (404) — remove from history and skip to next
-      console.warn(`[chat-nav] Failed to open creative ${entry.creativeId}, removing from history:`, error)
-      chatHistory.remove(entry.creativeId)
-      this._updateNavButtons()
-
-      if (chatHistory.canNavigate()) {
-        this._isNavigating = false
-        const next = direction === 'back' ? chatHistory.prev() : chatHistory.next()
-        if (next) return this._navigateToEntry(next, direction)
-      }
-    } finally {
-      this._isNavigating = false
-    }
-  }
-
-  _updateNavButtons() {
-    if (this.hasNavBackTarget) {
-      this.navBackTarget.disabled = !chatHistory.canNavigate()
-    }
-  }
-
-  _setupNavLongPress() {
-    const setupBtn = (btn) => {
-      if (!btn) return
-      btn.addEventListener('mousedown', () => {
-        this._longPressTriggered = false
-        this._clearLongPressTimer()
-        this._longPressTimer = setTimeout(() => {
-          this._longPressTriggered = true
-          this.showRecentChats(new MouseEvent('contextmenu', { bubbles: true }))
-        }, LONG_PRESS_MS)
-      })
-      btn.addEventListener('mouseup', () => this._clearLongPressTimer())
-      btn.addEventListener('mouseleave', () => this._clearLongPressTimer())
-      // Touch long press
-      btn.addEventListener('touchstart', () => {
-        this._longPressTriggered = false
-        this._clearLongPressTimer()
-        this._longPressTimer = setTimeout(() => {
-          this._longPressTriggered = true
-          this.showRecentChats(new Event('contextmenu', { bubbles: true }))
-        }, LONG_PRESS_MS)
-      }, { passive: true })
-      btn.addEventListener('touchend', () => this._clearLongPressTimer())
-      btn.addEventListener('touchcancel', () => this._clearLongPressTimer())
-    }
-    if (this.hasNavBackTarget) setupBtn(this.navBackTarget)
-  }
-
-  _clearLongPressTimer() {
-    if (this._longPressTimer) {
-      clearTimeout(this._longPressTimer)
-      this._longPressTimer = null
-    }
-  }
+  _navigateToEntry(...args) { return navigation._navigateToEntry(this, ...args) }
+  _updateNavButtons() { return navigation._updateNavButtons(this) }
+  _setupNavLongPress() { return navigation._setupNavLongPress(this) }
+  _clearLongPressTimer() { return navigation._clearLongPressTimer(this) }
 
   typingIndicatorTargetConnected(element) {
     this._addSwipeListeners(element)
@@ -1152,83 +696,10 @@ export default class extends Controller {
     }
   }
 
-  _i18n(key) {
-    const translations = {
-      remove_from_history: this.element.dataset.removeFromHistoryLabel || 'Remove from history'
-    }
-    return translations[key] || key
-  }
-
-  _hideNavDropdown() {
-    document.removeEventListener('click', this.handleDropdownOutsideClick)
-    if (this.hasNavDropdownTarget) {
-      this.navDropdownTarget.style.display = 'none'
-      this.navDropdownTarget.replaceChildren()
-    }
-  }
-
-  // ── Screen Wake Lock ──────────────────────────────────────────────
-  // Prevent the device screen from dimming/locking while the chat popup
-  // is open.  The browser automatically releases the lock when the tab
-  // loses visibility, so we re-acquire it in handleVisibilityChange().
-
-  _shouldHoldWakeLock() {
-    if (this.element.style.display !== 'flex') return false
-    if (this.isFullscreen()) return true
-    if (!this.isDocked()) return true
-
-    return Boolean(this.element.dataset.creativeId) &&
-      !this.element.classList.contains('docked-collapsed')
-  }
-
-  _syncWakeLock() {
-    if (this._shouldHoldWakeLock()) {
-      this._requestWakeLock()
-    } else {
-      this._releaseWakeLock()
-    }
-  }
-
-  async _requestWakeLock() {
-    if (
-      !this._shouldHoldWakeLock() ||
-      !('wakeLock' in navigator) ||
-      this._wakeLock ||
-      this._wakeLockRequest
-    ) return
-
-    let request
-    try {
-      request = navigator.wakeLock.request('screen')
-      this._wakeLockRequest = request
-      const wakeLock = await request
-      if (this._wakeLockRequest !== request) {
-        wakeLock.release()
-        return
-      }
-
-      this._wakeLockRequest = null
-      if (!this._shouldHoldWakeLock()) {
-        wakeLock.release()
-        return
-      }
-
-      this._wakeLock = wakeLock
-      wakeLock.addEventListener('release', () => {
-        if (this._wakeLock === wakeLock) this._wakeLock = null
-      })
-    } catch (err) {
-      if (this._wakeLockRequest === request) this._wakeLockRequest = null
-      // Wake lock request can fail (e.g. low battery, browser policy).
-      // This is non-critical — just log and continue.
-      console.debug('[chat] Wake lock request failed:', err.message)
-    }
-  }
-
-  _releaseWakeLock() {
-    this._wakeLockRequest = null
-    const wakeLock = this._wakeLock
-    this._wakeLock = null
-    wakeLock?.release()
-  }
+  _i18n(key) { return navigation._i18n(this, key) }
+  _hideNavDropdown() { return navigation._hideNavDropdown(this) }
+  _shouldHoldWakeLock() { return wakeLock._shouldHoldWakeLock(this) }
+  _syncWakeLock() { return wakeLock._syncWakeLock(this) }
+  _requestWakeLock() { return wakeLock._requestWakeLock(this) }
+  _releaseWakeLock() { return wakeLock._releaseWakeLock(this) }
 }
