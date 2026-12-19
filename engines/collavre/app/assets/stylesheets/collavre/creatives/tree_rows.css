@@ -27,7 +27,7 @@
     padding-top: 2px;
     /* Slight adjustment for text baseline */
     overflow-wrap: anywhere;
-    word-break: break-word;
+    word-break: normal;
 }
 
 .creative-description-justified .creative-content {

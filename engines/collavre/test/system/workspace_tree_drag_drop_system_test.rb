@@ -203,10 +203,12 @@ class WorkspaceTreeDragDropSystemTest < ApplicationSystemTestCase
     visit collavre.creatives_path(id: @left_root.id)
     assert_workspace_and_center_rows(@right_root, @left_child)
 
-    styles = page.evaluate_async_script(<<~JS)
+    # The engine layout links partials. Exercise the public single-file entry
+    # point used by hosts that load only the creative stylesheet.
+    manifest = ActionController::Base.helpers.asset_path("collavre/creatives.css")
+    styles = page.evaluate_async_script(<<~JS, manifest)
       const done = arguments[arguments.length - 1];
-      const href = [...document.querySelectorAll('link[rel="stylesheet"]')]
-        .find(link => link.href.includes('/collavre/creatives')).href;
+      const href = arguments[0];
       const frame = document.createElement('iframe');
       frame.onload = () => {
         const doc = frame.contentDocument;

@@ -51,6 +51,7 @@ module Collavre
     # hosts that link or @import it directly; keep the two lists in sync.
     COLLAVRE_STYLESHEET_GROUPS = {
       "collavre/creatives" => %w[
+        collavre/creatives/design_tokens
         collavre/creatives/header
         collavre/creatives/tree_rows
         collavre/creatives/actions
