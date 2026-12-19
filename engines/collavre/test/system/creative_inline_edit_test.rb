@@ -161,10 +161,10 @@ class CreativeInlineEditTest < ApplicationSystemTestCase
 
   test "escape dismisses emoji popup without closing the editor" do
     open_inline_editor(@root_creative)
-    inline_editor_field.click
+    assert_selector ".lexical-content-editable:focus", text: "Root"
     find(".lexical-emoji-picker > button").click
     assert_selector ".lexical-emoji-picker__popup"
-    page.driver.browser.switch_to.active_element.send_keys(:escape)
+    page.driver.browser.action.send_keys(:escape).perform
     assert_no_selector ".lexical-emoji-picker__popup"
     assert_selector ".lexical-content-editable"
     assert_selector ".lexical-emoji-picker > button:focus"
