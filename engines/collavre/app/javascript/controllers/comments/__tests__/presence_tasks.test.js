@@ -53,3 +53,26 @@ test('a failed chip reload preserves the previous chips', async () => {
   expect(warn).toHaveBeenCalled()
   expect(target.textContent).toBe('PR')
 })
+
+test.each(['topic', 'creative', 'detached', 'newer', 'cleared'])('ignores stale chip HTML after %s', async reason => {
+  const warn = jest.spyOn(console, 'warn').mockImplementation(() => {})
+  const row = document.createElement('div')
+  row.innerHTML = '<div>original</div>'
+  const topics = { currentTopicId: '9' }
+  const owner = {
+    creativeId: '8', hasChannelChipsTarget: true, channelChipsTarget: row.firstChild,
+    application: { getControllerForElementAndIdentifier: () => topics },
+    scrollRowElement: row, isScrollRowAtEnd: () => false,
+  }
+  global.fetch = jest.fn().mockResolvedValueOnce({ ok: true, text: async () => '<div>stale</div>' })
+    .mockResolvedValueOnce({ ok: true, text: async () => '<div>latest</div>' })
+  refreshChannelChips(owner, 9)
+  if (reason === 'topic') topics.currentTopicId = '10'
+  if (reason === 'creative') owner.creativeId = '11'
+  if (reason === 'detached') row.replaceChildren()
+  if (reason === 'newer') refreshChannelChips(owner, 9)
+  if (reason === 'cleared') clearChannelChips(owner)
+  await settle()
+  expect(row.textContent).toBe({ topic: 'original', creative: 'original', detached: '', newer: 'latest', cleared: '' }[reason])
+  expect(warn).not.toHaveBeenCalled()
+})
