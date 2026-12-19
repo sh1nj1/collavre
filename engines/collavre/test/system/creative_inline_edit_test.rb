@@ -163,6 +163,7 @@ class CreativeInlineEditTest < ApplicationSystemTestCase
     open_inline_editor(@root_creative)
     inline_editor_field.click
     find(".lexical-emoji-picker > button").click
+    assert_selector ".lexical-emoji-picker__popup button:focus"
     page.driver.browser.switch_to.active_element.send_keys(:escape)
     assert_no_selector ".lexical-emoji-picker__popup"
     assert_selector ".lexical-content-editable"

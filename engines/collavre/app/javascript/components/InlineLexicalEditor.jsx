@@ -1,3 +1,4 @@
+import { $clearFormatting } from "../lib/lexical/clear_formatting"
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { LexicalComposer } from "@lexical/react/LexicalComposer"
 import { RichTextPlugin } from "@lexical/react/LexicalRichTextPlugin"
@@ -6,32 +7,19 @@ import { HistoryPlugin } from "@lexical/react/LexicalHistoryPlugin"
 import { OnChangePlugin } from "@lexical/react/LexicalOnChangePlugin"
 import { ListPlugin } from "@lexical/react/LexicalListPlugin"
 import { LinkPlugin } from "@lexical/react/LexicalLinkPlugin"
-import {
-  AutoLinkPlugin,
-  createLinkMatcherWithRegExp
-} from "@lexical/react/LexicalAutoLinkPlugin"
+import { AutoLinkPlugin } from "@lexical/react/LexicalAutoLinkPlugin"
 import { LexicalErrorBoundary } from "@lexical/react/LexicalErrorBoundary"
-import { HeadingNode, QuoteNode, $isHeadingNode, $isQuoteNode } from "@lexical/rich-text"
-import {
-  CodeNode,
-  CodeHighlightNode,
-  $isCodeNode,
-  registerCodeHighlighting
-} from "@lexical/code"
-import { ListItemNode, ListNode, $isListItemNode, $isListNode, INSERT_ORDERED_LIST_COMMAND, INSERT_UNORDERED_LIST_COMMAND } from "@lexical/list"
+import { HeadingNode, QuoteNode } from "@lexical/rich-text"
+import { CodeNode, CodeHighlightNode, $isCodeNode } from "@lexical/code"
+import { ListItemNode, ListNode, INSERT_ORDERED_LIST_COMMAND, INSERT_UNORDERED_LIST_COMMAND } from "@lexical/list"
 import { LinkNode, AutoLinkNode } from "@lexical/link"
 import { TableNode, TableRowNode, TableCellNode, INSERT_TABLE_COMMAND } from "@lexical/table"
 import { TablePlugin } from "@lexical/react/LexicalTablePlugin"
 import TableHoverActionsPlugin from "./plugins/table_hover_actions_plugin"
 import {
-  $createParagraphNode,
   $createTextNode,
-  $getRoot,
   $getSelection,
-  $isElementNode,
-  $isLineBreakNode,
   $isRangeSelection,
-  $isTextNode,
   CAN_REDO_COMMAND,
   CAN_UNDO_COMMAND,
   COMMAND_PRIORITY_CRITICAL,
@@ -40,293 +28,36 @@ import {
   SELECTION_CHANGE_COMMAND
 } from "lexical"
 import { $patchStyleText } from "@lexical/selection"
-import { $generateHtmlFromNodes, $generateNodesFromDOM } from "@lexical/html"
+import { $generateHtmlFromNodes } from "@lexical/html"
 import { useLexicalComposerContext } from "@lexical/react/LexicalComposerContext"
-import FileUploadPlugin, {
-  INSERT_IMAGE_COMMAND,
-  INSERT_FILE_COMMAND
-} from "./plugins/image_upload_plugin"
+import FileUploadPlugin, { INSERT_FILE_COMMAND } from "./plugins/image_upload_plugin"
 import { UPLOAD_NODES } from "../lib/lexical/upload_nodes"
 import AttachmentCleanupPlugin from "./plugins/attachment_cleanup_plugin"
 import MarkdownShortcutsPlugin from "./plugins/markdown_shortcuts_plugin"
 import ListTabIndentPlugin from "./plugins/list_tab_indent_plugin"
 import { syncLexicalStyleAttributes } from "../lib/lexical/style_attributes"
 import { $toggleCodeBlockForSelection } from "../lib/lexical/code_block_toggle"
-import { lexicalHtmlConfig, normalizeColoredContainers } from "../lib/lexical/color_import"
+import { lexicalHtmlConfig } from "../lib/lexical/color_import"
 import { minimizeContentHtml } from "../lib/lexical/minimize_html"
-import { ensureTrailingParagraph, registerTrailingParagraph } from "../lib/lexical/trailing_paragraph"
-import {
-  MARKDOWN_TRANSFORMERS,
-  normalizeMarkdownBlankLines,
-  splitBlankLineParagraphs
-} from "../lib/lexical/markdown_serialize"
+import { MARKDOWN_TRANSFORMERS, normalizeMarkdownBlankLines } from "../lib/lexical/markdown_serialize"
 import { $convertToMarkdownString } from "@lexical/markdown"
 import { updateResponsiveImages } from "../lib/responsive_images"
-import { CODE_TOKEN_THEME } from "../lib/editor/code_token_theme"
-import { detectCodeLanguage, normalizeFenceLang, bridgeCodeFenceLanguages, markLanguageResolved, isLanguageResolved, clearLanguageResolved } from "../lib/editor/code_languages"
 import { CreativeLinkNode } from "../lib/lexical/creative_link_node"
 import CreativeLinksPlugin from "./plugins/creative_links_plugin"
 import { $createToolbarLinkNode, $findLinkNode } from "../lib/lexical/link_toolbar"
-
-const URL_MATCHERS = [
-  createLinkMatcherWithRegExp(/https?:\/\/[^\s<]+/gi, (text) => text)
-]
-
-const theme = {
-  paragraph: "lexical-paragraph",
-  quote: "lexical-quote",
-  heading: {
-    h1: "lexical-heading-h1",
-    h2: "lexical-heading-h2",
-    h3: "lexical-heading-h3"
-  },
-  list: {
-    ul: "lexical-list-ul",
-    ol: "lexical-list-ol",
-    listitem: "lexical-list-item",
-    // Tag the wrapper <li> that only holds a nested list so its bullet marker
-    // can be hidden — without this Lexical reuses the plain item class and the
-    // empty wrapper renders a stray bullet above the indented sub-list.
-    nested: { listitem: "lexical-nested-list-item" }
-  },
-  code: "lexical-code-block",
-  codeHighlight: CODE_TOKEN_THEME,
-  link: "lexical-link",
-  text: {
-    bold: "lexical-text-bold",
-    italic: "lexical-text-italic",
-    underline: "lexical-text-underline",
-    strikethrough: "lexical-text-strike",
-    code: "lexical-text-code"
-  },
-  table: "lexical-table",
-  tableScrollableWrapper: "lexical-table-wrapper",
-  tableRow: "lexical-table-row",
-  tableCell: "lexical-table-cell",
-  tableCellHeader: "lexical-table-cell-header",
-  tableSelected: "lexical-table-selected",
-  tableSelection: "lexical-table-selection",
-  tableAddRows: "lexical-table-add-rows",
-  tableAddColumns: "lexical-table-add-columns",
-  tableDeleteRows: "lexical-table-delete-rows",
-  tableDeleteColumns: "lexical-table-delete-columns"
-}
-
-function Placeholder({ text }) {
-  const fallback = "Describe the creative…"
-  return <div className="lexical-placeholder">{text || fallback}</div>
-}
-
-function InitialContentPlugin({ html }) {
-  const [editor] = useLexicalComposerContext()
-  const lastApplied = useRef(null)
-
-  useEffect(() => {
-    if (lastApplied.current === html) return
-    lastApplied.current = html
-    editor.update(() => {
-      const root = $getRoot()
-      // Re-importing replaces the tree; drop stale resolved-language keys so the
-      // registry only tracks nodes from this import.
-      clearLanguageResolved(editor)
-      // Explicitly remove all children to ensure it's empty
-      root.getChildren().forEach((child) => child.remove())
-
-      const parser = new DOMParser()
-      const doc = parser.parseFromString(html || "", "text/html")
-      // No more .trix-content wrapper
-      const container = doc.body
-
-      // @lexical/code's importer only reads `data-language`, but the language is
-      // encoded differently depending on which renderer produced this HTML:
-      // commonmarker (server reopen) uses `<pre lang>`, while renderMarkdown (the
-      // markdown→rich toggle) puts it on `<pre><code class="language-X">`. Bridge
-      // both onto `data-language` so an explicit fence language survives reopen
-      // instead of being dropped (and then defaulted to javascript). Detection
-      // still corrects unlabeled blocks.
-      bridgeCodeFenceLanguages(container)
-
-      // Color / background-color are bound to text nodes during import by the
-      // colorAwareSpanImport html config (see lib/lexical/color_import). We no
-      // longer re-apply styles positionally after import, which used to drift
-      // onto the wrong text node whenever Lexical split or dropped text nodes.
-      syncLexicalStyleAttributes(container)
-      // Push color/background-color from non-span elements onto spans so the
-      // colorAwareSpanImport config binds it (the span importer can't see it
-      // otherwise). Must run after the sync above materializes data-lexical-*.
-      normalizeColoredContainers(container)
-      const nodes = $generateNodesFromDOM(editor, container)
-
-      // Mark code blocks whose language came from an explicit source label as
-      // resolved BEFORE registerCodeHighlighting bakes the "javascript" default
-      // onto unlabeled ones. At this point a non-empty language can only be one
-      // the bridge set from a real fence/attribute, so the detection transform
-      // will honor it verbatim (incl. an explicit "javascript") and only
-      // re-detect the still-unlabeled blocks.
-      const markExplicitCodeLanguages = (list) => {
-        list.forEach((node) => {
-          if ($isCodeNode(node)) {
-            if (node.getLanguage()) markLanguageResolved(editor, node.getKey())
-          } else if ($isElementNode(node) && typeof node.getChildren === "function") {
-            markExplicitCodeLanguages(node.getChildren())
-          }
-        })
-      }
-      markExplicitCodeLanguages(nodes)
-
-      // Filter out duplicate image nodes if any
-      const uniqueNodes = []
-      const seenImages = new Set()
-
-      nodes.forEach(node => {
-        // Check if the node is an ImageNode and if it has a getSrc method
-        if (node.getType() === 'image' && typeof node.getSrc === 'function') {
-          const src = node.getSrc()
-          if (!seenImages.has(src)) {
-            seenImages.add(src)
-            uniqueNodes.push(node)
-          }
-        } else {
-          uniqueNodes.push(node)
-        }
-      })
-
-      const appendedNodes = []
-      // Text nodes and inline elements (links, etc.) cannot live directly under
-      // the root. Minimized HTML stores a single line without its <p> wrapper, so
-      // a line like "Hello <strong>World</strong>" re-imports as several
-      // top-level inline nodes — group consecutive ones back into one paragraph
-      // so the line is not split apart.
-      let pendingParagraph = null
-      const flushPending = () => {
-        if (pendingParagraph) {
-          root.append(pendingParagraph)
-          appendedNodes.push(pendingParagraph)
-          pendingParagraph = null
-        }
-      }
-      uniqueNodes.forEach((node) => {
-        const isInlineLeaf =
-          $isTextNode(node) ||
-          $isLineBreakNode(node) ||
-          ($isElementNode(node) && node.isInline())
-        if (isInlineLeaf) {
-          if (!pendingParagraph) pendingParagraph = $createParagraphNode()
-          pendingParagraph.append(node)
-          return
-        }
-
-        flushPending()
-        root.append(node)
-        appendedNodes.push(node)
-      })
-      flushPending()
-
-      if (root.getChildrenSize() === 0) {
-        const paragraph = $createParagraphNode()
-        root.append(paragraph)
-        appendedNodes.push(paragraph)
-      }
-
-      let lastChild = root.getLastChild()
-      while (
-        lastChild &&
-        lastChild.getType?.() === "paragraph" &&
-        lastChild.getChildrenSize?.() === 0
-      ) {
-        lastChild.remove()
-        lastChild = root.getLastChild()
-      }
-
-      if (root.getChildrenSize() === 0) {
-        root.append($createParagraphNode())
-      }
-
-      // A blank line the user typed is an empty paragraph, but the server renders
-      // it as a standalone <br> that re-imports as a paragraph holding a
-      // LineBreakNode — which Lexical draws as TWO lines, so blank lines grew by
-      // one on every reopen. Split those marker paragraphs back into empty
-      // paragraphs so reopened blank lines match freshly typed ones. Runs AFTER
-      // the trailing-empty cleanup above so an intentional trailing blank line
-      // (a marker paragraph the cleanup leaves alone) is preserved, not stripped.
-      splitBlankLineParagraphs(root)
-
-      // A trailing top-level image/video/attachment leaves no caret position
-      // after it, making the document uneditable. Guarantee an editable
-      // paragraph after it. (The RootNode transform below keeps this true while
-      // editing; this handles the initial load deterministically regardless of
-      // plugin effect ordering.)
-      ensureTrailingParagraph(root)
-    })
-  }, [editor, html])
-
-  return null
-}
-
-function TrailingParagraphPlugin() {
-  const [editor] = useLexicalComposerContext()
-  useEffect(() => registerTrailingParagraph(editor), [editor])
-  return null
-}
-
-function LinkAttributesPlugin() {
-  const [editor] = useLexicalComposerContext()
-
-  useEffect(() => {
-    return editor.registerUpdateListener(() => {
-      const rootElement = editor.getRootElement()
-      if (!rootElement) return
-      rootElement.querySelectorAll("a").forEach((anchor) => {
-        if (!anchor.getAttribute("target")) {
-          anchor.setAttribute("target", "_blank")
-        }
-        const rel = anchor.getAttribute("rel") || ""
-        if (!rel.includes("noopener")) {
-          anchor.setAttribute("rel", (rel + " noopener").trim())
-        }
-      })
-    })
-  }, [editor])
-
-  return null
-}
-
-function CodeHighlightingPlugin() {
-  const [editor] = useLexicalComposerContext()
-
-  useEffect(() => {
-    const unregisterHighlight = registerCodeHighlighting(editor)
-
-    // registerCodeHighlighting bakes "javascript" onto any code block without a
-    // language (its tokenizer default), which then serializes into the canonical
-    // markdown as ```javascript — so Ruby/Python/etc. blocks get permanently
-    // mislabeled on the first edit. This transform re-detects the real language
-    // from the block's content whenever it's unconfirmed (missing or stuck on
-    // the javascript default) and corrects the node, so the editor shows — and
-    // saves — the right language. An explicit non-default language is left alone.
-    const unregisterDetect = editor.registerNodeTransform(CodeNode, (node) => {
-      // A language that came from an explicit source label on import is honored
-      // verbatim — including "javascript" — so auto-detection never overrides a
-      // deliberate choice. Only unlabeled/new blocks (baked to the javascript
-      // default) are re-detected from their content.
-      if (isLanguageResolved(editor, node.getKey())) return
-      const current = node.getLanguage()
-      const norm = normalizeFenceLang(current)
-      if (norm && norm !== "javascript") return
-      const detected = detectCodeLanguage(node.getTextContent(), current)
-      if (detected && detected !== "javascript" && detected !== current) {
-        node.setLanguage(detected)
-      }
-    })
-
-    return () => {
-      unregisterHighlight()
-      unregisterDetect()
-    }
-  }, [editor])
-
-  return null
-}
+import LinkPopup from "./LinkPopup"
+import EmojiPicker from "./EmojiPicker"
+import HeadingButtons from "./HeadingButtons"
+import HistoryButtons from "./HistoryButtons"
+import {
+  URL_MATCHERS,
+  theme,
+  Placeholder,
+  InitialContentPlugin,
+  TrailingParagraphPlugin,
+  LinkAttributesPlugin,
+  CodeHighlightingPlugin
+} from "./InlineLexicalPlugins"
 
 const EDITOR_TEXT_TOKENS = [
   { token: "var(--text-primary)", label: "Primary" },
@@ -431,10 +162,6 @@ function ToolbarColorPicker({ icon, title, color, onChange, onClear, colorType }
 }
 
 
-import LinkPopup from "./LinkPopup"
-import EmojiPicker from "./EmojiPicker"
-import HeadingButtons from "./HeadingButtons"
-import HistoryButtons from "./HistoryButtons"
 
 
 function Toolbar({ labels }) {
@@ -600,76 +327,7 @@ function Toolbar({ labels }) {
 
   const clearFormatting = useCallback(() => {
     editor.update(() => {
-      const selection = $getSelection()
-      if (!$isRangeSelection(selection)) return
-
-      // 1. Clear inline text formats and styles
-      const extractedNodes = selection.extract()
-      extractedNodes.forEach((node) => {
-        if ($isTextNode(node)) {
-          node.setFormat(0)
-          node.setStyle("")
-        }
-      })
-
-      // 2. Convert block-level nodes (headings, quotes, code, lists) to paragraphs
-      const nodes = selection.getNodes()
-      const visited = new Set()
-      nodes.forEach((node) => {
-        const topLevel = node.getTopLevelElement()
-        if (!topLevel || visited.has(topLevel.getKey())) return
-        visited.add(topLevel.getKey())
-
-        if ($isHeadingNode(topLevel) || $isQuoteNode(topLevel)) {
-          // Replace heading/quote with paragraph preserving children
-          const paragraph = $createParagraphNode()
-          topLevel.getChildren().forEach((child) => paragraph.append(child))
-          topLevel.replace(paragraph)
-        } else if ($isCodeNode(topLevel)) {
-          // Convert code block to paragraphs (one per line)
-          const textContent = topLevel.getTextContent()
-          const lines = textContent.split("\n")
-          const firstParagraph = $createParagraphNode()
-          firstParagraph.append($createTextNode(lines[0] || ""))
-          topLevel.replace(firstParagraph)
-          let previous = firstParagraph
-          for (let i = 1; i < lines.length; i++) {
-            const p = $createParagraphNode()
-            p.append($createTextNode(lines[i]))
-            previous.insertAfter(p)
-            previous = p
-          }
-        } else if ($isListNode(topLevel)) {
-          // Replace list with paragraphs for each list item
-          const items = topLevel.getChildren()
-          const paragraphs = []
-          items.forEach((item) => {
-            const p = $createParagraphNode()
-            if ($isListItemNode(item)) {
-              item.getChildren().forEach((child) => {
-                if ($isListNode(child)) {
-                  // Nested list — flatten text content
-                  p.append($createTextNode(child.getTextContent()))
-                } else {
-                  p.append(child)
-                }
-              })
-            } else {
-              p.append($createTextNode(item.getTextContent()))
-            }
-            paragraphs.push(p)
-          })
-          if (paragraphs.length > 0) {
-            topLevel.replace(paragraphs[0])
-            let prev = paragraphs[0]
-            for (let i = 1; i < paragraphs.length; i++) {
-              prev.insertAfter(paragraphs[i])
-              prev = paragraphs[i]
-            }
-          }
-        }
-      })
-
+      if (!$clearFormatting()) return
       setFontColor(DEFAULT_FONT_COLOR)
       setBgColor(DEFAULT_BG_COLOR)
     })
