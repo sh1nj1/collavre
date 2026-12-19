@@ -1,3 +1,4 @@
+import { MAX_EXPANDED_BRANCHES, trimExpandedBranches } from '../lib/workspace_expansion'
 import { workspaceChatOptions } from '../lib/utils/workspace_chat_navigation'
 import { Controller } from '@hotwired/stimulus'
 import {
@@ -18,7 +19,6 @@ import { branchSpacer, removeDestroyedSubtrees, withoutDestroyed } from '../lib/
 // not necessarily the one that observes the subsequent turbo:render, so the
 // visit action must outlive any single instance.
 let lastVisitAction = null
-const MAX_EXPANDED_BRANCHES = 100
 const PANEL_SWIPE_CLOSE_DISTANCE = 50
 
 export default class extends Controller {
@@ -664,29 +664,8 @@ export default class extends Controller {
     return changed
   }
 
-  // `protectedPath` is ordered root-first. The server descends only through
-  // expanded ancestors, so once the path itself has to be trimmed the set must
-  // keep a connected root-to-descendant prefix: evicting the root would collapse
-  // the whole tree instead of leaving the first MAX_EXPANDED_BRANCHES levels.
   trimExpandedCreativeIds(protectedPath = this.currentPathValue) {
-    const orderedProtectedIds = protectedPath.map(String)
-    const protectedIds = new Set(orderedProtectedIds)
-    while (this.expandedCreativeIds.size > MAX_EXPANDED_BRANCHES) {
-      const evictedId =
-        [...this.expandedCreativeIds].find((id) => !protectedIds.has(id)) ??
-        this.deepestExpandedId(orderedProtectedIds)
-      if (!evictedId) return
-
-      this.expandedCreativeIds.delete(evictedId)
-      this.pendingDropDestinationIds.delete(evictedId)
-    }
-  }
-
-  deepestExpandedId(orderedIds) {
-    for (let index = orderedIds.length - 1; index >= 0; index -= 1) {
-      if (this.expandedCreativeIds.has(orderedIds[index])) return orderedIds[index]
-    }
-    return null
+    trimExpandedBranches(this.expandedCreativeIds, this.pendingDropDestinationIds, protectedPath)
   }
 
   samePath(left, right) {
