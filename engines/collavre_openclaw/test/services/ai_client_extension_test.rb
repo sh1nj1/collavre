@@ -1,11 +1,12 @@
 require "test_helper"
 
 module CollavreOpenclaw
-  # The OpenClaw adapter path in AiClientExtension#chat bypasses the base
-  # Collavre::AiClient#chat (no `super`), so it must independently honor
-  # @log_interactions — otherwise sensitive request content can leak to
-  # ActivityLog for OpenClaw-backed agents.
   class AiClientExtensionTest < ActiveSupport::TestCase
+    test "core owns chat and dispatches to the registered OpenClaw adapter" do
+      assert_equal Collavre::AiClient, Collavre::AiClient.instance_method(:chat).owner
+      assert_equal OpenclawAdapter, Collavre::AiClient.adapter_registry.fetch("openclaw")
+    end
+
     # Minimal adapter so chat() doesn't touch the network. It tracks
     # last_handoff_failed? because the real one does: a double that does not
     # follow its collaborator is how a seam stops being tested.

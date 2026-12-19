@@ -3,7 +3,7 @@
  */
 
 import { jest } from '@jest/globals'
-import { refreshCsrfToken } from '../csrf_fetch'
+import csrfFetch, { refreshCsrfToken } from '../csrf_fetch'
 
 describe('refreshCsrfToken', () => {
   afterEach(() => {
@@ -24,4 +24,19 @@ describe('refreshCsrfToken', () => {
       signal,
     })
   })
+})
+
+test('csrfFetch updates the token by default and keeps its options private', async () => {
+  document.head.innerHTML = '<meta name="csrf-token" content="initial">'
+  global.fetch = jest.fn().mockResolvedValue({ headers: new Headers({ 'X-CSRF-Token': 'fresh' }) })
+  try {
+    await csrfFetch('/example')
+    expect(document.querySelector('meta').content).toBe('fresh')
+    await csrfFetch('/example', { updateToken: false })
+    expect(global.fetch.mock.calls[1][1]).not.toHaveProperty('updateToken')
+    expect(global.fetch.mock.calls[1][1].headers.get('X-CSRF-Token')).toBe('fresh')
+  } finally {
+    document.head.innerHTML = ''
+    delete global.fetch
+  }
 })

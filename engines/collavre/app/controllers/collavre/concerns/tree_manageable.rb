@@ -74,7 +74,7 @@ module Collavre
 
         has_filters = params[:tags].present? || params[:min_progress].present? || params[:max_progress].present?
         if has_filters
-          result = ::Creatives::IndexQuery.new(user: Current.user, params: params.merge(id: params[:id])).call
+          result = Collavre::Creatives::IndexQuery.new(user: Current.user, params: params.merge(id: params[:id])).call
           render_children_json(parent, state_user_id, result.allowed_creative_ids, result.progress_map)
         else
           render_children_json(parent, state_user_id, nil, nil)

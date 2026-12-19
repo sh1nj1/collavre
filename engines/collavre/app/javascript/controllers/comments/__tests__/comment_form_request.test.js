@@ -28,8 +28,9 @@ describe('comment form HTTP boundary', () => {
     const doFetch = buildCommentRequest(123, body, editingId)
     await expect(doFetch().then((response) => parseCommentRequestResponse(response, doFetch, state))).resolves.toBe('comment')
     expect(global.fetch).toHaveBeenCalledWith(url, {
-      method, body, headers: { 'X-CSRF-Token': 'initial' },
+      method, body, credentials: 'same-origin', headers: expect.any(Headers),
     })
+    expect(global.fetch.mock.calls[0][1].headers.get('X-CSRF-Token')).toBe('initial')
     expect(document.querySelector('meta').content).toBe('initial')
   })
 
@@ -41,7 +42,7 @@ describe('comment form HTTP boundary', () => {
       .rejects.toThrow('still invalid, missing')
     expect(global.fetch).toHaveBeenCalledTimes(3)
     expect(global.fetch.mock.calls[2][1].body).toBe(body)
-    expect(global.fetch.mock.calls[2][1].headers['X-CSRF-Token']).toBe('fresh')
+    expect(global.fetch.mock.calls[2][1].headers.get('X-CSRF-Token')).toBe('fresh')
     expect(state._hasRetried).toBe(true)
   })
 
@@ -64,7 +65,7 @@ describe('comment form HTTP boundary', () => {
       .mockRejectedValueOnce(new Error('offline HEAD'))
       .mockResolvedValueOnce(success())
     await expect(submitCommentRequest('/comments', { method: 'POST', body }, state)).resolves.toBe('comment')
-    expect(global.fetch.mock.calls[2][1].headers['X-CSRF-Token']).toBe('initial')
+    expect(global.fetch.mock.calls[2][1].headers.get('X-CSRF-Token')).toBe('initial')
   })
 
   test('propagates fetch and JSON parsing errors', async () => {

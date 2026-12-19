@@ -1,3 +1,4 @@
+import { resetFormTopic } from './chat_topic_session'
 import { handleCreativeChatClick, resetOpeningTopic } from './creative_chat_navigation'
 import { Controller } from '@hotwired/stimulus'
 import { clearChatActiveRow, disconnectCreativeProgress } from './popup_creative_progress'
@@ -260,8 +261,7 @@ export default class extends Controller {
     // erase the topic that restoreSelection() just restored from the server.
     if (this.formController) {
       this.formController.onChatWillOpen?.({ creativeId })
-      this.formController.currentTopicId = ''
-      this.formController._mainTopicId = null
+      resetFormTopic(this.formController)
     }
     // Switching creatives reuses the context controller. Clear its previous
     // creative synchronously so a slow topic load cannot leave stale context

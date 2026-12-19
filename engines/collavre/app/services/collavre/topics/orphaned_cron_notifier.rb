@@ -29,7 +29,7 @@ module Collavre
       private
 
       def matching_tasks
-        SolidQueue::RecurringTask.where(static: false).filter_map do |task|
+        Collavre::Crons::RecurringTaskRepository.dynamic.filter_map do |task|
           args = parse_arguments(task)
           target = args["topic_id"]
           next unless target.present? ? target.to_i == @topic_id.to_i : implicit_main_task?(task, args)

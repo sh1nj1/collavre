@@ -1140,10 +1140,10 @@ class AiAgentJobTest < ActiveJob::TestCase
     task.update!(trigger_event_payload: fence.stamp({}, job_id: "replacement-job"))
     replacement_payload = task.trigger_event_payload.deep_dup
 
-    assert_not AiAgentJob.new.send(:delegate_to_channel!, stale_task, generation)
+    assert_not Collavre::AgentAttempt.new.send(:delegate_to_channel!, stale_task, generation)
     assert_equal "running", task.reload.status
     assert_equal replacement_payload, task.trigger_event_payload
-    assert AiAgentJob.new.send(:delegate_to_channel!, task, fence.generation(task))
+    assert Collavre::AgentAttempt.new.send(:delegate_to_channel!, task, fence.generation(task))
     assert_equal "delegated", task.reload.status
   end
 

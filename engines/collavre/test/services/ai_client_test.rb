@@ -1311,6 +1311,7 @@ class AiClientTest < ActiveSupport::TestCase
 
     assert_equal 1, yielded.size, "premise: the chunk carried no content, so only the error notice reached the caller"
     assert_match(/AI Error/, yielded.first)
+    assert_equal "other", client.failure_kind
     assert_predicate client, :handed_off?, "premise: the provider answered — with a chunk that is not text"
     assert_not client.last_handoff_failed?
   end

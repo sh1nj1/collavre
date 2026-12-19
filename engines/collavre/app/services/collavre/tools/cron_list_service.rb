@@ -16,7 +16,7 @@ module Tools
     def call(creative_id: nil)
       raise "Current.user is required" unless Current.user
 
-      tasks = SolidQueue::RecurringTask.where(static: false)
+      tasks = Collavre::Crons::RecurringTaskRepository.dynamic
 
       if creative_id.present?
         creative = Creative.find_by(id: creative_id)

@@ -23,8 +23,7 @@ module Collavre
       rejection = requested_agent&.ai_user? &&
         Topic.primary_agent_rejection(@creative, requested_agent)
       if rejection
-        render json: { errors: [ unassignable_agent_message(requested_agent, rejection) ] },
-               status: :unprocessable_entity and return
+        render_topic_errors(unassignable_agent_message(requested_agent, rejection)) and return
       end
 
       topic = @creative.topics.build(topic_params)
@@ -51,11 +50,11 @@ module Collavre
           broadcast_topic_event("created", topic: broadcast_data, user_id: Current.user.id)
           render json: topic, status: :created
         else
-          render json: { errors: topic.errors.full_messages }, status: :unprocessable_entity
+          render_topic_errors(topic.errors.full_messages)
         end
       end
     rescue CommentMoveService::MoveError => e
-      render json: { errors: [ e.message ] }, status: :unprocessable_entity
+      render_topic_errors(e.message)
     end
 
     def next_name
@@ -79,7 +78,7 @@ module Collavre
         broadcast_topic_event("updated", topic: topic_json(topic))
         render json: topic_json(topic)
       else
-        render json: { errors: topic.errors.full_messages }, status: :unprocessable_entity
+        render_topic_errors(topic.errors.full_messages)
       end
     end
 
@@ -115,12 +114,12 @@ module Collavre
       target_creative = Creative.find(params[:target_creative_id]).effective_origin
 
       unless target_creative.has_permission?(Current.user, :write) || target_creative.user == Current.user
-        render json: { error: I18n.t("collavre.topics.move.no_target_permission") }, status: :forbidden and return
+        render_topic_errors(I18n.t("collavre.topics.move.no_target_permission"), status: :forbidden) and return
       end
 
       # Check for duplicate topic name in target creative
       if target_creative.topics.where(name: topic.name).exists?
-        render json: { error: I18n.t("collavre.topics.move.duplicate_name", name: topic.name) }, status: :unprocessable_entity and return
+        render_topic_errors(I18n.t("collavre.topics.move.duplicate_name", name: topic.name)) and return
       end
 
       # A Claude Channel session topic is looked up as
@@ -129,7 +128,7 @@ module Collavre
       # topic and Matcher#eligible_in_inbox? would stop routing the session
       # agent. Same identity that #set_primary_agent refuses to rewrite.
       if topic.session_id.present?
-        render json: { error: I18n.t("collavre.topics.move.session_topic_locked") }, status: :unprocessable_entity and return
+        render_topic_errors(I18n.t("collavre.topics.move.session_topic_locked")) and return
       end
 
       effects = Topics::TopicMoveEffects.new(topic, source_creative, target_creative)
@@ -170,7 +169,7 @@ module Collavre
     def reorder
       topic_ids = params[:topic_ids]
       unless topic_ids.is_a?(Array) && topic_ids.present?
-        render json: { error: I18n.t("collavre.topics.invalid_topic_ids") }, status: :unprocessable_entity and return
+        render_topic_errors(I18n.t("collavre.topics.invalid_topic_ids")) and return
       end
 
       Topic.transaction do
@@ -195,8 +194,7 @@ module Collavre
       # into a second topic. Releasing a session is session teardown, not an
       # avatar click.
       if topic.session_id.present?
-        render json: { error: I18n.t("collavre.topics.session_topic_locked") },
-               status: :unprocessable_entity and return
+        render_topic_errors(I18n.t("collavre.topics.session_topic_locked")) and return
       end
 
       # A blank agent_id clears the assignment. The primary agent is an exclusive
@@ -214,13 +212,12 @@ module Collavre
       agent = User.find_by(id: params[:agent_id])
 
       unless agent&.ai_user?
-        render json: { error: I18n.t("collavre.topics.not_ai_agent") }, status: :unprocessable_entity and return
+        render_topic_errors(I18n.t("collavre.topics.not_ai_agent")) and return
       end
 
       rejection = Topic.primary_agent_rejection(@creative, agent, topic: topic)
       if rejection
-        render json: { error: unassignable_agent_message(agent, rejection) },
-               status: :unprocessable_entity and return
+        render_topic_errors(unassignable_agent_message(agent, rejection)) and return
       end
 
       mutate_locked_topic(topic) { |current_topic| current_topic.set_primary_agent!(agent) }
@@ -232,12 +229,18 @@ module Collavre
 
     private
 
+    # Keep the first message available to clients that read the singular key.
+    def render_topic_errors(messages, status: :unprocessable_entity)
+      errors = Array(messages)
+      render json: { error: errors.first, errors: errors }, status: status
+    end
+
     def render_source_changed(error)
-      render json: { error: error.message }, status: :forbidden
+      render_topic_errors(error.message, status: :forbidden)
     end
 
     def render_active_tasks(error)
-      render json: { error: error.message }, status: :unprocessable_entity
+      render_topic_errors(error.message)
     end
 
     def set_creative

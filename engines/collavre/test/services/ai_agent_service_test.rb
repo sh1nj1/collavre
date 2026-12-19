@@ -1,6 +1,19 @@
 require "test_helper"
 
 class AiAgentServiceTest < ActiveSupport::TestCase
+  test "gateway recovery encloses quota checks and the authorized turn" do
+    service = Collavre::AiAgentService.new(@task)
+    steps = []
+    gateway = ->(&work) { steps << :gateway; work.call }
+    quota = ->(&work) { steps << :quota; work.call }
+    service.stub(:with_gateway_recovery, gateway) do
+      service.stub(:with_quota_recovery, quota) do
+        service.stub(:execute_turn, -> { steps << :turn }) { service.call }
+      end
+    end
+    assert_equal %i[gateway quota turn], steps
+  end
+
   setup do
     @user = users(:one)
     @creative = creatives(:tshirt)

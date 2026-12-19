@@ -42,36 +42,10 @@ module Collavre
       # Prepare withdrawal inside a caller's transaction; queue/session cleanup
       # remains the caller's responsibility after commit.
       def cancel_task_for_withdrawn_source(task)
-        return unless dispatch_source_ids(task).include?(id)
-        return if reanchor_coalesced_task(task)
-
-        cancel_source_task(task)
+        Orchestration::CommentWithdrawal.new(self).cancel_task_for_withdrawn_source(task)
       end
 
       private
-
-      def reanchor_coalesced_task(task)
-        return false if task.workflow?
-        return false unless %w[queued pending].include?(task.status)
-
-        Task.transaction { reanchor_locked_task(task) }
-      rescue ActiveRecord::RecordNotFound
-        # The task went away between the scan and the lock (a cascading delete).
-        # Nothing to rescue, and nothing left to cancel either.
-        false
-      end
-
-      def cancel_source_task(task)
-        task.workflow? ? Workflow::FixedAnchor.withdraw!(task) : task.cancel_if_active!
-      end
-
-      def dispatch_source_ids(task)
-        Comment.dispatch_source_ids(task)
-      end
-
-      def replay_route_preserved?(task, payload)
-        CliProxy::ReplayClaims.ids(payload).empty? || CliProxy::ReplayRouting.permitted?(payload, task.agent)
-      end
 
       def dispatch_revoked?
         saved_change_to_creative_id? || saved_change_to_topic_id? ||

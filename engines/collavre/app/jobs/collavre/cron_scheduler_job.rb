@@ -32,7 +32,7 @@ module Collavre
 
     def perform
       now = Time.current
-      dynamic_tasks = SolidQueue::RecurringTask.where(static: false)
+      dynamic_tasks = Collavre::Crons::RecurringTaskRepository.dynamic
 
       dynamic_tasks.find_each do |task|
         next if recurring_task_paused?(task)

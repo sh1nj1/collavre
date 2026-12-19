@@ -325,25 +325,12 @@ module Collavre
         # this topic are unambiguously the ending session's — its session topic
         # is private to it.
         def cancel_tasks_for_topic(agent, topic)
-          cancel_pending_tasks(Task.where(topic_id: topic.id, status: %w[queued pending running suspended]), agent)
-          cancel_delegated_tasks(Task.where(topic_id: topic.id, status: "delegated"), agent)
+          Orchestration::TaskCancellation.cancel_pending_tasks(Task.where(topic_id: topic.id, status: %w[queued pending running suspended]), agent)
+          Orchestration::TaskCancellation.cancel_delegated_tasks(Task.where(topic_id: topic.id, status: "delegated"), agent)
         end
 
         def cancel_delegated_tasks_for_session(agent)
-          cancel_delegated_tasks(Task.where(agent_id: agent.id, status: "delegated"), agent)
-        end
-
-        def cancel_delegated_tasks(tasks, agent)
-          return if tasks.empty?
-
-          tracker = Orchestration::ResourceTracker.for(agent)
-          tasks.find_each do |task|
-            next unless task.cancel_if_active!(statuses: %w[delegated], pending_tool_call: nil)
-
-            tracker.release!(task.id)
-
-            Orchestration::AgentOrchestrator.dequeue_next_for_topic(task.topic_id, task.creative_id)
-          end
+          Orchestration::TaskCancellation.cancel_delegated_tasks(Task.where(agent_id: agent.id, status: "delegated"), agent)
         end
 
         # Cancel pre-delegation and suspended tasks for this session's agent:
@@ -360,35 +347,7 @@ module Collavre
         # idempotent (Set#delete no-ops on missing key) and we don't know from
         # the DB whether AiAgentJob had already reached tracker.reserve!.
         def cancel_pending_tasks_for_session(agent)
-          cancel_pending_tasks(Task.where(agent_id: agent.id, status: %w[queued pending running suspended]), agent)
-        end
-
-        def cancel_pending_tasks(tasks, agent)
-          return if tasks.empty?
-
-          tracker = Orchestration::ResourceTracker.for(agent)
-          drained_topics = {}
-          tasks.find_each do |task|
-            previous_status = task.cancel_if_active!(statuses: %w[queued pending running suspended])
-            next unless previous_status
-
-            was_running = previous_status == "running"
-            tracker.release!(task.id) if was_running
-            drained_topics[task.topic_id] ||= task.creative_id
-          end
-
-          # Drain each affected topic's queue once, AFTER all of this session's
-          # pre-dispatch tasks are cancelled. The delegated path dequeues per
-          # task, but it never cancels queued tasks; this path does. A per-task
-          # dequeue here could promote one of our own still-queued tasks to
-          # pending mid-loop, only for the loop to cancel it — and its AiAgentJob
-          # early-returns on "cancelled" without dequeuing, re-stranding a live
-          # sibling's queued task on the same shared topic. Draining once at the
-          # end (when none of our tasks remain queued) promotes the sibling's
-          # task instead of ours.
-          drained_topics.each do |topic_id, creative_id|
-            Orchestration::AgentOrchestrator.dequeue_next_for_topic(topic_id, creative_id)
-          end
+          Orchestration::TaskCancellation.cancel_pending_tasks(Task.where(agent_id: agent.id, status: %w[queued pending running suspended]), agent)
         end
 
         def dispatch_a2a(agent, comment, task:)

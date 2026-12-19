@@ -16,7 +16,7 @@ module Tools
     def call(key:)
       raise "Current.user is required" unless Current.user
 
-      task = SolidQueue::RecurringTask.find_by(key: key, static: false)
+      task = Crons::RecurringTaskRepository.find_dynamic(key)
       return { error: "Cron job not found", key: key } unless task
 
       creative = recurring_task_creative(task)
