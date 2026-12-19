@@ -18,22 +18,7 @@ module Collavre
       private
 
       def chat_with_adapter(adapter_class, messages_data, &block)
-        # Prefer resolved system_prompt from SessionContextResolver over instance default.
-        # key?(:system_prompt) distinguishes "not provided" (Array input) from "explicitly nil" (incremental session).
-        resolved_system_prompt = messages_data.key?(:system_prompt) ? messages_data[:system_prompt] : system_prompt
-        user = context&.dig(:user)
-        # before_tool_call is the client's lifecycle checkpoint (terminal
-        # status + turn deadline). The base client fires it at RubyLLM
-        # tool-call boundaries; this path never reaches those, so the adapter
-        # gets the same callable to poll mid-stream instead.
-        adapter = adapter_class.new(
-          user: user,
-          system_prompt: resolved_system_prompt,
-          context: context,
-          lifecycle_check: @before_tool_call,
-          request_timeout_seconds: @request_timeout_seconds
-        )
-
+        adapter = build_provider_adapter(adapter_class, messages_data)
         response_content, error_message = prepare_adapter_usage
 
         begin
@@ -64,6 +49,24 @@ module Collavre
         end
 
         response_content
+      end
+
+      def build_provider_adapter(adapter_class, messages_data)
+        # Prefer resolved system_prompt from SessionContextResolver over instance default.
+        # key?(:system_prompt) distinguishes "not provided" (Array input) from "explicitly nil" (incremental session).
+        resolved_system_prompt = messages_data.key?(:system_prompt) ? messages_data[:system_prompt] : system_prompt
+        user = context&.dig(:user)
+        # before_tool_call is the client's lifecycle checkpoint (terminal
+        # status + turn deadline). The base client fires it at RubyLLM
+        # tool-call boundaries; this path never reaches those, so the adapter
+        # gets the same callable to poll mid-stream instead.
+        adapter_class.new(
+          user: user,
+          system_prompt: resolved_system_prompt,
+          context: context,
+          lifecycle_check: @before_tool_call,
+          request_timeout_seconds: @request_timeout_seconds
+        )
       end
 
       def prepare_adapter_usage

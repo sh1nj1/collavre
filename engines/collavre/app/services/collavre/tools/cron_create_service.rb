@@ -110,9 +110,12 @@ module Tools
 
     def persist_task(topic:, creative_id:, key:, schedule:, message:, description:, once:)
       Crons::RecurringTaskRepository.create!(
-        topic_id: topic.id, creative_id: creative_id, key: key, schedule: schedule,
-        agent_id: Current.user.id, requesters: LlmUsage::Attribution.current_requesters,
-        message: message, description: description, once: once
+        key: key, schedule: schedule, description: description,
+        arguments: {
+          topic_id: topic.id, creative_id: creative_id, agent_id: Current.user.id,
+          usage_requester_attribution: LlmUsage::Attribution.current_requesters,
+          message: message, once: once
+        }
       )
     end
 

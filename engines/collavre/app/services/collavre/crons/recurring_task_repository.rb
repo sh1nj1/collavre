@@ -27,7 +27,8 @@ module Collavre
         dynamic.where(key_matches)
       end
 
-      def create!(topic_id:, creative_id:, key:, schedule:, agent_id:, requesters:, message:, description:, once:)
+      def create!(key:, schedule:, description:, arguments:)
+        creative_id = arguments.fetch(:creative_id)
         SolidQueue::RecurringTask.create!(
           key: key,
           class_name: "Collavre::CronActionJob",
@@ -35,14 +36,7 @@ module Collavre
           queue_name: "default",
           static: false,
           description: description || "Cron job for creative #{creative_id}",
-          arguments: [ {
-            creative_id: creative_id,
-            topic_id: topic_id,
-            agent_id: agent_id,
-            usage_requester_attribution: requesters,
-            message: message,
-            once: once
-          } ]
+          arguments: [ arguments ]
         )
       end
     end
