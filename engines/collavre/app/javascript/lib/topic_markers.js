@@ -1,3 +1,8 @@
+// @ts-check
+/**
+ * @typedef {{id: number|string, loop?: {state: string, source?: string} | null}} ListedTopic
+ */
+
 import { escapeHtmlAttribute } from './html_escape'
 import { automationLabels } from '../components/creative_tree_row_automation'
 
@@ -12,6 +17,10 @@ const ACTIVE_STATES = new Set(['running', 'pending_verification'])
 
 // `element` sits inside the chat popup, whose data-automation-labels name the
 // loop states (see CommentsHelper#automation_labels).
+/**
+ * @param {ListedTopic} topic
+ * @param {HTMLElement} element
+ */
 export function topicMarkerHtml(topic, element) {
     const state = topic?.loop?.state
     if (!state) return '#'
@@ -23,6 +32,10 @@ export function topicMarkerHtml(topic, element) {
 
 // A loop broadcast that keeps the topic's loop state (each iteration writes
 // the loop) changes nothing on screen.
+/**
+ * @param {ListedTopic} topic
+ * @param {ListedTopic} update
+ */
 export function unchangedLoopUpdate(topic, update) {
     const keys = Object.keys(update)
     if (keys.some(key => key !== 'id' && key !== 'loop') || !keys.includes('loop')) return false
@@ -33,6 +46,10 @@ export function unchangedLoopUpdate(topic, update) {
 
 // Merges a topic broadcast into whichever list (active or archived) holds the
 // topic. False when no list holds it or the update changes nothing on screen.
+/**
+ * @param {ListedTopic[][]} lists
+ * @param {ListedTopic} update
+ */
 export function mergeListedTopic(lists, update) {
     for (const list of lists) {
         const index = list.findIndex(t => String(t.id) === String(update.id))
@@ -45,6 +62,7 @@ export function mergeListedTopic(lists, update) {
     return false
 }
 
+/** @param {{unread_count: number}} topic */
 export function topicUnreadBadgeHtml(topic) {
     return topic.unread_count > 0 ? `<span class="topic-unread-badge">${Number(topic.unread_count)}</span>` : ''
 }

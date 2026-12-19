@@ -1,3 +1,10 @@
+// @ts-check
+/** @typedef {{id: number, x: number, y: number, panX: number, panY: number}} Drag */
+
+/**
+ * @param {{_drag: Drag | null, _zoom: number, _panX: number, _panY: number, _applyTransform: () => void}} controller
+ * @param {HTMLElement} stage
+ */
 export function setupImagePan(controller, stage) {
   stage.addEventListener("pointerdown", (event) => {
     if (controller._drag) {
