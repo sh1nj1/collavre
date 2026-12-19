@@ -101,13 +101,11 @@ module Collavre
         .offset((@contact_page - 1) * per_page)
         .limit(per_page)
 
-      existing_contacts = Current.user.contacts.includes(contact_user: [ avatar_attachment: :blob ]).index_by(&:contact_user_id)
-      @contacts = paged_users.map do |user|
-        existing_contacts[user.id] || Collavre::Contact.new(user: Current.user, contact_user: user)
-      end
+      page_ids = paged_users.map(&:id)
+      @contacts = contacts_for_page(paged_users, page_ids)
 
       shares_from_me = shared_by_me_scope
-        .where(user_id: paged_users.map(&:id))
+        .where(user_id: page_ids)
         .includes(:creative)
 
       @shared_by_me = shares_from_me.group_by(&:user_id).transform_values { |shares| shares.map(&:creative) }
@@ -117,13 +115,22 @@ module Collavre
         .where(user_id: Current.user.id)
         .where.not(permission: Collavre::CreativeShare.permissions[:no_access])
         .where(
-          creative_shares[:shared_by_id].in(paged_users.map(&:id))
-            .or(creative_shares[:shared_by_id].eq(nil).and(creatives[:user_id].in(paged_users.map(&:id))))
+          creative_shares[:shared_by_id].in(page_ids)
+            .or(creative_shares[:shared_by_id].eq(nil).and(creatives[:user_id].in(page_ids)))
         )
         .includes(:creative)
 
       @shared_with_me = shares_to_me.group_by(&:sharer_id)
                                     .transform_values { |shares| shares.map(&:creative) }
+    end
+
+    def contacts_for_page(paged_users, page_ids)
+      existing_contacts = Current.user.contacts.where(contact_user_id: page_ids).index_by(&:contact_user_id)
+      paged_users.map do |user|
+        contact = existing_contacts[user.id] || Collavre::Contact.new(user: Current.user)
+        contact.contact_user = user
+        contact
+      end
     end
 
     def prepare_org_chart
@@ -132,9 +139,7 @@ module Collavre
 
       # 2. Walk up ancestor chains to build full paths (A > B > C)
       all_tree_ids = Set.new(shared_creative_ids)
-      Collavre::Creative.where(id: shared_creative_ids).find_each do |creative|
-        creative.ancestors.each { |a| all_tree_ids.add(a.id) }
-      end
+      all_tree_ids.merge(Collavre::CreativeHierarchy.where(descendant_id: shared_creative_ids).distinct.pluck(:ancestor_id))
 
       # 3. Build the tree
       all_creatives = Collavre::Creative.where(id: all_tree_ids.to_a).order(:sequence, :id)
