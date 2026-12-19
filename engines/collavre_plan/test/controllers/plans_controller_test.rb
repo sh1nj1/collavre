@@ -52,6 +52,26 @@ class PlansControllerTest < ActionDispatch::IntegrationTest
     assert_equal original, @creative.reload.created_at
   end
 
+  test "only own unlinked calendar events are returned" do
+    mine = create_event(user: @owner, creative: nil, google_event_id: "mine")
+    other = create_event(user: @collaborator, creative: nil, google_event_id: "other")
+    login_as(@owner)
+    get collavre_plan_engine.plans_path(format: :json)
+    assert_includes json_ids, "calendar_event_#{mine.id}"
+    assert_not_includes json_ids, "calendar_event_#{other.id}"
+  end
+
+  test "a linked event follows origin write access even when the viewer owns the shell" do
+    shell = Creative.create!(user: @collaborator, origin: @creative)
+    event = create_event(user: @owner, creative: shell, google_event_id: "linked")
+    login_as(@collaborator)
+    get collavre_plan_engine.plans_path(format: :json)
+    assert_not_includes json_ids, "calendar_event_#{event.id}"
+    CreativeShare.create!(creative: @creative, user: @collaborator, permission: :write)
+    get collavre_plan_engine.plans_path(format: :json)
+    assert_includes json_ids, "calendar_event_#{event.id}"
+  end
+
   test "creative owner sees calendar events from collaborators" do
     perform_enqueued_jobs do
       CreativeShare.create!(creative: @creative, user: @collaborator, permission: :write)

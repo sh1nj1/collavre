@@ -588,12 +588,13 @@ module CollavreGithub
       }
 
       assert_raises(ActiveRecord::StatementInvalid) do
-        GithubPrChannel.stub(:find_each, ->(&block) { block.call(@channel) }) do
+        scope = GithubPrChannel.where("LOWER(repo_full_name) = ?", OLD_NAME.downcase)
+        scope.stub(:find_each, ->(&block) { block.call(@channel) }) do
           @channel.stub(
             :synchronize_repository_name!,
             ->(*) { raise ActiveRecord::StatementInvalid, "transient rename failure" }
           ) do
-            post_event("repository", payload, guid: guid)
+            GithubPrChannel.stub(:where, scope) { post_event("repository", payload, guid: guid) }
           end
         end
       end

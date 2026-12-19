@@ -21,10 +21,9 @@ module CollavrePlan
       calendar_scope = Collavre::CalendarEvent.includes(:creative)
                                     .where("DATE(start_time) <= ? AND DATE(end_time) >= ?", end_date, start_date)
                                     .order(:start_time)
-      events_in_scope = calendar_scope.to_a
-      own_events = events_in_scope.select { |event| event.user_id == Current.user.id }
-      shared_events = events_in_scope.reject { |event| event.user_id == Current.user.id }
-                                     .select { |event| event.creative&.has_permission?(Current.user, :write) }
+      events_in_scope = calendar_scope.where(user_id: Current.user.id).or(calendar_scope.where.not(creative_id: nil)).to_a
+      own_events, others = events_in_scope.partition { |event| event.user_id == Current.user.id }
+      shared_events = writable_events(others)
       @calendar_events = (own_events + shared_events).uniq.sort_by(&:start_time)
 
       # "Registered"/"Modified" chips are default-off, so their creatives are
@@ -98,6 +97,15 @@ module CollavrePlan
     end
 
     private
+
+    def writable_events(events)
+      # Linked creatives use origin permissions without a placement gate.
+      ordinary, linked = events.filter_map(&:creative).uniq.partition { |creative| creative.origin_id.nil? }
+      scope = Collavre::Creative.where(id: ordinary.map(&:id))
+      writable = Collavre::Creatives::PermissionResolver.new(Current.user).visible(scope, minimum: :write).pluck(:id).to_set
+      linked.each { |creative| writable.add(creative.id) if creative.has_permission?(Current.user, :write) }
+      events.select { |event| writable.include?(event.creative_id) }
+    end
 
     def timeline_items(creative_id = nil)
       TimelineItems.new(creative_id: creative_id.presence || params[:id])

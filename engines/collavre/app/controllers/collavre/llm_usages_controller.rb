@@ -8,10 +8,11 @@ module Collavre
       @report = LlmUsage::Report.new(user: Current.user, params: report_params)
       @rows = @report.rows
       @tool_rows = ToolUsage::Report.new(user: Current.user, range: @report.range, params: report_params).rows
-      @names = group_names
-      @filters = filter_options
       respond_to do |format|
-        format.html
+        format.html do
+          @names = group_names
+          @filters = filter_options
+        end
         format.json { render json: { timezone: LlmUsage::Report::TIME_ZONE, period: @report.period, group: @report.group, rows: @rows, tools: @tool_rows } }
       end
     rescue ArgumentError
