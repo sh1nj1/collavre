@@ -26,7 +26,13 @@ describe('CommentsPopupController', () => {
           <h3 data-comments--popup-target="title">Title</h3>
         </div>
         <div data-comments--popup-target="list">List</div>
-        <div id="typing-indicator-row"><div id="typing-scroll-viewport"><div id="typing-indicator"></div></div></div>
+        <div id="typing-indicator-row">
+          <div id="typing-scroll-viewport">
+            <div id="channel-chips-container"></div>
+            <!-- Keep the former popup target to catch accidental swipe binding. -->
+            <div id="typing-indicator" data-comments--popup-target="typingIndicator"></div>
+          </div>
+        </div>
         <form id="new-comment-form">
           <textarea class="shared-input-surface"></textarea>
           <div class="comment-bottom"><div class="comment-actions"></div></div>
@@ -315,6 +321,28 @@ describe('CommentsPopupController', () => {
 
         expect(popup.style.display).toBe('none')
         expect(popup.dataset.resized).toBeUndefined()
+    })
+
+    test.each([
+        ['navigateForward', -80],
+        ['navigateBack', 80],
+    ])('only the title triggers %s on horizontal swipe', (method, dx) => {
+        const navigate = jest.spyOn(controller, method).mockImplementation(() => {})
+        const swipe = (target) => {
+            target.dispatchEvent(new TouchEvent('touchstart', {
+                bubbles: true, touches: [{ clientX: 100, clientY: 100 }],
+            }))
+            target.dispatchEvent(new TouchEvent('touchend', {
+                bubbles: true, changedTouches: [{ clientX: 100 + dx, clientY: 100 }],
+            }))
+        }
+
+        swipe(document.getElementById('channel-chips-container'))
+        swipe(document.getElementById('typing-indicator'))
+        expect(navigate).not.toHaveBeenCalled()
+
+        swipe(controller.titleTarget)
+        expect(navigate).toHaveBeenCalledTimes(1)
     })
 
     test.each(['header', 'title'])('closes mobile chat on a downward swipe on the %s', (area) => {

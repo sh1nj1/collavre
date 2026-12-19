@@ -35,7 +35,6 @@ export default class extends Controller {
     'navContainer',
     'navDropdown',
     'header',
-    'typingIndicator',
   ]
 
   initialize() {
@@ -112,9 +111,9 @@ export default class extends Controller {
 
     // Horizontal swipe on header for chat navigation
     if (this.hasHeaderTarget) {
-      this._addSwipeListeners(this.headerTarget)
+      this.headerTarget.addEventListener('touchstart', this.handleHeaderTouchStart, { passive: true })
+      this.headerTarget.addEventListener('touchend', this.handleHeaderTouchEnd)
     }
-    // typingIndicator may connect later — handled by targetConnected callback
 
     if (this.hasCloseButtonTarget) {
       this.closeButtonTarget.addEventListener('click', () => this.close())
@@ -193,10 +192,8 @@ export default class extends Controller {
     document.removeEventListener('click', this.handleDropdownOutsideClick)
     this._clearLongPressTimer()
     if (this.hasHeaderTarget) {
-      this._removeSwipeListeners(this.headerTarget)
-    }
-    if (this.hasTypingIndicatorTarget) {
-      this._removeSwipeListeners(this.typingIndicatorTarget)
+      this.headerTarget.removeEventListener('touchstart', this.handleHeaderTouchStart)
+      this.headerTarget.removeEventListener('touchend', this.handleHeaderTouchEnd)
     }
     window.removeEventListener('mousemove', this.handleResizeMove)
     window.removeEventListener('mouseup', this.handleResizeStop)
@@ -652,24 +649,6 @@ export default class extends Controller {
   _updateNavButtons() { return navigation._updateNavButtons(this) }
   _setupNavLongPress() { return navigation._setupNavLongPress(this) }
   _clearLongPressTimer() { return navigation._clearLongPressTimer(this) }
-
-  typingIndicatorTargetConnected(element) {
-    this._addSwipeListeners(element)
-  }
-
-  typingIndicatorTargetDisconnected(element) {
-    this._removeSwipeListeners(element)
-  }
-
-  _addSwipeListeners(el) {
-    el.addEventListener('touchstart', this.handleHeaderTouchStart, { passive: true })
-    el.addEventListener('touchend', this.handleHeaderTouchEnd)
-  }
-
-  _removeSwipeListeners(el) {
-    el.removeEventListener('touchstart', this.handleHeaderTouchStart)
-    el.removeEventListener('touchend', this.handleHeaderTouchEnd)
-  }
 
   handleHeaderTouchStart = (event) => {
     if (event.touches.length !== 1) return
