@@ -2,6 +2,10 @@ require_relative "../test_helper"
 
 module CollavreSlack
   class MentionMappingTest < ActiveSupport::TestCase
+    test "plain text needs no account lookup" do
+      assert_equal "hello", MentionMapping.to_slack("hello", nil)
+    end
+
     test "maps slack mentions to collavre mentions" do
       user = create_user(email: "mention@example.com", name: "Mentioned")
       slack_account = SlackAccount.create!(

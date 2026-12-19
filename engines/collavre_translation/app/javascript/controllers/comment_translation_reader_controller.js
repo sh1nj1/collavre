@@ -10,7 +10,13 @@ export default class extends Controller {
   connect() {
     if (!this.enabledValue && !this.publicOnlyValue) return
 
-    this.observer = new MutationObserver(() => this.hydrate())
+    this.observer = new MutationObserver(records => {
+      for (const record of records) {
+        for (const node of record.addedNodes) {
+          if (node.nodeType === Node.ELEMENT_NODE && document.body.contains(node)) this.hydrate(node)
+        }
+      }
+    })
     this.observer.observe(document.body, { childList: true, subtree: true })
     this.hydrate()
   }
@@ -19,9 +25,11 @@ export default class extends Controller {
     this.observer?.disconnect()
   }
 
-  hydrate() {
+  hydrate(root = document) {
     const gated = this.enabledValue ? '' : ':not([data-comment-translation-reader-gated])'
-    document.querySelectorAll(`template[data-comment-translation-template]${gated}`).forEach(template => {
+    const selector = `template[data-comment-translation-template]${gated}`
+    const templates = root.matches?.(selector) ? [root] : root.querySelectorAll(selector)
+    templates.forEach(template => {
       const fragment = template.content.cloneNode(true)
       fragment.firstElementChild.setAttribute('data-controller', 'comment-translation')
       template.replaceWith(fragment)

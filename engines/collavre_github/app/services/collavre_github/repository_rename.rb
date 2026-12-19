@@ -148,8 +148,7 @@ module CollavreGithub
     # so renaming the links alone would leave every attached PR chip orphaned.
     def rename_channels(old_full_name, new_full_name, renamed_creative_ids, repository_id)
       old = old_full_name.downcase
-      GithubPrChannel.find_each do |channel|
-        next unless channel.repo_full_name.to_s.downcase == old
+      GithubPrChannel.where("LOWER(repo_full_name) = ?", old).find_each do |channel|
         next unless @channel_in_scope.call(
           channel,
           renamed_creative_ids,

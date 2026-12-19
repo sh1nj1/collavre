@@ -107,3 +107,18 @@ test('an ON reader hydrates reader-gated templates', async () => {
   await settle()
   expect(document.querySelectorAll('[data-controller="comment-translation"]')).toHaveLength(1)
 })
+
+test('hydrates a directly inserted template without scanning the document', async () => {
+  document.body.innerHTML = '<span data-controller="comment-translation-reader"></span>'
+  app = Application.start()
+  registerControllers(app)
+  await settle()
+  const wrapper = document.createElement('div')
+  wrapper.innerHTML = markup('direct')
+  const query = jest.spyOn(document, 'querySelectorAll')
+  document.body.append(wrapper.querySelector('template'))
+  await settle()
+  expect(document.querySelector('[data-controller="comment-translation"]')).toBeTruthy()
+  expect(query).not.toHaveBeenCalledWith(expect.stringContaining('data-comment-translation-template'))
+  query.mockRestore()
+})
