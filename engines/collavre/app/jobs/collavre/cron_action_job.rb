@@ -81,7 +81,7 @@ module Collavre
     def active_recurring_task?(recurring_task_id)
       return true unless recurring_task_id
 
-      task = SolidQueue::RecurringTask.find_by(id: recurring_task_id)
+      task = Crons::RecurringTaskRepository.find_by_id(recurring_task_id)
       task.present? && !recurring_task_paused?(task)
     end
 
