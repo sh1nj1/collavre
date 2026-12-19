@@ -29,7 +29,7 @@ module CollavreSlack
     end
 
     def self.to_slack(text, slack_account)
-      return text if text.blank?
+      return text if text.blank? || !COLLABRE_MENTION_REGEX.match?(text)
 
       mappings = slack_account.slack_user_mappings.includes(:collavre_user).to_a
       by_name = mappings.index_by { |mapping| mapping.collavre_user.name.to_s.downcase }

@@ -286,8 +286,7 @@ module CollavreGithub
       return if linked_creative_ids.empty?
 
       repository_id, = repository_identity(payload)
-      GithubPrChannel.find_each do |channel|
-        next unless channel.repo_full_name.to_s.downcase == repo && channel.pr_number == pr_number
+      GithubPrChannel.where(pr_number: pr_number).where("LOWER(repo_full_name) = ?", repo).find_each do |channel|
         next unless channel_in_repo_scope?(channel, linked_creative_ids, repository_id: repository_id)
 
         begin
@@ -327,15 +326,10 @@ module CollavreGithub
       links = all_repository_links_for(payload)
       linked_creative_ids = links.map(&:creative_id)
 
-      # Ruby-level filter for DB portability (SQLite dev/test, Postgres prod).
-      # Future optimization: switch to a jsonb-portable query once an established
-      # pattern exists in this codebase. Compare repo names case-insensitively
-      # so legacy mixed-case rows continue to match the canonical lowercase
-      # payload value.
+      # Match legacy mixed-case repository names.
       repository_id, = repository_identity(payload)
       channels = []
-      GithubPrChannel.active.not_dismissed.find_each do |channel|
-        next unless channel.repo_full_name.to_s.downcase == repo && channel.pr_number == pr_number
+      GithubPrChannel.active.not_dismissed.where(pr_number: pr_number).where("LOWER(repo_full_name) = ?", repo).find_each do |channel|
         next unless channel_in_repo_scope?(channel, linked_creative_ids, repository_id: repository_id)
         channels << channel
       end
@@ -784,8 +778,7 @@ module CollavreGithub
     # so renaming the links alone would leave every attached PR chip orphaned.
     def rename_channels(old_full_name, new_full_name, renamed_creative_ids, repository_id)
       old = old_full_name.downcase
-      GithubPrChannel.find_each do |channel|
-        next unless channel.repo_full_name.to_s.downcase == old
+      GithubPrChannel.where("LOWER(repo_full_name) = ?", old).find_each do |channel|
         next unless channel_in_repo_scope?(
           channel,
           renamed_creative_ids,
