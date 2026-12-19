@@ -112,17 +112,30 @@ describe('comments--attention', () => {
     document.body.innerHTML = ''
   })
 
-  test('scrolls the Later options into view only when opened', async () => {
-    list().innerHTML = '<details data-action="toggle->comments--attention#showSnoozeOptions"></details>'
+  test.each([
+    [200, 500, false, 272],
+    [400, 500, true, 296],
+    [210, 300, true, 106],
+    [700, 900, true, 596],
+  ])('positions Later at %i within a list ending at %i', async (top, bottom, above, height) => {
+    list().innerHTML = `
+      <details class="attention-snooze" data-action="toggle->comments--attention#showSnoozeOptions">
+        <summary>Later</summary><div class="attention-snooze-menu"></div>
+      </details>`
     const details = list().querySelector('details')
-    details.scrollIntoView = jest.fn()
+    const menu = details.lastElementChild
+    list().getBoundingClientRect = () => ({ top: 100, bottom, left: 20, right: 320 })
+    details.getBoundingClientRect = () => ({ top, bottom: top + 24, right: 150 })
+    menu.getBoundingClientRect = jest.fn(() => ({ width: 200, height: 150 }))
     await tick()
     details.open = true
     await tick()
-    expect(details.scrollIntoView).toHaveBeenCalledWith({ block: 'nearest' })
+    expect(menu.classList.contains('opens-above')).toBe(above)
+    expect(menu.style.maxHeight).toBe(`${height}px`)
+    expect(menu.style.right).toBe('-70px')
     details.open = false
     await tick()
-    expect(details.scrollIntoView).toHaveBeenCalledTimes(1)
+    expect(menu.getBoundingClientRect).toHaveBeenCalledTimes(1)
   })
 
   test('previews the inbox fallback before presence starts and reports both tab transitions', () => {
