@@ -1,5 +1,5 @@
 module Collavre
-  class ApplicationController < ::ApplicationController
+  class ApplicationController < Collavre.configuration.parent_controller
     protect_from_forgery with: :exception
 
     # Include a fresh CSRF token in every response header so that

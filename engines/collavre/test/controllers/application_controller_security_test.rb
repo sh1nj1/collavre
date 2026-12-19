@@ -1,6 +1,17 @@
 require "test_helper"
 
 class ApplicationControllerSecurityTest < ActionDispatch::IntegrationTest
+  test "engine inherits the host protections by default" do
+    assert_equal ::ApplicationController, Collavre::ApplicationController.superclass
+  end
+
+  test "a host can supply a namespaced parent without changing global configuration" do
+    config = Collavre::Configuration.new
+    config.parent_controller_name = "ActionController::Base"
+    assert_equal ActionController::Base, config.parent_controller
+    assert_equal ::ApplicationController, Collavre.configuration.parent_controller
+  end
+
   test "should allow request with valid origin secret" do
     with_env("ORIGIN_SHARED_SECRET" => "secret123") do
       get root_path, headers: { "X-Origin-Secret" => "secret123" }, env: { "REMOTE_ADDR" => "1.2.3.4" }
