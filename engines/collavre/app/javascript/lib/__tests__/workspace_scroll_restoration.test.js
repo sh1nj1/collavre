@@ -87,6 +87,8 @@ describe('workspace_scroll_restoration', () => {
   test('restores main scrollTop after a restore visit renders a fresh body', () => {
     leaveAndComeBack(renderShell())
 
+    // The tree controller can connect before the new body emits turbo:render.
+    expect(restoration.isRestoring()).toBe(true)
     const restored = renderShell()
     dispatch('turbo:render')
     expect(restored.scrollTop).toBe(2000)

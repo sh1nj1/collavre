@@ -1,4 +1,17 @@
+<%
+  # Only pass filter parameters to avoid unnecessary params in URL
+  tree_params = params.to_unsafe_h.slice(
+    "id", "tags", "min_progress", "max_progress", "search", "comment",
+    "has_comments", "has_cron", "reaction_emoji", "due_before", "due_after", "has_due_date",
+    "assignee_id", "unassigned", "show_archived", "search_mode"
+  ).merge(format: :json)
+  tree_url = creatives_path(tree_params)
+%>
 <% content_for :head do %>
+  <% if @parent_creative && !turbo_frame_request? && !any_filter_active? %>
+    <%= javascript_include_tag "creative_tree_boot", type: "module", async: true,
+          data: { initial_tree_url: tree_url, turbo_eval: false } %>
+  <% end %>
   <%= tag.meta name: "document-loading", content: t("collavre.ppt_viewer.loading") %>
   <%= tag.meta name: "ppt-preview-url-template", content: collavre.ppt_preview_path("PPT_BLOB_ID") %>
 <% end %>
@@ -326,13 +339,6 @@
   # here would mislead a user whose workspace already has creatives. Passed as
   # text, not markup — the client builds the element, so there is no HTML sink.
   error_text = t('.load_error')
-  # Only pass filter parameters to avoid unnecessary params in URL
-  tree_params = params.to_unsafe_h.slice(
-    "id", "tags", "min_progress", "max_progress", "search", "comment",
-    "has_comments", "has_cron", "reaction_emoji", "due_before", "due_after", "has_due_date",
-    "assignee_id", "unassigned", "show_archived", "search_mode"
-  ).merge(format: :json)
-  tree_url = creatives_path(tree_params)
 %>
 
 <%# The tree is client-rendered, so the empty state lives *only* in this template.

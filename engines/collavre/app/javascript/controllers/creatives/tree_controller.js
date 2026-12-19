@@ -1,3 +1,6 @@
+import { takeTreeRequest } from '../../creatives/tree_initial_request'
+import { deferOffscreenRows } from '../../creatives/tree_first_paint'
+import { workspaceScrollRestoration } from '../../lib/workspace_scroll_restoration'
 import { createLoadMoreIndicator, nextTreeUrl, treeHeaders } from '../../creatives/tree_pagination'
 import { applyPendingCreativeSyncData } from '../../modules/pending_creative_sync'
 import { ReloadableTree } from '../../creatives/tree_reload'
@@ -78,10 +81,8 @@ export default class extends ReloadableTree {
 
   disconnect() {
     this._viewRestoreGeneration += 1
-    if (this.abortController) {
-      this.abortController.abort()
-      this.abortController = null
-    }
+    this.abortController?.abort()
+    this.abortController = null
     if (this._retryTimer) {
       clearTimeout(this._retryTimer)
       this._retryTimer = null
@@ -159,7 +160,7 @@ export default class extends ReloadableTree {
     // with its loading placeholder. Keep the state captured from the real rows;
     // capturing the placeholder would overwrite it with empty expansion/focus.
     // A saved selection or expansion may be beyond the first cursor page.
-    this._preserveView = preserveView
+    this._preserveView = preserveView || workspaceScrollRestoration.isRestoring()
     this._pendingViewState = preserveView
       ? (this._pendingViewState || captureCreativeTreeViewState(this.element))
       : null
@@ -175,22 +176,22 @@ export default class extends ReloadableTree {
     // re-rendering page 1.
     this._teardownPagination()
 
-    if (this.abortController) {
-      this.abortController.abort()
-    }
-    this.abortController = new AbortController()
+    this.abortController?.abort()
+    const initial = takeTreeRequest(this.element, this.urlValue, this._preserveView)
+    this.abortController = initial?.controller || new AbortController()
     this._retryCount = 0
     this.showLoadingIndicator()
-    this._fetchTree(viewRestoreGeneration)
+    this._fetchTree(viewRestoreGeneration, initial?.response)
   }
 
-  _fetchTree(viewRestoreGeneration) {
+  _fetchTree(viewRestoreGeneration, initial) {
     if (viewRestoreGeneration !== this._viewRestoreGeneration) return
 
-    fetch(this.urlValue, {
+    const request = initial || fetch(this.urlValue, {
       headers: treeHeaders(this._preserveView),
       signal: this.abortController.signal,
     })
+    request
       .then((response) => {
         if (!response.ok) throw new Error(`Failed to load creatives: ${response.status}`)
         return response.json()
@@ -198,6 +199,9 @@ export default class extends ReloadableTree {
       .then((data) => {
         if (viewRestoreGeneration !== this._viewRestoreGeneration) return
         this.hideLoadingIndicator()
+        if (viewRestoreGeneration === 1 && data?.pagination?.next_cursor) {
+          deferOffscreenRows(this.element, this.abortController.signal)
+        }
         return this.renderData(data, viewRestoreGeneration)
       })
       .catch((error) => {
@@ -399,17 +403,11 @@ export default class extends ReloadableTree {
 
   _teardownPagination() {
     this.element.removeAttribute(PAGINATION_PENDING_ATTRIBUTE)
-    if (this._loadMoreAbort) {
-      this._loadMoreAbort.abort()
-      this._loadMoreAbort = null
-    }
-    if (this._sentinelObserver) {
-      this._sentinelObserver.disconnect()
-      this._sentinelObserver = null
-    }
-    if (this._sentinel && this._sentinel.parentNode) {
-      this._sentinel.remove()
-    }
+    this._loadMoreAbort?.abort()
+    this._loadMoreAbort = null
+    this._sentinelObserver?.disconnect()
+    this._sentinelObserver = null
+    this._sentinel?.remove()
     this._sentinel = null
     this._pagination = null
     this._loadingMore = false

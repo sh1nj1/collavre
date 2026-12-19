@@ -94,17 +94,7 @@ module Collavre
           if params[:simple].present?
             render json: serialize_creatives(@creatives)
           else
-            @creatives_tree_json = build_tree(
-              index_result.creatives,
-              params: params,
-              expanded_state_map: @expanded_state_map,
-              level: 1,
-              allowed_creative_ids: @allowed_creative_ids,
-              progress_map: @progress_map
-            )
-            payload = { creatives: @creatives_tree_json }
-            payload[:pagination] = index_result.pagination if index_result.pagination
-            render json: payload
+            render json: index_tree_payload(index_result)
           end
         end
       end
@@ -434,17 +424,26 @@ module Collavre
         @visit_tracker ||= CreativeVisitTracker.new(Current.user, session, request.headers)
       end
 
-      def build_tree(collection, params:, expanded_state_map:, level:, select_mode: false, allowed_creative_ids: nil, progress_map: nil)
+      def index_tree_payload(result)
+        tree = build_tree(
+          result.creatives,
+          params: params,
+          expanded_state_map: @expanded_state_map,
+          level: 1,
+          pagination: result.pagination,
+          allowed_creative_ids: @allowed_creative_ids,
+          progress_map: @progress_map
+        )
+        { creatives: tree, pagination: result.pagination }.compact
+      end
+
+      def build_tree(collection, level:, pagination: nil, **options)
         ::Creatives::TreeBuilder.new(
           user: Current.user,
-          params: params,
           view_context: view_context,
-          expanded_state_map: expanded_state_map,
-          select_mode: select_mode,
           max_level: Collavre::SystemSetting.display_level,
-          allowed_creative_ids: allowed_creative_ids,
-          progress_map: progress_map
-        ).build(collection, level: level)
+          **options
+        ).build(collection, level: level, pagination: pagination)
       end
 
       def set_creative

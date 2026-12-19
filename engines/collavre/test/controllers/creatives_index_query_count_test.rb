@@ -43,6 +43,19 @@ class CreativesIndexQueryCountTest < ActionDispatch::IntegrationTest
       "Query count must not scale with node count; batch per level instead."
   end
 
+  test "expanded branches at the same depth do not add a batch per parent" do
+    add_children(12)
+    ids = @parent.children.pluck(:id).map(&:to_s)
+    preference = UserCreativePreference.create!(user: @user, creative: @parent, expanded_status: { ids.first => true })
+    get_tree
+    baseline = count_queries { get_tree }
+
+    preference.update!(expanded_status: ids.index_with(true))
+    grown = count_queries { get_tree }
+    assert_equal 12, response.parsed_body.fetch("creatives").sum { |node| node.dig("children_container", "nodes").size }
+    assert_operator grown - baseline, :<=, ALLOWED_DELTA
+  end
+
   private
 
   # Each child gets a grandchild so `has_children` is true and the collapsed node

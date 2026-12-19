@@ -118,7 +118,9 @@ export function createWorkspaceScrollRestoration({
 
   return {
     positions,
-    isRestoring: () => active !== null,
+    // Stimulus can connect the new tree after turbo:visit but before
+    // turbo:render arms the scroll hold. It already needs the saved rows.
+    isRestoring: () => pendingRestore !== null || active !== null,
     start: () => toggleListeners(doc, handlers, 'addEventListener'),
     stop() {
       finish()

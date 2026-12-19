@@ -16,6 +16,26 @@ class CreativesControllerTest < ActionDispatch::IntegrationTest
     assert_redirected_to creatives_path(id: creative.id, open_share: true)
   end
 
+  test "only a full unfiltered visit starts the tree request in the head" do
+    creative = Creative.create!(user: users(:one), description: "Early tree")
+    path = creatives_path(id: creative.id)
+    get path
+    assert_response :success
+    tree = css_select("#creatives").sole
+    script = css_select("head script[data-initial-tree-url]").sole
+    assert_equal tree["data-creatives--tree-url-value"], script["data-initial-tree-url"]
+    assert_equal "false", script["data-turbo-eval"]
+    assert_equal "module", script["type"]
+    assert script.key?("async")
+
+    get path, headers: { "Turbo-Frame" => "creative-workspace-content" }
+    assert_select "script[data-initial-tree-url]", count: 0
+    get path, params: { search: "Early" }
+    assert_select "script[data-initial-tree-url]", count: 0
+    get creatives_path
+    assert_select "script[data-initial-tree-url]", count: 0
+  end
+
   test "index provides engine owned document loading labels in both locales" do
     %w[en ko].each do |locale|
       users(:one).update!(locale: locale)

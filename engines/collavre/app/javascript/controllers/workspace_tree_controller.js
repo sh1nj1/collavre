@@ -1,3 +1,4 @@
+import { startWorkspaceTreeRequest } from '../creatives/tree_initial_request'
 import { MAX_EXPANDED_BRANCHES, trimExpandedBranches } from '../lib/workspace_expansion'
 import { workspaceChatOptions } from '../lib/utils/workspace_chat_navigation'
 import { Controller } from '@hotwired/stimulus'
@@ -49,7 +50,6 @@ export default class extends Controller {
     this.dragExpandGeneration = 0
     this.renderedNodes = new WeakMap()
     this.handleFrameLoad = this.handleFrameLoad.bind(this)
-    this.handleFrameRequest = this.handleFrameRequest.bind(this)
     this.handleFetchRequest = this.handleFetchRequest.bind(this)
     this.handleTurboRender = this.handleTurboRender.bind(this)
     this.handleVisitStart = this.handleVisitStart.bind(this)
@@ -62,7 +62,6 @@ export default class extends Controller {
     this.element.addEventListener('touchstart', this.handlePanelTouchStart, { passive: true })
     this.element.addEventListener('touchend', this.handlePanelTouchEnd, { passive: true })
     document.addEventListener('turbo:visit', this.handleVisitStart)
-    document.addEventListener('turbo:before-fetch-request', this.handleFrameRequest)
     document.addEventListener('turbo:before-fetch-request', this.handleFetchRequest)
     document.addEventListener('turbo:frame-load', this.handleFrameLoad)
     document.addEventListener('turbo:frame-render', this.handleFrameLoad)
@@ -103,7 +102,6 @@ export default class extends Controller {
     this.element.removeEventListener('touchstart', this.handlePanelTouchStart)
     this.element.removeEventListener('touchend', this.handlePanelTouchEnd)
     document.removeEventListener('turbo:visit', this.handleVisitStart)
-    document.removeEventListener('turbo:before-fetch-request', this.handleFrameRequest)
     document.removeEventListener('turbo:before-fetch-request', this.handleFetchRequest)
     document.removeEventListener('turbo:frame-load', this.handleFrameLoad)
     document.removeEventListener('turbo:frame-render', this.handleFrameLoad)
@@ -441,14 +439,13 @@ export default class extends Controller {
     if (authoritative) this.frameRequestUrl = undefined
   }
 
-  handleFrameRequest(event) {
-    if (event.target.id !== 'creative-workspace-content') return
-
-    this.frameRequestGeneration = this.invalidationGeneration
-    this.frameRequestUrl = event.detail?.url
-  }
-
   handleFetchRequest(event) {
+    if (event.target.id === 'creative-workspace-content') {
+      this.frameRequestGeneration = this.invalidationGeneration
+      this.frameRequestUrl = event.detail?.url
+      startWorkspaceTreeRequest(event)
+    }
+
     prepareLastVisitedCreativeNavigation(
       event,
       this.lastVisitedCreativeUrlValue,

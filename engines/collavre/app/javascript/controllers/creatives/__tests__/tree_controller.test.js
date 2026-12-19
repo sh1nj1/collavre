@@ -472,6 +472,33 @@ describe('CreativesTreeController pagination (load more)', () => {
     jest.restoreAllMocks()
   })
 
+  test('uses the early page once, releases containment before caching, then fetches a fresh tree', async () => {
+    global.fetch = jest.fn().mockResolvedValue({
+      ok: true,
+      json: async () => ({ creatives: [{ id: 1 }], pagination: { has_more: true, next_cursor: '1,1' } }),
+    })
+    const script = document.createElement('script')
+    script.dataset.initialTreeUrl = '/creatives?format=json&id=991'
+    document.head.append(script)
+    await import('../../../creative_tree_boot')
+    expect(global.fetch).toHaveBeenCalledTimes(1)
+    const { container, application } = installController()
+    await flush()
+    await flush()
+    expect(script.isConnected).toBe(false)
+    expect(global.fetch).toHaveBeenCalledTimes(1)
+    expect(container.dataset.partialTree).toBe('true')
+    expect(container.classList.contains('tree-first-paint')).toBe(true)
+    document.dispatchEvent(new Event('turbo:before-cache'))
+    expect(container.classList.contains('tree-first-paint')).toBe(false)
+    application.getControllerForElementAndIdentifier(container, 'creatives--tree').load()
+    await flush()
+    expect(global.fetch).toHaveBeenCalledTimes(2)
+    expect(global.fetch.mock.calls[0][1].signal.aborted).toBe(true)
+    expect(container.classList.contains('tree-first-paint')).toBe(false)
+    application.stop()
+  })
+
   test('observes a sentinel only when the response carries has_more pagination', async () => {
     global.fetch = jest.fn().mockResolvedValue({
       ok: true,
@@ -513,6 +540,19 @@ describe('CreativesTreeController pagination (load more)', () => {
     const { application } = installController()
     await flush()
     expect(global.fetch.mock.calls[0][1].headers['X-Tree-Page']).toBeUndefined()
+    application.stop()
+  })
+
+  test('an uncached Back skips pagination even when the tree connects before turbo:render', async () => {
+    const { workspaceScrollRestoration } = await import('../../../lib/workspace_scroll_restoration')
+    jest.spyOn(workspaceScrollRestoration, 'isRestoring').mockReturnValue(true)
+    global.fetch = jest.fn().mockResolvedValue({
+      ok: true, json: async () => ({ creatives: [{ id: 1 }] }),
+    })
+    const { container, application } = installController()
+    await flush()
+    expect(global.fetch.mock.calls[0][1].headers['X-Tree-Page']).toBeUndefined()
+    expect(container.classList.contains('tree-first-paint')).toBe(false)
     application.stop()
   })
 

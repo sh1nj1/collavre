@@ -5,7 +5,7 @@ module Creatives
     # page of children starts and must leave collapsed rows lazy.
     FILTER_IGNORED_KEYS = %w[id controller action format level select_mode cursor].freeze
 
-    def initialize(user:, params:, view_context:, expanded_state_map:, select_mode:, max_level:, allowed_creative_ids: nil, progress_map: nil)
+    def initialize(user:, params:, view_context:, expanded_state_map:, select_mode: false, max_level:, allowed_creative_ids: nil, progress_map: nil)
       @user = user
       @view_context = view_context
       @raw_params = params.respond_to?(:to_unsafe_h) ? params.to_unsafe_h : params.to_h
@@ -15,12 +15,16 @@ module Creatives
       @allowed_creative_ids = allowed_creative_ids
       @progress_map = progress_map
       @permission_rank = {}
+      @automation_payloads = {}
+      @filters_applied = allowed_creative_ids.present? || raw_params.except(*FILTER_IGNORED_KEYS).present?
     end
 
-    def build(collection, level: 1)
-      return [] if collection.blank?
+    def build(collection, level: 1, pagination: nil)
+      return [] if collection.blank? || level > max_level
 
-      build_nodes(Array(collection), level: level)
+      roots = initial_rows(Array(collection), level, pagination)
+      descriptions = prepare_tree(roots, level)
+      build_nodes(roots, level: level, descriptions: descriptions)
     end
 
     private
@@ -39,28 +43,52 @@ module Creatives
       @comment_badge_index ||= CommentBadgeIndex.new(user: user)
     end
 
-    # Everything a level of nodes needs, resolved in a fixed number of queries
-    # rather than a handful per node. The recursion re-enters here for each level,
-    # so total cost tracks tree *depth*, not node count.
+    def initial_rows(rows, level, pagination)
+      return rows unless pagination&.key?(:next_cursor) && raw_params["cursor"].blank?
+      return rows if level >= max_level || @filters_applied || rows.size < 2
+
+      ChildPage.limit_expanded(rows, children_index, pagination) { |row| expanded?(row.id) }
+    end
+
+    # Prepare siblings across all branches together. The final depth-first
+    # walk only reads these indexes, preserving the original row order.
+    def prepare_tree(roots, level)
+      pending = roots.index_with { level }
+      rendered = []
+      while pending.any?
+        rows = pending.keys
+        prepare_level(rows)
+        rendered.concat(rows.reject { |row| skip_creative?(row) })
+        break if children_suppressed?
+
+        pending = next_level(pending)
+      end
+      DescriptionImageDimensions.new(rendered, variation_id: raw_params["tags"]&.first)
+    end
+
+    def next_level(pending)
+      depths = {}
+      pending.each do |row, level|
+        depth = skip_creative?(row) ? level : level + 1
+        depths[row] = depth if depth <= max_level && load_children_now?(row)
+      end
+      children_index.index_presence(pending.keys - depths.keys)
+      children_index.index(depths.keys)
+      children_index.load(depths.keys)
+      depths.each_with_object({}) do |(row, depth), children|
+        children_index.children_for(row).each { |child| children[child] = [ children.fetch(child, depth), depth ].min }
+      end
+    end
+
     def prepare_level(creatives)
       ActiveRecord::Associations::Preloader.new(
         records: creatives,
         associations: [ :origin, { tags: :label } ]
       ).call
-
       preload_permissions(creatives)
       preload_comment_badges(creatives)
       preload_cron_tasks(creatives)
       preload_automation(creatives)
-
-      return if children_suppressed?
-
-      expanding, collapsed = creatives.partition { |creative| load_children_now?(creative) }
-      children_index.index_presence(collapsed)
-      return if expanding.empty?
-
-      children_index.index(expanding)
-      children_index.load(expanding)
     end
 
     # Batch effective-origin permission ranks via the single PermissionFilter
@@ -88,9 +116,8 @@ module Creatives
     end
 
     def can_write?(creative)
-      return false unless user
       # Linked shells inherit their effective origin's read-only capability.
-      return false if creative.effective_origin.read_only_source?
+      return false if !user || creative.effective_origin.read_only_source?
 
       allowed?(creative, :write)
     end
@@ -111,11 +138,7 @@ module Creatives
     def preload_automation(creatives)
       rendered = creatives.reject { |creative| skip_creative?(creative) }
       index = AutomationIndex.new(rendered)
-      rendered.each { |creative| automation_payloads[creative.id] = index.payload_for(creative) }
-    end
-
-    def automation_payloads
-      @automation_payloads ||= {}
+      rendered.each { |creative| @automation_payloads[creative.id] = index.payload_for(creative) }
     end
 
     def cron_filter_active?
@@ -136,14 +159,9 @@ module Creatives
       @cron_tasks_by_creative_id ||= {}
     end
 
-    def build_nodes(creatives, level:)
+    def build_nodes(creatives, level:, descriptions:)
       return [] if level > max_level
-      return [] if creatives.empty?
 
-      prepare_level(creatives)
-
-      rendered = creatives.reject { |creative| skip_creative?(creative) }
-      descriptions = DescriptionImageDimensions.new(rendered, variation_id: raw_params["tags"]&.first)
       creatives.flat_map do |creative|
         build_nodes_for_creative(creative, level: level, descriptions: descriptions)
       end
@@ -160,7 +178,7 @@ module Creatives
       child_render_level = skip ? level : child_level
       load_children_now = load_children_now?(creative)
       has_children = !children_suppressed? && children_index.has_children?(creative)
-      children_nodes = load_children_now ? build_nodes(children_index.children_for(creative), level: child_render_level) : []
+      children_nodes = load_children_now ? build_nodes(children_index.children_for(creative), level: child_render_level, descriptions: descriptions) : []
 
       return children_nodes if skip
 
@@ -201,9 +219,7 @@ module Creatives
     def skip_creative?(creative)
       # With FilterPipeline, allowed_creative_ids contains all creatives that should be shown
       # (matched items + their ancestors). No need for duplicate filter logic here.
-      return !allowed_creative_ids.include?(creative.id.to_s) if allowed_creative_ids
-
-      false
+      !allowed_creative_ids.nil? && !allowed_creative_ids.include?(creative.id.to_s)
     end
 
     # The chats feed and flat text/reaction searches render rows: no node has children
@@ -216,20 +232,11 @@ module Creatives
     end
 
     def load_children_now?(creative)
-      filters_applied? || expanded?(creative.id) || skip_creative?(creative)
+      @filters_applied || expanded?(creative.id) || skip_creative?(creative)
     end
 
     def expanded?(creative_id)
       expanded_state_map[creative_id.to_s].present?
-    end
-
-    def filters_applied?
-      @filters_applied ||= begin
-        return true if allowed_creative_ids.present?
-
-        filtered = raw_params.except(*FILTER_IGNORED_KEYS)
-        filtered.present?
-      end
     end
 
     def template_payload_for(creative, descriptions:, has_children: nil, can_write: nil)
@@ -270,7 +277,7 @@ module Creatives
         markdown_editor: effective.data&.dig("editor"),
         creative_type: effective.creative_type,
         **CreativeTypes.tree_icon_payload(effective.creative_type),
-        automation: automation_payloads[creative.id]
+        automation: @automation_payloads[creative.id]
       }
     end
 
@@ -309,7 +316,7 @@ module Creatives
         title: I18n.t("collavre.creatives.index.view_origin"),
         aria: { label: I18n.t("collavre.creatives.index.view_origin") }
       ) do
-        view_context.svg_tag("arrow-right.svg", class: "creative-origin-link-icon", width: 16, height: 16)
+        @origin_icon ||= view_context.svg_tag("arrow-right.svg", class: "creative-origin-link-icon", width: 16, height: 16)
       end
     end
   end
