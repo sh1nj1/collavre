@@ -60,8 +60,8 @@ export function showInboxReplyTarget(form, alarm) {
 function leaveInboxReplyMode(form) {
   form._inboxReplyMode = false
   form._inboxReplyPin = null
-  // Reset submit button if not in review mode
-  if (form._reviewStore.isEmpty) setSubmitMode(form.submitTarget, null)
+  // Ordinary topics also refresh here. Only clear the mode this helper owns.
+  if (form.submitTarget.dataset.submitMode === 'inbox-reply') setSubmitMode(form.submitTarget, null)
   hideIndicator(form)
   if (form.hasQuoteCancelButtonTarget) form.quoteCancelButtonTarget.style.display = ''
 }
