@@ -1,3 +1,5 @@
+// @ts-check
+/** @param {string | URL} url */
 export function isCreativeNavigation(url) {
   url = new URL(url, window.location.origin)
 
@@ -8,12 +10,14 @@ export function isCreativeNavigation(url) {
 // the Creative index and a single Creative show route (which redirects there).
 // Nested Creative routes load supporting UI and must not reserve a visit
 // sequence merely because a last-visited controller is connected.
+/** @param {string | URL} url */
 export function isCreativeVisitNavigation(url) {
   url = new URL(url, window.location.origin)
 
   return url.origin === window.location.origin && /\/creatives(?:\.html|\/\d+)?\/?$/.test(url.pathname)
 }
 
+/** @param {Event} event */
 export function preventCreativeLinkPrefetch(event) {
   const link = event.target
   if (!(link instanceof HTMLAnchorElement) || !isCreativeNavigation(link.href)) return

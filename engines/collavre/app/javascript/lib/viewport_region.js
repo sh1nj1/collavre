@@ -1,3 +1,4 @@
+// @ts-check
 // The region a fixed-position popup has to stay inside: the *visual* viewport,
 // not window.innerWidth/innerHeight.
 //

@@ -1,6 +1,8 @@
+// @ts-check
 // Request the shared lock at intent time, before any network/queue wait. The
 // lock covers only local token allocation, never a request to the server.
 let lastIntent = 0
+/** @param {string | number} userId */
 export function reserveExpansionIntent(userId) {
   const timestamp = Math.floor((performance.timeOrigin + performance.now()) * 1000)
   const key = `collavre:expansion-intent:${userId}`
@@ -19,7 +21,7 @@ function expansionSource() {
   try {
     const key = 'collavre:expansion-intent-source'
     let source = localStorage.getItem(key)
-    if (!/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/.test(source)) {
+    if (!/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/.test(source ?? '')) {
       source = crypto.randomUUID()
       localStorage.setItem(key, source)
     }

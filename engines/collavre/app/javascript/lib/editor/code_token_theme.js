@@ -1,3 +1,4 @@
+// @ts-check
 // Prism token type → CSS class map for code-block syntax highlighting.
 //
 // Single source of truth shared by the Lexical editor

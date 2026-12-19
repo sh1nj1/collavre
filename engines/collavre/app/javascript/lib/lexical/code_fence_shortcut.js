@@ -1,3 +1,4 @@
+// @ts-check
 import {
   $getSelection,
   $isRangeSelection,
@@ -27,6 +28,7 @@ const FENCE_REGEX = /^```([\w+-]*)$/
  *
  * Returns the editor.registerCommand teardown so callers can clean up.
  */
+/** @param {import("lexical").LexicalEditor} editor */
 export function registerCodeFenceShortcut(editor) {
   return editor.registerCommand(
     KEY_ENTER_COMMAND,

@@ -1,6 +1,9 @@
+// @ts-check
+/** @param {ParentNode | null} root */
 export function syncLexicalStyleAttributes(root) {
   if (!root || typeof root.querySelectorAll !== "function") return
 
+  /** @type {NodeListOf<HTMLElement | SVGElement>} */
   const elements = root.querySelectorAll(
     "[style], [data-lexical-color], [data-lexical-background-color]"
   )

@@ -1,7 +1,9 @@
+// @ts-check
 // Creative link URL helpers. Kept free of Lexical imports: link click
 // navigation runs on every page, while the Lexical link node is loaded lazily.
 const WORKSPACE_FRAME_ID = "creative-workspace-content"
 
+/** @param {string | undefined} mountPath */
 function normalizedMountPath(mountPath) {
   const value = String(mountPath || "").trim()
   if (!value || value === "/") return ""
@@ -15,6 +17,10 @@ export function collavreMountPath() {
   )
 }
 
+/**
+ * @param {string | null | undefined} url
+ * @param {string} [mountPath]
+ */
 export function creativeIdFromUrl(url, mountPath = collavreMountPath()) {
   const value = String(url || "")
   if (!value.startsWith("/") || value.startsWith("//")) return null

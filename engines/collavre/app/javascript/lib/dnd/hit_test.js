@@ -1,7 +1,9 @@
+// @ts-check
 export const DEFAULT_CHILD_ZONE_RATIO = 0.3;
 export const DEFAULT_HYSTERESIS_RATIO = 0.12;
 export const DEFAULT_MIN_HYSTERESIS = 12;
 
+/** @param {{clientY: number, rect: Pick<DOMRect, 'height' | 'top'> | null, previousPosition?: 'up' | 'child' | 'down' | null, childZoneRatio?: number, hysteresisRatio?: number, minHysteresis?: number}} options */
 export function getVerticalDropPosition({
   clientY,
   rect,
