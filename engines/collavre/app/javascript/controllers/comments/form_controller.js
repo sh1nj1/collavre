@@ -112,7 +112,7 @@ export default class extends Controller {
   }
 
   handleTopicChange(event) {
-    if (this.currentTopicId !== event.detail.topicId) exitResend(this, true)
+    if (event.detail.readOnly || String(this.currentTopicId) !== String(event.detail.topicId)) exitResend(this, true)
     this._drafts.handleTopicChange()
     this.currentTopicId = event.detail.topicId
     this.readOnlyTopic = event.detail.readOnly || false

@@ -163,6 +163,28 @@ describe('FormController - clears message selection on send', () => {
 
     afterEach(() => { delete document.body.dataset.currentUserId })
 
+    test.each(['10073', 10073])('refreshing the same topic (%p) keeps the resend button and confirmation', async (topicId) => {
+      prefillResend(listController)
+      controller.element.dispatchEvent(new CustomEvent('comments--topics:change', { detail: { topicId } }))
+
+      expect(textarea.value).toBe('Deploy')
+      expect(controller.submitTarget.dataset.submitMode).toBe('resend')
+      expect(controller.submitTarget.title).toBe('Resend')
+      controller.submitTarget.click()
+      expect(document.activeElement.textContent).toBe('Resend')
+      key(document, 'Escape')
+      await settle()
+      expect(fetch).not.toHaveBeenCalled()
+    })
+
+    test.each([{ topicId: '99' }, { topicId: '10073', readOnly: true }])('clears the suggestion when the topic changes to %p', detail => {
+      prefillResend(listController)
+      controller.element.dispatchEvent(new CustomEvent('comments--topics:change', { detail }))
+
+      expect(textarea.value).toBe('')
+      expect(controller.submitTarget.dataset.submitMode).toBeUndefined()
+    })
+
     test('Enter opens the shared dialog, Escape restores the composer, confirm sends once', async () => {
       prefillResend(listController)
       expect(textarea.value).toBe('Deploy')
