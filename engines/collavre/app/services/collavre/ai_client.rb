@@ -11,7 +11,7 @@ module Collavre
       - Respond in the asker's language (prefer the latest user message). Keep code and error messages in their original form.
     PROMPT
 
-    attr_reader :last_input_tokens, :last_output_tokens
+    attr_reader :last_input_tokens, :last_output_tokens, :failure_kind
 
     # Did the last #chat end without the provider ever receiving the payload?
     #
@@ -134,6 +134,7 @@ module Collavre
     end
 
     def chat(contents, tools: [], &block)
+      @failure_kind = nil
       @last_handoff_failed = false
       @handed_off = false
       data = normalize_messages_input(contents)
@@ -215,6 +216,7 @@ module Collavre
       # both as undelivered — so it has to be impossible to record both.
       @last_handoff_failed = !@handed_off
       error_message = report_chat_error(e, response_content)
+      @failure_kind = ProviderFailure.classify(error_message)
       yield "\n\n⚠️ AI Error: #{error_message}" if block_given?
       nil
     ensure
