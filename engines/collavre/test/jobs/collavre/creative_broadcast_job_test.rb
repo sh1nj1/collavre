@@ -21,6 +21,37 @@ module Collavre
       Current.reset
     end
 
+    test "retries a failed broadcast and surfaces the third failure" do
+      with_test_queue_adapter do
+        failure = ->(*, **) { raise IOError, "stream unavailable" }
+        Turbo::StreamsChannel.stub(:broadcast_action_to, failure) do
+          job = CreativeBroadcastJob.new(@child.id, "updated", current_user_id: @owner.id)
+          2.times do
+            job = assert_enqueued_with(job: CreativeBroadcastJob) { job.perform_now }
+          end
+          assert_raises(IOError) { job.perform_now }
+        end
+      end
+    end
+
+    test "discards a record lost during broadcast without retry" do
+      with_test_queue_adapter do
+        Creative.stub(:find_by, ->(*) { raise ActiveRecord::RecordNotFound }) do
+          assert_no_enqueued_jobs only: CreativeBroadcastJob do
+            CreativeBroadcastJob.perform_now(@child.id, "updated")
+          end
+        end
+      end
+    end
+
+    def with_test_queue_adapter
+      saved_adapter = ActiveJob::Base.queue_adapter
+      ActiveJob::Base.queue_adapter = :test
+      yield
+    ensure
+      ActiveJob::Base.queue_adapter = saved_adapter
+    end
+
     # --- created action ---
 
     test "created action does not raise for valid creative" do
@@ -465,15 +496,17 @@ module Collavre
       end
     end
 
-    test "nil payload does not raise for destroyed action" do
-      assert_nothing_raised do
-        CreativeBroadcastJob.perform_now(
-          @child.id,
-          "destroyed",
-          current_user_id: @owner.id,
-          payload: nil,
-          options: { destroy_user_ids: [], destroy_linked_map: {} }
-        )
+    test "nil payload does not retry for destroyed action" do
+      with_test_queue_adapter do
+        assert_no_enqueued_jobs only: CreativeBroadcastJob do
+          CreativeBroadcastJob.perform_now(
+            @child.id,
+            "destroyed",
+            current_user_id: @owner.id,
+            payload: nil,
+            options: { destroy_user_ids: [], destroy_linked_map: {} }
+          )
+        end
       end
     end
 
