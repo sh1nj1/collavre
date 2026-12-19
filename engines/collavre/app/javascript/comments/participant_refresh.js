@@ -6,10 +6,18 @@ export default class ParticipantRefresh {
   // of the chat presence stream.
   start(reload) {
     this.stop()
-    this.interval = setInterval(reload, REFRESH_INTERVAL)
+    this.onVisibility = () => {
+      clearInterval(this.interval)
+      if (document.hidden) return
+      this.interval = setInterval(reload, REFRESH_INTERVAL)
+      reload()
+    }
+    document.addEventListener('visibilitychange', this.onVisibility)
+    if (!document.hidden) this.interval = setInterval(reload, REFRESH_INTERVAL)
   }
 
   stop() {
+    document.removeEventListener('visibilitychange', this.onVisibility)
     clearInterval(this.interval)
     this.clearDeadline()
   }

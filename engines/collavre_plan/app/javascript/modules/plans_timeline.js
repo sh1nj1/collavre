@@ -168,6 +168,8 @@ if (!plansTimelineScriptInitialized) {
         var width = (dayDiff(plan.target_date, startDateValue) + 1) * dayWidth;
         var right = left + width;
 
+        item.left = left;
+        item.label ||= item.el.querySelector('.plan-label');
         if (right < 0 || left > visibleWidth) {
           item.el.style.display = 'none';
           return;
@@ -178,10 +180,17 @@ if (!plansTimelineScriptInitialized) {
         item.el.style.top = (idx * rowHeight + 40) + 'px';
         item.el.style.width = width + 'px';
 
-        var label = item.el.querySelector('.plan-label');
-        var viewLeft = container.scrollLeft;
-        var labelLeft = Math.max(viewLeft, left) - left + 2;
-        label.style.left = labelLeft + 'px';
+      });
+      updateLabels();
+    }
+
+    function updateLabels() {
+      var viewLeft = container.scrollLeft;
+      planEls.forEach(function (item) {
+        var offset = Math.max(viewLeft - item.left, 0) + 2;
+        if (item.offset === offset) return;
+        item.offset = offset;
+        item.label.style.left = offset + 'px';
       });
     }
 
@@ -291,14 +300,22 @@ if (!plansTimelineScriptInitialized) {
     scrollToDate(new Date());
 
     var scrollTimer;
+    var scrollFrame;
     container.addEventListener('scroll', function () {
+      if (scrollFrame != null) return;
+      scrollFrame = requestAnimationFrame(onScroll);
+    });
+
+    function onScroll() {
+      scrollFrame = null;
+      if (!container.isConnected) return;
       if (container.scrollLeft < 50) {
         extendLeft(30);
       }
       if (container.scrollLeft + container.clientWidth > scroll.scrollWidth - 50) {
         extendRight(30);
       }
-      updatePlanPositions();
+      updateLabels();
       clearTimeout(scrollTimer);
       scrollTimer = setTimeout(function () {
         var centerOffset = container.scrollLeft + container.clientWidth / 2;
@@ -306,7 +323,7 @@ if (!plansTimelineScriptInitialized) {
         var centerDate = new Date(startDate.getTime() + Math.round(daysFromStart) * 86400000);
         loadPlans(centerDate);
       }, 200);
-    });
+    }
 
     // Listen for plan creation from delegated handler
     const onPlanCreated = function (e) {

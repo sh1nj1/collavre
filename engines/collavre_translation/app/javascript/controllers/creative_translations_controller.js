@@ -13,7 +13,13 @@ export default class extends Controller {
     // With automatic translation off, rows load only after the reader asks for it.
     this.showTranslated = this.autoValue
     this.manual = false
-    this.observer = new MutationObserver(() => this.scan())
+    this.observer = new MutationObserver(() => {
+      if (this.scanFrame != null) return
+      this.scanFrame = requestAnimationFrame(() => {
+        this.scanFrame = null
+        this.scan()
+      })
+    })
     this.observer.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['data-creative-id', 'data-original-label'] })
     this.visibility = new IntersectionObserver(entries => {
       entries.filter(entry => entry.isIntersecting).forEach(entry => {
@@ -60,7 +66,7 @@ export default class extends Controller {
       }
       let result = await request('GET')
       if (['missing', 'pending'].includes(result.status) || (retryFailed && result.status === 'failed')) result = await request('POST')
-      if (state.abort.signal.aborted || translationSource(row) !== state.source) return
+      if (state.abort.signal.aborted || row.dataset.creativeId !== state.id || translationSource(row) !== state.source) return
       if (row.matches(LABEL)) {
         result = treeTranslation(result, state.source, row)
         if (!result) return
@@ -172,6 +178,8 @@ export default class extends Controller {
   disconnect() {
     this.menuButton?.remove()
     this.observer.disconnect()
+    if (this.scanFrame != null) cancelAnimationFrame(this.scanFrame)
+    this.scanFrame = null
     this.visibility.disconnect()
     this.rows.forEach((state, row) => this.cleanup(row, state))
   }
