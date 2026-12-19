@@ -88,8 +88,12 @@ export default class extends Controller {
     this.updatePresence(this.presenceController?.currentPresentIds || [])
   }
 
+  get isAgent() {
+    return this.element.matches('[data-controller~="comment-agent-model"]')
+  }
+
   refreshAgentPresence() {
-    if (!this.element.matches('[data-controller~="comment-agent-model"]')) return
+    if (!this.isAgent) return
 
     this.presenceController?.loadParticipants(undefined, { preserveMenus: true })
   }
@@ -115,7 +119,7 @@ export default class extends Controller {
     this.statusTarget.classList.remove('is-online', 'is-offline', 'is-unknown', 'is-check_error')
     this.statusTarget.classList.add(`is-${state.kind}`)
     this.statusLabelTarget.textContent = state.label
-    this.syncContact(state.online)
+    if (this.isAgent) this.syncContact(state.online)
   }
 
   syncContact(online) {

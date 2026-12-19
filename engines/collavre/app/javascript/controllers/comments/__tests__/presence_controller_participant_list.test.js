@@ -302,6 +302,21 @@ describe('CommentsPresenceController — pinned add/list buttons', () => {
         return buttons[0]
     }
 
+    test('keeps mention available for offline people across presence changes', async () => {
+        application.register('comment-user-menu', CommentUserMenuController)
+        controller.participantsData = USERS
+        controller.renderParticipants([])
+        await new Promise(resolve => setTimeout(resolve, 0))
+
+        const menu = document.querySelector('#participant-user-menu-1')
+        for (const ids of [[], [1], []]) {
+            controller.dispatchPresenceChanged(ids)
+            const button = menu.querySelector('[data-comment-user-menu-target="contact"]')
+            expect(button.textContent).toBe('Mention')
+            expect(button.dataset.action).toBe('click->comment-user-menu#mention')
+        }
+    })
+
     test('refreshes offline status and switches the same profile to mention when online', async () => {
         const quota = await openQuotaButton()
         controller.participantsData = USERS
