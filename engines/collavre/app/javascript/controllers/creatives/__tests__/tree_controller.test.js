@@ -556,14 +556,55 @@ describe('CreativesTreeController pagination (load more)', () => {
     application.stop()
   })
 
-  test('refetches all rows when reconnecting a partial Turbo snapshot', async () => {
+  test('restores consecutive Turbo snapshots and resumes from the latest branch and root cursors', async () => {
+    renderCreativeTree.mockImplementationOnce(element => {
+      element.innerHTML = '<div id="creative-children-1" data-load-url="/creatives/1/children"></div>'
+    })
+    const pages = [
+      { creatives: [{ id: 1 }], pagination: { has_more: true, branches: [{ id: 1 }], next_cursor: '1,1' } },
+      { creatives: [{ id: 2 }], next_cursor: '2,2' },
+      { creatives: [{ id: 3 }] },
+      { creatives: [{ id: 4 }] },
+    ]
+    global.fetch = jest.fn(async () => ({ ok: true, json: async () => pages.shift() }))
+    let { container, application } = installController()
+    await flush()
+    for (const [index, cursor] of [null, '2,2', '1,1'].entries()) {
+      const snapshot = container.cloneNode(true)
+      // Navigation can also capture the loading indicator of a pending request.
+      snapshot.insertAdjacentHTML('beforeend', '<div class="creative-chats-load-more"></div>')
+      container.replaceWith(snapshot)
+      container = snapshot
+      await flush()
+      expect(global.fetch).toHaveBeenCalledTimes(index + 1)
+      expect(container.querySelectorAll('.creative-chats-load-sentinel')).toHaveLength(1)
+      expect(container.querySelector('.creative-chats-load-more')).toBeNull()
+      MockIntersectionObserver.instances.at(-1).triggerIntersect()
+      await flush()
+      const url = new URL(global.fetch.mock.calls.at(-1)[0], window.location.origin)
+      expect(url.pathname).toBe(index < 2 ? '/creatives/1/children' : '/creatives')
+      expect(url.searchParams.get('cursor')).toBe(cursor)
+    }
+    expect(container.dataset.partialTree).toBeUndefined()
+    application.stop()
+  })
+
+  test.each(['missing', 'malformed', 'incomplete', 'unsupported', 'unloaded'])('refetches a partial snapshot when pagination is %s', async (state) => {
     global.fetch = jest.fn().mockResolvedValue({
       ok: true, json: async () => ({ creatives: [{ id: 1 }, { id: 2 }] }),
     })
     const { container, application } = installController()
-    container.dataset.loaded = 'true'
+    container.dataset.loaded = String(state !== 'unloaded')
     container.dataset.partialTree = 'true'
     container.innerHTML = '<creative-tree-row></creative-tree-row>'
+    if (state !== 'missing') {
+      const sentinel = document.createElement('div')
+      sentinel.className = 'creative-chats-load-sentinel'
+      const next_cursor = state === 'incomplete' ? null : '1,1'
+      sentinel.dataset.treePagination = state === 'malformed' ? '{' : JSON.stringify({ has_more: true, next_cursor })
+      container.append(sentinel)
+    }
+    if (state === 'unsupported') global.IntersectionObserver = undefined
     await flush()
     await flush()
     expect(global.fetch.mock.calls[0][1].headers['X-Tree-Page']).toBeUndefined()

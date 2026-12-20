@@ -59,9 +59,8 @@ export default class extends ReloadableTree {
       this._drainPendingReload()
     }
     document.documentElement.classList.remove('creative-alignment-ready')
-    // Turbo snapshots clone rows but cannot clone the observer or its cursor.
     if (this.element.dataset.partialTree) {
-      this.load({ preserveView: true })
+      this._restorePagination()
     } else if (!this.hasCachedContent()) {
       this.load()
     }
@@ -301,6 +300,26 @@ export default class extends ReloadableTree {
     return deferredDrafts.size > 0 ? deferredDrafts : null
   }
 
+  // Turbo clones the sentinel but not its observer. Keeping the cursor on
+  // the sentinel also discards it when a mutation invalidates pagination.
+  _restorePagination() {
+    const sentinel = this.element.querySelector(':scope > .creative-chats-load-sentinel')
+    const saved = sentinel?.dataset.treePagination
+    sentinel?.remove()
+    this.element.querySelector(':scope > .creative-chats-load-more')?.remove()
+    let pagination
+    try {
+      pagination = JSON.parse(saved || 'null')
+    } catch {
+      // An unreadable snapshot needs the same full load as an older snapshot.
+    }
+    const resumable = pagination?.has_more && (pagination.next_cursor || pagination.branches?.length)
+    if (!resumable || typeof IntersectionObserver === 'undefined' || !this.hasCachedContent()) {
+      return this.load({ preserveView: true })
+    }
+    this._setupPagination(pagination)
+  }
+
   _setupPagination(pagination) {
     this._teardownPagination()
     this._pagination = pagination || null
@@ -316,6 +335,7 @@ export default class extends ReloadableTree {
 
   _createSentinel() {
     const { sentinel, observer } = createTreeSentinel(this.element, () => this._loadMore())
+    sentinel.dataset.treePagination = JSON.stringify(this._pagination)
     this._sentinel = sentinel
     this._sentinelObserver = observer
   }
@@ -389,6 +409,7 @@ export default class extends ReloadableTree {
     // New rows were appended after the sentinel; move it back to the tail so it
     // keeps trailing the list and can trigger the following page.
     if (this._sentinel && this._sentinel.parentNode === this.element) {
+      this._sentinel.dataset.treePagination = JSON.stringify(this._pagination)
       this.element.appendChild(this._sentinel)
       // A short page (or collapsed branch) may leave the sentinel in view.
       this._sentinelObserver.disconnect()
