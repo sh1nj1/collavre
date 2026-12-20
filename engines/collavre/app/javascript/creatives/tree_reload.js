@@ -1,3 +1,4 @@
+import { fetchTree } from './tree_snapshot'
 import { treeHeaders } from './tree_pagination'
 import { Controller } from '@hotwired/stimulus'
 import { hasPendingCreativeSaves } from '../modules/pending_creative_sync'
@@ -16,7 +17,7 @@ export class ReloadableTree extends Controller {
   }
 
   _treeRequest(initial) {
-    const request = initial || fetch(this.urlValue, {
+    const request = initial || fetchTree(this.urlValue, {
       headers: treeHeaders(this._preserveView),
       signal: this.abortController.signal,
     })

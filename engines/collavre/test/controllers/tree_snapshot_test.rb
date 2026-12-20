@@ -1,0 +1,36 @@
+require "test_helper"
+
+class TreeSnapshotTest < ActionDispatch::IntegrationTest
+  setup do
+    @user = users(:one)
+    sign_in_as(@user, password: "password")
+    @root = Creative.create!(user: @user, description: "Root", sequence: 900)
+    @url = collavre.creatives_path(format: :json, id: @root.id)
+  end
+
+  test "ordinary requests receive no snapshot key" do
+    get @url
+    assert_response :success
+    assert_nil response.headers["X-Tree-Key"]
+  end
+
+  test "only identical authorized JSON can reuse a snapshot" do
+    get @url, headers: { "X-Tree-Snapshot" => "miss" }
+    assert_response :ok
+    key = response.headers.fetch("X-Tree-Key")
+    tag = response.headers.fetch("X-Tree-Version")
+    assert_equal Digest::SHA256.hexdigest(response.body), response.headers["X-Tree-Digest"]
+    assert_includes response.headers["Cache-Control"], "no-store"
+
+    get @url, headers: { "X-Tree-Snapshot" => tag }
+    assert_response :no_content
+    assert_equal key, response.headers["X-Tree-Key"]
+    assert_empty response.body
+
+    child = Creative.create!(user: @user, parent: @root, description: "New", sequence: 1)
+    get @url, headers: { "X-Tree-Snapshot" => tag }
+    assert_response :ok
+    assert_not_equal key, response.headers["X-Tree-Key"]
+    assert_equal [ child.id ], response.parsed_body.fetch("creatives").pluck("id")
+  end
+end

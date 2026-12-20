@@ -31,6 +31,9 @@ describe('CreativesSyncController subscribe timing', () => {
     container.setAttribute('data-creatives--sync-root-id-value', '991')
     document.body.appendChild(container)
 
+    const stream = document.createElement('turbo-cable-stream-source')
+    stream.className = 'creative-tree-stream'
+    document.body.append(stream)
     application = Application.start()
     application.register('creatives--sync', SyncController)
   })
@@ -38,6 +41,27 @@ describe('CreativesSyncController subscribe timing', () => {
   afterEach(() => {
     application.stop()
     document.body.innerHTML = ''
+  })
+
+  test('only a reconnection of the CRUD stream schedules a catch-up', async () => {
+    const stream = document.querySelector('.creative-tree-stream')
+    const refetch = jest.fn()
+    document.addEventListener('creative-sync:refetch', refetch)
+    await new Promise(resolve => setTimeout(resolve, 0))
+    stream.setAttribute('connected', '')
+    await Promise.resolve()
+    expect(refetch).not.toHaveBeenCalled()
+    stream.removeAttribute('connected')
+    stream.setAttribute('connected', '')
+    await Promise.resolve()
+    expect(refetch).toHaveBeenCalledTimes(1)
+    container.remove()
+    await new Promise(resolve => setTimeout(resolve, 0))
+    stream.removeAttribute('connected')
+    stream.setAttribute('connected', '')
+    await Promise.resolve()
+    expect(refetch).toHaveBeenCalledTimes(1)
+    document.removeEventListener('creative-sync:refetch', refetch)
   })
 
   test('does NOT subscribe immediately when rootIdValue > 0 — waits for tree to load', async () => {
