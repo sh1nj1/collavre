@@ -241,6 +241,28 @@ module Creatives
       assert_nil nodes[leaf.id][:children_container]
     end
 
+    test "expanded siblings share one preload per depth and respect the display limit" do
+      parents = Array.new(4) { |i| Creative.create!(user: @user, description: "Parent #{i}") }
+      children = parents.map { |p| Creative.create!(user: @user, parent: p, description: "Shown") }
+      children.each { |c| Creative.create!(user: @user, parent: c, description: "Below limit") }
+      builder = Creatives::TreeBuilder.new(
+        user: @user, params: {}, view_context: @view_context, select_mode: false, max_level: 2,
+        expanded_state_map: (parents + children).to_h { |c| [ c.id.to_s, true ] }
+      )
+      batches = []
+      original = Collavre::Creatives::AutomationIndex.method(:new)
+      record = ->(rows) { batches << rows.map(&:id); original.call(rows) }
+      nodes = Collavre::Creatives::AutomationIndex.stub(:new, record) { builder.build(parents) }
+
+      assert_equal [ parents.map(&:id), children.map(&:id) ], batches
+      nodes.zip(children).each do |parent, child|
+        row = parent.dig(:children_container, :nodes).sole
+        assert_equal child.id, row[:id]
+        assert row[:has_children]
+        assert_empty row.dig(:children_container, :nodes)
+      end
+    end
+
     test "a page cursor leaves collapsed nodes lazy" do
       collapsed = Creative.create!(user: @user, description: "Collapsed")
       Creative.create!(user: @user, parent: collapsed, description: "Hidden child")

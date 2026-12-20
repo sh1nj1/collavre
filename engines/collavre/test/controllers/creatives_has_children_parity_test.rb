@@ -102,6 +102,62 @@ class CreativesHasChildrenParityTest < ActionDispatch::IntegrationTest
     assert_equal ids.drop(1), response.parsed_body.fetch("creatives").pluck("id")
   end
 
+  test "the first page stops after a complete expanded branch and the cursor resumes at the next sibling" do
+    branches = Array.new(3) { |i| Creative.create!(user: @user, parent: @root, description: "Branch #{i}", sequence: i) }
+    children = branches.map do |branch|
+      Creative.insert_all!(Array.new(40) do |i|
+        { user_id: @user.id, parent_id: branch.id, description: "Child #{i}", sequence: i }
+      end).rows.flatten
+    end
+    UserCreativePreference.create!(user: @user, creative: @root, expanded_status: branches.to_h { |b| [ b.id.to_s, true ] })
+    path = collavre.creatives_path(format: :json, id: @root.id)
+    headers = { "X-Tree-Page" => "1" }
+    get path
+    full = response.parsed_body.fetch("creatives")
+    assert_equal branches.map(&:id), full.pluck("id")
+
+    get path, headers: headers
+    page = response.parsed_body
+    assert_equal [ branches.first.id ], page.fetch("creatives").pluck("id")
+    assert_equal children.first, page.dig("creatives", 0, "children_container", "nodes").pluck("id")
+    assert page.dig("pagination", "has_more")
+    get path, params: { cursor: page.dig("pagination", "next_cursor") }, headers: headers
+    assert_equal full, page.fetch("creatives") + response.parsed_body.fetch("creatives")
+    refute response.parsed_body.dig("pagination", "has_more")
+  end
+
+  test "only readable active children of expanded origins count towards the first page" do
+    origin = Creative.create!(user: @user, description: "Origin")
+    shell = Creative.create!(user: @user, parent: @root, origin: origin, description: "Link", sequence: 0)
+    sibling = Creative.create!(user: @user, parent: @root, description: "Sibling", sequence: 1)
+    Creative.insert_all!(Array.new(40) do |i|
+      { user_id: i.even? ? @other.id : @user.id, parent_id: origin.id, description: "Child", sequence: i,
+        archived_at: i.odd? ? Time.current : nil }
+    end)
+    UserCreativePreference.create!(user: @user, creative: @root, expanded_status: { shell.id.to_s => true })
+    path = collavre.creatives_path(format: :json, id: @root.id)
+    get path, headers: { "X-Tree-Page" => "1" }
+    assert_equal [ shell.id, sibling.id ], response.parsed_body.fetch("creatives").pluck("id")
+    refute response.parsed_body.dig("pagination", "has_more")
+    Creative.where(parent_id: origin.id).update_all(archived_at: nil, user_id: @user.id)
+    get path, headers: { "X-Tree-Page" => "1" }
+    assert_equal [ shell.id ], response.parsed_body.fetch("creatives").pluck("id")
+    assert_equal 40, response.parsed_body.dig("creatives", 0, "children_container", "nodes").size
+  end
+
+  test "hitting the target on the last branch creates no empty follow-up page" do
+    first = Creative.create!(user: @user, parent: @root, description: "First", sequence: 0)
+    last = Creative.create!(user: @user, parent: @root, description: "Last", sequence: 1)
+    Creative.insert_all!(Array.new(38) do |i|
+      { user_id: @user.id, parent_id: last.id, description: "Child", sequence: i }
+    end)
+    UserCreativePreference.create!(user: @user, creative: @root, expanded_status: { last.id.to_s => true })
+    get collavre.creatives_path(format: :json, id: @root.id), headers: { "X-Tree-Page" => "1" }
+    assert_equal [ first.id, last.id ], response.parsed_body.fetch("creatives").pluck("id")
+    assert_nil response.parsed_body.dig("pagination", "next_cursor")
+    refute response.parsed_body.dig("pagination", "has_more")
+  end
+
   test "direct tree pages reject malformed cursors" do
     get collavre.creatives_path(format: :json, id: @root.id, cursor: "invalid"), headers: { "X-Tree-Page" => "1" }
     assert_response :bad_request

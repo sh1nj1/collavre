@@ -93,12 +93,12 @@ module Collavre
       end
       classes = [ "comments-btn", "creative-action-btn" ]
       classes << "no-comments" if comments_count.zero?
-      comment_icon = svg_tag("comment.svg", class: "comment-icon")
+      @creative_comment_icon ||= svg_tag("comment.svg", class: "comment-icon")
       badge_id = "comment-badge-#{origin.id}"
       stream = turbo_stream_from [ Current.user, origin, :comment_badge ]
       badge = render_comment_badge(unread_count, badge_id, comments_count)
       stream + button_tag(
-        comment_icon + badge,
+        @creative_comment_icon + badge,
         name: "show-comments-btn",
         aria: { label: t("collavre.comments.inbox_view_chat"), describedby: badge_id },
         data: { creative_id: creative.id, can_comment: true, creative_snippet: creative.creative_snippet },
