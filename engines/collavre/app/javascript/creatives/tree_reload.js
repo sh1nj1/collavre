@@ -1,12 +1,37 @@
+import { treeHeaders } from './tree_pagination'
 import { Controller } from '@hotwired/stimulus'
 import { hasPendingCreativeSaves } from '../modules/pending_creative_sync'
 
 // Coordinates whole-tree and branch refreshes around edits, saves and reload holds.
 export class ReloadableTree extends Controller {
+  _prepareRequest(initial) {
+    // A fresh request already covers changes queued before it. A speculative
+    // request may be older than the invalidation, so keep its follow-up.
+    if (!initial && this._debouncedLoadTimer) {
+      clearTimeout(this._debouncedLoadTimer)
+      this._debouncedLoadTimer = null
+      this._debouncedPreserveView = false
+    }
+    this.abortController = initial?.controller || new AbortController()
+  }
+
+  _treeRequest(initial) {
+    const request = initial || fetch(this.urlValue, {
+      headers: treeHeaders(this._preserveView),
+      signal: this.abortController.signal,
+    })
+    this.element.dispatchEvent(new CustomEvent('creative-tree:request', {
+      bubbles: true,
+      detail: { preserveView: this._preserveView, retry: this._retryCount, prefetched: Boolean(initial) },
+    }))
+    return request
+  }
+
   debouncedLoad({ preserveView = false } = {}) {
     if (this._debouncedLoadTimer) clearTimeout(this._debouncedLoadTimer)
     this._debouncedPreserveView = this._debouncedPreserveView || preserveView
     this._debouncedLoadTimer = setTimeout(() => {
+      this._debouncedLoadTimer = null
       // Re-check rather than trusting the check requestReload() already made.
       // Switching rows is a `creative-editing:stop` immediately followed by a
       // `creative-editing:start`, so a refetch drained on the stop is still
@@ -47,7 +72,10 @@ export class ReloadableTree extends Controller {
   //
   // Call load() directly only for reloads the user just asked for and is waiting
   // on (filter change, archive toggle), where re-rendering is the point.
-  requestReload() {
+  requestReload(reason = 'fallback') {
+    this.element.dispatchEvent(new CustomEvent('creative-tree:reload-requested', {
+      bubbles: true, detail: { reason },
+    }))
     if (this._reloadBlocked()) {
       this._pendingRefetch = true
       return
