@@ -62,14 +62,34 @@ export function markPendingBranch(tree, pagination) {
   if (branch && !branch.next_cursor) branchTarget(tree, branch)?.setAttribute('data-pending-children', 'true')
 }
 
-export function createTreeSentinel(tree, loadMore) {
-  const sentinel = document.createElement('div')
-  sentinel.className = 'creative-chats-load-sentinel'
-  sentinel.setAttribute('aria-hidden', 'true')
+// Turbo clones the sentinel but not its observer. Removing the sentinel
+// during a mutation also invalidates the saved cursor.
+export function takeTreePagination(tree) {
+  const sentinel = tree.querySelector(':scope > .creative-chats-load-sentinel')
+  sentinel?.remove()
+  tree.querySelector(':scope > .creative-chats-load-more')?.remove()
+  if (!sentinel || typeof IntersectionObserver === 'undefined') return null
+  try {
+    const pagination = JSON.parse(sentinel.dataset.treePagination)
+    return pagination?.has_more && (pagination.next_cursor || pagination.branches?.length) ? pagination : null
+  } catch {
+    return null
+  }
+}
+
+export function syncTreeSentinel(tree, pagination, loadMore, { sentinel, observer }) {
+  // Re-observe even when a short page leaves the sentinel in view.
+  observer?.disconnect()
+  if (sentinel?.parentNode !== tree) {
+    sentinel = document.createElement('div')
+    sentinel.className = 'creative-chats-load-sentinel'
+    sentinel.setAttribute('aria-hidden', 'true')
+    observer = new IntersectionObserver((entries) => {
+      if (entries.some((entry) => entry.isIntersecting)) loadMore()
+    }, { root: null, rootMargin: '300px' })
+  }
+  sentinel.dataset.treePagination = JSON.stringify(pagination)
   tree.appendChild(sentinel)
-  const observer = new IntersectionObserver((entries) => {
-    if (entries.some((entry) => entry.isIntersecting)) loadMore()
-  }, { root: null, rootMargin: '300px' })
   observer.observe(sentinel)
   return { sentinel, observer }
 }

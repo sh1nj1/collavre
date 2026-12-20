@@ -1,7 +1,7 @@
 import { takeTreeRequest } from '../../creatives/tree_initial_request'
 import { deferOffscreenRows } from '../../creatives/tree_first_paint'
 import { workspaceScrollRestoration } from '../../lib/workspace_scroll_restoration'
-import { advanceTreePage, createLoadMoreIndicator, createTreeSentinel, markPendingBranch, nextTreeRequest, treeHeaders } from '../../creatives/tree_pagination'
+import { advanceTreePage, createLoadMoreIndicator, syncTreeSentinel, takeTreePagination, markPendingBranch, nextTreeRequest, treeHeaders } from '../../creatives/tree_pagination'
 import { applyPendingCreativeSyncData } from '../../modules/pending_creative_sync'
 import { ReloadableTree } from '../../creatives/tree_reload'
 import { renderCreativeTree, appendCreativeNodes, dispatchCreativeTreeUpdated } from '../../creatives/tree_renderer'
@@ -59,9 +59,10 @@ export default class extends ReloadableTree {
       this._drainPendingReload()
     }
     document.documentElement.classList.remove('creative-alignment-ready')
-    // Turbo snapshots clone rows but cannot clone the observer or its cursor.
     if (this.element.dataset.partialTree) {
-      this.load({ preserveView: true })
+      const pagination = takeTreePagination(this.element)
+      if (pagination && this.hasCachedContent()) this._setupPagination(pagination)
+      else this.load({ preserveView: true })
     } else if (!this.hasCachedContent()) {
       this.load()
     }
@@ -311,11 +312,13 @@ export default class extends ReloadableTree {
     // Deleting every rendered row does not empty the feed while further pages are
     // queued, so suppress the empty-state placeholder until the last page lands.
     this.element.setAttribute(PAGINATION_PENDING_ATTRIBUTE, 'true')
-    this._createSentinel()
+    this._repositionSentinel()
   }
 
-  _createSentinel() {
-    const { sentinel, observer } = createTreeSentinel(this.element, () => this._loadMore())
+  _repositionSentinel() {
+    const { sentinel, observer } = syncTreeSentinel(
+      this.element, this._pagination, () => this._loadMore(), { sentinel: this._sentinel, observer: this._sentinelObserver }
+    )
     this._sentinel = sentinel
     this._sentinelObserver = observer
   }
@@ -383,19 +386,6 @@ export default class extends ReloadableTree {
         this._loadingMore = false
         // Leave the sentinel in place so a later scroll can retry the page.
       })
-  }
-
-  _repositionSentinel() {
-    // New rows were appended after the sentinel; move it back to the tail so it
-    // keeps trailing the list and can trigger the following page.
-    if (this._sentinel && this._sentinel.parentNode === this.element) {
-      this.element.appendChild(this._sentinel)
-      // A short page (or collapsed branch) may leave the sentinel in view.
-      this._sentinelObserver.disconnect()
-      this._sentinelObserver.observe(this._sentinel)
-    } else {
-      this._createSentinel()
-    }
   }
 
   _teardownPagination() {
