@@ -8,12 +8,17 @@ import { listIsSettled } from './tree_reload_events'
 export function refreshCreatedBranch(tree, container, parentId) {
   if (!parentId || tree === container || tree.dataset.partialTree || !listIsSettled(tree)) return false
   const row = container.previousElementSibling
-  const parent = creativeStore.get(row)
-  if (!parent?.branch?.url || String(parent.id) !== String(parentId) ||
-      parent.branch.url !== container.dataset.loadUrl || parent.branch.id !== container.id ||
-      container.dataset.loaded !== 'true' || !tree.contains(row) || !creativeTreeController()) return false
+  if (!matchesParent(row, container, parentId) || !tree.contains(row) || !creativeTreeController()) return false
   if (tree.querySelectorAll(`#creative-children-${parentId}`).length !== 1 ||
       tree.querySelector(`creative-tree-row[data-origin-id="${parentId}"]:not([creative-id="${parentId}"])`)) return false
   reloadBranch(row)
   return true
+}
+
+function matchesParent(row, container, parentId) {
+  const parent = creativeStore.get(row)
+  return parent?.branch?.url && String(parent.id) === String(parentId) &&
+    parent.branch.url === container.dataset.loadUrl && parent.branch.id === container.id &&
+    container.dataset.loaded === 'true' && !row.hasAttribute('data-linked-id') &&
+    (!row.dataset.originId || row.dataset.originId === String(parentId))
 }

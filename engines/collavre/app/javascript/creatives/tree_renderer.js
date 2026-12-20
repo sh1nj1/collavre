@@ -1,18 +1,6 @@
 import { creativeStore } from './creative_store'
 import { applyInlineDataset } from '../modules/creative_inline_dataset'
-function normalizeBoolean(value) {
-  return value === true || value === 'true' || value === ''
-}
-
-function setDatasetValue(element, key, value) {
-  if (!element) return
-  if (value === undefined || value === null) {
-    delete element.dataset[key]
-  } else {
-    element.dataset[key] = String(value)
-  }
-}
-
+import { normalizeBoolean, setDatasetValue } from './tree_attributes'
 function serializeProgressHtml(element) {
   const root = element.content || element
   root.querySelectorAll('[data-cron-badge-target="messageInput"]').forEach(input => {
@@ -174,9 +162,7 @@ function applyRowProperties(row, node) {
     }
     row.setAttribute('level', node.level)
   }
-  if (node.sequence != null) {
-    row.setAttribute('sequence', node.sequence)
-  }
+  if (node.sequence != null) row.setAttribute('sequence', node.sequence)
 
   const updateBooleanAttr = (prop, attr, value) => {
     if (value == null) return
