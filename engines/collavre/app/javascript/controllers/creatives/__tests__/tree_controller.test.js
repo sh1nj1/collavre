@@ -1309,6 +1309,21 @@ describe('CreativesTreeController requestReload', () => {
     application.stop()
   })
 
+  test('a fresh load covers older sync requests and reports only one request', async () => {
+    const { application, controller, container, load } = await installConnected()
+    load.mockRestore()
+    const reasons = []
+    const requests = []
+    container.addEventListener('creative-tree:reload-requested', e => reasons.push(e.detail.reason))
+    container.addEventListener('creative-tree:request', e => requests.push(e.detail))
+    controller.requestReload('sync')
+    controller.load()
+    jest.advanceTimersByTime(300)
+    expect(reasons).toEqual(['sync'])
+    expect(requests).toEqual([{ preserveView: false, retry: 0, prefetched: false }])
+    application.stop()
+  })
+
   test('reloads when no editor is open', async () => {
     const { application, controller, load } = await installConnected()
 

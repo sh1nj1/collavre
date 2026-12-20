@@ -71,7 +71,7 @@ export default class extends ReloadableTree {
     document.addEventListener('creative-editing:start', this._handleEditStart)
     document.addEventListener('creative-editing:stop', this._handleEditStop)
     this._stopReloadEvents = listenForTreeReloads({
-      reload: () => this.requestReload(),
+      reload: reason => this.requestReload(reason),
       release: () => this._drainPendingReload(),
       hasCursor: () => Boolean(this.element.dataset.partialTree),
       invalidateCursor: () => this._teardownPagination(),
@@ -178,6 +178,13 @@ export default class extends ReloadableTree {
 
     this.abortController?.abort()
     const initial = takeTreeRequest(this.element, this.urlValue, this._preserveView)
+    // A fresh request already covers changes queued before it. A speculative
+    // request may be older than the invalidation, so keep its follow-up.
+    if (!initial && this._debouncedLoadTimer) {
+      clearTimeout(this._debouncedLoadTimer)
+      this._debouncedLoadTimer = null
+      this._debouncedPreserveView = false
+    }
     this.abortController = initial?.controller || new AbortController()
     this._retryCount = 0
     this.showLoadingIndicator()
@@ -191,6 +198,10 @@ export default class extends ReloadableTree {
       headers: treeHeaders(this._preserveView),
       signal: this.abortController.signal,
     })
+    this.element.dispatchEvent(new CustomEvent('creative-tree:request', {
+      bubbles: true,
+      detail: { preserveView: this._preserveView, retry: this._retryCount, prefetched: Boolean(initial) },
+    }))
     request
       .then((response) => {
         if (!response.ok) throw new Error(`Failed to load creatives: ${response.status}`)

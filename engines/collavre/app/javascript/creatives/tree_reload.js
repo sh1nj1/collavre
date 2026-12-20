@@ -7,6 +7,7 @@ export class ReloadableTree extends Controller {
     if (this._debouncedLoadTimer) clearTimeout(this._debouncedLoadTimer)
     this._debouncedPreserveView = this._debouncedPreserveView || preserveView
     this._debouncedLoadTimer = setTimeout(() => {
+      this._debouncedLoadTimer = null
       // Re-check rather than trusting the check requestReload() already made.
       // Switching rows is a `creative-editing:stop` immediately followed by a
       // `creative-editing:start`, so a refetch drained on the stop is still
@@ -47,7 +48,10 @@ export class ReloadableTree extends Controller {
   //
   // Call load() directly only for reloads the user just asked for and is waiting
   // on (filter change, archive toggle), where re-rendering is the point.
-  requestReload() {
+  requestReload(reason = 'fallback') {
+    this.element.dispatchEvent(new CustomEvent('creative-tree:reload-requested', {
+      bubbles: true, detail: { reason },
+    }))
     if (this._reloadBlocked()) {
       this._pendingRefetch = true
       return
