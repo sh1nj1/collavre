@@ -1,7 +1,7 @@
 import { takeTreeRequest } from '../../creatives/tree_initial_request'
 import { deferOffscreenRows } from '../../creatives/tree_first_paint'
 import { workspaceScrollRestoration } from '../../lib/workspace_scroll_restoration'
-import { createLoadMoreIndicator, nextTreeUrl, treeHeaders } from '../../creatives/tree_pagination'
+import { advanceTreePage, branchTarget, createLoadMoreIndicator, nextTreeRequest, treeHeaders } from '../../creatives/tree_pagination'
 import { applyPendingCreativeSyncData } from '../../modules/pending_creative_sync'
 import { ReloadableTree } from '../../creatives/tree_reload'
 import { renderCreativeTree, appendCreativeNodes, dispatchCreativeTreeUpdated } from '../../creatives/tree_renderer'
@@ -199,7 +199,7 @@ export default class extends ReloadableTree {
       .then((data) => {
         if (viewRestoreGeneration !== this._viewRestoreGeneration) return
         this.hideLoadingIndicator()
-        if (viewRestoreGeneration === 1 && data?.pagination?.next_cursor) {
+        if (viewRestoreGeneration === 1 && (data?.pagination?.next_cursor || data?.pagination?.branches?.length)) {
           deferOffscreenRows(this.element, this.abortController.signal)
         }
         return this.renderData(data, viewRestoreGeneration)
@@ -243,6 +243,10 @@ export default class extends ReloadableTree {
     }
 
     renderCreativeTree(this.element, nodes)
+    const firstBranch = data?.pagination?.branches?.[0]
+    if (firstBranch && !firstBranch.next_cursor) {
+      branchTarget(this.element, firstBranch)?.setAttribute('data-pending-children', 'true')
+    }
     await this.waitForCreativeTreeRows()
     if (!isCurrent()) return
     const deferredCronMessageDrafts = this.restoreCronMessageDrafts(cronMessageDrafts)
@@ -307,7 +311,7 @@ export default class extends ReloadableTree {
   _setupPagination(pagination) {
     this._teardownPagination()
     this._pagination = pagination || null
-    if (pagination?.next_cursor && pagination.has_more) this.element.dataset.partialTree = 'true'
+    if ((pagination?.next_cursor || pagination?.branches?.length) && pagination.has_more) this.element.dataset.partialTree = 'true'
     else delete this.element.dataset.partialTree
     if (!this._pagination || !this._pagination.has_more) return
     if (typeof IntersectionObserver === 'undefined') return
@@ -331,7 +335,8 @@ export default class extends ReloadableTree {
 
   _loadMore() {
     if (this._loadingMore) return
-    const nextUrl = nextTreeUrl(this.urlValue, this._pagination)
+    const { target, url: nextUrl } = nextTreeRequest(this.element, this.urlValue, this._pagination)
+    if (!target) return this.requestReload()
     if (!nextUrl) return
 
     this._loadingMore = true
@@ -355,11 +360,13 @@ export default class extends ReloadableTree {
         if (signal.aborted) return
         this._hideLoadMoreIndicator()
         const nodes = Array.isArray(data?.creatives) ? data.creatives : []
+        if (!this.element.contains(target)) return this.requestReload()
+        delete target.dataset.pendingChildren
         if (nodes.length > 0) {
           // Belt and braces alongside the pagination-pending guard: a placeholder
           // that slipped through must never sit above the rows being appended.
           hideTreeEmptyState(this.element)
-          appendCreativeNodes(this.element, nodes)
+          appendCreativeNodes(target, nodes)
           await this.waitForCreativeTreeRows()
           if (signal.aborted) return
           this._pendingCronMessageDrafts = this.restoreCronMessageDrafts(
@@ -369,7 +376,7 @@ export default class extends ReloadableTree {
           this.queueAlignmentUpdate()
         }
         this._loadingMore = false
-        this._pagination = data?.pagination || null
+        this._pagination = advanceTreePage(this._pagination, data)
         if (this._pagination && this._pagination.has_more) {
           this._repositionSentinel()
         } else {
@@ -396,6 +403,9 @@ export default class extends ReloadableTree {
     // keeps trailing the list and can trigger the following page.
     if (this._sentinel && this._sentinel.parentNode === this.element) {
       this.element.appendChild(this._sentinel)
+      // A short page (or collapsed branch) may leave the sentinel in view.
+      this._sentinelObserver.disconnect()
+      this._sentinelObserver.observe(this._sentinel)
     } else {
       this._createSentinel()
     }

@@ -32,6 +32,14 @@ describe('creative expansion persistence', () => {
       : toggleFetch(url, options)
   })
 
+  test('keeps an expanded boundary row open while the sentinel owns its first page', async () => {
+    children.replaceChildren()
+    children.dataset.pendingChildren = 'true'
+    await controller.expandRow(row, { persist: false })
+    expect(row.expanded).toBe(true)
+    expect(toggleFetch).not.toHaveBeenCalled()
+  })
+
   test('appends the next authorized child page while preserving filters', async () => {
     children.dataset.loaded = 'false'
     children.dataset.loadUrl = '/creatives/1/children.json?level=2'

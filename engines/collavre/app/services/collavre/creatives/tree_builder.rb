@@ -43,9 +43,10 @@ module Creatives
 
     def initial_rows(rows, level, pagination)
       return rows unless pagination&.key?(:next_cursor) && raw_params["cursor"].blank?
-      return rows if level >= max_level || @filters_applied || rows.size < 2
+      return rows if level >= max_level || @filters_applied || rows.none? { |row| expanded?(row.id) }
 
-      ChildPage.limit_expanded(rows, children_index, pagination) { |row| expanded?(row.id) }
+      @initial_page = ChildPage.new(pagination, rows.size, children_index)
+      ChildPage.limit_expanded(rows, children_index) { |row| expanded?(row.id) }
     end
 
     # Prepare siblings across all branches together. The final depth-first
@@ -72,7 +73,7 @@ module Creatives
       end
       children_index.index_presence(pending.keys - depths.keys)
       children_index.index(depths.keys)
-      children_index.load(depths.keys)
+      children_index.load(depths.keys, limit: @initial_page && ChildPage::INITIAL_ROW_TARGET)
       depths.each_with_object({}) do |(row, depth), children|
         children_index.children_for(row).each { |child| children[child] = [ children.fetch(child, depth), depth ].min }
       end
@@ -157,8 +158,14 @@ module Creatives
       @cron_tasks_by_creative_id ||= {}
     end
 
-    def build_nodes(creatives, level:, descriptions:)
+    def build_nodes(creatives, level:, descriptions:, parent: nil)
       return [] if level > max_level
+
+      if @initial_page
+        return @initial_page.render(creatives, parent) do |creative|
+          build_nodes_for_creative(creative, level: level, descriptions: descriptions)
+        end
+      end
 
       creatives.flat_map do |creative|
         build_nodes_for_creative(creative, level: level, descriptions: descriptions)
@@ -176,7 +183,7 @@ module Creatives
       child_render_level = skip ? level : child_level
       load_children_now = load_children_now?(creative)
       has_children = !children_suppressed? && children_index.has_children?(creative)
-      children_nodes = load_children_now ? build_nodes(children_index.children_for(creative), level: child_render_level, descriptions: descriptions) : []
+      children_nodes = load_children_now ? build_nodes(children_index.children_for(creative), parent: creative, level: child_render_level, descriptions: descriptions) : []
 
       return children_nodes if skip
 

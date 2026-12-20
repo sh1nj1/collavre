@@ -145,10 +145,21 @@ module Collavre
       end
 
       def render_children_json(parent, user_id, allowed_ids, progress_map)
-        expanded_state_map = UserCreativePreference
-                                .where(user_id: user_id, creative_id: parent.id)
-                                .first&.expanded_status || {}
-        children = parent.visible_children(Current.user)
+        # A continuation belongs to the original tree's expansion preferences
+        # and must use the same linked-shell visibility as ChildrenIndex.
+        if params[:tree_root_id].present? && request.headers["X-Tree-Page"] == "1"
+          root = Creative.find(params[:tree_root_id])
+          return head :forbidden unless root.has_permission?(Current.user, :read)
+
+          user_id = Current.user&.id || root.effective_origin.user_id
+          scope = Creative.where(parent_id: parent.effective_origin.id).order(:sequence, :id)
+          children = Creatives::PermissionResolver.new(Current.user).visible(scope)
+          preference_id = root.id
+        else
+          children = parent.visible_children(Current.user)
+          preference_id = parent.id
+        end
+        expanded_state_map = UserCreativePreference.expanded_status_for(user_id: user_id, creative_id: preference_id)
         children = children.active unless params[:show_archived] == "true"
         children = children.where(id: allowed_ids.to_a) if allowed_ids
         page = {}

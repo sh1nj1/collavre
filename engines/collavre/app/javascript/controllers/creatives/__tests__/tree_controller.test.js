@@ -571,6 +571,70 @@ describe('CreativesTreeController pagination (load more)', () => {
     application.stop()
   })
 
+  test.each(['present', 'removed', 'replaced'])('resumes a boundary parent with no cursor (%s)', async (state) => {
+    renderCreativeTree.mockImplementationOnce(element => {
+      element.innerHTML = '<div id="creative-children-1" data-load-url="/creatives/1/children?level=2"></div>'
+    })
+    global.fetch = jest.fn()
+      .mockResolvedValueOnce({ ok: true, json: async () => ({
+        creatives: [{ id: 1 }], pagination: { has_more: true, branches: [{ id: 1, next_cursor: null }] },
+      }) })
+      .mockResolvedValueOnce({ ok: true, json: async () => ({ creatives: [{ id: 2 }] }) })
+    const { container, application } = installController()
+    await flush()
+    const controller = application.getControllerForElementAndIdentifier(container, 'creatives--tree')
+    const reload = jest.spyOn(controller, 'requestReload').mockImplementation(() => {})
+    const branch = container.querySelector('#creative-children-1')
+    expect(branch.dataset.pendingChildren).toBe('true')
+    if (state === 'removed') branch.remove()
+    MockIntersectionObserver.instances[0].triggerIntersect()
+    if (state === 'replaced') branch.remove()
+    await flush()
+    if (state === 'present') {
+      expect(global.fetch.mock.calls[1][0]).toBe('/creatives/1/children?level=2&tree_root_id=991')
+      expect(appendCreativeNodes).toHaveBeenCalledWith(branch, [{ id: 2 }])
+      expect(branch.dataset.pendingChildren).toBeUndefined()
+    } else {
+      expect(reload).toHaveBeenCalled()
+      expect(appendCreativeNodes).not.toHaveBeenCalled()
+    }
+    application.stop()
+  })
+
+  test.each([null, '1,1'])('drains branch pages before direct cursor %s', async (cursor) => {
+    const pagination = { has_more: true, next_cursor: cursor, branches: [{ id: 1, next_cursor: '3,4' }] }
+    const pages = [
+      { creatives: [{ id: 1 }], pagination },
+      { creatives: [{ id: 5 }], next_cursor: '3,5' },
+      { creatives: [{ id: 6 }] },
+      { creatives: [{ id: 7 }] },
+    ]
+    global.fetch = jest.fn(async () => ({ ok: true, json: async () => pages.shift() }))
+    const { container, application } = installController()
+    await flush()
+    const branch = document.createElement('div')
+    branch.id = 'creative-children-1'
+    branch.dataset.loadUrl = '/creatives/1/children?level=2'
+    container.prepend(branch)
+    const observer = MockIntersectionObserver.instances[0]
+    for (const next of ['3,4', '3,5']) {
+      expect(container.dataset.partialTree).toBe('true')
+      observer.triggerIntersect()
+      await flush()
+      const url = new URL(global.fetch.mock.calls.at(-1)[0], window.location.origin)
+      expect(url.pathname).toBe('/creatives/1/children')
+      expect(Object.fromEntries(url.searchParams)).toEqual({ level: '2', tree_root_id: '991', cursor: next })
+      expect(appendCreativeNodes.mock.calls.at(-1)[0]).toBe(branch)
+    }
+    if (cursor) {
+      observer.triggerIntersect()
+      await flush()
+      expect(appendCreativeNodes).toHaveBeenLastCalledWith(container, [{ id: 7 }])
+    }
+    expect(container.dataset.partialTree).toBeUndefined()
+    application.stop()
+  })
+
   test('requests direct tree pages and appends the cursor result under the same parent', async () => {
     global.fetch = jest.fn()
       .mockResolvedValueOnce({
