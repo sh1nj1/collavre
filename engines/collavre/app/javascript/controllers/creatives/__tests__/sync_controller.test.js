@@ -64,6 +64,24 @@ describe('CreativesSyncController subscribe timing', () => {
     document.removeEventListener('creative-sync:refetch', refetch)
   })
 
+  test('session submission clears the browser cache', async () => {
+    const previous = global.indexedDB
+    global.indexedDB = { deleteDatabase: jest.fn() }
+    try {
+      await new Promise(resolve => setTimeout(resolve, 0))
+      const form = document.createElement('form')
+      container.append(form)
+      form.action = '/creatives'
+      form.dispatchEvent(new Event('submit'))
+      expect(indexedDB.deleteDatabase).not.toHaveBeenCalled()
+      form.action = '/session'
+      form.dispatchEvent(new Event('submit'))
+      expect(indexedDB.deleteDatabase).toHaveBeenCalledWith('collavre-tree-v1')
+    } finally {
+      global.indexedDB = previous
+    }
+  })
+
   test('does NOT subscribe immediately when rootIdValue > 0 — waits for tree to load', async () => {
     await new Promise((resolve) => setTimeout(resolve, 0))
 

@@ -14,6 +14,24 @@ class TreeSnapshotTest < ActionDispatch::IntegrationTest
     assert_nil response.headers["X-Tree-Key"]
   end
 
+  test "a snapshot cannot recover content after access is revoked" do
+    owner = users(:two)
+    root = Creative.create!(user: owner, description: "Shared tree")
+    Creative.create!(user: owner, parent: root, description: "Private child")
+    share = CreativeShare.create!(creative: root, user: @user, permission: :read)
+    url = collavre.creatives_path(format: :json, id: root.id)
+    get url, headers: { "X-Tree-Snapshot" => "miss" }
+    assert_response :ok
+    assert_includes response.body, "Private child"
+    version = response.headers.fetch("X-Tree-Version")
+    key = response.headers.fetch("X-Tree-Key")
+    share.destroy!
+    get url, headers: { "X-Tree-Snapshot" => version }
+    assert_not_equal 204, response.status
+    assert_not_equal key, response.headers["X-Tree-Key"]
+    assert_not_includes response.body, "Private child"
+  end
+
   test "only identical authorized JSON can reuse a snapshot" do
     get @url, headers: { "X-Tree-Snapshot" => "miss" }
     assert_response :ok

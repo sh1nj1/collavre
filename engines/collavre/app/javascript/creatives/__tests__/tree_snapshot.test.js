@@ -66,3 +66,21 @@ test('logout discards the stored snapshot', async () => {
   await fetchTree(url, options)
   expect(fetch.mock.lastCall[1].headers['X-Tree-Snapshot']).toBe('miss')
 })
+
+test('an incompatible database falls back without hanging navigation', async () => {
+  await new Promise(resolve => {
+    const open = indexedDB.open('collavre-tree-v1', 1)
+    open.onsuccess = () => {
+      open.result.close()
+      resolve()
+    }
+  })
+  await fetchTree(url, options)
+  expect(fetch).toHaveBeenCalledWith(url, options)
+})
+
+test('a blocked database cannot stall rendering', async () => {
+  indexedDB.open = () => ({})
+  await fetchTree(url, options)
+  expect(fetch).toHaveBeenCalledWith(url, options)
+})
