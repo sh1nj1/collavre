@@ -6,6 +6,7 @@ import {
     syncProgressHtmlFromDom,
     updateProgressHtml,
 } from "../creatives/tree_renderer"
+import { refreshCreatedBranch } from "../creatives/refresh_created_branch"
 import { invalidateBranchRead } from "../creatives/branch_reads"
 import { setHasChildren } from "../creatives/drag_drop/dom"
 import { copyEditorIcons } from "../modules/creative_inline_dataset"
@@ -102,7 +103,9 @@ function handleCreated(creative, attachmentCreated) {
     }
 
     insertCreatedRow(creative, targetContainer, treeContainer, appendAttachment)
-    if (!appendAttachment) reconcileCreatedRow(treeContainer)
+    if (!appendAttachment && !refreshCreatedBranch(treeContainer, targetContainer, parentId)) {
+        reconcileCreatedRow(treeContainer)
+    }
 }
 
 function insertCreatedRow(creative, targetContainer, treeContainer, appendAttachment) {

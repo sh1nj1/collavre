@@ -1,3 +1,4 @@
+import { creativeStore } from './creative_store'
 import { applyInlineDataset } from '../modules/creative_inline_dataset'
 function normalizeBoolean(value) {
   return value === true || value === 'true' || value === ''
@@ -137,6 +138,7 @@ export function mergeCronTaskState(currentHtml, nextHtml) {
 
 function applyRowProperties(row, node) {
   if (!row || !node) return
+  creativeStore.patch(row, node)
   // Preserve Turbo-mutated child markup before accepting server-side templates.
   // This must run first: synchronizing after assignment would overwrite a new
   // progress control with the stale DOM from the previous render.
