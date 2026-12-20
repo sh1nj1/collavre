@@ -2,8 +2,8 @@
 import { jest } from '@jest/globals'
 import { creativeStore } from '../creative_store'
 
-const refreshMovedRowsProgress = jest.fn()
-jest.unstable_mockModule('../row_progress', () => ({ refreshMovedRowsProgress }))
+const get = jest.fn().mockResolvedValue({ progress: 0.5 })
+jest.unstable_mockModule('../../lib/api/creatives', () => ({ default: { get } }))
 const reloadBranch = jest.fn()
 jest.unstable_mockModule('../drag_drop/reload_branch', () => ({ reloadBranch }))
 const { refreshCreatedBranch } = await import('../refresh_created_branch')
@@ -15,7 +15,7 @@ beforeEach(() => {
   </div>`
   window.Stimulus = { getControllerForElementAndIdentifier: () => ({}) }
   reloadBranch.mockClear()
-  refreshMovedRowsProgress.mockClear()
+  get.mockClear()
 })
 
 afterEach(() => { delete window.Stimulus })
@@ -30,13 +30,15 @@ function setup() {
   return { tree, row, branch }
 }
 
-test('a row patch preserves branch identity without retaining nested payloads', () => {
+test('a row patch preserves branch identity without retaining nested payloads', async () => {
   const { tree, row, branch } = setup()
   creativeStore.patch(row, { id: 5, progress: 1 })
   expect(creativeStore.get(row).branch.nodes).toBeUndefined()
+  tree.insertAdjacentHTML('beforeend', '<creative-tree-row creative-id="2"></creative-tree-row>')
   expect(refreshCreatedBranch(tree, branch, { parent_id: 5, ancestors: [{ id: 2 }] })).toBe(true)
   expect(reloadBranch).toHaveBeenCalledWith(row)
-  expect(refreshMovedRowsProgress).toHaveBeenCalledWith({ fromParentIds: [5], ancestorIds: [2] })
+  await Promise.resolve()
+  expect(get.mock.calls.map(([id]) => id)).toEqual(['5', '2'])
   creativeStore.patch(row, { id: 8, children_container: null })
   expect(creativeStore.get(row)).toEqual({ id: 8, branch: null })
 })
@@ -84,4 +86,16 @@ test('one scan serves repeated lookups until a placement changes', async () => {
     row.remove()
     expect(find(5)).toBeNull()
   })
+})
+
+test('a collapsed link to an ancestor requires full reconciliation', () => {
+  const { tree, row, branch } = setup()
+  row.setAttribute('parent-id', '2')
+  tree.insertAdjacentHTML('beforeend', `
+    <creative-tree-row creative-id="2"></creative-tree-row>
+    <creative-tree-row creative-id="3"></creative-tree-row>
+    <creative-tree-row creative-id="4" parent-id="3" data-origin-id="2"></creative-tree-row>
+  `)
+  expect(refreshCreatedBranch(tree, branch, { parent_id: 5 })).toBe(false)
+  expect(reloadBranch).not.toHaveBeenCalled()
 })
