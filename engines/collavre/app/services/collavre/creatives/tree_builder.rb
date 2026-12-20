@@ -1,10 +1,6 @@
 module Collavre
 module Creatives
   class TreeBuilder
-    # Request plumbing, not filters: a page cursor only says where the next
-    # page of children starts and must leave collapsed rows lazy.
-    FILTER_IGNORED_KEYS = %w[id controller action format level select_mode cursor].freeze
-
     def initialize(user:, params:, view_context:, expanded_state_map:, select_mode: false, max_level:, allowed_creative_ids: nil, progress_map: nil)
       @user = user
       @view_context = view_context
@@ -16,7 +12,9 @@ module Creatives
       @progress_map = progress_map
       @permission_rank = {}
       @automation_payloads = {}
-      @filters_applied = allowed_creative_ids.present? || raw_params.except(*FILTER_IGNORED_KEYS).present?
+      # A display mode can outlive the search. Only active filters need the
+      # paths to matches inside collapsed branches.
+      @filters_applied = allowed_creative_ids.present? || FilterState.new(raw_params.with_indifferent_access, include_archived: true).active?
     end
 
     def build(collection, level: 1, pagination: nil)

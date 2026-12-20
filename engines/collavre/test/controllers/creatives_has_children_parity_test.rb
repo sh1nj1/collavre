@@ -75,6 +75,28 @@ class CreativesHasChildrenParityTest < ActionDispatch::IntegrationTest
     assert_equal false, has_children?(node)
   end
 
+  test "clearing a tree search restores lazy branches even when the display mode remains" do
+    branch = Creative.create!(user: @user, parent: @root, description: "Branch")
+    match = Creative.create!(user: @user, parent: branch, description: "Needle")
+    path = collavre.creatives_path(format: :json, id: @root.id)
+    headers = { "X-Tree-Page" => "1" }
+
+    get path, params: { search_mode: "tree", search: "Needle" }, headers: headers
+    assert_response :success
+    assert_equal [ match.id ], response.parsed_body.dig("creatives", 0, "children_container", "nodes").pluck("id")
+
+    get path, headers: headers
+    assert_response :success
+    normal = response.parsed_body
+    assert_empty normal.dig("creatives", 0, "children_container", "nodes")
+
+    [ { search_mode: "tree" }, { search_mode: "tree", search: "" } ].each do |params|
+      get path, params: params, headers: headers
+      assert_response :success
+      assert_equal normal, response.parsed_body
+    end
+  end
+
   test "direct tree pages preserve order and permissions across a tied cursor" do
     Creative.create!(user: @other, parent: @root, description: "Hidden")
     Creative.create!(user: @user, parent: @root, description: "Archived", archived_at: Time.current)
