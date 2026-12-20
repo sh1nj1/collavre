@@ -2,7 +2,7 @@
 import { jest } from '@jest/globals'
 import { IDBFactory } from 'fake-indexeddb'
 import { createHash } from 'node:crypto'
-import { fetchTree } from '../tree_snapshot'
+import { fetchTree, clearTreeSnapshots } from '../tree_snapshot'
 
 const url = '/creatives?id=8'
 const options = { headers: { Accept: 'application/json' } }
@@ -29,16 +29,7 @@ test('anonymous visits and unavailable storage use normal fetch', async () => {
 })
 
 test.each([true, false])('authenticated snapshot with matching digest = %s', async valid => {
-  const first = await fetchTree(url, options)
-  expect(await first.text()).toBe(body)
-  expect(fetch.mock.calls[0][1].headers['X-Tree-Snapshot']).toBe('miss')
-  // Encryption and persistence are off the rendering path.
-  for (let attempt = 0; attempt < 20; attempt++) {
-    await new Promise(resolve => setTimeout(resolve, 10))
-    if ((await indexedDB.databases()).length && fetch.mock.calls.length > 1) break
-    await fetchTree(url, options)
-  }
-  fetch.mockClear()
+  await prime()
   fetch.mockResolvedValueOnce(new Response(null, {
     status: 204, headers: { ...headers, 'X-Tree-Digest': valid ? headers['X-Tree-Digest'] : 'stale' },
   }))
@@ -48,6 +39,30 @@ test.each([true, false])('authenticated snapshot with matching digest = %s', asy
 })
 
 test('a denial never serves stale data', async () => {
+  await prime()
   fetch.mockResolvedValueOnce(new Response('denied', { status: 403 }))
   expect((await fetchTree(url, options)).status).toBe(403)
+})
+
+async function prime() {
+  expect(await (await fetchTree(url, options)).text()).toBe(body)
+  expect(fetch.mock.calls[0][1].headers['X-Tree-Snapshot']).toBe('miss')
+  // Wait for the asynchronous write without depending on a fixed delay.
+  for (let attempt = 0; attempt < 50; attempt++) {
+    await new Promise(resolve => setTimeout(resolve, 10))
+    fetch.mockResolvedValueOnce(new Response(body))
+    await fetchTree(url, options)
+    if (fetch.mock.lastCall[1].headers['X-Tree-Snapshot'] === headers['X-Tree-Version']) {
+      fetch.mockClear()
+      return
+    }
+  }
+  throw new Error('Snapshot was not persisted')
+}
+
+test('logout discards the stored snapshot', async () => {
+  await prime()
+  clearTreeSnapshots()
+  await fetchTree(url, options)
+  expect(fetch.mock.lastCall[1].headers['X-Tree-Snapshot']).toBe('miss')
 })

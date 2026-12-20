@@ -1,3 +1,4 @@
+import { clearTreeSnapshots } from '../../creatives/tree_snapshot'
 import { Controller } from '@hotwired/stimulus'
 import { subscribeToCreatives } from '../../services/creatives_channel'
 
@@ -9,6 +10,10 @@ export default class extends Controller {
 
   connect() {
     this.observeTreeStream()
+    this.onSessionSubmit = event => {
+      if (event.target.matches('form[action$="/session"]')) clearTreeSnapshots()
+    }
+    document.addEventListener('submit', this.onSessionSubmit, true)
     this.subscription = null
     this.editingUsers = {} // { creativeId: { userId: { user_name } } }
 
@@ -69,6 +74,7 @@ export default class extends Controller {
   }
 
   disconnect() {
+    document.removeEventListener('submit', this.onSessionSubmit, true)
     this.streamObserver?.disconnect()
     document.removeEventListener('creative-editing:start', this.handleEditStart)
     document.removeEventListener('creative-editing:stop', this.handleEditStop)

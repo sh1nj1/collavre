@@ -32,5 +32,8 @@ class TreeSnapshotTest < ActionDispatch::IntegrationTest
     assert_response :ok
     assert_not_equal key, response.headers["X-Tree-Key"]
     assert_equal [ child.id ], response.parsed_body.fetch("creatives").pluck("id")
+    populated = response.headers.fetch("X-Tree-Version")
+    get @url, headers: { "X-Tree-Snapshot" => populated }
+    assert_response :no_content
   end
 end
