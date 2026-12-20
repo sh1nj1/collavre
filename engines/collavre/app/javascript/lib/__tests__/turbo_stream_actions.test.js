@@ -8,6 +8,7 @@ const fakeTurbo = { StreamActions: {} }
 jest.unstable_mockModule('@hotwired/turbo-rails', () => ({ Turbo: fakeTurbo }))
 jest.unstable_mockModule('../../creatives/tree_renderer', () => ({
   createRow: jest.fn(),
+  dispatchCreativeTreeUpdated: jest.fn(), renderCreativeTree: jest.fn(),
   applyRowProperties: jest.fn(),
   replaceProgressControl: jest.fn((_html, controlHtml) => controlHtml),
   syncProgressHtmlFromDom: jest.fn(),

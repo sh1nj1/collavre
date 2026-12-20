@@ -36,20 +36,21 @@ export function listIsSettled(treeContainer) {
 }
 
 export function listenForTreeReloads({ reload, release, hasCursor, invalidateCursor }) {
-  const handleSettled = () => (listIsFiltered() ? reload() : release())
+  const handleSettled = () => (listIsFiltered() ? reload('filtered-save') : release())
   const handleDrop = (event) => {
     // Reordering can resequence even unseen siblings. Stop pending page
     // requests immediately, before the debounced reload captures view state.
     if (hasCursor?.()) {
       invalidateCursor()
-      reload()
-    } else if (listIsFiltered() || !event?.detail?.rendered) reload()
+      reload('cursor-drop')
+    } else if (listIsFiltered() || !event?.detail?.rendered) reload('drop')
   }
-  document.addEventListener('creative-sync:refetch', reload)
+  const handleRefetch = event => reload(event.detail?.created ? 'create' : 'sync')
+  document.addEventListener('creative-sync:refetch', handleRefetch)
   document.addEventListener('creative-sync:release', handleSettled)
   window.addEventListener('collavre:creative-drop-complete', handleDrop)
   return () => {
-    document.removeEventListener('creative-sync:refetch', reload)
+    document.removeEventListener('creative-sync:refetch', handleRefetch)
     document.removeEventListener('creative-sync:release', handleSettled)
     window.removeEventListener('collavre:creative-drop-complete', handleDrop)
   }
@@ -62,5 +63,5 @@ export function reconcileCreatedRow(treeContainer) {
   const params = new URL(treeUrl || '', window.location.origin).searchParams
   // Chats are ordered by comment recency. Reloading would discard their loaded pages.
   const isChatsFeed = params.get('comment') === 'true' && params.get('search_mode') !== 'tree'
-  if (!isChatsFeed) document.dispatchEvent(new CustomEvent('creative-sync:refetch'))
+  if (!isChatsFeed) document.dispatchEvent(new CustomEvent('creative-sync:refetch', { detail: { created: true } }))
 }

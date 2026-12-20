@@ -11,7 +11,7 @@ module Collavre
     include Collavre::CreativePermissionGuard
     include Collavre::CreativeDestroyable
     include Collavre::PublicCreativeRedirectable, Collavre::PublicCreativePage
-    include Collavre::WorkflowEditable
+    include Collavre::WorkflowEditable, Collavre::TreeSnapshot
 
     # Authorization for these read actions is not open-to-public: each action
     # enforces per-Creative read access via has_permission?(Current.user, :read)
@@ -94,7 +94,7 @@ module Collavre
           if params[:simple].present?
             render json: serialize_creatives(@creatives)
           else
-            render json: index_tree_payload(index_result)
+            render_tree_snapshot(index_tree_payload(index_result))
           end
         end
       end

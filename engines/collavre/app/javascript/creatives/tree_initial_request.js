@@ -1,8 +1,9 @@
+import { fetchTree } from './tree_snapshot'
 import { treeHeaders } from './tree_pagination'
 
 export function startTreeRequest(url) {
   const controller = new AbortController()
-  const response = fetch(url, { headers: treeHeaders(), signal: controller.signal })
+  const response = fetchTree(url, { headers: treeHeaders(), signal: controller.signal })
   // The tree controller may not exist yet. Its normal retry path handles
   // rejection once it takes ownership of the original promise.
   response.catch(() => {})

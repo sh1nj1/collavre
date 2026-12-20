@@ -1,3 +1,4 @@
+import { clearTreeSnapshots } from '../../creatives/tree_snapshot'
 import { Controller } from '@hotwired/stimulus'
 import { subscribeToCreatives } from '../../services/creatives_channel'
 
@@ -8,6 +9,11 @@ export default class extends Controller {
   }
 
   connect() {
+    this.observeTreeStream()
+    this.onSessionSubmit = event => {
+      if (event.target.matches('form[action$="/session"]')) clearTreeSnapshots()
+    }
+    document.addEventListener('submit', this.onSessionSubmit, true)
     this.subscription = null
     this.editingUsers = {} // { creativeId: { userId: { user_name } } }
 
@@ -52,7 +58,24 @@ export default class extends Controller {
     document.addEventListener('creative-editing:stop', this.handleEditStop)
   }
 
+  // CRUD travels on Turbo's user stream, independent of presence.
+  observeTreeStream() {
+    const stream = document.querySelector('turbo-cable-stream-source.creative-tree-stream')
+    if (!stream) return
+    let connected = stream.hasAttribute('connected')
+    this.streamObserver = new MutationObserver(records => {
+      for (const record of records) {
+        if (record.oldValue !== null) continue
+        if (connected) document.dispatchEvent(new CustomEvent('creative-sync:refetch'))
+        connected = true
+      }
+    })
+    this.streamObserver.observe(stream, { attributes: true, attributeFilter: ['connected'], attributeOldValue: true })
+  }
+
   disconnect() {
+    document.removeEventListener('submit', this.onSessionSubmit, true)
+    this.streamObserver?.disconnect()
     document.removeEventListener('creative-editing:start', this.handleEditStart)
     document.removeEventListener('creative-editing:stop', this.handleEditStop)
     if (this._handleTreeUpdated) {

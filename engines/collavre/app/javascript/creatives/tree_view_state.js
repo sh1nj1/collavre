@@ -1,3 +1,4 @@
+import { creativeStore } from './creative_store'
 import { getChildrenContainer, setExpanded } from './drag_drop/dom'
 import { expandBranchWithChildren } from './branch_expansion'
 
@@ -18,11 +19,6 @@ function scrollContainer(element) {
 
 function rowId(row) {
   return row.getAttribute('creative-id')
-}
-
-function findRow(element, creativeId) {
-  return [...element.querySelectorAll('creative-tree-row[creative-id]')]
-    .find((row) => rowId(row) === String(creativeId)) || null
 }
 
 function focusState(element) {
@@ -53,10 +49,10 @@ export function captureCreativeTreeViewState(element) {
   }
 }
 
-async function restoreExpansion(element, expansion, isCurrent) {
+async function restoreExpansion(find, expansion, isCurrent) {
   for (const { creativeId, expanded } of expansion) {
     if (!isCurrent()) return false
-    const row = findRow(element, creativeId)
+    const row = find(creativeId)
     if (!row) continue
 
     const container = getChildrenContainer(row)
@@ -69,11 +65,11 @@ async function restoreExpansion(element, expansion, isCurrent) {
   return isCurrent()
 }
 
-function restoreFocus(element, focus) {
+function restoreFocus(find, focus) {
   // Replacing the focused row leaves focus on the body. A control the user
   // moved to while the list reloaded keeps its focus.
   if (!focus?.creativeId || document.activeElement !== document.body) return
-  const row = findRow(element, focus.creativeId)
+  const row = find(focus.creativeId)
   if (!row) return
 
   const controls = [...row.querySelectorAll(FOCUSABLE_SELECTOR)]
@@ -101,11 +97,13 @@ function restoreSelection(element, selectedIds) {
 
 export async function restoreCreativeTreeViewState(element, state, { isCurrent = () => true } = {}) {
   if (!state) return
-  const restored = await restoreExpansion(element, state.expansion || [], isCurrent)
-  if (!restored || !isCurrent()) return
-  restoreSelection(element, state.selectedIds)
-  state.scrolling.scrollTop = state.scrollTop
-  restoreFocus(element, state.focus)
+  return creativeStore.withIndex(element, async find => {
+    const restored = await restoreExpansion(find, state.expansion || [], isCurrent)
+    if (!restored || !isCurrent()) return
+    restoreSelection(element, state.selectedIds)
+    state.scrolling.scrollTop = state.scrollTop
+    restoreFocus(find, state.focus)
+  })
 }
 
 // A view captured before some rows were taken off the screen, laid under the
