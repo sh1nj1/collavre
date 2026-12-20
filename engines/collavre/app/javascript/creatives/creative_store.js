@@ -16,9 +16,47 @@ export class CreativeStore {
     return entry
   }
 
+  // Scope an ordered index to one operation. Restoring hundreds of rows used
+  // to query and copy every row once per ID. Lazy expansions can add or remove
+  // placements between awaits, so invalidate on structural changes only.
+  async withIndex(root, operation) {
+    let rows
+    const observer = new MutationObserver(records => {
+      if (records.some(changesPlacements)) rows = null
+    })
+    observer.observe(root, { subtree: true, childList: true, attributeFilter: ['creative-id'] })
+    const find = id => {
+      if (!rows || observer.takeRecords().some(changesPlacements)) rows = indexRows(root)
+      return rows.get(String(id))?.[0] || null
+    }
+    try {
+      return await operation(find)
+    } finally {
+      observer.disconnect()
+    }
+  }
+
   get(placement) {
     return this.#placements.get(placement)
   }
 }
 
 export const creativeStore = new CreativeStore()
+
+const selector = 'creative-tree-row[creative-id]'
+
+function changesPlacements(record) {
+  if (record.type === 'attributes') return true
+  return [...record.addedNodes, ...record.removedNodes].some(node =>
+    node.matches?.(selector) || node.querySelector?.(selector))
+}
+
+function indexRows(root) {
+  const rows = new Map()
+  for (const row of root.querySelectorAll(selector)) {
+    const id = row.getAttribute('creative-id')
+    if (!rows.has(id)) rows.set(id, [])
+    rows.get(id).push(row)
+  }
+  return rows
+}
