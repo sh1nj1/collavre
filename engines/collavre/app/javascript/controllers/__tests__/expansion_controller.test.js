@@ -35,7 +35,7 @@ describe('creative expansion persistence', () => {
   test('keeps an expanded boundary row open while the sentinel owns its first page', async () => {
     children.replaceChildren()
     children.dataset.pendingChildren = 'true'
-    await controller.expandRow(row, { persist: false })
+    await controller.expandRow(row)
     expect(row.expanded).toBe(true)
     expect(toggleFetch).not.toHaveBeenCalled()
   })
@@ -89,52 +89,62 @@ describe('creative expansion persistence', () => {
     expect(children.querySelectorAll('creative-tree-row')).toHaveLength(1)
   })
 
-  test('expand all persists branches including asynchronously inserted descendants', async () => {
+  test('bulk toggles never persist loaded or asynchronously inserted branches', async () => {
     controller.toggleAll({ preventDefault() {} })
     await flush()
     await controller.saveQueue
-    expect(JSON.parse(toggleFetch.mock.calls[0][1].body)).toEqual({ expansion_intent: expect.any(Number), intent_source: expect.any(String), expansion_save_fence: expect.any(Number), expected_user_id: '10', creative_id: null, node_id: '1', expanded: true })
+    expect(row.expanded).toBe(true)
     const child = children.querySelector('creative-tree-row')
     child.hasChildren = true
     children.insertAdjacentHTML('beforeend', '<div id="creative-children-2" data-loaded="true"><creative-tree-row creative-id="3"></creative-tree-row></div>')
     controller.syncInitialState(child)
     await flush()
     await controller.saveQueue
-    expect(toggleFetch.mock.calls.map(([, options]) => JSON.parse(options.body))).toContainEqual({ expansion_intent: expect.any(Number), intent_source: expect.any(String), expansion_save_fence: expect.any(Number), expected_user_id: '10', creative_id: null, node_id: '2', expanded: true })
+    expect(child.expanded).toBe(true)
     controller.toggleAll({ preventDefault() {} })
     await controller.saveQueue
     expect(row.expanded).toBe(false)
-    expect(JSON.parse(toggleFetch.mock.calls.at(-1)[1].body).expanded).toBe(false)
+    expect(toggleFetch).not.toHaveBeenCalled()
   })
 
-  test('collapse all skips leaf writes in a large loaded tree', async () => {
+  test('manual toggles during expand all save only the selected branch', async () => {
+    controller.toggleAll({ preventDefault() {} })
+    await flush()
+    controller.toggleRow(row)
+    controller.toggleRow(row)
+    await flush()
+    await controller.saveQueue
+    expect(toggleFetch.mock.calls.map(([, options]) => JSON.parse(options.body))).toEqual([
+      expect.objectContaining({ node_id: '1', expanded: false }),
+      expect.objectContaining({ node_id: '1', expanded: true }),
+    ])
+  })
+
+  test('collapse all skips all writes in a large loaded tree', async () => {
     children.innerHTML = Array.from({ length: 1000 }, (_, index) =>
       `<creative-tree-row creative-id="${index + 2}"></creative-tree-row>`).join('')
     controller.toggleAll({ preventDefault() {} })
     await flush()
     await controller.saveQueue
-    toggleFetch.mockClear()
     controller.toggleAll({ preventDefault() {} })
     await controller.saveQueue
-    expect(toggleFetch).toHaveBeenCalledTimes(1)
-    expect(JSON.parse(toggleFetch.mock.calls[0][1].body)).toEqual({ expansion_intent: expect.any(Number), intent_source: expect.any(String), expansion_save_fence: expect.any(Number), expected_user_id: '10', creative_id: null, node_id: '1', expanded: false })
+    expect(toggleFetch).not.toHaveBeenCalled()
     expect(Array.from(controller.element.querySelectorAll('creative-tree-row')).every((item) => item.expanded === false)).toBe(true)
   })
 
-  test('collapse all still clears a previously expanded row that lost its children', async () => {
+  test('collapse all keeps preferences for a row that lost its children', async () => {
     row.hasChildren = false
     row.expanded = true
     controller.allExpanded = true
     controller.toggleAll({ preventDefault() {} })
     await controller.saveQueue
-    expect(toggleFetch).toHaveBeenCalledTimes(1)
-    expect(JSON.parse(toggleFetch.mock.calls[0][1].body)).toEqual({ expansion_intent: expect.any(Number), intent_source: expect.any(String), expansion_save_fence: expect.any(Number), expected_user_id: '10', creative_id: null, node_id: '1', expanded: false })
+    expect(toggleFetch).not.toHaveBeenCalled()
   })
 
   test('lazy loading retains the token reserved when expansion was requested', async () => {
     let finish
     controller.ensureLoaded = () => new Promise(resolve => { finish = resolve })
-    const pending = controller.expandRow(row)
+    const pending = controller.expandRow(row, { persist: true })
     const laterIntent = await reserveExpansionIntent('10')
     finish(true)
     await pending
@@ -146,8 +156,8 @@ describe('creative expansion persistence', () => {
   test('a collapse wins over an unfinished lazy expansion', async () => {
     let finish
     controller.ensureLoaded = () => new Promise((resolve) => { finish = resolve })
-    const pending = controller.expandRow(row)
-    controller.collapseRow(row)
+    const pending = controller.expandRow(row, { persist: true })
+    controller.collapseRow(row, { persist: true })
     finish(true)
     await pending
     await controller.saveQueue
@@ -184,7 +194,7 @@ describe('creative expansion persistence', () => {
     Object.defineProperty(replacement, 'element', { value: controller.element })
     Object.defineProperty(replacement, 'hasExpandTarget', { value: false })
     replacement.connect()
-    replacement.collapseRow(row)
+    replacement.collapseRow(row, { persist: true })
     await flush()
     expect(toggleFetch).toHaveBeenCalledTimes(1)
     finish({ ok: true, headers: new Headers(), json: async () => ({ success: true }) })
@@ -201,7 +211,7 @@ describe('creative expansion persistence', () => {
     controller.connect()
     let finish
     controller.ensureLoaded = () => new Promise((resolve) => { finish = resolve })
-    const pending = controller.expandRow(row)
+    const pending = controller.expandRow(row, { persist: true })
     controller.disconnect()
     controller.connect()
     finish(true)
@@ -246,7 +256,7 @@ describe('creative expansion persistence', () => {
       Object.defineProperty(replacement, 'element', { value: controller.element })
       Object.defineProperty(replacement, 'hasExpandTarget', { value: false })
       replacement.connect()
-      replacement.collapseRow(row)
+      replacement.collapseRow(row, { persist: true })
       await jest.advanceTimersByTimeAsync(9999)
       expect(toggleFetch).toHaveBeenCalledTimes(1)
       expect(signal.aborted).toBe(false)

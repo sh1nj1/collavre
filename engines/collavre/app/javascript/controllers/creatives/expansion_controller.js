@@ -34,7 +34,7 @@ export default class extends Controller {
       if (this.allExpanded) {
         this.expandRow(row)
       } else {
-        this.collapseRow(row, { persist: Boolean(row.hasChildren || row.expanded) })
+        this.collapseRow(row)
       }
     })
     this.updateExpandButton()
@@ -95,13 +95,13 @@ export default class extends Controller {
 
   toggleRow(row) {
     if (row.expanded) {
-      this.collapseRow(row)
+      this.collapseRow(row, { persist: true })
     } else {
-      this.expandRow(row)
+      this.expandRow(row, { persist: true })
     }
   }
 
-  expandRow(row, { persist = true } = {}) {
+  expandRow(row, { persist = false } = {}) {
     const intent = { order: persist ? reserveExpansionIntent(this.userId) : null }
     this.rowIntents.set(row, intent)
     const creativeId = this.rowCreativeId(row)
@@ -110,7 +110,7 @@ export default class extends Controller {
       if (this.rowIntents.get(row) !== intent) return
       if (!hasChildren || !childrenDiv) {
         row.hasChildren = false
-        this.collapseRow(row, { persist: false })
+        this.collapseRow(row)
         return
       }
       childrenDiv.style.display = ''
@@ -120,7 +120,7 @@ export default class extends Controller {
     })
   }
 
-  collapseRow(row, { persist = true } = {}) {
+  collapseRow(row, { persist = false } = {}) {
     this.rowIntents.delete(row)
     const creativeId = this.rowCreativeId(row)
     const childrenDiv = this.childrenContainerFor(row)
@@ -240,9 +240,9 @@ export default class extends Controller {
       (childrenDiv && childrenDiv.dataset.expanded === 'true')
 
     if (shouldExpand && row.hasChildren) {
-      this.expandRow(row, { persist: this.allExpanded })
+      this.expandRow(row)
     } else {
-      this.collapseRow(row, { persist: false })
+      this.collapseRow(row)
     }
   }
 
