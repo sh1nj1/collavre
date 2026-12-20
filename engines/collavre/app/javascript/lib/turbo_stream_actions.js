@@ -104,7 +104,7 @@ function handleCreated(creative, attachmentCreated) {
     }
 
     insertCreatedRow(creative, targetContainer, treeContainer, appendAttachment)
-    if (!appendAttachment && !refreshCreatedBranch(treeContainer, targetContainer, parentId)) {
+    if (!appendAttachment && !refreshCreatedBranch(treeContainer, targetContainer, creative)) {
         reconcileCreatedRow(treeContainer)
     }
 }
