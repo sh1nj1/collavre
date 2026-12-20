@@ -1,17 +1,6 @@
+import { creativeStore } from './creative_store'
 import { applyInlineDataset } from '../modules/creative_inline_dataset'
-function normalizeBoolean(value) {
-  return value === true || value === 'true' || value === ''
-}
-
-function setDatasetValue(element, key, value) {
-  if (!element) return
-  if (value === undefined || value === null) {
-    delete element.dataset[key]
-  } else {
-    element.dataset[key] = String(value)
-  }
-}
-
+import { normalizeBoolean, setDatasetValue } from './tree_attributes'
 function serializeProgressHtml(element) {
   const root = element.content || element
   root.querySelectorAll('[data-cron-badge-target="messageInput"]').forEach(input => {
@@ -137,6 +126,7 @@ export function mergeCronTaskState(currentHtml, nextHtml) {
 
 function applyRowProperties(row, node) {
   if (!row || !node) return
+  creativeStore.patch(row, node)
   // Preserve Turbo-mutated child markup before accepting server-side templates.
   // This must run first: synchronizing after assignment would overwrite a new
   // progress control with the stale DOM from the previous render.
@@ -172,9 +162,7 @@ function applyRowProperties(row, node) {
     }
     row.setAttribute('level', node.level)
   }
-  if (node.sequence != null) {
-    row.setAttribute('sequence', node.sequence)
-  }
+  if (node.sequence != null) row.setAttribute('sequence', node.sequence)
 
   const updateBooleanAttr = (prop, attr, value) => {
     if (value == null) return
