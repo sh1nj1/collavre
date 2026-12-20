@@ -84,3 +84,19 @@ test('a blocked database cannot stall rendering', async () => {
   await fetchTree(url, options)
   expect(fetch).toHaveBeenCalledWith(url, options)
 })
+
+test('the storage budget starts after the startup task yields', async () => {
+  jest.useFakeTimers()
+  try {
+    indexedDB.open = () => ({})
+    const request = fetchTree(url, options)
+    // Run the already queued timer, as if it were overdue after a long task.
+    await jest.advanceTimersToNextTimerAsync()
+    expect(fetch).not.toHaveBeenCalled()
+    await jest.advanceTimersByTimeAsync(40)
+    await request
+    expect(fetch).toHaveBeenCalledWith(url, options)
+  } finally {
+    jest.useRealTimers()
+  }
+})

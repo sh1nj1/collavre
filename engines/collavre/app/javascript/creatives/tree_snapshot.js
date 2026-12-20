@@ -94,9 +94,10 @@ async function lookup(url, options, user) {
 export function fetchTree(url, options) {
   const user = document.body?.dataset.currentUserId
   if (!user || !globalThis.crypto?.subtle) return fetch(url, options)
-  // A blocked database must not block navigation.
+  // Start the storage timeout after yielding. On first paint a long
+  // synchronous render can otherwise expire it before IndexedDB gets a turn.
   return Promise.race([
     lookup(url, options, user).catch(() => null),
-    new Promise(resolve => setTimeout(() => resolve(null), 40)),
+    new Promise(resolve => setTimeout(() => setTimeout(() => resolve(null), 40), 0)),
   ]).then(entry => entry ? validatedFetch(url, options, entry) : fetch(url, options))
 }
