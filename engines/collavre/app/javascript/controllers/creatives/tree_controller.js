@@ -1,7 +1,7 @@
 import { takeTreeRequest } from '../../creatives/tree_initial_request'
 import { deferOffscreenRows } from '../../creatives/tree_first_paint'
 import { workspaceScrollRestoration } from '../../lib/workspace_scroll_restoration'
-import { advanceTreePage, createLoadMoreIndicator, createTreeSentinel, markPendingBranch, nextTreeRequest, treeHeaders } from '../../creatives/tree_pagination'
+import { advanceTreePage, createLoadMoreIndicator, syncTreeSentinel, takeTreePagination, markPendingBranch, nextTreeRequest, treeHeaders } from '../../creatives/tree_pagination'
 import { applyPendingCreativeSyncData } from '../../modules/pending_creative_sync'
 import { ReloadableTree } from '../../creatives/tree_reload'
 import { renderCreativeTree, appendCreativeNodes, dispatchCreativeTreeUpdated } from '../../creatives/tree_renderer'
@@ -60,7 +60,9 @@ export default class extends ReloadableTree {
     }
     document.documentElement.classList.remove('creative-alignment-ready')
     if (this.element.dataset.partialTree) {
-      this._restorePagination()
+      const pagination = takeTreePagination(this.element)
+      if (pagination && this.hasCachedContent()) this._setupPagination(pagination)
+      else this.load({ preserveView: true })
     } else if (!this.hasCachedContent()) {
       this.load()
     }
@@ -300,26 +302,6 @@ export default class extends ReloadableTree {
     return deferredDrafts.size > 0 ? deferredDrafts : null
   }
 
-  // Turbo clones the sentinel but not its observer. Keeping the cursor on
-  // the sentinel also discards it when a mutation invalidates pagination.
-  _restorePagination() {
-    const sentinel = this.element.querySelector(':scope > .creative-chats-load-sentinel')
-    const saved = sentinel?.dataset.treePagination
-    sentinel?.remove()
-    this.element.querySelector(':scope > .creative-chats-load-more')?.remove()
-    let pagination
-    try {
-      pagination = JSON.parse(saved || 'null')
-    } catch {
-      // An unreadable snapshot needs the same full load as an older snapshot.
-    }
-    const resumable = pagination?.has_more && (pagination.next_cursor || pagination.branches?.length)
-    if (!resumable || typeof IntersectionObserver === 'undefined' || !this.hasCachedContent()) {
-      return this.load({ preserveView: true })
-    }
-    this._setupPagination(pagination)
-  }
-
   _setupPagination(pagination) {
     this._teardownPagination()
     this._pagination = pagination || null
@@ -330,12 +312,13 @@ export default class extends ReloadableTree {
     // Deleting every rendered row does not empty the feed while further pages are
     // queued, so suppress the empty-state placeholder until the last page lands.
     this.element.setAttribute(PAGINATION_PENDING_ATTRIBUTE, 'true')
-    this._createSentinel()
+    this._repositionSentinel()
   }
 
-  _createSentinel() {
-    const { sentinel, observer } = createTreeSentinel(this.element, () => this._loadMore())
-    sentinel.dataset.treePagination = JSON.stringify(this._pagination)
+  _repositionSentinel() {
+    const { sentinel, observer } = syncTreeSentinel(
+      this.element, this._pagination, () => this._loadMore(), { sentinel: this._sentinel, observer: this._sentinelObserver }
+    )
     this._sentinel = sentinel
     this._sentinelObserver = observer
   }
@@ -403,20 +386,6 @@ export default class extends ReloadableTree {
         this._loadingMore = false
         // Leave the sentinel in place so a later scroll can retry the page.
       })
-  }
-
-  _repositionSentinel() {
-    // New rows were appended after the sentinel; move it back to the tail so it
-    // keeps trailing the list and can trigger the following page.
-    if (this._sentinel && this._sentinel.parentNode === this.element) {
-      this._sentinel.dataset.treePagination = JSON.stringify(this._pagination)
-      this.element.appendChild(this._sentinel)
-      // A short page (or collapsed branch) may leave the sentinel in view.
-      this._sentinelObserver.disconnect()
-      this._sentinelObserver.observe(this._sentinel)
-    } else {
-      this._createSentinel()
-    }
   }
 
   _teardownPagination() {
