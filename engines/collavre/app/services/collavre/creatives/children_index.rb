@@ -66,8 +66,10 @@ module Creatives
 
     # Materializes the child rows of `creatives` in a single query. Called only
     # for the nodes whose children actually render.
-    def load(creatives)
-      wanted = creatives.flat_map { |c| child_ids(c) }.uniq - @rows_by_child_id.keys
+    def load(creatives, limit: nil)
+      ids = creatives.flat_map { |c| limit ? child_ids(c).first(limit) : child_ids(c) }
+      ids = ids.first(limit) if limit
+      wanted = ids.uniq - @rows_by_child_id.keys
       return if wanted.empty?
 
       Creative.where(id: wanted).each { |child| @rows_by_child_id[child.id] = child }

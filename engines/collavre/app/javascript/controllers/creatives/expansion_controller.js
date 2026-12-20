@@ -140,7 +140,7 @@ export default class extends Controller {
     }
 
     if (childrenDiv.dataset.loaded === 'true') {
-      const has = !!childrenDiv.querySelector('creative-tree-row')
+      const has = childrenDiv.dataset.pendingChildren === 'true' || !!childrenDiv.querySelector('creative-tree-row')
       row.hasChildren = has
       row.loadingChildren = false
       return Promise.resolve(has)

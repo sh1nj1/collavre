@@ -124,7 +124,7 @@ class CreativesHasChildrenParityTest < ActionDispatch::IntegrationTest
     assert_equal ids.drop(1), response.parsed_body.fetch("creatives").pluck("id")
   end
 
-  test "the first page stops after a complete expanded branch and the cursor resumes at the next sibling" do
+  test "a partial expanded branch resumes before the next sibling" do
     branches = Array.new(3) { |i| Creative.create!(user: @user, parent: @root, description: "Branch #{i}", sequence: i) }
     children = branches.map do |branch|
       Creative.insert_all!(Array.new(40) do |i|
@@ -141,11 +141,56 @@ class CreativesHasChildrenParityTest < ActionDispatch::IntegrationTest
     get path, headers: headers
     page = response.parsed_body
     assert_equal [ branches.first.id ], page.fetch("creatives").pluck("id")
-    assert_equal children.first, page.dig("creatives", 0, "children_container", "nodes").pluck("id")
+    nodes = page.dig("creatives", 0, "children_container", "nodes")
+    assert_equal children.first.take(39), nodes.pluck("id")
+    branch = page.dig("pagination", "branches", 0)
+    assert_equal branches.first.id, branch.fetch("id")
+    nodes.concat(expand(branches.first, cursor: branch.fetch("next_cursor"), tree_root_id: @root.id, level: 2))
     assert page.dig("pagination", "has_more")
     get path, params: { cursor: page.dig("pagination", "next_cursor") }, headers: headers
     assert_equal full, page.fetch("creatives") + response.parsed_body.fetch("creatives")
     refute response.parsed_body.dig("pagination", "has_more")
+  end
+
+  test "nested continuations keep workspace expansions and tied sibling order" do
+    parent = Creative.create!(user: @user, parent: @root, description: "Parent")
+    inner, later = Array.new(2) { Creative.create!(user: @user, parent: parent, description: "Inner") }
+    leaf = Creative.create!(user: @user, parent: later, description: "Leaf")
+    ids = Creative.insert_all!(Array.new(100) do
+      { user_id: @user.id, parent_id: inner.id, description: "Child", sequence: 1 }
+    end).rows.flatten.sort
+    UserCreativePreference.create!(user: @user, creative: @root, expanded_status: [ parent, inner, later ].to_h { |r| [ r.id.to_s, true ] })
+    get collavre.creatives_path(format: :json, id: @root.id), headers: { "X-Tree-Page" => "1" }
+    page = response.parsed_body
+    assert_nil page.dig("pagination", "next_cursor")
+    assert page.dig("pagination", "has_more")
+    branches = page.dig("pagination", "branches")
+    assert_equal [ inner.id, parent.id ], branches.pluck("id")
+    seen = page.dig("creatives", 0, "children_container", "nodes", 0, "children_container", "nodes").pluck("id")
+    assert_equal 38, seen.size
+    cursor = branches.first.fetch("next_cursor")
+    2.times do
+      seen.concat(expand(inner, tree_root_id: @root.id, level: 3, cursor: cursor).pluck("id"))
+      cursor = response.parsed_body["next_cursor"]
+    end
+    assert_nil cursor
+    assert_equal ids, seen
+    rest = expand(parent, tree_root_id: @root.id, level: 2, cursor: branches.last.fetch("next_cursor"))
+    assert_equal [ later.id ], rest.pluck("id")
+    assert_equal leaf.id, rest.dig(0, "children_container", "nodes", 0, "id")
+  end
+
+  test "an expanded last slot resumes at its first child and rejects an unreadable preference root" do
+    Creative.insert_all!(Array.new(39) { |i| { user_id: @user.id, parent_id: @root.id, description: "Row", sequence: i } })
+    parent = Creative.create!(user: @user, parent: @root, description: "Last", sequence: 40)
+    child = Creative.create!(user: @user, parent: parent, description: "Child")
+    UserCreativePreference.create!(user: @user, creative: @root, expanded_status: { parent.id.to_s => true })
+    get collavre.creatives_path(format: :json, id: @root.id), headers: { "X-Tree-Page" => "1" }
+    assert_equal [ { "id" => parent.id, "next_cursor" => nil } ], response.parsed_body.dig("pagination", "branches")
+    assert_equal [ child.id ], expand(parent, tree_root_id: @root.id).pluck("id")
+    hidden = Creative.create!(user: @other, description: "Hidden")
+    get collavre.children_creative_path(parent, format: :json, tree_root_id: hidden.id), headers: { "X-Tree-Page" => "1" }
+    assert_response :forbidden
   end
 
   test "only readable active children of expanded origins count towards the first page" do
@@ -164,7 +209,7 @@ class CreativesHasChildrenParityTest < ActionDispatch::IntegrationTest
     Creative.where(parent_id: origin.id).update_all(archived_at: nil, user_id: @user.id)
     get path, headers: { "X-Tree-Page" => "1" }
     assert_equal [ shell.id ], response.parsed_body.fetch("creatives").pluck("id")
-    assert_equal 40, response.parsed_body.dig("creatives", 0, "children_container", "nodes").size
+    assert_equal 39, response.parsed_body.dig("creatives", 0, "children_container", "nodes").size
   end
 
   test "hitting the target on the last branch creates no empty follow-up page" do
@@ -215,7 +260,7 @@ class CreativesHasChildrenParityTest < ActionDispatch::IntegrationTest
 
   # What clicking the toggle actually fetches.
   def expand(creative, **params)
-    get collavre.children_creative_path(creative, format: :json, **params)
+    get collavre.children_creative_path(creative, format: :json, **params), headers: params[:tree_root_id] ? { "X-Tree-Page" => "1" } : {}
     assert_response :success
     JSON.parse(response.body).fetch("creatives")
   end
