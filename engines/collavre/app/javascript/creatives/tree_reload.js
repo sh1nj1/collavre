@@ -1,8 +1,32 @@
+import { treeHeaders } from './tree_pagination'
 import { Controller } from '@hotwired/stimulus'
 import { hasPendingCreativeSaves } from '../modules/pending_creative_sync'
 
 // Coordinates whole-tree and branch refreshes around edits, saves and reload holds.
 export class ReloadableTree extends Controller {
+  _prepareRequest(initial) {
+    // A fresh request already covers changes queued before it. A speculative
+    // request may be older than the invalidation, so keep its follow-up.
+    if (!initial && this._debouncedLoadTimer) {
+      clearTimeout(this._debouncedLoadTimer)
+      this._debouncedLoadTimer = null
+      this._debouncedPreserveView = false
+    }
+    this.abortController = initial?.controller || new AbortController()
+  }
+
+  _treeRequest(initial) {
+    const request = initial || fetch(this.urlValue, {
+      headers: treeHeaders(this._preserveView),
+      signal: this.abortController.signal,
+    })
+    this.element.dispatchEvent(new CustomEvent('creative-tree:request', {
+      bubbles: true,
+      detail: { preserveView: this._preserveView, retry: this._retryCount, prefetched: Boolean(initial) },
+    }))
+    return request
+  }
+
   debouncedLoad({ preserveView = false } = {}) {
     if (this._debouncedLoadTimer) clearTimeout(this._debouncedLoadTimer)
     this._debouncedPreserveView = this._debouncedPreserveView || preserveView
