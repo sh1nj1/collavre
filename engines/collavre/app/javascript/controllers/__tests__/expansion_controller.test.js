@@ -19,6 +19,7 @@ describe('creative expansion persistence', () => {
     document.body.dataset.currentUserId = '10'
     controller.userId = '10'
     controller.rowIntents = new WeakMap()
+    controller.manualExpansions = new WeakMap()
     controller.saveQueue = Promise.resolve()
     controller.currentCreativeId = null
     window.history.replaceState({}, '', '/creatives')
@@ -151,6 +152,31 @@ describe('creative expansion persistence', () => {
     await controller.saveQueue
     const body = JSON.parse(toggleFetch.mock.calls[0][1].body)
     expect(body.expansion_intent).toBeLessThan(laterIntent.token)
+  })
+
+  test('does not save a manual expansion when the branch loads empty', async () => {
+    children.replaceChildren()
+    await controller.expandRow(row, { persist: true })
+    await controller.saveQueue
+    expect(row.expanded).toBe(false)
+    expect(toggleFetch).not.toHaveBeenCalled()
+  })
+
+  test.each([true, false])('bulk display (%s) preserves a pending manual expansion', async (expanded) => {
+    let finish
+    const loading = new Promise(resolve => { finish = resolve })
+    controller.ensureLoaded = () => loading
+    const pending = controller.expandRow(row, { persist: true })
+    const event = { preventDefault() {} }
+    controller.toggleAll(event)
+    if (!expanded) controller.toggleAll(event)
+    finish(true)
+    await pending
+    await controller.saveQueue
+
+    expect(row.expanded).toBe(expanded)
+    expect(toggleFetch).toHaveBeenCalledTimes(1)
+    expect(JSON.parse(toggleFetch.mock.calls[0][1].body)).toMatchObject({ node_id: '1', expanded: true })
   })
 
   test('a collapse wins over an unfinished lazy expansion', async () => {

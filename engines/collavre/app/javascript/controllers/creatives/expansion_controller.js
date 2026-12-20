@@ -9,6 +9,7 @@ export default class extends Controller {
 
   connect() {
     this.rowIntents = new WeakMap()
+    this.manualExpansions = new WeakMap()
     this.userId = document.body.dataset.currentUserId
     this.saveQueue = Promise.resolve()
     this.allExpanded = false
@@ -22,6 +23,7 @@ export default class extends Controller {
 
   disconnect() {
     this.rowIntents = new WeakMap()
+    this.manualExpansions = new WeakMap()
     this.element.removeEventListener('creative-toggle-click', this.handleToggleEvent)
     this.element.removeEventListener('creative-tree:updated', this.handleTreeUpdated)
   }
@@ -102,11 +104,16 @@ export default class extends Controller {
   }
 
   expandRow(row, { persist = false } = {}) {
-    const intent = { order: persist ? reserveExpansionIntent(this.userId) : null }
+    const intent = {}
+    if (persist) {
+      intent.order = reserveExpansionIntent(this.userId)
+      this.manualExpansions.set(row, intent)
+    }
     this.rowIntents.set(row, intent)
     const creativeId = this.rowCreativeId(row)
     const childrenDiv = this.childrenContainerFor(row)
     return this.ensureLoaded(row, childrenDiv).then((hasChildren) => {
+      this.finishManualExpansion(row, intent, creativeId, hasChildren && !!childrenDiv)
       if (this.rowIntents.get(row) !== intent) return
       if (!hasChildren || !childrenDiv) {
         row.hasChildren = false
@@ -116,12 +123,19 @@ export default class extends Controller {
       childrenDiv.style.display = ''
       childrenDiv.dataset.expanded = 'true'
       row.expanded = true
-      if (persist) this.saveExpansionState(creativeId, true, intent.order)
     })
+  }
+
+  // Bulk toggles supersede the display, but only a manual toggle cancels a save.
+  finishManualExpansion(row, intent, creativeId, loaded) {
+    if (this.manualExpansions.get(row) !== intent) return
+    this.manualExpansions.delete(row)
+    if (loaded) this.saveExpansionState(creativeId, true, intent.order)
   }
 
   collapseRow(row, { persist = false } = {}) {
     this.rowIntents.delete(row)
+    if (persist) this.manualExpansions.delete(row)
     const creativeId = this.rowCreativeId(row)
     const childrenDiv = this.childrenContainerFor(row)
     if (childrenDiv) {
