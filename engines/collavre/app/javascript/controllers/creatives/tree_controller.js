@@ -1,7 +1,7 @@
 import { takeTreeRequest } from '../../creatives/tree_initial_request'
 import { deferOffscreenRows } from '../../creatives/tree_first_paint'
 import { workspaceScrollRestoration } from '../../lib/workspace_scroll_restoration'
-import { advanceTreePage, branchTarget, createLoadMoreIndicator, nextTreeRequest, treeHeaders } from '../../creatives/tree_pagination'
+import { advanceTreePage, createLoadMoreIndicator, createTreeSentinel, markPendingBranch, nextTreeRequest, treeHeaders } from '../../creatives/tree_pagination'
 import { applyPendingCreativeSyncData } from '../../modules/pending_creative_sync'
 import { ReloadableTree } from '../../creatives/tree_reload'
 import { renderCreativeTree, appendCreativeNodes, dispatchCreativeTreeUpdated } from '../../creatives/tree_renderer'
@@ -243,10 +243,7 @@ export default class extends ReloadableTree {
     }
 
     renderCreativeTree(this.element, nodes)
-    const firstBranch = data?.pagination?.branches?.[0]
-    if (firstBranch && !firstBranch.next_cursor) {
-      branchTarget(this.element, firstBranch)?.setAttribute('data-pending-children', 'true')
-    }
+    markPendingBranch(this.element, data.pagination)
     await this.waitForCreativeTreeRows()
     if (!isCurrent()) return
     const deferredCronMessageDrafts = this.restoreCronMessageDrafts(cronMessageDrafts)
@@ -322,15 +319,9 @@ export default class extends ReloadableTree {
   }
 
   _createSentinel() {
-    const sentinel = document.createElement('div')
-    sentinel.className = 'creative-chats-load-sentinel'
-    sentinel.setAttribute('aria-hidden', 'true')
-    this.element.appendChild(sentinel)
+    const { sentinel, observer } = createTreeSentinel(this.element, () => this._loadMore())
     this._sentinel = sentinel
-    this._sentinelObserver = new IntersectionObserver((entries) => {
-      if (entries.some((entry) => entry.isIntersecting)) this._loadMore()
-    }, { root: null, rootMargin: '300px' })
-    this._sentinelObserver.observe(sentinel)
+    this._sentinelObserver = observer
   }
 
   _loadMore() {

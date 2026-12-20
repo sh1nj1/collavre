@@ -161,15 +161,10 @@ module Creatives
     def build_nodes(creatives, level:, descriptions:, parent: nil)
       return [] if level > max_level
 
-      if @initial_page
-        return @initial_page.render(creatives, parent) do |creative|
-          build_nodes_for_creative(creative, level: level, descriptions: descriptions)
-        end
-      end
+      render_node = ->(creative) { build_nodes_for_creative(creative, level: level, descriptions: descriptions) }
+      return @initial_page.render(creatives, parent, &render_node) if @initial_page
 
-      creatives.flat_map do |creative|
-        build_nodes_for_creative(creative, level: level, descriptions: descriptions)
-      end
+      creatives.flat_map(&render_node)
     end
 
     def build_nodes_for_creative(creative, level:, descriptions:)

@@ -15,7 +15,7 @@ export function nextTreeUrl(currentUrl, pagination) {
 
 // A single sentinel drains the unfinished path from the deepest list out.
 // Keep the direct cursor until all of its preceding descendants are present.
-export function branchTarget(tree, branch) {
+function branchTarget(tree, branch) {
   // Linked origins may repeat a descendant. Only the last occurrence
   // on the rendered path can be interrupted by the page boundary.
   const matches = tree.querySelectorAll(`#creative-children-${branch.id}`)
@@ -55,4 +55,21 @@ export function createLoadMoreIndicator() {
     </span>
   `
   return indicator
+}
+
+export function markPendingBranch(tree, pagination) {
+  const branch = pagination?.branches?.[0]
+  if (branch && !branch.next_cursor) branchTarget(tree, branch)?.setAttribute('data-pending-children', 'true')
+}
+
+export function createTreeSentinel(tree, loadMore) {
+  const sentinel = document.createElement('div')
+  sentinel.className = 'creative-chats-load-sentinel'
+  sentinel.setAttribute('aria-hidden', 'true')
+  tree.appendChild(sentinel)
+  const observer = new IntersectionObserver((entries) => {
+    if (entries.some((entry) => entry.isIntersecting)) loadMore()
+  }, { root: null, rootMargin: '300px' })
+  observer.observe(sentinel)
+  return { sentinel, observer }
 }

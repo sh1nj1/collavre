@@ -144,22 +144,25 @@ module Collavre
         ::Creatives::PermissionFilter.new(user: Current.user).readable_ids(ancestor_ids)
       end
 
+      def continuation_children(parent)
+        scope = Creative.where(parent_id: parent.effective_origin.id).order(:sequence, :id)
+        Creatives::PermissionResolver.new(Current.user).visible(scope)
+      end
+
       def render_children_json(parent, user_id, allowed_ids, progress_map)
-        # A continuation belongs to the original tree's expansion preferences
-        # and must use the same linked-shell visibility as ChildrenIndex.
+        # Continuations inherit expansion preferences from the original tree.
         if params[:tree_root_id].present? && request.headers["X-Tree-Page"] == "1"
           root = Creative.find(params[:tree_root_id])
           return head :forbidden unless root.has_permission?(Current.user, :read)
 
           user_id = Current.user&.id || root.effective_origin.user_id
-          scope = Creative.where(parent_id: parent.effective_origin.id).order(:sequence, :id)
-          children = Creatives::PermissionResolver.new(Current.user).visible(scope)
-          preference_id = root.id
-        else
-          children = parent.visible_children(Current.user)
-          preference_id = parent.id
         end
-        expanded_state_map = UserCreativePreference.expanded_status_for(user_id: user_id, creative_id: preference_id)
+        state = UserCreativePreference.expanded_status_for(user_id: user_id, creative_id: (root || parent).id)
+        children = root ? continuation_children(parent) : parent.visible_children(Current.user)
+        render_child_page(children, state, allowed_ids, progress_map)
+      end
+
+      def render_child_page(children, expanded_state_map, allowed_ids, progress_map)
         children = children.active unless params[:show_archived] == "true"
         children = children.where(id: allowed_ids.to_a) if allowed_ids
         page = {}
