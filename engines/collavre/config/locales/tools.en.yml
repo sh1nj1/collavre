@@ -2,6 +2,10 @@ en:
   collavre:
     tools:
       invalid_argument: "Missing or invalid tool argument: %{name}"
+      creative_import:
+        source: Provide either markdown or attachment_id.
+        unavailable: The attachment is unavailable or you do not have access.
+        failed: Could not import the file. Check that it is a valid Markdown or PowerPoint document.
       creative_type_fields:
         errors:
           type_under_review: creative_type and rule cannot be changed where ai_write_policy=review applies; ask a human admin to make this change in the UI.

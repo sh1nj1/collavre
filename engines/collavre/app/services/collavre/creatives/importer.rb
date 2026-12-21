@@ -7,14 +7,15 @@ module Creatives
     class Error < StandardError; end
     class UnsupportedFile < Error; end
 
-    MARKDOWN_MIME_TYPES = %w[text/markdown text/x-markdown application/octet-stream].freeze
+    MARKDOWN_MIME_TYPES = %w[text/markdown text/plain text/x-markdown application/octet-stream].freeze
     PPTX_MIME_TYPES = %w[
       application/vnd.openxmlformats-officedocument.presentationml.presentation
       application/octet-stream
       application/vnd.ms-powerpoint
     ].freeze
 
-    def initialize(file:, user:, parent: nil)
+    def initialize(file:, user:, parent: nil, strict: false)
+      @strict = strict
       @file = file
       @user = user
       @parent = parent
@@ -28,7 +29,11 @@ module Creatives
         raise UnsupportedFile, "Invalid file type" unless MARKDOWN_MIME_TYPES.include?(mime_type)
 
         content = read_file_content
-        MarkdownImporter.import(content, parent: parent, user: user, create_root: true)
+        raise UnsupportedFile, "Invalid encoding" unless content.valid_encoding?
+
+        Creative.transaction(requires_new: true) do
+          MarkdownImporter.import(content, parent: parent, user: user, create_root: true, strict: @strict)
+        end
       when ".pptx"
         raise UnsupportedFile, "Invalid file type" unless PPTX_MIME_TYPES.include?(mime_type)
 

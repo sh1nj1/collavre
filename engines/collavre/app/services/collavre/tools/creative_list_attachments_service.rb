@@ -28,6 +28,7 @@ module Tools
         creative_id: creative.id,
         attachments: creative.files.with_all_variant_records.map { |a|
           {
+            attachment_id: a.id,
             signed_id: a.blob.signed_id,
             filename: a.filename.to_s,
             content_type: a.content_type,
