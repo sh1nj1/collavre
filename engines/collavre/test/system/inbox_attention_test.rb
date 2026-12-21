@@ -47,13 +47,16 @@ class InboxAttentionTest < ApplicationSystemTestCase
       end
       later.click
       assert_selector ".attention-snooze-menu button", minimum: 3
-      assert page.evaluate_script(<<~JS)
-        (() => {
-          const menu = document.querySelector(".kind-approval .attention-snooze-menu").getBoundingClientRect()
-          const list = document.querySelector(".attention-list").getBoundingClientRect()
-          return menu.left >= list.left && menu.right <= list.right && menu.bottom <= list.bottom
-        })()
-      JS
+      # The native details element opens before its toggle handler positions the menu.
+      assert_selector ".attention-snooze-menu" do |menu|
+        menu.evaluate_script(<<~JS)
+          (() => {
+            const bounds = this.getBoundingClientRect()
+            const list = this.closest(".attention-list").getBoundingClientRect()
+            return bounds.left >= list.left && bounds.right <= list.right && bounds.bottom <= list.bottom
+          })()
+        JS
+      end
       find(".attention-snooze-menu button", text: "Tomorrow morning").click
     end
     assert_no_selector ".attention-item.kind-approval"
