@@ -706,6 +706,22 @@ class CreativeDocumentViewTest < ApplicationSystemTestCase
     JS
   end
 
+  test "slide images and backgrounds retain their layout in document view" do
+    src = attach_svg(@first, "slide.svg", 1280, 960)
+    @first.update!(description: <<~HTML)
+      <div class="ppt-slide ppt-slide--precise ppt-slide--wide">
+        <div class="ppt-slide-background ppt-slide-image"><img src="#{src}" alt=""></div>
+        <div class="ppt-slide-element ppt-slide-image"><img src="#{src}" alt="Picture"></div>
+      </div>
+    HTML
+
+    visit collavre.creative_path(@root, view: "document")
+    all(".ppt-slide-image img", count: 2, visible: :all).each do |image|
+      assert_equal "none", image.style("max-height")["max-height"]
+      assert_equal "fill", image.style("object-fit")["object-fit"]
+    end
+  end
+
   test "unsized images are capped to read with the text, sized ones keep their width, and a click enlarges" do
     auto = attach_svg(@first, "auto.svg", 1280, 8908)
     tall = attach_svg(@first, "tall.svg", 1000, 3000)

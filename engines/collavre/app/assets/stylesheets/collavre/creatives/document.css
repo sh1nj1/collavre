@@ -51,8 +51,9 @@
    would take several screens, so it is capped to read along with the text; a
    click opens it at full size. A width set with the editor's resize handle is
    the author's choice. The editor writes "inherit" when unset, and the server
-   marks dimensions inferred from attachment metadata. */
-.creative-document-view :is(.creative-content, .creative-title-content) img:is(:not([width]), [width="inherit"], .creative-auto-dimensions) {
+   marks dimensions inferred from attachment metadata. Slides size and crop
+   their own images. */
+.creative-document-view :is(.creative-content, .creative-title-content) img:is(:not([width]), [width="inherit"], .creative-auto-dimensions):not(:where(.ppt-slide *)) {
     width: auto;
     height: auto;
     max-height: min(60vh, 520px);
