@@ -105,4 +105,6 @@ Rails.application.configure do
 
   # Allow Collavre preview hosts ({port}.collavre.com) for inbound webhook testing (e.g. GitHub)
   config.hosts << /\A\d+\.collavre\.com\z/
+
+  config.lookbook.preview_display_options = { theme: %w[light dark] }
 end

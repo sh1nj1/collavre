@@ -1,0 +1,12 @@
+<!doctype html>
+<html lang="<%= I18n.locale %>">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <%= stylesheet_link_tag "collavre/design_tokens", "collavre/dark_mode", "collavre/user_menu", "collavre/gnb" %>
+  </head>
+  <body class="<%= params.dig(:lookbook, :display, :theme) == "dark" ? "dark" : "light" %>-mode"
+        style="padding: var(--space-5); background: var(--surface-bg); color: var(--text-primary)">
+    <main><%= yield %></main>
+  </body>
+</html>
