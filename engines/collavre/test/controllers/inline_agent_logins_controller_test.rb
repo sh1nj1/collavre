@@ -151,9 +151,13 @@ class InlineAgentLoginsControllerTest < ActionDispatch::IntegrationTest
     set_data("session_id" => "session-one", "session_user_id" => @requester.id)
     fake = Minitest::Mock.new
     fake.expect(:submit_auth_session, { "status" => "pending" }, [ "codex", "session-one", "provider-secret" ], base_url: "https://openrouter.ai/api/v1")
-    Collavre::CliProxy::Client.stub(:new, fake) do
-      post inline_agent_login_session_path(comment_id: @reply.id, session_id: "session-one"),
-        params: { auth_secret: "provider-secret", base_url: "https://openrouter.ai/api/v1" }, as: :json
+    resolver = Object.new
+    resolver.define_singleton_method(:getaddresses) { |_host| [ "104.18.2.115" ] }
+    Collavre::CliProxy::EndpointPolicy.stub(:new, Collavre::CliProxy::EndpointPolicy.new(resolver: resolver)) do
+      Collavre::CliProxy::Client.stub(:new, fake) do
+        post inline_agent_login_session_path(comment_id: @reply.id, session_id: "session-one"),
+          params: { auth_secret: "provider-secret", base_url: "https://openrouter.ai/api/v1" }, as: :json
+      end
     end
     assert_response :success
     fake.verify
