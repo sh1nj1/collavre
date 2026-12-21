@@ -1367,6 +1367,23 @@ describe('CreativesTreeController requestReload', () => {
     },
   )
 
+  test('refetches without rendering a reconnect response older than a completed save', async () => {
+    const { application, row, render, resolve } = await reconnectTree()
+    row.dataset.progressValue = '1'
+    row.dispatchEvent(new CustomEvent('creative-tree:progress-saved', { bubbles: true }))
+    resolve({ ok: true, json: async () => ({ creatives: [{ id: 1, progress: 0 }] }) })
+    await jest.advanceTimersByTimeAsync(0)
+    expect(render).not.toHaveBeenCalled()
+    expect(row.isConnected).toBe(true)
+
+    const saved = { creatives: [{ id: 1, progress: 1 }] }
+    global.fetch.mockResolvedValueOnce({ ok: true, json: async () => saved })
+    await jest.advanceTimersByTimeAsync(300)
+    expect(render).toHaveBeenCalledTimes(1)
+    expect(render.mock.calls[0][0]).toEqual(saved)
+    application.stop()
+  })
+
   test('renders a missed revert after a stream updated progress in place', async () => {
     const { application, render, resolve } = await reconnectTree(row => {
       row.dataset.progressValue = '0.5'

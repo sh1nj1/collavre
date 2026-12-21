@@ -35,6 +35,7 @@ export class ReloadableTree extends Controller {
   _fetchTree(viewRestoreGeneration, initial, background) {
     if (viewRestoreGeneration !== this._viewRestoreGeneration) return
 
+    const syncGeneration = this._syncGeneration
     this._treeRequest(initial)
       .then((response) => {
         if (!response.ok) {
@@ -44,7 +45,7 @@ export class ReloadableTree extends Controller {
         }
         return response.json()
       })
-      .then(data => this._applyTreeResponse(data, viewRestoreGeneration, background))
+      .then(data => this._applyTreeResponse(data, viewRestoreGeneration, { background, syncGeneration }))
       .catch((error) => {
         if (error.name === 'AbortError' || viewRestoreGeneration !== this._viewRestoreGeneration) return
         // Transient network failures (ERR_NETWORK_CHANGED, offline blips, VPN
@@ -68,12 +69,12 @@ export class ReloadableTree extends Controller {
     return error instanceof TypeError && /fetch|network/i.test(error.message || '')
   }
 
-  _applyTreeResponse(data, viewRestoreGeneration, background) {
+  _applyTreeResponse(data, viewRestoreGeneration, { background, syncGeneration }) {
     if (viewRestoreGeneration !== this._viewRestoreGeneration) return
     const nodes = JSON.stringify(data?.creatives)
     if (background) {
       if (nodes === this._renderedNodes) return
-      if (this._reloadBlocked()) return this.requestReload('reconnect')
+      if (syncGeneration !== this._syncGeneration || this._reloadBlocked()) return this.requestReload('reconnect')
       this._prepareRender(true)
     }
     return this._renderTreeResponse(data, viewRestoreGeneration, nodes)
