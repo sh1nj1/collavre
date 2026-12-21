@@ -284,7 +284,7 @@ describe('FormController - clears message selection on send', () => {
       controller._drafts._activeDraftKey = controller.creativeId
       const persist = jest.spyOn(controller._drafts, '_persistDraftSnapshot')
       prefillResend(listController)
-      controller.handleRecognitionResult({ resultIndex: 0, results: [[{ transcript: 'to staging' }]] })
+      controller.handleRecognitionResult({ resultIndex: 0, results: [Object.assign([{ transcript: 'to staging' }], { isFinal: true })] })
       expect(textarea.value).toBe('Deploy to staging')
       expect(controller.resendSource).toBeNull()
       expect(controller.submitTarget.dataset.submitMode).toBeUndefined()

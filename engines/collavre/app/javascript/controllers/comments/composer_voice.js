@@ -64,6 +64,8 @@ export function tryStartRecognition(owner) {
 }
 
 export function handleRecognitionStart(owner) {
+  owner.nextFinalIndex = 0
+  owner.lastVoiceResult = null
   owner.recognitionActive = true
   if (!owner.listening) {
     owner.recognition.stop()
@@ -82,19 +84,36 @@ export function handleRecognitionEnd(owner) {
 }
 
 export function handleRecognitionResult(owner, event) {
-  const latestResult = event.results[event.resultIndex]
-  const transcript = Array.from(latestResult || [])
-    .map((result) => result?.transcript)
-    .filter(Boolean)
-    .join(' ').trim()
+  const start = Math.max(event.resultIndex, owner.nextFinalIndex ?? 0)
+  let value = owner.textareaTarget.value
+  for (let i = start; i < event.results.length; i++) {
+    const result = event.results[i]
+    if (!result.isFinal) break
+    owner.nextFinalIndex = i + 1
+    const transcript = result[0]?.transcript.trim()
+    if (!transcript) continue
 
-  if (!transcript) return
+    const previous = owner.lastVoiceResult
+    const base = extendsAndroidResult(previous, value, transcript, event.timeStamp, i === start)
+      ? previous.base : value
+    const separator = base && !base.endsWith(' ') ? ' ' : ''
+    value = base + separator + transcript
+    owner.lastVoiceResult = { base, value, transcript, confidence: result[0].confidence, time: event.timeStamp }
+  }
 
-  const currentValue = owner.textareaTarget.value
-  const needsSpace = currentValue && !currentValue.endsWith(' ')
-  owner.textareaTarget.value = `${currentValue}${needsSpace ? ' ' : ''}${transcript}`
+  if (value === owner.textareaTarget.value) return
+  owner.textareaTarget.value = value
   owner.textareaTarget.dispatchEvent(new Event('input'))
   owner.focusTextarea(owner.voiceFocusOptions)
+}
+
+// Some Android engines label partial hypotheses as finals. Only replace the
+// unedited last segment when it was provisional or the update came in a burst.
+function extendsAndroidResult(previous, value, transcript, time, firstInEvent) {
+  return previous && previous.value === value && /Android/i.test(navigator.userAgent) &&
+    transcript.startsWith(previous.transcript) &&
+    (previous.confidence === 0 ||
+      (time - previous.time <= 250 && (firstInEvent || transcript === previous.transcript)))
 }
 
 export function handleRecognitionError(owner) {
