@@ -1,4 +1,6 @@
 Rails.application.routes.draw do
+  mount Lookbook::Engine, at: "/lookbook" if Rails.env.development?
+
   get "/robots.txt", to: "collavre/seo#robots"
 
   # Mount Collavre engine - all core functionality is in the engine

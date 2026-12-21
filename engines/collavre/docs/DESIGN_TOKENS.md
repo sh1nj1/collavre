@@ -219,3 +219,52 @@ These aliases allow existing CSS to keep working while migrating to semantic tok
 The `AutoThemeGenerator` service generates themes using semantic tokens. When a user creates a custom theme, the AI generates values for all semantic tokens, ensuring proper contrast ratios between text and surface pairs.
 
 Existing themes with legacy variable names continue to work via the alias layer.
+
+## Component contract
+
+Apply these checks when adding or changing a component. The
+[frontend ADR](../../../docs/frontend-architecture.md#dom-ownership-and-updates)
+defines which renderer updates each subtree.
+
+| State | Visual and behavior requirements |
+|---|---|
+| Default | Pair `--surface-bg` with `--text-primary`. Use `--text-1` for body copy, `--space-2` for control gaps and `--radius-2` for corners. Keep the hit area independent of icon size. |
+| Hover / pressed | Use `--surface-hover` and preserve geometry. Make actions discoverable with a keyboard and touch. |
+| Focus | Preserve the native ring or use a visible `:focus-visible` outline with `--border-2` and `--color-accent-text`. Check contrast and clipping in both themes. |
+| Selected / expanded | Pair the visual cue with the appropriate `aria-selected`, `aria-pressed` or `aria-expanded` state. |
+| Disabled / loading | Prefer native disabled controls. Guard activation for `aria-disabled`. During requests prevent duplicate submissions, set `aria-busy`, announce progress and restore controls on completion. |
+| Empty / error | Explain the next step. Pair `--color-danger` with text, associate errors using `aria-describedby`, retain input and allow retry. |
+
+Use native buttons for Enter and Space activation. Keep Tab and Shift+Tab in
+document order. Move focus into a modal, contain it there, and restore it to
+the trigger on close. Escape cancels the topmost popup without submitting.
+Require explicit confirmation for destructive actions. Ignore confirmation
+shortcuts during IME composition.
+
+Translate visible text, accessible names and status announcements in both
+`en` and `ko`. Use count-aware translations and test long names, Hangul,
+zoom and narrow widths. Give icon-only actions a localized name. Avoid
+repeating decorative initials in the accessible name. Include unread counts
+in the inbox control's name and announce changes only once.
+
+## Lookbook
+
+After `bundle install` and `bin/rails db:prepare db:seed`, start `bin/dev`
+and visit [Lookbook](http://localhost:3000/lookbook) or append `/lookbook` to
+the development PR preview origin. Keep this source viewer on trusted
+development networks. Production omits the engine and route.
+
+Choose **Theme** to exercise the core light and dark styles. **Source** shows
+the actual render call and **Notes** explains the state.
+
+- **Avatar** renders anonymous, compact Latin and larger Korean initials.
+  Use `render Collavre::AvatarComponent.new(user: user, size: 24)` beside a name.
+- **Inbox Badge** renders an unread count, an empty read indicator, or a hidden
+  zero-count target. Use `render Collavre::Inbox::BadgeComponent.new(count: count, badge_id: "sidebar-unread", show_zero: true)`
+  for a persistent indicator. Use a unique ID per placement.
+
+Add deterministic ViewComponent previews under `test/components/previews`
+with the `component_preview` layout. Load the real component stylesheet and
+use synthetic data. Run `bin/rails test test/components/catalog_preview_test.rb`.
+These examples cover server HTML and CSS. Verify live updates, focus and
+keyboard behavior in the host screen with its controllers running.

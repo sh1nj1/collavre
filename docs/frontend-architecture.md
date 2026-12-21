@@ -164,3 +164,22 @@ lists. Stylelint limits these partials to four compound selectors per selector.
 - **Follow-up:** Remove the `creative_row_editor.js` exception once the editor
   loads lazily. Consider replacing React inside the editor with Lexical's
   framework-free API to drop React from the editor chunk.
+
+## DOM ownership and updates
+
+Use the [shared component contract](../engines/collavre/docs/DESIGN_TOKENS.md#component-contract)
+for styles, states and accessibility across all renderers. Assign one writer to
+each subtree and identify the stable element where ownership changes.
+
+| Owner | Writes | Handoff |
+|---|---|---|
+| Rails / ViewComponent + Turbo | Initial HTML, canonical persisted state and frame or stream replacements | Replace the owning frame or host. Preserve stable IDs and restore focus by logical item after replacement. |
+| Stimulus | Local disclosure, focus, pending state and ARIA attributes on its targets | Bind once on connect. Cancel listeners, timers and stale requests on disconnect. Pass data to client components through properties or events. |
+| Lit | Rendered children of the approved tree row and header progress elements | Update reactive properties and emit intent events. Keep Turbo streams and imperative selectors outside the rendered children. |
+| React + Lexical | The editor mount and its editing state, selection and composition | Lazy-load on edit, report save or cancel to the host, and unmount before removal or Turbo caching. |
+
+For example, when a stream changes a count on a Lit row, update the row's
+input and let Lit render its badge. For a Rails inbox badge, target the
+server-rendered badge ID. Suppress stale responses after navigation. While
+an editor is composing text, defer row replacement until the edit is committed
+or cancelled so that a remote refresh cannot discard input.
