@@ -21,7 +21,10 @@ module Collavre
     def import
       created = []
       Creative.transaction(requires_new: true) do |transaction|
-        transaction.after_rollback { @blob_cache.each_value(&:delete) }
+        retained = Current.draft_blob_keys
+        transaction.after_rollback do
+          @blob_cache.each_value { |blob| blob.delete unless retained&.include?(blob.key) }
+        end
         descriptions = render
         root = create_import_root(created)
         sequence = next_sequence(root)
