@@ -1,3 +1,5 @@
+@import url("../common_popup.css");
+
 .popup-box {
   background: var(--surface-bg);
   border: 1px solid var(--border-color);
@@ -50,25 +52,6 @@
   }
 }
 
-/* Ensure autocomplete popup inside share modal works without mention_menu.css */
-#share-creative-modal .common-popup {
-  position: absolute;
-  z-index: var(--layer-modal);
-  background: var(--surface-section);
-  border: 1px solid var(--border-color);
-  box-shadow: var(--shadow-2);
-  border-radius: var(--radius-2);
-  padding: 0.35em;
-  max-width: min(420px, 90vw);
-}
-#share-creative-modal .common-popup ul,
-#share-creative-modal .common-popup-list {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  max-height: 260px;
-  overflow-y: auto;
-}
 #share-creative-modal .common-popup-list li {
   list-style: none;
   padding: 0.35em 0.5em;

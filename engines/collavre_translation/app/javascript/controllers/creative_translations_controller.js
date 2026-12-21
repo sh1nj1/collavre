@@ -1,3 +1,4 @@
+import { updateTranslationToggle } from "./translation_toggle"
 import { translationLocaleUrl } from "./translation_locale"
 import { Controller } from "@hotwired/stimulus"
 import { sanitizeDescriptionHtml } from "collavre/lib/utils/sanitize_description"
@@ -159,8 +160,11 @@ export default class extends Controller {
 
   updateMenu() {
     if (!this.menuButton) return
-    this.menuButton.textContent = this.translationActionAvailable ? this.translatedValue : this.originalValue
-    this.menuButton.setAttribute('aria-pressed', String(!this.translationActionAvailable))
+    const retry = this.showTranslated && this.translationActionAvailable
+    const translated = this.showTranslated && (!retry || [...this.rows.values()].some(state => state.translated))
+    updateTranslationToggle(this.menuButton, {
+      translated, retry, originalLabel: this.originalValue, translationLabel: this.translatedValue
+    })
   }
 
   cleanup(row, state) {

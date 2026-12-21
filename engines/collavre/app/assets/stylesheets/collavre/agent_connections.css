@@ -5,16 +5,6 @@
 }
 
 .agent-connection-section,
-.agent-connection-inline,
-.agent-connection-session {
-  padding: var(--space-4);
-  border: var(--border-1) solid var(--color-border);
-  border-radius: var(--radius-2);
-  background: var(--surface-section);
-  min-width: 0;
-}
-
-.agent-connection-section,
 .agent-connection-actions {
   margin-top: var(--space-4);
 }

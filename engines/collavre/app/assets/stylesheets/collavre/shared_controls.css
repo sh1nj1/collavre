@@ -1,0 +1,47 @@
+.settings-card {
+  padding: var(--space-4);
+  border: var(--border-1) solid var(--color-border);
+  border-radius: var(--radius-2);
+  background: var(--surface-section);
+  min-width: 0;
+}
+
+.stacked-form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--paragraph-space-1);
+  max-width: min(28rem, 100%);
+}
+
+.modal-dialog-hint kbd,
+.question-card-option-key {
+  line-height: 1;
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 20px;
+  height: 20px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-1, 4px);
+  font-size: var(--text-00, 11px);
+  font-family: inherit;
+  color: var(--text-muted);
+}
+
+.integration-choice {
+  display: flex;
+  align-items: center;
+  gap: 0.5em;
+  margin-bottom: 0.5em;
+  cursor: pointer;
+}
+
+.integration-choice--repository {
+  flex: 1;
+  margin-bottom: 0;
+}
+
+.integration-choice--readonly {
+  cursor: default;
+}

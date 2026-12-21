@@ -679,3 +679,14 @@ test('separate mutation batches share one frame', async () => {
   await nextScan()
   expect(scan).toHaveBeenCalledTimes(1)
 })
+
+test('partial translations stay pressed while the menu offers retry', () => {
+  controller.showTranslated = true
+  controller.rows.get(row).translated = true
+  const blocked = document.createElement('div')
+  controller.rows.set(blocked, { visible: true, blocked: true })
+  controller.updateMenu()
+  expect(controller.menuButton.getAttribute('aria-pressed')).toBe('true')
+  expect(controller.menuButton.getAttribute('aria-label')).toBe(controller.translatedValue)
+  controller.rows.delete(blocked)
+})

@@ -132,21 +132,6 @@
 /* ── Legacy selectors (backward compat with existing ERB/controller) ── */
 /* The ERB template still uses .search-popup-overlay / .search-popup-dropdown.
    Map them to the shared .modal-dialog pattern so existing HTML keeps working. */
-.search-popup-overlay {
-  display: none;
-  position: fixed;
-  inset: 0;
-  z-index: calc(var(--layer-modal, 1000) + 1);
-  background: rgba(0, 0, 0, 0.5);
-  backdrop-filter: blur(4px);
-  -webkit-backdrop-filter: blur(4px);
-  animation: modal-dialog-fade-in 0.15s var(--ease-out-3, ease-out);
-}
-
-.search-popup-overlay.open {
-  display: block;
-}
-
 .search-popup-dropdown {
   display: none;
   position: fixed;

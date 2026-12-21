@@ -28,6 +28,12 @@ class GlobalControlsCssTest < ApplicationSystemTestCase
     <div class="comment-actions"><button class="copy-comment-link-btn comment-action-btn">Copy link</button></div>
     <button class="creative-action-btn" id="voice-comments-btn">Voice</button>
     <div class="comment-content-action-controls"><button type="button">Translate</button></div>
+    <button class="add-participant-btn">+</button>
+    <button class="topic-list-btn">List</button>
+    <div class="modal-dialog-hint"><kbd>Esc</kbd></div>
+    <span class="question-card-option-key">1</span>
+    <div class="settings-card"><label class="integration-choice integration-choice--readonly">Repo</label></div>
+    <div id="share-creative-modal"><div class="common-popup"><ul class="common-popup-list"></ul></div></div>
   HTML
 
   THEMES = {
@@ -62,6 +68,7 @@ class GlobalControlsCssTest < ApplicationSystemTestCase
       emulate_color_scheme(expected[:scheme])
       page.execute_script("document.body.className = arguments[0]", body_class)
 
+      assert_shared_controls
       assert_topic_inputs(body_class)
       assert_selected_topic_actions(body_class)
       assert_action_geometry(body_class, expected[:muted])
@@ -69,6 +76,28 @@ class GlobalControlsCssTest < ApplicationSystemTestCase
   end
 
   private
+
+  def assert_shared_controls
+    geometry = page.evaluate_script(<<~JS)
+      (() => {
+        const style = selector => getComputedStyle(document.querySelector(selector))
+        return {
+          sizes: ['.add-participant-btn', '.topic-list-btn'].map(s => [style(s).width, style(s).height]),
+          keys: ['kbd', '.question-card-option-key'].map(s => style(s).height),
+          form: style('.stacked-form').flexDirection,
+          card: style('.settings-card').borderTopStyle,
+          choice: style('.integration-choice').cursor,
+          popup: style('.common-popup-list').maxHeight
+        }
+      })()
+    JS
+    assert_equal [ %w[24px 24px], %w[24px 24px] ], geometry["sizes"]
+    assert_equal %w[20px 20px], geometry["keys"]
+    assert_equal "column", geometry["form"]
+    assert_equal "solid", geometry["card"]
+    assert_equal "default", geometry["choice"]
+    assert_equal "260px", geometry["popup"]
+  end
 
   def assert_selected_topic_actions(theme)
     %w[.archive-topic-btn .unarchive-topic-btn].each do |selector|

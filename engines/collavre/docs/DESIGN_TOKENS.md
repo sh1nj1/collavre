@@ -263,8 +263,29 @@ the actual render call and **Notes** explains the state.
   zero-count target. Use `render Collavre::Inbox::BadgeComponent.new(count: count, badge_id: "sidebar-unread", show_zero: true)`
   for a persistent indicator. Use a unique ID per placement.
 
+- **Shared Controls** shows seven static examples of production styles and the
+  shared integration close button. Use Tab to check the chat action focus ring.
+  The examples do not connect to external services.
+
+### Shared control conventions
+
+- Import the common popup rules from each standalone menu stylesheet. Keep
+  share-specific row interactions in the share menu. Search and dialog
+  overlays share the same stacking order and backdrop in the modal stylesheet.
+- Use `settings-card` for the panel and `stacked-form` for field spacing.
+  Add `primary-action-button` only when the action should span the form.
+- Keep chat actions at 24 × 24 CSS pixels. Give keyboard focus an inset
+  outline so scrolling chip rows cannot clip it. Shortcut keys share their
+  dimensions while the parent option owns selection.
+- Use `collavre/shared/integration_close` with a unique ID. Pass account and
+  selection constraints to `updateWizardButtons`. Slack owns channel refresh.
+  A read-only repository uses `integration-choice--readonly` without an input.
+- Use `updateTranslationToggle` for the visible and accessible action label.
+  A document with translated and blocked rows stays pressed while offering
+  another translation attempt. The document controller owns retry policy.
+
 Add deterministic ViewComponent previews under `test/components/previews`
 with the `component_preview` layout. Load the real component stylesheet and
-use synthetic data. Run `bin/rails test test/components/catalog_preview_test.rb`.
+use synthetic data. Run `bin/rails test test/components`.
 These examples cover server HTML and CSS. Verify live updates, focus and
 keyboard behavior in the host screen with its controllers running.

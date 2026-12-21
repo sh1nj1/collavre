@@ -156,23 +156,7 @@
 }
 .topic-list-btn,
 .bar-list-btn {
-    flex-shrink: 0;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    width: 24px;
-    height: 24px;
     border-radius: var(--radius-3);
-    border: 1px solid var(--color-border);
-    background: transparent;
-    cursor: pointer;
-    color: var(--color-muted);
-    padding: 0;
-}
-.topic-list-btn:hover,
-.bar-list-btn:hover {
-    background: var(--color-section-bg);
-    color: var(--color-text);
 }
 .topic-list-btn[aria-expanded="true"],
 .bar-list-btn[aria-expanded="true"] {

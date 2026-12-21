@@ -2,7 +2,7 @@
 <div class="gateway-settings gateway-settings--form">
   <h1 class="no-top-margin"><%= t("collavre.local_agent_setups.show.title") %></h1>
 
-  <section class="gateway-form__section gateway-token">
+  <section class="settings-card gateway-form__section gateway-token">
     <p><%= t("collavre.local_agent_setups.show.intro") %></p>
     <% if @registration_token %>
       <%# Turbo's snapshot cache ignores no-store; Back must not bring the token back. %>

@@ -12,6 +12,7 @@ const {
   showSuccessAndClose,
   sendJson,
   appendLabeledInput,
+  updateWizardButtons,
 } = await import('../integration_wizard')
 
 afterEach(() => {
@@ -128,12 +129,25 @@ describe('appendLabeledInput', () => {
 
     const label = container.lastElementChild
     expect(label.tagName).toBe('LABEL')
-    expect(label.style.display).toBe('flex')
-    expect(label.style.alignItems).toBe('center')
-    expect(label.style.gap).toBe('0.5em')
-    expect(label.style.marginBottom).toBe('0.5em')
-    expect(label.style.cursor).toBe('pointer')
+    expect(label.className).toBe('integration-choice')
     expect(Array.from(label.children)).toEqual([input, label.querySelector('span')])
     expect(label.querySelector('span').textContent).toBe('acme/repo')
   })
+})
+
+test.each([
+  ['connect', undefined, ['none', 'none', 'none'], false],
+  ['connect', { connectNext: true }, ['none', 'block', 'none'], false],
+  ['organization', { nextDisabled: true }, ['block', 'block', 'none'], true],
+  ['channels', { nextDisabled: false }, ['block', 'block', 'none'], false],
+  ['repositories', {}, ['block', 'block', 'none'], false],
+  ['markdown-sync', {}, ['block', 'block', 'none'], false],
+  ['summary', {}, ['block', 'none', 'block'], false],
+])('sets navigation for %s with %j', (step, options, display, disabled) => {
+  const buttons = Array.from({ length: 3 }, () => document.createElement('button'))
+  buttons.forEach(button => { button.disabled = true })
+  const [prevBtn, nextBtn, finishBtn] = buttons
+  updateWizardButtons(step, { prevBtn, nextBtn, finishBtn }, options)
+  expect(buttons.map(button => button.style.display)).toEqual(display)
+  expect(buttons.map(button => button.disabled)).toEqual([false, disabled, false])
 })

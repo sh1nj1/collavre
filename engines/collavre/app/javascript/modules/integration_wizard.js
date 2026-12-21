@@ -196,11 +196,7 @@ export function sendJson(url, method, payload) {
  */
 export function appendLabeledInput(container, input, text) {
   const label = document.createElement('label');
-  label.style.display = 'flex';
-  label.style.alignItems = 'center';
-  label.style.gap = '0.5em';
-  label.style.marginBottom = '0.5em';
-  label.style.cursor = 'pointer';
+  label.className = 'integration-choice';
 
   const span = document.createElement('span');
   span.textContent = text;
@@ -208,4 +204,16 @@ export function appendLabeledInput(container, input, text) {
   label.appendChild(input);
   label.appendChild(span);
   container.appendChild(label);
+}
+
+// Each integration decides whether its account and selection permit advancing.
+export function updateWizardButtons(step, { prevBtn, nextBtn, finishBtn }, { connectNext = false, nextDisabled = false } = {}) {
+  const first = step === 'connect';
+  const last = step === 'summary';
+  prevBtn.style.display = first ? 'none' : 'block';
+  prevBtn.disabled = false;
+  nextBtn.style.display = last || (first && !connectNext) ? 'none' : 'block';
+  nextBtn.disabled = nextDisabled;
+  finishBtn.style.display = last ? 'block' : 'none';
+  finishBtn.disabled = false;
 }

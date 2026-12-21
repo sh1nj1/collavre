@@ -1,0 +1,9 @@
+ko:
+  lookbook_examples:
+    translation:
+      original: "원문"
+      translated: "번역 완료"
+      partial: "부분 번역"
+      retry: "두 번째 줄은 아직 원문입니다. ‘번역문 보기’를 누르면 번역을 다시 시도합니다."
+      title: "디자인 검토"
+      body: "새 버튼을 확인해 주세요."

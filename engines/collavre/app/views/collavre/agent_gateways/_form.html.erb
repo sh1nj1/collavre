@@ -1,7 +1,7 @@
 <%= form_with model: agent_gateway, class: "stacked-form gateway-form" do |form| %>
   <%= render 'collavre/shared/form_errors', errors: agent_gateway.errors %>
 
-  <fieldset class="gateway-form__section">
+  <fieldset class="settings-card gateway-form__section">
     <legend><%= t("collavre.agent_gateways.sections.connection") %></legend>
     <div class="form-group">
       <%= form.label :name, t("collavre.agent_gateways.name") %>
@@ -27,7 +27,7 @@
 
   </fieldset>
 
-  <fieldset class="gateway-form__section">
+  <fieldset class="settings-card gateway-form__section">
     <legend><%= t("collavre.agent_gateways.sections.authentication") %></legend>
     <% secret_placeholder = agent_gateway.persisted? ? t("collavre.agent_gateways.secret_unchanged") : nil %>
     <p class="form-text text-muted gateway-form__reverse-only"><%= t("collavre.agent_gateways.tunnel.generated_secrets_help") %></p>
@@ -59,7 +59,7 @@
     </div>
   </fieldset>
 
-  <fieldset class="gateway-form__section">
+  <fieldset class="settings-card gateway-form__section">
     <legend><%= t("collavre.agent_gateways.sections.workspace") %></legend>
     <div class="form-group">
       <%= form.label :tenant_id, t("collavre.agent_gateways.tenant_id") %>
