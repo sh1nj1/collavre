@@ -51,6 +51,12 @@ export default class extends ReloadableTree {
     this._viewRestoreGeneration = 0
     this.handleResize = this.updateAlignmentOffset.bind(this)
     this._renderedNodes = null
+    this._syncGeneration = 0
+    // Turbo can patch rows and ancestor progress without creative-tree:updated.
+    this._handleCreativeSync = () => {
+      this._syncGeneration += 1
+      this._renderedNodes = null
+    }
     this.handleTreeUpdated = () => {
       this._renderedNodes = null
       this.queueAlignmentUpdate()
@@ -73,6 +79,7 @@ export default class extends ReloadableTree {
     this.queueAlignmentUpdate()
     window.addEventListener('resize', this.handleResize)
     this.element.addEventListener('creative-tree:updated', this.handleTreeUpdated)
+    document.addEventListener('collavre:creative-synced', this._handleCreativeSync)
     document.addEventListener('creative-editing:start', this._handleEditStart)
     document.addEventListener('creative-editing:stop', this._handleEditStop)
     this._stopReloadEvents = listenForTreeReloads({
@@ -94,6 +101,7 @@ export default class extends ReloadableTree {
     }
     window.removeEventListener('resize', this.handleResize)
     this.element.removeEventListener('creative-tree:updated', this.handleTreeUpdated)
+    document.removeEventListener('collavre:creative-synced', this._handleCreativeSync)
     document.removeEventListener('creative-editing:start', this._handleEditStart)
     document.removeEventListener('creative-editing:stop', this._handleEditStop)
     this._stopReloadEvents()
@@ -218,7 +226,9 @@ export default class extends ReloadableTree {
         if (viewRestoreGeneration === 1 && (data?.pagination?.next_cursor || data?.pagination?.branches?.length)) {
           deferOffscreenRows(this.element, this.abortController.signal)
         }
+        const syncGeneration = this._syncGeneration
         return this.renderData(data, viewRestoreGeneration).then(() => {
+          if (syncGeneration !== this._syncGeneration) return
           if (viewRestoreGeneration === this._viewRestoreGeneration && !data?.pagination?.has_more) {
             this._renderedNodes = nodes
           }

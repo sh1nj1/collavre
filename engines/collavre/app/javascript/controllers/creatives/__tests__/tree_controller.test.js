@@ -1327,12 +1327,13 @@ describe('CreativesTreeController requestReload', () => {
     jest.restoreAllMocks()
   })
 
-  const reconnectTree = async () => {
-    global.fetch.mockResolvedValue({ ok: true, json: async () => ({ creatives: [{ id: 1 }] }) })
+  const reconnectTree = async (beforeReconnect = () => {}) => {
+    global.fetch.mockResolvedValue({ ok: true, json: async () => ({ creatives: [{ id: 1, progress: 0 }] }) })
     const { application, controller, container, load } = await installConnected()
     load.mockRestore()
     const row = document.createElement('creative-tree-row')
     container.appendChild(row)
+    beforeReconnect(row)
     const render = jest.spyOn(controller, 'renderData')
     let resolve
     global.fetch.mockReturnValueOnce(new Promise(done => { resolve = done }))
@@ -1344,10 +1345,34 @@ describe('CreativesTreeController requestReload', () => {
 
   test('keeps the same rows when reconnect confirms unchanged data', async () => {
     const { application, row, render, resolve } = await reconnectTree()
-    resolve({ ok: true, json: async () => ({ creatives: [{ id: 1 }] }) })
+    resolve({ ok: true, json: async () => ({ creatives: [{ id: 1, progress: 0 }] }) })
     await jest.advanceTimersByTimeAsync(0)
     expect(render).not.toHaveBeenCalled()
     expect(row.isConnected).toBe(true)
+    application.stop()
+  })
+
+  test('renders a missed revert after a stream updated progress in place', async () => {
+    const { application, render, resolve } = await reconnectTree(row => {
+      row.dataset.progressValue = '0.5'
+      document.dispatchEvent(new CustomEvent('collavre:creative-synced', {
+        detail: { action: 'updated', creative: { id: 1, progress: 0.5 } },
+      }))
+    })
+    resolve({ ok: true, json: async () => ({ creatives: [{ id: 1, progress: 0 }] }) })
+    await jest.advanceTimersByTimeAsync(0)
+    expect(render).toHaveBeenCalledTimes(1)
+    application.stop()
+  })
+
+  test('does not restore a stale baseline when a stream arrives during rendering', async () => {
+    const { application, controller, render, resolve } = await reconnectTree()
+    render.mockImplementationOnce(async () => {
+      document.dispatchEvent(new CustomEvent('collavre:creative-synced'))
+    })
+    resolve({ ok: true, json: async () => ({ creatives: [{ id: 2 }] }) })
+    await jest.advanceTimersByTimeAsync(0)
+    expect(controller._renderedNodes).toBeNull()
     application.stop()
   })
 
