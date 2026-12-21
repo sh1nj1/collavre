@@ -12,6 +12,55 @@ module Collavre
         @service = CreativeImportService.new
       end
 
+      def attach_document(name, content, mime = "text/markdown", source: @parent)
+        blob = ActiveStorage::Blob.create_and_upload!(io: StringIO.new(content), filename: name, content_type: mime, identify: false)
+        Current.set(user: nil) { source.reload.files.attach(blob) }
+        source.files.reload.last.id
+      end
+
+      test "imports a listed attachment using the UI root and history conventions" do
+        id = attach_document("title.md", "Plan\n## Phase\nDetails", "text/plain")
+        listed = CreativeListAttachmentsService.new.call(creative_id: @parent.id)
+        assert_equal id, listed[:attachments].sole[:attachment_id]
+        result = @service.call(parent_id: @parent.id, attachment_id: id)
+        assert_equal 3, result[:created_count], result.inspect
+        assert_includes @parent.children.reload.sole.children.sole.description, "Phase"
+        assert_equal 3, CreativeChangeSet.where(origin: "import").sole.creative_changes.count
+      end
+
+      test "requires one source and read access independently of target write access" do
+        private_source = Creative.create!(description: "Private", user: users(:two))
+        id = attach_document("secret.md", "Secret", source: private_source)
+        assert_no_difference("Creative.count") do
+          assert @service.call(parent_id: @parent.id)[:error]
+          assert @service.call(parent_id: @parent.id, markdown: "# Hi", attachment_id: id)[:error]
+          assert_equal @service.call(parent_id: @parent.id, attachment_id: -1),
+            @service.call(parent_id: @parent.id, attachment_id: id)
+          assert @service.call(parent_id: private_source.id, attachment_id: id)[:error]
+        end
+      end
+
+      test "rejects invalid documents without partial imports" do
+        assert_no_difference("Creative.count") do
+          [ [ "bad.txt", "text" ], [ "bad.md", "\xFF".b ], [ "bad.md", "Title\n## \n" ],
+            [ "bad.pptx", "not a zip" ] ].each do |name, content|
+            id = attach_document(name, content, "application/octet-stream")
+            assert @service.call(parent_id: @parent.id, attachment_id: id)[:error], name
+          end
+        end
+      end
+
+      test "imports PowerPoint slides under the filename" do
+        data = Zip::OutputStream.write_buffer do |zip|
+          zip.put_next_entry("ppt/slides/slide1.xml")
+          zip.write('<p:sld xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main"><p:cSld><p:spTree/></p:cSld></p:sld>')
+        end
+        id = attach_document("Deck.pptx", data.string, "application/octet-stream")
+        result = @service.call(parent_id: @parent.id, attachment_id: id)
+        assert_equal 2, result[:created_count], result.inspect
+        assert_includes @parent.children.reload.sole.description, "Deck"
+      end
+
       test "imports heading hierarchy via MarkdownImporter" do
         markdown = <<~MD
           # Project Plan
