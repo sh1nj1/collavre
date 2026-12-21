@@ -222,7 +222,7 @@ if (!githubIntegrationInitialized) {
         });
     }
 
-    function renderExistingConnections(repos, readOnly) {
+    function renderExistingConnections(repos, readOnly = false) {
       if (!existingContainer || !existingList) return;
       existingList.replaceChildren()
       selectedReposForDeletion = new Set();
