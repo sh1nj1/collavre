@@ -15,6 +15,12 @@ module Collavre
       true
     end
 
+    def self.heading_lines(content)
+      parse(content).filter_map do |block|
+        block.source_position[:start_line] - 1 if block.type == :heading
+      end
+    end
+
     def self.parse(content)
       Commonmarker.parse(content, options: { extension: { table: true, tasklist: true, strikethrough: true } })
     end

@@ -9,7 +9,7 @@ module Tools
     include CreativeBlockSplit
 
     tool_name "creative_create_service"
-    tool_description "Create a new Creative (task/content block) in the hierarchical structure. Creatives function like tasks in a tree structure, with automatic progress calculation.\n\nUse this to:\n- Create new tasks under a parent Creative\n- Add sub-items to organize work\n- Build hierarchical project structures\n\nMatch the shape of the siblings: where they are one-line titles, write a one-line title. Content longer than one block is split into a title and child Creatives (see the description parameter).\n\nNote: The description field is written as Markdown. It may also be raw `.ppt-slide` HTML for a slide layout (see the description parameter). A parent with inherited ai_write_policy=review stores a draft in History for approval. To create a Ruby MCP tool, put a fenced ruby code block using the rails_mcp_engine ToolMeta DSL in description. Saving only requests owner approval; discover and run the approved tool with meta_tool.\n\nTo create an automation rule, pass creative_type: \"workflow_rule\" and rule settings under a document (Automation, a workflow stage, ...). Rules cannot be created where ai_write_policy=review applies."
+    tool_description "Start with Markdown headings to create sibling sections in order (returned in sections for multiple roots). Create a new Creative (task/content block) in the hierarchical structure. Creatives function like tasks in a tree structure, with automatic progress calculation.\n\nUse this to:\n- Create new tasks under a parent Creative\n- Add sub-items to organize work\n- Build hierarchical project structures\n\nMatch the shape of the siblings: where they are one-line titles, write a one-line title. Content longer than one block is split into a title and child Creatives (see the description parameter).\n\nNote: The description field is written as Markdown. It may also be raw `.ppt-slide` HTML for a slide layout (see the description parameter). A parent with inherited ai_write_policy=review stores a draft in History for approval. To create a Ruby MCP tool, put a fenced ruby code block using the rails_mcp_engine ToolMeta DSL in description. Saving only requests owner approval; discover and run the approved tool with meta_tool.\n\nTo create an automation rule, pass creative_type: \"workflow_rule\" and rule settings under a document (Automation, a workflow stage, ...). Rules cannot be created where ai_write_policy=review applies."
 
     tool_param :description, description: "The content/title of the Creative, written in Markdown (GitHub-Flavored: headings, bold/italic, lists, links, tables, code blocks, task lists). A single newline is a line break. Plain text is stored as-is. Example: 'Short one-line title'. #{BLOCK_GUIDE} #{SlideHtmlGuide::DESCRIPTION}", required: true
     tool_param :parent_id, description: "ID of the parent Creative. Required to create under a specific parent. If omitted, creates a root Creative.", required: false
@@ -33,7 +33,7 @@ module Tools
       end
       return { error: type_error_message(:rule_type_required, type: RULE_TYPE) } if args[:rule].present?
 
-      block_split_plan(args[:description], whole: false, id: args[:parent_id]).last
+      block_split_plan(args[:description], whole: false, id: args[:parent_id], multiple: true).last
     end
 
     sig do
@@ -66,7 +66,7 @@ module Tools
       targets = review_targets(parent, before_id, after_id)
       return type_review_error(parent_id) if type_change_under_review?(creative_type, rule, targets)
 
-      shape, title_error = block_split_plan(description, whole: !rule.nil? || workflow_type?(creative_type), id: parent_id)
+      shape, title_error = block_split_plan(description, whole: !rule.nil? || workflow_type?(creative_type), id: parent_id, multiple: true)
       return title_error if title_error
 
       Creatives::AiWritePolicy.capture(creatives: targets, anchor: parent) do
@@ -89,15 +89,40 @@ module Tools
 
     # Creates the Creative and, when the content is longer than one block,
     # files everything after its title line under it.
-    def create_block(shape, description:, **attributes)
-      Creative.transaction(requires_new: true) do
-        result = perform_create(description: shape ? shape.title_with_references : description, **attributes)
-        next result unless shape && result[:success]
+    def create_block(shapes, description:, **attributes)
+      return Creative.transaction(requires_new: true) { perform_create(description: description, **attributes) } unless shapes
 
-        result.merge(file_block_body(shape, under: Creative.find(result[:id])))
+      results = []
+      Creative.transaction(requires_new: true) do
+        start = append_sequence(attributes) if shapes.many?
+        shapes.each_with_index do |shape, index|
+          attributes[:sequence] = start + index if start
+          result = create_section(shape, attributes)
+          results << result
+          raise ActiveRecord::Rollback unless result[:success]
+
+          attributes[:after_id] = result[:id] if attributes[:after_id] && !attributes[:before_id]
+        end
       end
+      return results.last if results.last[:error] || results.one?
+
+      results.first.merge(sections: results)
     rescue ActiveRecord::RecordInvalid => error
       { error: block_split_message(:child_save_failed), details: error.record.errors.full_messages, id: attributes[:parent]&.id }
+    end
+
+    def create_section(shape, attributes)
+      result = perform_create(description: shape.title_with_references, **attributes)
+      return result unless result[:success] && shape.body.present?
+
+      result.merge(file_block_body(shape, under: Creative.find(result[:id])))
+    end
+
+    def append_sequence(attributes)
+      return if attributes[:before_id] || attributes[:after_id]
+
+      siblings = attributes[:parent]&.children || Creative.roots
+      (siblings.maximum(:sequence) || -1) + 1
     end
 
     # A workflow rule cannot have children, so its body is never split.
@@ -119,7 +144,7 @@ module Tools
       targets.concat(parent ? parent.children.to_a : Creative.roots.to_a)
     end
 
-    def perform_create(description:, parent:, progress:, after_id:, before_id:, creative_type:, rule:)
+    def perform_create(description:, parent:, progress:, after_id:, before_id:, creative_type:, rule:, sequence: nil)
       # Build the creative. The description is authored as Markdown: store it as
       # the canonical markdown_source and let Describable#convert_markdown_to_html
       # render it to the HTML description (markdown_editor defaults to the
@@ -128,6 +153,7 @@ module Tools
         parent: parent,
         progress: progress || 0
       )
+      creative.sequence = sequence if sequence
       creative.content_type_input = "markdown"
       creative.markdown_source = description
 

@@ -17,6 +17,14 @@ module Collavre
         Current.user = nil
       end
 
+      test "a short heading appends its body after existing children" do
+        old = Creative.create!(user: @user, parent: @creative, description: "old")
+        result = CreativeUpdateService.new.call(id: @creative.id, description: "## Title\nbody")
+        assert result[:split]
+        assert_equal "Title", @creative.reload.data["markdown_source"]
+        assert_equal [ old.id, result[:children].first[:id] ], @creative.children.pluck(:id)
+      end
+
       test "update rolls back when a split child fails validation" do
         markdown = "Title\nFirst child\n## \nAlpha\nBeta\nGamma\nDelta"
         original = @creative.description
@@ -371,9 +379,8 @@ module Collavre
         assert result[:success], "Expected success but got: #{result[:error]}"
         @creative.reload
         assert_equal "markdown", @creative.data["content_type"]
-        assert_equal "# Updated\n\n- a\n- b", @creative.data["markdown_source"]
-        assert_includes @creative.description, "Updated</h1>"
-        assert_includes @creative.description, "<li>a</li>"
+        assert_equal "Updated", @creative.data["markdown_source"]
+        assert_equal %w[a b], @creative.children.map { |c| Nokogiri::HTML.fragment(c.description).text.strip }
       end
 
       test "tool description update forces the source editor over a prior rich preference" do
