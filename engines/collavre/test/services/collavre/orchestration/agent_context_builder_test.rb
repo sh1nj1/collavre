@@ -70,6 +70,34 @@ module Collavre
         assert_empty result["collaborators"]
       end
 
+      test "excludes offline collaborators from context and prompt until they reconnect" do
+        @qa_agent.update!(llm_vendor: "anthropic", llm_model: "claude-code")
+        CreativeShare.create!(creative: @creative, user: @qa_agent, permission: :write)
+        builder = AgentContextBuilder.new(agent: @ai_agent, creative: @creative)
+
+        assert_equal :offline, @qa_agent.agent_liveness_status
+        assert_empty builder.build["collaborators"]
+        assert_empty builder.to_collaboration_prompt
+
+        AgentSubscription.create!(agent: @qa_agent, token: "reconnected")
+        assert_equal [ @qa_agent.id ], builder.build["collaborators"].pluck("id")
+        assert_includes builder.to_collaboration_prompt, "@qa-agent:"
+      end
+
+      test "keeps collaborators with unknown status and excludes offline reviewers" do
+        @pm_agent.update!(endpoint_health_status: :offline, endpoint_health_checked_at: Time.current)
+        CreativeShare.create!(creative: @creative, user: @pm_agent, permission: :feedback)
+        CreativeShare.create!(creative: @creative, user: @qa_agent, permission: :write)
+        builder = AgentContextBuilder.new(agent: @ai_agent, creative: @creative)
+
+        assert_equal :unknown, @qa_agent.agent_liveness_status
+        assert_equal :offline, @pm_agent.agent_liveness_status
+        assert_equal [ @qa_agent.id ], builder.build["collaborators"].pluck("id")
+        prompt = builder.to_collaboration_prompt
+        assert_includes prompt, "@qa-agent:"
+        refute_includes prompt, "@pm-agent:"
+      end
+
       test "builds collaborators from creative shares" do
         # Share creative with QA agent (write permission)
         Collavre::CreativeShare.create!(

@@ -135,8 +135,13 @@ module Collavre
         return [] unless @creative
 
         # Get all AI agents with access to this creative tree
-        ai_agents_with_access.map do |user, permission|
+        agents = ai_agents_with_access
+        channel_ids = agents.filter_map { |user, _| user.id if user.claude_channel_agent? }
+        live_claude_agent_ids = AgentSubscription.live.where(agent_id: channel_ids).pluck(:agent_id).to_set
+
+        agents.filter_map do |user, permission|
           next if user.id == @agent.id # Skip self
+          next if user.agent_liveness_status(live_claude_agent_ids:) == :offline
 
           {
             "id" => user.id,
@@ -146,7 +151,7 @@ module Collavre
             "permission" => permission,
             "description" => extract_agent_description(user)
           }
-        end.compact
+        end
       end
 
       def ai_agents_with_access
