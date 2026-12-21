@@ -20,8 +20,20 @@ module Collavre
         end_line = block.source_position[:end_line]
         [ block.header_level, lines[index...(end_line - 1)].join.strip, end_line ]
       elsif (match = lines[index].match(/^ {0,3}(#+)\s+(.*)$/))
-        [ match[1].length, match[2].strip, index + 1 ]
+        [ match[1].length, inline_heading(match[2]), index + 1 ]
       end
+    end
+
+    # Keep ordinary Markdown (including reference links) verbatim. When the
+    # title would become a block, serialize its inline nodes as a paragraph.
+    def self.inline_heading(content)
+      title = content.sub(/(?:\A|[ \t]+)#+[ \t]*\z/, "").strip
+      return title if title.empty? || parse(title).first_child&.type == :paragraph
+
+      heading = parse("# #{content}", smart: true).first_child
+      paragraph = Commonmarker::Node.new(:paragraph)
+      paragraph.append_child(heading.first_child) while heading.first_child
+      paragraph.to_commonmark.strip
     end
 
     def self.heading_lines(content)
@@ -30,8 +42,8 @@ module Collavre
       end
     end
 
-    def self.parse(content)
-      Commonmarker.parse(content, options: { extension: { table: true, tasklist: true, strikethrough: true } })
+    def self.parse(content, smart: false)
+      Commonmarker.parse(content, options: { parse: { smart: smart }, extension: { table: true, tasklist: true, strikethrough: true } })
     end
     private_class_method :parse
 

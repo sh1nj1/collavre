@@ -17,6 +17,12 @@ module Collavre
         Current.user = nil
       end
 
+      test "update preserves inline heading text when splitting" do
+        CreativeUpdateService.new.call(id: @creative.id, description: "# **Plan** #\nDetails")
+        assert_equal "Plan", Nokogiri::HTML.fragment(@creative.reload.description).text.strip
+        assert_includes @creative.description, "<strong>Plan</strong>"
+      end
+
       test "update nests details under a Setext heading in a split body" do
         CreativeUpdateService.new.call(id: @creative.id, description: "# Parent\nChild\n=====\nDetails\n## Next\nMore")
         child = @creative.reload.children.sole

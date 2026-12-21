@@ -63,7 +63,9 @@ module Collavre
       end
 
       def title
-        first_line.sub(HEADING_PREFIX, "").strip
+        return first_line unless heading?
+
+        @title ||= MarkdownImportBlocks.inline_heading(first_line.sub(HEADING_PREFIX, ""))
       end
 
       def title_with_references

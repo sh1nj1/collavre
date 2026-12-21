@@ -21,6 +21,13 @@ module Collavre
         ActiveJob::Base.queue_adapter = @original_adapter
       end
 
+      test "create preserves inline heading text when splitting" do
+        result = CreativeCreateService.new.call(parent_id: @parent_creative.id, description: "# ---\nDetails\n## Plan #\nNext")
+        root = Creative.find(result[:id])
+        assert_equal "—", Nokogiri::HTML.fragment(root.description).text.strip
+        assert_equal "Plan", Nokogiri::HTML.fragment(root.children.last.description).text.strip
+      end
+
       test "create nests details under a Setext heading in a split body" do
         result = CreativeCreateService.new.call(parent_id: @parent_creative.id, description: "# Parent\nChild\n-----\nDetails")
         child = Creative.find(result[:id]).children.sole
