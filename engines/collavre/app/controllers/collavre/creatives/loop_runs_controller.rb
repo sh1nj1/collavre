@@ -31,6 +31,7 @@ module Collavre
       def loop_payload(run)
         can_control = run.creative.has_permission?(Current.user, :write)
         AutomationIndex.loop_summary(run).merge(
+          id: run.id,
           creative_id: run.creative_id,
           topic_id: run.topic_id,
           creative_title: run.creative.creative_snippet,

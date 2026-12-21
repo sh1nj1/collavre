@@ -33,7 +33,7 @@ const FIXTURE = `
   <creative-tree-row creative-id="7"></creative-tree-row>`
 
 const RUNNING = {
-  state: 'running', iteration: 3, max: 10, source: 'rule', agent_name: 'Claude',
+  id: 42, state: 'running', iteration: 3, max: 10, source: 'rule', agent_name: 'Claude',
   creative_id: 9, topic_id: 11, creative_title: 'Login bug', rule_title: 'Auto handle', actions: ['pause', 'stop']
 }
 
@@ -164,6 +164,23 @@ describe('comments--loop-run-chip', () => {
     accept(true)
     await tick()
     expect(csrfFetch).not.toHaveBeenCalled()
+  })
+
+  test.each([
+    ['the same run advances', { ...RUNNING, iteration: 4 }, 1],
+    ['another run replaces it', { ...RUNNING, id: 43 }, 0],
+    ['the run disappears', null, 0]
+  ])('pending stop after %s', async (_, loop, requests) => {
+    await switchTopic('11')
+    let accept
+    confirmDialog.mockReturnValueOnce(new Promise(resolve => { accept = resolve }))
+    button('stop').click()
+    global.fetch.mockResolvedValueOnce(jsonResponse({ loop }))
+    document.dispatchEvent(new CustomEvent('creative:updated', { detail: { creativeId: 9 } }))
+    await tick()
+    accept(true)
+    await tick()
+    expect(csrfFetch).toHaveBeenCalledTimes(requests)
   })
 
   test('stop asks first', async () => {

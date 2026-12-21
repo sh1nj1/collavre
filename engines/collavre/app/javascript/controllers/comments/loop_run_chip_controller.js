@@ -133,7 +133,7 @@ export default class extends Controller {
         this.confirmingStop = true
         try {
             const accepted = await confirmDialog(this.labels.stop_confirm || "Stop this loop?")
-            return accepted && this.showingTopic(topicId) && this.loop === loop
+            return accepted && this.showingTopic(topicId) && loop.id != null && this.loop?.id === loop.id
         } finally {
             this.confirmingStop = false
         }

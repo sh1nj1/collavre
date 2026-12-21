@@ -23,7 +23,8 @@ module Collavre
 
         assert_response :success
         body = response.parsed_body
-        assert_equal({ "state" => "running", "iteration" => 3, "max" => 10, "source" => "rule", "agent_name" => "AI Bot",
+        run = LoopRun.live.find_by!(topic_id: @topic.id)
+        assert_equal({ "id" => run.id, "state" => "running", "iteration" => 3, "max" => 10, "source" => "rule", "agent_name" => "AI Bot",
                        "creative_id" => @creative.id, "topic_id" => @topic.id, "creative_title" => "Login redirect bug",
                        "rule_title" => "New task automation", "actions" => %w[pause stop] }, body["loop"])
         assert_equal "running", body.dig("automation", "loop", "state")
