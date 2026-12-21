@@ -13,6 +13,7 @@ export class ReloadableTree extends Controller {
       this._debouncedLoadTimer = null
       this._debouncedPreserveView = false
     }
+    this._reconnectOnly = undefined
     this.abortController = initial?.controller || new AbortController()
   }
 
@@ -46,7 +47,11 @@ export class ReloadableTree extends Controller {
       }
       const shouldPreserveView = this._debouncedPreserveView
       this._debouncedPreserveView = false
-      this.load({ preserveView: shouldPreserveView })
+      if (this._reconnectOnly && this.element.dataset.loadState === 'success') {
+        this.load({ preserveView: true, background: true })
+      } else {
+        this.load({ preserveView: shouldPreserveView })
+      }
     }, 300)
   }
 
@@ -74,6 +79,8 @@ export class ReloadableTree extends Controller {
   // Call load() directly only for reloads the user just asked for and is waiting
   // on (filter change, archive toggle), where re-rendering is the point.
   requestReload(reason = 'fallback') {
+    // A regular invalidation takes precedence over a coalesced reconnect.
+    this._reconnectOnly = this._reconnectOnly !== false && reason === 'reconnect'
     this.element.dispatchEvent(new CustomEvent('creative-tree:reload-requested', {
       bubbles: true, detail: { reason },
     }))

@@ -45,7 +45,10 @@ export function listenForTreeReloads({ reload, release, hasCursor, invalidateCur
       reload('cursor-drop')
     } else if (listIsFiltered() || !event?.detail?.rendered) reload('drop')
   }
-  const handleRefetch = event => reload(event.detail?.created ? 'create' : 'sync')
+  const handleRefetch = event => {
+    if (event.detail?.reconnect) return reload('reconnect')
+    reload(event.detail?.created ? 'create' : 'sync')
+  }
   document.addEventListener('creative-sync:refetch', handleRefetch)
   document.addEventListener('creative-sync:release', handleSettled)
   window.addEventListener('collavre:creative-drop-complete', handleDrop)

@@ -50,7 +50,11 @@ export default class extends ReloadableTree {
     this._pendingCronMessageDrafts = null
     this._viewRestoreGeneration = 0
     this.handleResize = this.updateAlignmentOffset.bind(this)
-    this.handleTreeUpdated = () => this.queueAlignmentUpdate()
+    this._renderedNodes = null
+    this.handleTreeUpdated = () => {
+      this._renderedNodes = null
+      this.queueAlignmentUpdate()
+    }
     this._handleEditStart = () => { this._editing = true }
     this._handleEditStop = () => {
       this._editing = false
@@ -151,7 +155,7 @@ export default class extends ReloadableTree {
     applyPendingCreativeSyncData(this.element)
   }
 
-  load({ preserveView = false } = {}) {
+  load({ preserveView = false, background = false } = {}) {
     if (!this.hasUrlValue) return
 
     const viewRestoreGeneration = this._viewRestoreGeneration + 1
@@ -162,6 +166,17 @@ export default class extends ReloadableTree {
     // capturing the placeholder would overwrite it with empty expansion/focus.
     // A saved selection or expansion may be beyond the first cursor page.
     this._preserveView = preserveView || workspaceScrollRestoration.isRestoring()
+    if (!background) this._prepareRender(preserveView)
+
+    this.abortController?.abort()
+    const initial = takeTreeRequest(this.element, this.urlValue, this._preserveView)
+    this._prepareRequest(initial)
+    this._retryCount = 0
+    if (!background) this.showLoadingIndicator()
+    this._fetchTree(viewRestoreGeneration, initial?.response, background)
+  }
+
+  _prepareRender(preserveView) {
     this._pendingViewState = preserveView
       ? (this._pendingViewState || captureCreativeTreeViewState(this.element))
       : null
@@ -176,30 +191,38 @@ export default class extends ReloadableTree {
     // refetch), so any active load-more session is stale — tear it down before
     // re-rendering page 1.
     this._teardownPagination()
-
-    this.abortController?.abort()
-    const initial = takeTreeRequest(this.element, this.urlValue, this._preserveView)
-    this._prepareRequest(initial)
-    this._retryCount = 0
-    this.showLoadingIndicator()
-    this._fetchTree(viewRestoreGeneration, initial?.response)
   }
 
-  _fetchTree(viewRestoreGeneration, initial) {
+  _fetchTree(viewRestoreGeneration, initial, background) {
     if (viewRestoreGeneration !== this._viewRestoreGeneration) return
 
     this._treeRequest(initial)
       .then((response) => {
-        if (!response.ok) throw new Error(`Failed to load creatives: ${response.status}`)
+        if (!response.ok) {
+          const error = new Error(`Failed to load creatives: ${response.status}`)
+          error.status = response.status
+          throw error
+        }
         return response.json()
       })
       .then((data) => {
         if (viewRestoreGeneration !== this._viewRestoreGeneration) return
+        const nodes = JSON.stringify(data?.creatives)
+        if (background) {
+          if (nodes === this._renderedNodes) return
+          if (this._reloadBlocked()) return this.requestReload('reconnect')
+          // Capture focus, drafts and expansion only when replacing live rows.
+          this._prepareRender(true)
+        }
         this.hideLoadingIndicator()
         if (viewRestoreGeneration === 1 && (data?.pagination?.next_cursor || data?.pagination?.branches?.length)) {
           deferOffscreenRows(this.element, this.abortController.signal)
         }
-        return this.renderData(data, viewRestoreGeneration)
+        return this.renderData(data, viewRestoreGeneration).then(() => {
+          if (viewRestoreGeneration === this._viewRestoreGeneration && !data?.pagination?.has_more) {
+            this._renderedNodes = nodes
+          }
+        })
       })
       .catch((error) => {
         if (error.name === 'AbortError' || viewRestoreGeneration !== this._viewRestoreGeneration) return
@@ -209,10 +232,12 @@ export default class extends ReloadableTree {
         if (this._isTransientNetworkError(error) && this._retryCount < TREE_RETRY_DELAYS_MS.length) {
           const delay = TREE_RETRY_DELAYS_MS[this._retryCount]
           this._retryCount += 1
-          this._retryTimer = setTimeout(() => this._fetchTree(viewRestoreGeneration), delay)
+          this._retryTimer = setTimeout(() => this._fetchTree(viewRestoreGeneration, undefined, background), delay)
           return
         }
         console.error(error)
+        if (background && ![401, 403, 404].includes(error.status)) return
+        this._teardownPagination()
         this.hideLoadingIndicator()
         this.showErrorState()
       })

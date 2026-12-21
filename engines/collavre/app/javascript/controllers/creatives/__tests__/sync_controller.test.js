@@ -55,6 +55,7 @@ describe('CreativesSyncController subscribe timing', () => {
     stream.setAttribute('connected', '')
     await Promise.resolve()
     expect(refetch).toHaveBeenCalledTimes(1)
+    expect(refetch.mock.calls[0][0].detail).toEqual({ reconnect: true })
     container.remove()
     await new Promise(resolve => setTimeout(resolve, 0))
     stream.removeAttribute('connected')
