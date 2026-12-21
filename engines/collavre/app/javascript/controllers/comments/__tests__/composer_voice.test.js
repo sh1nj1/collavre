@@ -42,7 +42,7 @@ test('dictation appends text, restarts on end, and removes listeners on teardown
   const input = jest.fn()
   host.textareaTarget.addEventListener('input', input)
   recognition.dispatchEvent(Object.assign(new Event('result'), {
-    results: [[], [{ transcript: 'world' }]], resultIndex: 1,
+    results: [[], Object.assign([{ transcript: 'world' }], { isFinal: true })], resultIndex: 1,
   }))
   expect(host.textareaTarget.value).toBe('hello world')
   expect(input).toHaveBeenCalledTimes(1)
@@ -89,4 +89,66 @@ test('an unavailable speech API displays the localized warning without starting'
   expect(document.querySelector('dialog').textContent).toContain('No voice input')
   expect(host.listening).toBeFalsy()
   document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))
+})
+
+function finalResult(transcript, confidence = 0.9) {
+  return Object.assign([{ transcript, confidence }], { isFinal: true })
+}
+
+test('consumes each changed final once and only uses its best alternative', () => {
+  const first = finalResult('아주')
+  first.push({ transcript: 'alternative' })
+  const results = [finalResult('old'), first, finalResult('아주 좋아'), [{ transcript: 'interim' }]]
+  host.handleRecognitionResult({ results, resultIndex: 1 })
+  host.handleRecognitionResult({ results, resultIndex: 1 })
+  expect(host.textareaTarget.value).toBe('아주 아주 좋아')
+  results[3] = finalResult('  ')
+  host.handleRecognitionResult({ results, resultIndex: 3 })
+  expect(host.focusTextarea).toHaveBeenCalledTimes(1)
+})
+
+describe('Android continuous recognition', () => {
+  beforeEach(() => {
+    jest.spyOn(navigator, 'userAgent', 'get').mockReturnValue('Android')
+  })
+  afterEach(() => jest.restoreAllMocks())
+
+  test('replaces cumulative partials reported as finals and ignores a rapid duplicate', () => {
+    host.textareaTarget.value = '초안 '
+    const results = [finalResult('오늘', 0)]
+    host.handleRecognitionResult({ results, resultIndex: 0, timeStamp: 100 })
+    results.push(finalResult('오늘 회의', 0), finalResult('오늘 회의는'))
+    host.handleRecognitionResult({ results, resultIndex: 1, timeStamp: 900 })
+    results.push(finalResult('오늘 회의는'))
+    host.handleRecognitionResult({ results, resultIndex: 3, timeStamp: 1000 })
+    expect(host.textareaTarget.value).toBe('초안 오늘 회의는')
+    expect(host.focusTextarea).toHaveBeenCalledTimes(2)
+  })
+
+  test('keeps deliberate repetition across confident segments in one event', () => {
+    const results = [finalResult('아주'), finalResult('아주 좋아')]
+    host.handleRecognitionResult({ results, resultIndex: 0, timeStamp: 100 })
+    expect(host.textareaTarget.value).toBe('아주 아주 좋아')
+  })
+
+  test('preserves distinct segments, later repetitions, edits and new sessions', () => {
+    const results = []
+    function speak(text, timeStamp) {
+      results.push(finalResult(text))
+      host.handleRecognitionResult({ results, resultIndex: results.length - 1, timeStamp })
+    }
+    speak('아주', 100)
+    speak('아주 좋아', 800)
+    speak('네', 900)
+    speak('네', 1700)
+    expect(host.textareaTarget.value).toBe('아주 아주 좋아 네 네')
+    host.textareaTarget.value = '수정 네'
+    speak('네 맞아요', 1800)
+    expect(host.textareaTarget.value).toBe('수정 네 네 맞아요')
+    host.startSpeechRecognition()
+    host.recognition.dispatchEvent(new Event('start'))
+    results.length = 0
+    speak('네 맞아요', 1900)
+    expect(host.textareaTarget.value).toBe('수정 네 네 맞아요 네 맞아요')
+  })
 })

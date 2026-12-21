@@ -137,7 +137,7 @@ describe('FormController - draft persistence', () => {
 
     const voiceResult = () => controller.handleRecognitionResult({
       resultIndex: 0,
-      results: [[{ transcript: 'spoken text' }]],
+      results: [Object.assign([{ transcript: 'spoken text' }], { isFinal: true })],
     })
     const focusVoiceButton = () => {
       controller.voiceButtonTarget.style.display = ''
