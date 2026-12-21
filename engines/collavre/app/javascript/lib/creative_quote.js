@@ -2,7 +2,7 @@
 // chat as a "review" (revise it) or "question" (ask about it) quote. Rows are
 // flat <creative-tree-row> elements that know their parent through parent-id.
 
-import { NON_TEXT_SELECTOR, rangeOffsetsIn } from './quote_text_ranges'
+import { selectedTextIn, rangeOffsetsIn } from './quote_text_ranges'
 
 const ROW_SELECTOR = 'creative-tree-row'
 const BODY_SELECTOR = '.creative-content, .creative-title-content'
@@ -124,16 +124,9 @@ export function selectionPopupSupported(win = window) {
 // is not plain document text: outside row bodies, inside the inline editor,
 // or on non-text UI such as buttons, media and progress.
 export function quoteFromSelection(selection, root) {
-  if (!selection || selection.isCollapsed || selection.rangeCount === 0) return null
-  const text = selection.toString().trim()
-  if (!text) return null
-
-  const range = selection.getRangeAt(0)
-  const container = range.commonAncestorContainer
-  const element = container.nodeType === Node.ELEMENT_NODE ? container : container.parentElement
-  if (!element || !root.contains(element)) return null
-  if (element.closest('#inline-edit-form') || element.closest(NON_TEXT_SELECTOR)) return null
-
+  const selected = selectedTextIn(selection, root)
+  if (!selected || selected.element.closest('#inline-edit-form')) return null
+  const { text, range } = selected
   const rows = [...root.querySelectorAll(ROW_SELECTOR)].filter((row) => {
     const body = row.querySelector(BODY_SELECTOR)
     return body && range.intersectsNode(body)

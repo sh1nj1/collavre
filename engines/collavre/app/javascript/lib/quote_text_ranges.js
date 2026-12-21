@@ -139,3 +139,18 @@ export function findTextIn(bodies, text) {
   }
   return segments.map(({ body, start, end }) => ({ body, start, end }))
 }
+
+/**
+ * @param {Selection | null} selection
+ * @param {Element | null} root
+ */
+export function selectedTextIn(selection, root) {
+  if (!root || !selection || selection.isCollapsed || selection.rangeCount === 0) return null
+  const text = selection.toString().trim()
+  if (!text) return null
+  const range = selection.getRangeAt(0)
+  const container = range.commonAncestorContainer
+  const element = container.nodeType === 1 ? /** @type {Element} */ (container) : container.parentElement
+  if (!element || !root.contains(element) || element.closest(NON_TEXT_SELECTOR)) return null
+  return { text, range, element }
+}

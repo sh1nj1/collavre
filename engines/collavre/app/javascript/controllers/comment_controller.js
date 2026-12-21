@@ -7,7 +7,6 @@ import QuoteSelectionPopup, { messageQuoteActionItems, startPickedSubTopic, watc
 import { commentQuoteRanges } from '../lib/creative_quote'
 import csrfFetch from '../lib/api/csrf_fetch'
 import { alertDialog, confirmDialog } from '../lib/utils/dialog'
-
 import { finishStream, isStreaming, trackStream } from './comments/comment_streams'
 
 // Connects to data-controller="comment"
@@ -55,6 +54,19 @@ export default class extends Controller {
     target.appendChild(cursor)
   }
 
+  _restoreStream(contentElement, alreadyRendered) {
+    if (!contentElement?.classList.contains('streaming')) return
+    if (contentElement.querySelector('.streaming-dots')) {
+      // A queued reply can wait longer than the chunk timeout.
+      this._releaseStream = trackStream(this._commentId)
+    } else if (!alreadyRendered || isStreaming(this._commentId)) {
+      this._watchStream(contentElement)
+    } else {
+      contentElement.classList.remove('streaming')
+      contentElement.querySelector('.streaming-cursor')?.remove()
+    }
+  }
+
   _watchStream(content) {
     this._releaseStream = trackStream(this._commentId, () => {
       content.dataset.rendering = 'true'
@@ -100,17 +112,7 @@ export default class extends Controller {
       }
     }
 
-    if (contentElement?.classList.contains('streaming')) {
-      if (contentElement.querySelector('.streaming-dots')) {
-        // A queued reply can wait longer than the chunk timeout.
-        this._releaseStream = trackStream(this._commentId)
-      } else if (!alreadyRendered || isStreaming(this._commentId)) {
-        this._watchStream(contentElement)
-      } else {
-        contentElement.classList.remove('streaming')
-        contentElement.querySelector('.streaming-cursor')?.remove()
-      }
-    }
+    this._restoreStream(contentElement, alreadyRendered)
 
     const actionMarkdownElement = this.element.querySelector('.comment-action-markdown')
     if (actionMarkdownElement && actionMarkdownElement.dataset.rendered !== 'true') {

@@ -1,3 +1,4 @@
+import { agentActionButton } from './agent_action_button'
 import AgentAuthController from "./agent_auth_controller"
 
 export default class extends AgentAuthController {
@@ -180,11 +181,7 @@ export default class extends AgentAuthController {
   }
 
   provisionButton(label, action, item) {
-    const button = document.createElement("button")
-    button.type = "button"
-    button.className = "btn btn-sm btn-secondary"
-    button.textContent = label
-    button.dataset.action = `agent-connection#${action}`
+    const button = agentActionButton(label, `agent-connection#${action}`)
     button.dataset.agentConnectionTypeParam = item.type
     button.dataset.agentConnectionNameParam = item.name
     return button

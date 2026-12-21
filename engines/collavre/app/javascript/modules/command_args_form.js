@@ -1,3 +1,5 @@
+import { consumeDialogEscape } from './modal_dialog'
+import { appendMentionAvatar } from './mention_avatar'
 /**
  * Command Args Form — renders a modal dialog for slash command parameters.
  *
@@ -483,14 +485,7 @@ export default class CommandArgsForm {
       li.className = 'modal-dialog-mention-item'
       if (index === 0) li.classList.add('active')
 
-      if (user.avatar_url) {
-        const avatar = document.createElement('img')
-        avatar.src = user.avatar_url
-        avatar.width = 20
-        avatar.height = 20
-        avatar.className = 'avatar'
-        li.appendChild(avatar)
-      }
+      appendMentionAvatar(li, user)
       const nameSpan = document.createElement('span')
       nameSpan.className = 'modal-dialog-mention-name'
       nameSpan.textContent = user.name
@@ -542,9 +537,7 @@ export default class CommandArgsForm {
   }
 
   _handleKeydown(event) {
-    if (event.key === 'Escape') {
-      event.preventDefault()
-      event.stopPropagation()
+    if (consumeDialogEscape(event, this.dialog)) {
       this.hide()
       this.onCancel()
       return

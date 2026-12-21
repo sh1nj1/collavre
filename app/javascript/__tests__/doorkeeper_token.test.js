@@ -23,7 +23,7 @@ describe('doorkeeper_token copy feedback', () => {
     document.body.innerHTML = `
       <div id="token-modal">
         <span id="generated-token">secret-token</span>
-        <button data-action="copy-token">Copy</button>
+        <button data-action="copy-token" data-copied="Copied!" data-failed="Failed">Copy</button>
       </div>
     `
     writeText = jest.fn(() => Promise.resolve())
@@ -76,14 +76,22 @@ describe('doorkeeper_token copy feedback', () => {
   test('shows failure feedback when every copy method fails', async () => {
     writeText.mockImplementationOnce(() => Promise.reject(new Error('denied')))
     document.execCommand = jest.fn(() => false)
-    const errorSpy = jest.spyOn(console, 'error').mockImplementation(() => {})
     const btn = document.querySelector('[data-action="copy-token"]')
 
     window.copyToken()
     await flush()
 
     expect(btn.innerText).toBe('Failed')
-    expect(errorSpy).toHaveBeenCalledWith('execCommand copy returned false')
-    errorSpy.mockRestore()
+    expect(document.querySelector('textarea')).toBeNull()
+  })
+
+  test('uses localized feedback after a fallback copy', async () => {
+    const btn = document.querySelector('[data-action="copy-token"]')
+    btn.dataset.copied = '복사됨'
+    writeText.mockRejectedValueOnce(new Error('denied'))
+    document.execCommand = jest.fn(() => true)
+    await window.copyToken()
+    expect(btn.innerText).toBe('복사됨')
+    expect(document.querySelector('textarea')).toBeNull()
   })
 })

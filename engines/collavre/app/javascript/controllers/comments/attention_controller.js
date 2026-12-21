@@ -1,3 +1,4 @@
+import { responseError } from "../../lib/api/response_error"
 import { alertDialog } from '../../lib/utils/dialog'
 import AttentionSelection from "./attention_selection"
 import { Controller } from "@hotwired/stimulus"
@@ -360,20 +361,12 @@ export default class extends Controller {
                 headers: { "Content-Type": "application/json", Accept: "text/html, application/json" },
                 body: JSON.stringify({ reason }),
             })
-            if (!response.ok) throw new Error(await this.errorMessage(response))
+            if (!response.ok) throw new Error(await responseError(response, this.failedTextValue))
             this.load()
         } catch (error) {
             alertDialog(error.message || this.failedTextValue)
         } finally {
             button.disabled = false
-        }
-    }
-
-    async errorMessage(response) {
-        try {
-            return (await response.json()).error || this.failedTextValue
-        } catch {
-            return this.failedTextValue
         }
     }
 }

@@ -64,6 +64,9 @@ en:
         actions: 'Actions'
         not_defined: 'Not defined'
       personal_access_token:
+        copy: 'Copy'
+        copied: 'Copied!'
+        failed: 'Failed'
         title: 'Personal Access Token'
         description: 'Use this token in your MCP configuration to connect your tools to this application.'
         flash:

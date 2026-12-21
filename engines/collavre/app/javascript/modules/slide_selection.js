@@ -5,18 +5,14 @@
 
 import QuoteSelectionPopup, { quoteActionItems } from '../lib/quote_selection_popup'
 import { selectionPopupSupported } from '../lib/creative_quote'
-import { NON_TEXT_SELECTOR, rangeOffsetsIn } from '../lib/quote_text_ranges'
+import { selectedTextIn, rangeOffsetsIn } from '../lib/quote_text_ranges'
 
 // The selected part of `contentEl`, or null when the selection is empty, lies
 // outside the slide, or is on UI rather than slide text.
 export function slideSelection(selection, contentEl) {
-  if (!contentEl || !selection || selection.isCollapsed || selection.rangeCount === 0) return null
-  const text = selection.toString().trim()
-  if (!text) return null
-  const range = selection.getRangeAt(0)
-  const container = range.commonAncestorContainer
-  const element = container.nodeType === 1 ? container : container.parentElement
-  if (!element || !contentEl.contains(element) || element.closest(NON_TEXT_SELECTOR)) return null
+  const selected = selectedTextIn(selection, contentEl)
+  if (!selected) return null
+  const { text, range } = selected
   const offsets = rangeOffsetsIn(contentEl, range)
   return { text, ranges: offsets ? [ offsets ] : [], rect: range.getBoundingClientRect() }
 }

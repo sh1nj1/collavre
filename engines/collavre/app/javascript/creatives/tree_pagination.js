@@ -42,9 +42,9 @@ export function advanceTreePage(pagination, data) {
   return pagination.branches.length || pagination.next_cursor ? pagination : null
 }
 
-export function createLoadMoreIndicator() {
+export function createTreeLoadingIndicator() {
   const indicator = document.createElement('div')
-  indicator.className = 'creative-tree-loading-placeholder creative-chats-load-more'
+  indicator.className = 'creative-tree-loading-placeholder'
   indicator.setAttribute('role', 'status')
   indicator.setAttribute('aria-live', 'polite')
   indicator.innerHTML = `
@@ -54,6 +54,12 @@ export function createLoadMoreIndicator() {
       <span class="creative-loading-dot">.</span>
     </span>
   `
+  return indicator
+}
+
+export function createLoadMoreIndicator() {
+  const indicator = createTreeLoadingIndicator()
+  indicator.classList.add('creative-chats-load-more')
   return indicator
 }
 

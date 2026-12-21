@@ -1,3 +1,4 @@
+import { consumeDialogEscape } from './modal_dialog'
 /**
  * Question Card Form — a slide dialog for the questions an agent asked
  * (Collavre::QuestionCard). One question per card; the arrows, the dots and
@@ -299,9 +300,7 @@ export default class QuestionCardForm {
   }
 
   _handleKeydown(event) {
-    if (event.key === 'Escape') {
-      event.preventDefault()
-      event.stopPropagation()
+    if (consumeDialogEscape(event, this.dialog)) {
       return this.cancel()
     }
     if (this._ignoresKey(event)) return

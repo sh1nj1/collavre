@@ -1,3 +1,4 @@
+import { agentActionButton } from './agent_action_button'
 import { Controller } from "@hotwired/stimulus"
 import csrfFetch from "../lib/api/csrf_fetch"
 
@@ -151,11 +152,7 @@ export default class extends Controller {
   }
 
   actionButton(label, action, session) {
-    const button = document.createElement("button")
-    button.type = "button"
-    button.className = "btn btn-sm btn-secondary"
-    button.textContent = label
-    button.dataset.action = action
+    const button = agentActionButton(label, action)
     button.dataset.agentConnectionEngineParam = session.engine
     button.dataset.agentConnectionSessionParam = session.sessionId
     return button

@@ -64,6 +64,9 @@ ko:
         actions: '작업'
         not_defined: '정의되지 않음'
       personal_access_token:
+        copy: '복사'
+        copied: '복사됨'
+        failed: '복사 실패'
         title: '개인 액세스 토큰'
         description: '이 토큰을 사용하여 MCP 구성에서 도구를 이 애플리케이션에 연결하세요.'
         flash:

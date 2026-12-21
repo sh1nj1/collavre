@@ -1,3 +1,4 @@
+import { responseError } from "../../lib/api/response_error"
 import { alertDialog, confirmDialog } from "../../lib/utils/dialog"
 import { Controller } from "@hotwired/stimulus"
 import csrfFetch from "../../lib/api/csrf_fetch"
@@ -126,21 +127,23 @@ export default class extends Controller {
         this.render()
     }
 
+    async confirmStop(loop) {
+        if (this.confirmingStop) return false
+        const topicId = this.topicId
+        this.confirmingStop = true
+        try {
+            const accepted = await confirmDialog(this.labels.stop_confirm || "Stop this loop?")
+            return accepted && this.showingTopic(topicId) && this.loop === loop
+        } finally {
+            this.confirmingStop = false
+        }
+    }
+
     async control(event) {
         const action = event.currentTarget.dataset.loopAction
         const loop = this.loop
         if (!loop || !action) return
-        if (action === "stop") {
-            if (this.confirmingStop) return
-            const topicId = this.topicId
-            this.confirmingStop = true
-            try {
-                if (!await confirmDialog(this.labels.stop_confirm || "Stop this loop?")) return
-                if (!this.showingTopic(topicId) || this.loop !== loop) return
-            } finally {
-                this.confirmingStop = false
-            }
-        }
+        if (action === "stop" && !await this.confirmStop(loop)) return
 
         try {
             const response = await csrfFetch(`/creatives/${loop.creative_id}/trigger_action`, {
@@ -149,8 +152,7 @@ export default class extends Controller {
                 body: JSON.stringify({ action_name: action, topic_id: loop.topic_id })
             })
             if (!response.ok) {
-                const json = await response.json().catch(() => ({}))
-                alertDialog(json.error || this.labels.control_failed || "Could not update the loop.")
+                alertDialog(await responseError(response, this.labels.control_failed || "Could not update the loop."))
             } else {
                 this.element.dispatchEvent(new CustomEvent("collavre:loop-changed", { detail: { source: "run-chip" } }))
             }

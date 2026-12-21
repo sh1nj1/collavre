@@ -1,5 +1,6 @@
+import { selectionAtDrop } from './drop_selection'
 import {
-  $addUpdateTag, $createRangeSelection, $getNodeByKey, $getRoot, $getSelection, $nodesOfType,
+  $addUpdateTag, $getNodeByKey, $getRoot, $getSelection, $nodesOfType,
   $isRangeSelection, $setSelection, COMMAND_PRIORITY_HIGH, DROP_COMMAND,
   HISTORIC_TAG, HISTORY_MERGE_TAG, HISTORY_PUSH_TAG
 } from "lexical"
@@ -7,21 +8,8 @@ import { UploadAnchorNode } from "./upload_anchor_node"
 
 function dropSelection(editor, event) {
   const root = editor.getRootElement()
-  const doc = root?.ownerDocument
-  let range = doc?.caretRangeFromPoint?.(event.clientX, event.clientY)
-  if (!range) {
-    const point = doc?.caretPositionFromPoint?.(event.clientX, event.clientY)
-    if (point) {
-      range = doc.createRange()
-      range.setStart(point.offsetNode, point.offset)
-      range.collapse(true)
-    }
-  }
-  if (range && root.contains(range.startContainer)) {
-    const selection = $createRangeSelection()
-    selection.applyDOMRange(range)
-    return selection
-  }
+  const position = selectionAtDrop(root, event)
+  if (position) return position
   const selection = $getSelection()
   return $isRangeSelection(selection) ? selection.clone() : null
 }
