@@ -4,7 +4,7 @@
   <% elsif @login.data["resumed"] %>
     <p class="text-muted"><%= t("collavre.inline_agent_login.resumed") %></p>
   <% elsif @login.manageable? %>
-    <div class="comment-action-block agent-connection-ui agent-connection-inline" data-controller="agent-connection"
+    <div class="comment-action-block agent-connection-ui settings-card agent-connection-inline" data-controller="agent-connection"
          data-agent-connection-status-url-value="<%= collavre.inline_agent_login_status_path(comment_id: @comment.id) %>"
          data-agent-connection-session-url-value="<%= collavre.inline_agent_login_sessions_path(comment_id: @comment.id) %>"
          data-agent-connection-session-detail-url-value="<%= collavre.inline_agent_login_session_path(comment_id: @comment.id, session_id: '__SESSION__') %>"

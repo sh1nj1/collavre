@@ -34,7 +34,7 @@
        data-agent-connection-last-error-value="<%= t('collavre.agent_connections.last_error') %>"
        data-agent-connection-status-labels-value="<%= t('collavre.agent_connections.statuses').to_json %>"
        data-agent-connection-item-type-labels-value="<%= t('collavre.agent_connections.item_types').to_json %>">
-    <section class="agent-connection-section">
+    <section class="settings-card agent-connection-section">
       <div class="agent-connection-heading">
         <h2><%= t("collavre.agent_connections.engines") %></h2>
         <button type="button" class="btn btn-sm btn-secondary" data-action="agent-connection#refresh"><%= t("collavre.agent_connections.refresh") %></button>
@@ -44,7 +44,7 @@
       <div data-agent-connection-target="session"></div>
     </section>
 
-    <section class="agent-connection-section">
+    <section class="settings-card agent-connection-section">
       <div class="agent-connection-heading">
         <div>
           <h2><%= t("collavre.agent_connections.provisioning") %></h2>
@@ -65,7 +65,7 @@
     </section>
   </div>
 
-  <section class="agent-connection-section">
+  <section class="settings-card agent-connection-section">
     <h2><%= t("collavre.agent_connections.meta_skills") %></h2>
     <p class="text-muted"><%= t("collavre.agent_connections.meta_skills_help") %></p>
     <% if @agent.tools.present? %>

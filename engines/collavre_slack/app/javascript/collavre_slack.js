@@ -1,6 +1,6 @@
 import { safeHtml } from 'collavre/lib/html_escape'
 import { filterChannels, reconcileSelection, buildChannelViewModels } from './slack_channel_list.js';
-import { showError, clearError, updateStepVisibility, openOAuthPopup, fetchWithCsrf, setupModalClose, requireCreativeId, resetConnectView, showSuccessAndClose } from 'collavre/modules/integration_wizard';
+import { showError, clearError, updateStepVisibility, updateWizardButtons, openOAuthPopup, fetchWithCsrf, setupModalClose, requireCreativeId, resetConnectView, showSuccessAndClose } from 'collavre/modules/integration_wizard';
 import { confirmDialog } from 'collavre/lib/utils/dialog';
 
 let slackIntegrationInitialized = false;
@@ -60,27 +60,10 @@ if (!slackIntegrationInitialized) {
     function updateStep() {
       updateStepVisibility(currentStep, ['connect', 'channels', 'summary'], 'slack-step');
 
-      if (currentStep === 'connect') {
-        prevBtn.style.display = 'none';
-        if (refreshBtn) refreshBtn.style.display = 'none';
-        // Hide Next button - use Add Channel button instead
-        nextBtn.style.display = 'none';
-        finishBtn.style.display = 'none';
-      } else if (currentStep === 'channels') {
-        prevBtn.style.display = 'block';
-        prevBtn.disabled = false;
-        if (refreshBtn) refreshBtn.style.display = 'block';
-        nextBtn.style.display = 'block';
-        nextBtn.disabled = !selectedChannel;
-        finishBtn.style.display = 'none';
-      } else if (currentStep === 'summary') {
-        prevBtn.style.display = 'block';
-        prevBtn.disabled = false;
-        if (refreshBtn) refreshBtn.style.display = 'none';
-        nextBtn.style.display = 'none';
-        finishBtn.style.display = 'block';
-        finishBtn.disabled = false;
-      }
+      updateWizardButtons(currentStep, { prevBtn, nextBtn, finishBtn }, {
+        nextDisabled: currentStep === 'channels' && !selectedChannel,
+      });
+      if (refreshBtn) refreshBtn.style.display = currentStep === 'channels' ? 'block' : 'none';
     }
 
     function loadIntegrationStatus() {

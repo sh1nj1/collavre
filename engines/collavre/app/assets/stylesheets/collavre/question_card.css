@@ -107,20 +107,6 @@
   box-shadow: 0 0 0 1px var(--color-active);
 }
 
-.question-card-option-key {
-  flex-shrink: 0;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-width: 20px;
-  height: 20px;
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-1, 4px);
-  font-size: var(--text-00, 11px);
-  font-family: inherit;
-  color: var(--text-muted);
-}
-
 .question-card-option--selected .question-card-option-key {
   background: var(--color-active);
   border-color: var(--color-active);

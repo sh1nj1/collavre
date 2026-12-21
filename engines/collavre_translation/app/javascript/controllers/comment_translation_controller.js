@@ -1,3 +1,4 @@
+import { updateTranslationToggle } from "./translation_toggle"
 import { translationLocaleUrl } from "./translation_locale"
 import { Controller } from "@hotwired/stimulus"
 import { addTableDownloadButtons } from "collavre/lib/utils/table_download"
@@ -91,7 +92,7 @@ export default class extends Controller {
     if (['pending', 'processing', 'translating'].includes(response.status)) {
       this.toggleTarget.hidden = false
       this.toggleTarget.disabled = true
-      this.setToggleLabel(this.loadingValue)
+      updateTranslationToggle(this.toggleTarget, { translated: false, translationLabel: this.loadingValue })
       this.pollDelay = Math.min((this.pollDelay || 1000) * 2, 10000)
       this.timer = setTimeout(() => this.load(), this.pollDelay)
     } else {
@@ -117,7 +118,7 @@ export default class extends Controller {
       this.retryAvailable = false
       this.pollDelay = 0
       this.toggleTarget.disabled = true
-      this.setToggleLabel(this.loadingValue)
+      updateTranslationToggle(this.toggleTarget, { translated: false, translationLabel: this.loadingValue })
       return this.load(true)
     }
     this.showingTranslation = !this.showingTranslation
@@ -127,8 +128,9 @@ export default class extends Controller {
   updateVisibility() {
     this.original.hidden = this.showingTranslation
     this.contentTarget.hidden = !this.showingTranslation
-    this.setToggleLabel(this.showingTranslation ? this.originalValue : this.showTranslationValue)
-    this.toggleTarget.setAttribute('aria-pressed', String(this.showingTranslation))
+    updateTranslationToggle(this.toggleTarget, {
+      translated: this.showingTranslation, originalLabel: this.originalValue, translationLabel: this.showTranslationValue
+    })
   }
 
   showRetry() {
@@ -137,14 +139,7 @@ export default class extends Controller {
     this.retryAvailable = true
     this.toggleTarget.hidden = false
     this.toggleTarget.disabled = false
-    this.setToggleLabel(this.translateValue)
-    this.toggleTarget.setAttribute('aria-pressed', 'false')
-  }
-
-  setToggleLabel(label) {
-    this.toggleTarget.textContent = label
-    this.toggleTarget.title = label
-    this.toggleTarget.setAttribute('aria-label', label)
+    updateTranslationToggle(this.toggleTarget, { translated: false, translationLabel: this.translateValue })
   }
 
   restoreOriginal(keepSourceObserver = false) {

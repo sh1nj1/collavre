@@ -14,7 +14,7 @@
        data-gateway-check-success-value="<%= t('collavre.agent_gateways.connected') %>"
        data-gateway-check-failed-value="<%= t('collavre.agent_gateways.connection_failed') %>">
     <% @agent_gateways.each do |gateway| %>
-      <article class="gateway-card" aria-labelledby="gateway-<%= gateway.id %>-name">
+      <article class="settings-card gateway-card" aria-labelledby="gateway-<%= gateway.id %>-name">
         <div class="gateway-card__heading">
           <h2 id="gateway-<%= gateway.id %>-name"><%= gateway.name %></h2>
           <% if gateway.reverse? %><span class="gateway-badge"><%= t("collavre.agent_gateways.connection_mode.reverse") %></span><% end %>
@@ -61,7 +61,7 @@
       </article>
     <% end %>
     <% if @agent_gateways.empty? %>
-      <p class="gateway-card text-muted"><%= t("collavre.agent_gateways.empty") %></p>
+      <p class="settings-card gateway-card text-muted"><%= t("collavre.agent_gateways.empty") %></p>
     <% end %>
   </div>
 

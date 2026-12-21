@@ -90,7 +90,7 @@ export default class extends Controller {
   renderSession(session) {
     this.liveSession = session
     const panel = document.createElement("div")
-    panel.className = "agent-connection-session"
+    panel.className = "settings-card agent-connection-session"
     const title = document.createElement("strong")
     title.textContent = `${session.engine}: ${this.statusLabel(session.status)}`
     panel.append(title)

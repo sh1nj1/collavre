@@ -1,3 +1,35 @@
+.add-participant-btn,
+.add-context-btn,
+.add-topic-btn,
+.topic-list-btn,
+.bar-list-btn {
+    flex-shrink: 0;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 24px;
+    height: 24px;
+    box-sizing: border-box;
+    border: 1px solid var(--color-border);
+    background: transparent;
+    cursor: pointer;
+    color: var(--color-muted);
+    padding: 0;
+}
+.add-participant-btn:hover,
+.add-context-btn:hover,
+.add-topic-btn:hover,
+.topic-list-btn:hover,
+.bar-list-btn:hover {
+    background: var(--color-section-bg);
+    color: var(--color-text);
+}
+
+:is(.add-participant-btn, .add-context-btn, .add-topic-btn, .topic-list-btn, .bar-list-btn):focus-visible {
+    outline: 2px solid var(--color-active);
+    outline-offset: -2px;
+}
+
 #comment-participants {
     padding: var(--space-1) 0;
     min-height: 20px;
@@ -23,27 +55,9 @@
 .add-participant-btn,
 .add-context-btn,
 .add-topic-btn {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    width: 20px;
-    height: 20px;
     border-radius: 50%;
-    border: 1px solid var(--color-border);
-    background: transparent;
-    cursor: pointer;
-    color: var(--color-muted);
     font-size: 1.2em;
     line-height: 1;
-    padding: 0;
-    flex-shrink: 0;
-}
-
-.add-participant-btn:hover,
-.add-context-btn:hover,
-.add-topic-btn:hover {
-    background: var(--color-section-bg);
-    color: var(--color-text);
 }
 
 #typing-indicator-row {

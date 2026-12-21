@@ -1,4 +1,4 @@
-import { csrfToken, showError, clearError, updateStepVisibility, requireCreativeId, resetConnectView, sendJson, appendLabeledInput } from 'collavre/modules/integration_wizard';
+import { csrfToken, showError, clearError, updateStepVisibility, updateWizardButtons, requireCreativeId, resetConnectView, sendJson, appendLabeledInput } from 'collavre/modules/integration_wizard';
 import { alertDialog, confirmDialog } from 'collavre/lib/utils/dialog';
 import { renderAgentAccess, bindAgentAccess, bindOwnerDelegation } from './github_agent_access.js';
 import { deriveConnectState, shouldShowConnectNext } from './github_wizard_state.js';
@@ -109,39 +109,11 @@ if (!githubIntegrationInitialized) {
     function updateStep() {
       updateStepVisibility(currentStep, ['connect', 'organization', 'repositories', 'markdown-sync', 'summary'], 'github-step');
 
-      if (currentStep === 'connect') {
-        prevBtn.style.display = 'none';
-        // Only surface "Next" when the current user is actually connected. When
-        // existing repos come solely from other members, the user must log in
-        // first — otherwise Next leads to an empty (0 org) dead end.
-        if (shouldShowConnectNext({ hasExistingIntegration, userConnected })) {
-          nextBtn.style.display = 'block';
-          nextBtn.disabled = false;
-        } else {
-          nextBtn.style.display = 'none';
-        }
-        finishBtn.style.display = 'none';
-      } else if (currentStep === 'organization') {
-        prevBtn.style.display = 'block';
-        nextBtn.style.display = 'block';
-        nextBtn.disabled = !selectedOrg;
-        finishBtn.style.display = 'none';
-      } else if (currentStep === 'repositories') {
-        prevBtn.style.display = 'block';
-        nextBtn.style.display = 'block';
-        nextBtn.disabled = false;
-        finishBtn.style.display = 'none';
-      } else if (currentStep === 'markdown-sync') {
-        prevBtn.style.display = 'block';
-        nextBtn.style.display = 'block';
-        nextBtn.disabled = false;
-        finishBtn.style.display = 'none';
-      } else if (currentStep === 'summary') {
-        prevBtn.style.display = 'block';
-        nextBtn.style.display = 'none';
-        finishBtn.style.display = 'block';
-        updateSummary();
-      }
+      updateWizardButtons(currentStep, { prevBtn, nextBtn, finishBtn }, {
+        connectNext: shouldShowConnectNext({ hasExistingIntegration, userConnected }),
+        nextDisabled: currentStep === 'organization' && !selectedOrg,
+      });
+      if (currentStep === 'summary') updateSummary();
     }
 
     function populateMarkdownSync() {
@@ -272,11 +244,8 @@ if (!githubIntegrationInitialized) {
         li.style.listStyle = 'none';
 
         const label = document.createElement('label');
-        label.style.display = 'flex';
-        label.style.alignItems = 'center';
-        label.style.gap = '0.5em';
-        label.style.cursor = readOnly ? 'default' : 'pointer';
-        label.style.flex = '1';
+        label.className = 'integration-choice integration-choice--repository';
+        label.classList.toggle('integration-choice--readonly', readOnly);
 
         if (!readOnly) {
           const checkbox = document.createElement('input');

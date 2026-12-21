@@ -118,13 +118,6 @@ textarea:focus-visible {
     padding: var(--space-2) var(--space-3);
 }
 
-.stacked-form {
-    display: flex;
-    flex-direction: column;
-    gap: var(--paragraph-space-1);
-    max-width: min(28rem, 100%);
-}
-
 .stacked-form .stacked-form-control,
 .stacked-form .primary-action-button {
     width: 100%;

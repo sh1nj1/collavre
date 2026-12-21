@@ -40,11 +40,6 @@
 
 .gateway-card,
 .gateway-form__section {
-  padding: var(--space-4);
-  border: var(--border-1) solid var(--color-border);
-  border-radius: var(--radius-2);
-  background: var(--surface-section);
-  min-width: 0;
   margin: 0;
 }
 
@@ -200,7 +195,7 @@
 }
 
 /* Reverse gateways have no URL to dial. */
-.gateway-form:has(#agent_gateway_connection_mode_reverse:checked) .gateway-form__direct-only {
+.gateway-form:has(input[name="agent_gateway[connection_mode]"][value="reverse"]:checked) .gateway-form__direct-only {
   display: none;
 }
 
