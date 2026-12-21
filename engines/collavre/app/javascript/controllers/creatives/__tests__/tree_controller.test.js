@@ -1465,9 +1465,10 @@ describe('CreativesTreeController requestReload', () => {
     application.stop()
   })
 
-  test.each([[503, true], [403, false]])('reconnect status %i preserves rows only on temporary failure', async (status, keep) => {
+  test.each([[503, true], [401, false], [403, false], [404, false]])('reconnect status %i preserves rows only on temporary failure', async (status, keep) => {
     jest.spyOn(console, 'error').mockImplementation(() => {})
     const { application, row, resolve } = await reconnectTree()
+    expect(global.fetch.mock.calls.at(-1)[1].headers['X-Requested-With']).toBe('XMLHttpRequest')
     resolve({ ok: false, status })
     await jest.advanceTimersByTimeAsync(0)
     expect(row.isConnected).toBe(keep)
