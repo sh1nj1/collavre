@@ -22,7 +22,6 @@ module Collavre
 
         before_validation :convert_markdown_to_html
         before_save :sanitize_description_html
-        after_save :reconcile_description_attachments
         after_destroy_commit :purge_description_attachments
       end
 

@@ -13,6 +13,27 @@ module Collavre
       creative.ensure_public_id!
     end
 
+    test "attachment children inherit anonymous access from a public ancestor" do
+      publish
+      section = Creative.create!(user: @owner, parent: @creative, description: "Section")
+      blob = ActiveStorage::Blob.create_and_upload!(
+        io: StringIO.new('<svg xmlns="http://www.w3.org/2000/svg"/>'), filename: "guide.svg", content_type: "image/svg+xml"
+      )
+      child = Creatives::AttachmentChild.create!(parent: section, blob: blob)
+
+      assert child.has_permission?(nil, :read)
+      get creatives_path(id: section.id, format: :json)
+      assert_response :success
+      row = response.parsed_body.fetch("creatives").find { |item| item["id"] == child.id }
+      assert row
+      path = PublicAssetsHelper.public_asset_path(blob)
+      assert_includes row.dig("templates", "description_html"), path
+
+      get path
+      assert_response :success
+      assert_equal "image/svg+xml", response.media_type
+    end
+
     test "renders the client-rendered creative view with server-rendered metadata" do
       public_id = publish
       Creative.create!(user: @owner, parent: @creative, description: "<p>First step</p><p>Details</p>")
