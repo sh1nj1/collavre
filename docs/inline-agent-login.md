@@ -20,9 +20,11 @@ chat messages. Only the attempt/session IDs, initiating user and authorization
 result are stored with the task. Responses are private and not cached. Chat refreshes
 preserve the live login form, and a rebuilt card can recover its pending
 session from the proxy. Status responses and errors are ignored if a newer login
-session has started while the request was in flight. Custom provider base URLs
-remain on the full connection screen; an engine whose only flows need one (such as
-`codex_custom` with no provisioned gateway) gets a link to that screen instead. Session starts claim an attempt ID before contacting the proxy; only
+session has started while the request was in flight. Flows that need a custom
+provider base URL (such as `codex_custom`) collect it on the card as well; it is
+validated with the same endpoint policy as the full connection screen (public
+endpoints only, unless a system administrator submits it) before reaching the proxy.
+Session starts claim an attempt ID before contacting the proxy; only
 the latest initiated attempt can store its response. Starting another attempt
 also invalidates the previous session and its authorization. Cancellation
 invalidates browser polling immediately, before sending DELETE,

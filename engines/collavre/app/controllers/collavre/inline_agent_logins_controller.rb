@@ -3,6 +3,7 @@
 module Collavre
   class InlineAgentLoginsController < ApplicationController
     include Collavre::ProxyErrorResponse
+    include Collavre::CustomBaseUrlValidation
     before_action :set_login
     before_action :require_manager, except: :show
     before_action :require_mutable_session, only: [ :create_session, :show_session, :submit, :cancel ]
@@ -15,10 +16,7 @@ module Collavre
 
     def status
       engine = @login.client.engines.fetch("data", []).find { |row| row["engine"] == @login.engine }
-      if engine
-        engine = engine.merge("flows" => Array(engine["flows"]).presence || [ engine["flow"] ])
-        engine["flows"] -= Array(engine["base_url_flows"])
-      end
+      engine = engine.merge("flows" => Array(engine["flows"]).presence || [ engine["flow"] ]) if engine
       snapshot = @login.session_snapshot
       render json: { engines: Array.wrap(engine), session: snapshot, resumed: @login.data["resumed"], authorized: @login.data["authorized"] }
     end
@@ -36,9 +34,9 @@ module Collavre
     end
 
     def submit
-      # Custom provider URLs remain available on the full connection screen.
-      # Inline login never accepts a caller-controlled destination.
-      response = @login.client.submit_auth_session(@login.engine, params[:session_id], params[:auth_secret])
+      base_url = params[:base_url].presence
+      validate_custom_gateway_base_url!(base_url) if base_url
+      response = @login.client.submit_auth_session(@login.engine, params[:session_id], params[:auth_secret], base_url: base_url)
       render json: @login.observe_session!(response, params[:session_id])
     end
 
