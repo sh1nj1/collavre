@@ -60,7 +60,8 @@ module Collavre
           c = create_child(user: user, parent: new_parent, description: table_html, seq: seq, **child_options)
           created << c
           i = table_data[:next_index]
-        elsif line =~ /^(#+)\s+(.*)$/
+        # CommonMark allows up to three spaces before an ATX heading marker.
+        elsif line =~ /^ {0,3}(#+)\s+(.*)$/
           level = $1.length
           desc = render_inline.call($2.strip)
           stack.pop while stack.any? && stack.last[0] >= level

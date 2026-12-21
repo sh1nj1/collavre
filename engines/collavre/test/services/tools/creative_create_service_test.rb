@@ -35,6 +35,13 @@ module Collavre
         assert_nil result[:split]
       end
 
+      test "indented headings keep their hierarchy in a short split document" do
+        result = CreativeCreateService.new.call(parent_id: @parent_creative.id, description: "# Parent\n  ## Child\nDetails")
+        root = Creative.find(result[:id])
+        assert_equal [ "Parent" ], @parent_creative.children.reload.map { |c| c.data["markdown_source"] }
+        assert_includes root.children.sole.children.sole.description, "Details"
+      end
+
       test "short and long sections preserve nesting, order and fenced headings" do
         result = CreativeCreateService.new.call(parent_id: @parent_creative.id,
           description: "## A\nintro\n### B\nbody\n## C\n```\n## literal\n```\nmore\nend")
