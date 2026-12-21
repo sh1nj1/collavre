@@ -6,7 +6,7 @@
     <%= stylesheet_link_tag "collavre/design_tokens", "collavre/dark_mode", "collavre/user_menu", "collavre/gnb" %>
   </head>
   <body class="<%= params.dig(:lookbook, :display, :theme) == "dark" ? "dark" : "light" %>-mode"
-        style="padding: var(--space-5); background: var(--surface-bg); color: var(--text-primary)">
+    style="padding: var(--space-5); background: var(--surface-bg); color: var(--text-primary)">
     <main><%= yield %></main>
   </body>
 </html>

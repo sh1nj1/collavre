@@ -25,6 +25,13 @@ class CatalogPreviewTest < ViewComponent::TestCase
     end
   end
 
+  test "the preview layout limits theme classes to light and dark" do
+    { "light" => "light", "dark" => "dark", "unknown" => "light" }.each do |theme, expected|
+      render_preview(:initial, from: AvatarPreview, params: { lookbook: { display: { theme: theme } } })
+      assert_equal "#{expected}-mode", Nokogiri::HTML5(rendered_content).at_css("body")["class"]
+    end
+  end
+
   test "lookbook is absent outside development" do
     assert_not Rails.application.routes.named_routes.route_defined?(:lookbook)
     assert_not defined?(Lookbook::Engine)
