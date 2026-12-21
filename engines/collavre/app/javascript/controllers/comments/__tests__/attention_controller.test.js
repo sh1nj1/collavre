@@ -2,6 +2,8 @@
  * @jest-environment jsdom
  */
 import { jest } from '@jest/globals'
+const alertDialog = jest.fn()
+jest.unstable_mockModule('../../../lib/utils/dialog', () => ({ alertDialog, confirmDialog: jest.fn(), promptDialog: jest.fn() }))
 
 const csrfFetch = jest.fn()
 const renderMarkdownInContainer = jest.fn()
@@ -97,7 +99,7 @@ describe('comments--attention', () => {
     renderMarkdownInContainer.mockReset()
     beginAttentionReply.mockReset()
     endAttentionReply.mockReset()
-    window.alert = jest.fn()
+    alertDialog.mockReset()
     document.body.innerHTML = FIXTURE
     popup = document.getElementById('comments-popup')
     list().reload = jest.fn()
@@ -706,22 +708,22 @@ describe('comments--attention', () => {
     csrfFetch.mockResolvedValue({ ok: false, json: async () => ({ error: 'Already decided' }) })
     button.click()
     await tick()
-    expect(window.alert).toHaveBeenLastCalledWith('Already decided')
+    expect(alertDialog).toHaveBeenLastCalledWith('Already decided')
 
     csrfFetch.mockResolvedValue({ ok: false, json: async () => ({}) })
     button.click()
     await tick()
-    expect(window.alert).toHaveBeenLastCalledWith('Failed.')
+    expect(alertDialog).toHaveBeenLastCalledWith('Failed.')
 
     csrfFetch.mockResolvedValue({ ok: false, json: async () => { throw new Error('not json') } })
     button.click()
     await tick()
-    expect(window.alert).toHaveBeenLastCalledWith('Failed.')
+    expect(alertDialog).toHaveBeenLastCalledWith('Failed.')
 
     csrfFetch.mockRejectedValue(new Error(''))
     button.click()
     await tick()
-    expect(window.alert).toHaveBeenLastCalledWith('Failed.')
+    expect(alertDialog).toHaveBeenLastCalledWith('Failed.')
     expect(list().reload).not.toHaveBeenCalled()
   })
 })

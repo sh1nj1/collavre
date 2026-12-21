@@ -1,3 +1,4 @@
+import { cancelTask } from './task_cancellation'
 import csrfFetch from '../../lib/api/csrf_fetch'
 
 const AGENT_TASK_POLL_INTERVAL = 15000 // Poll active task statuses every 15s
@@ -15,10 +16,7 @@ export function cancelAllAgentTasks(owner) {
 }
 
 export function cancelAgentTask(owner, taskId, agentId) {
-  csrfFetch(`/tasks/${taskId}/cancel`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-  })
+  return cancelTask(taskId)
     .then((response) => {
       if (response.ok) {
         owner.dropAgentTask(agentId, taskId)

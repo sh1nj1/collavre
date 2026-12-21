@@ -1,3 +1,4 @@
+import { alertDialog } from '../../lib/utils/dialog'
 import AttentionSelection from "./attention_selection"
 import { Controller } from "@hotwired/stimulus"
 import { renderMarkdownInContainer } from "../../lib/utils/markdown"
@@ -362,7 +363,7 @@ export default class extends Controller {
             if (!response.ok) throw new Error(await this.errorMessage(response))
             this.load()
         } catch (error) {
-            window.alert(error.message || this.failedTextValue)
+            alertDialog(error.message || this.failedTextValue)
         } finally {
             button.disabled = false
         }

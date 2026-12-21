@@ -3,6 +3,9 @@
  */
 import { jest } from '@jest/globals'
 
+const confirmDialog = jest.fn()
+const alertDialog = jest.fn()
+jest.unstable_mockModule('../../../lib/utils/dialog', () => ({ confirmDialog, alertDialog }))
 const csrfFetch = jest.fn()
 jest.unstable_mockModule('../../../lib/api/csrf_fetch', () => ({ default: csrfFetch }))
 
@@ -56,8 +59,8 @@ describe('comments--loop-run-chip', () => {
     global.fetch = jest.fn(async () => jsonResponse({ loop: RUNNING, automation: { rule_count: 0, loop: RUNNING } }))
     csrfFetch.mockReset()
     csrfFetch.mockResolvedValue(jsonResponse({}))
-    window.confirm = jest.fn(() => true)
-    window.alert = jest.fn()
+    confirmDialog.mockReset().mockResolvedValue(true)
+    alertDialog.mockReset()
     application = Application.start()
     application.register('comments--loop-run-chip', LoopRunChipController)
     await tick()
@@ -150,12 +153,25 @@ describe('comments--loop-run-chip', () => {
     expect(global.fetch).toHaveBeenCalledTimes(2)
   })
 
+  test('a pending stop cannot be repeated or applied after switching topics', async () => {
+    await switchTopic('11')
+    let accept
+    confirmDialog.mockReturnValueOnce(new Promise(resolve => { accept = resolve }))
+    button('stop').click()
+    button('stop').click()
+    expect(confirmDialog).toHaveBeenCalledTimes(1)
+    await switchTopic('12')
+    accept(true)
+    await tick()
+    expect(csrfFetch).not.toHaveBeenCalled()
+  })
+
   test('stop asks first', async () => {
     await switchTopic('11')
-    window.confirm.mockReturnValueOnce(false)
+    confirmDialog.mockResolvedValueOnce(false)
     button('stop').click()
     await tick()
-    expect(window.confirm).toHaveBeenCalledWith('Stop it?')
+    expect(confirmDialog).toHaveBeenCalledWith('Stop it?')
     expect(csrfFetch).not.toHaveBeenCalled()
 
     button('stop').click()
@@ -168,12 +184,12 @@ describe('comments--loop-run-chip', () => {
     csrfFetch.mockResolvedValueOnce(jsonResponse({ error: 'No permission' }, false))
     button('pause').click()
     await tick()
-    expect(window.alert).toHaveBeenCalledWith('No permission')
+    expect(alertDialog).toHaveBeenCalledWith('No permission')
 
     csrfFetch.mockResolvedValueOnce({ ok: false, json: async () => { throw new Error('html') } })
     button('pause').click()
     await tick()
-    expect(window.alert).toHaveBeenLastCalledWith('Failed.')
+    expect(alertDialog).toHaveBeenLastCalledWith('Failed.')
 
     const error = jest.spyOn(console, 'error').mockImplementation(() => {})
     csrfFetch.mockRejectedValueOnce(new Error('offline'))
@@ -193,15 +209,15 @@ describe('comments--loop-run-chip', () => {
   test('falls back to English labels', async () => {
     chip().removeAttribute('data-automation-labels')
     await switchTopic('11')
-    window.confirm.mockReturnValueOnce(false)
+    confirmDialog.mockResolvedValueOnce(false)
     button('stop').click()
     await tick()
-    expect(window.confirm).toHaveBeenCalledWith('Stop this loop?')
+    expect(confirmDialog).toHaveBeenCalledWith('Stop this loop?')
 
     csrfFetch.mockResolvedValueOnce(jsonResponse({}, false))
     button('pause').click()
     await tick()
-    expect(window.alert).toHaveBeenCalledWith('Could not update the loop.')
+    expect(alertDialog).toHaveBeenCalledWith('Could not update the loop.')
   })
 
   test('refreshes when the popup creative or the run creative is re-broadcast', async () => {

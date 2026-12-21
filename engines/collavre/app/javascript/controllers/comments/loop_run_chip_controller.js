@@ -1,3 +1,4 @@
+import { alertDialog, confirmDialog } from "../../lib/utils/dialog"
 import { Controller } from "@hotwired/stimulus"
 import csrfFetch from "../../lib/api/csrf_fetch"
 import { applyRowAutomation, automationLabels, loopIcon, loopStateLabel } from "../../components/creative_tree_row_automation"
@@ -35,6 +36,7 @@ export default class extends Controller {
     }
 
     disconnect() {
+        this.reset()
         this.element.removeEventListener("comments--topics:change", this.onTopicChange)
         this.element.removeEventListener("comments-popup:closed", this.onClosed)
         this.element.removeEventListener("comments--contexts:changed", this.onContextsChanged)
@@ -128,7 +130,17 @@ export default class extends Controller {
         const action = event.currentTarget.dataset.loopAction
         const loop = this.loop
         if (!loop || !action) return
-        if (action === "stop" && !window.confirm(this.labels.stop_confirm || "Stop this loop?")) return
+        if (action === "stop") {
+            if (this.confirmingStop) return
+            const topicId = this.topicId
+            this.confirmingStop = true
+            try {
+                if (!await confirmDialog(this.labels.stop_confirm || "Stop this loop?")) return
+                if (!this.showingTopic(topicId) || this.loop !== loop) return
+            } finally {
+                this.confirmingStop = false
+            }
+        }
 
         try {
             const response = await csrfFetch(`/creatives/${loop.creative_id}/trigger_action`, {
@@ -138,7 +150,7 @@ export default class extends Controller {
             })
             if (!response.ok) {
                 const json = await response.json().catch(() => ({}))
-                window.alert(json.error || this.labels.control_failed || "Could not update the loop.")
+                alertDialog(json.error || this.labels.control_failed || "Could not update the loop.")
             } else {
                 this.element.dispatchEvent(new CustomEvent("collavre:loop-changed", { detail: { source: "run-chip" } }))
             }
