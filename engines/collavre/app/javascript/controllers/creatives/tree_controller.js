@@ -16,6 +16,8 @@ import {
   restoreCreativeTreeViewState,
 } from '../../creatives/tree_view_state'
 
+const ROW_MUTATIONS = ['collavre:creative-synced', 'creative-tree:progress-saved', 'creative-sync:release']
+
 export default class extends ReloadableTree {
   static values = {
     url: String,
@@ -66,8 +68,7 @@ export default class extends ReloadableTree {
     this.queueAlignmentUpdate()
     window.addEventListener('resize', this.handleResize)
     this.element.addEventListener('creative-tree:updated', this.handleTreeUpdated)
-    document.addEventListener('collavre:creative-synced', this._handleCreativeSync)
-    document.addEventListener('creative-tree:progress-saved', this._handleCreativeSync)
+    ROW_MUTATIONS.forEach(name => document.addEventListener(name, this._handleCreativeSync))
     document.addEventListener('creative-editing:start', this._handleEditStart)
     document.addEventListener('creative-editing:stop', this._handleEditStop)
     this._stopReloadEvents = listenForTreeReloads({
@@ -104,8 +105,7 @@ export default class extends ReloadableTree {
     }
     window.removeEventListener('resize', this.handleResize)
     this.element.removeEventListener('creative-tree:updated', this.handleTreeUpdated)
-    document.removeEventListener('collavre:creative-synced', this._handleCreativeSync)
-    document.removeEventListener('creative-tree:progress-saved', this._handleCreativeSync)
+    ROW_MUTATIONS.forEach(name => document.removeEventListener(name, this._handleCreativeSync))
     document.removeEventListener('creative-editing:start', this._handleEditStart)
     document.removeEventListener('creative-editing:stop', this._handleEditStop)
     this._stopReloadEvents()

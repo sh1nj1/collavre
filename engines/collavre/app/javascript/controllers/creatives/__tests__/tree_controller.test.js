@@ -11,6 +11,8 @@ jest.unstable_mockModule('../../../creatives/tree_renderer', () => ({
     new CustomEvent('creative-tree:updated', { bubbles: true, detail }),
   ),
   applyRowProperties: jest.fn(),
+  replaceProgressControl: jest.fn(),
+  syncProgressHtmlFromDom: jest.fn(),
 }))
 
 jest.unstable_mockModule('../../../utils/emoji_parser', () => ({
@@ -1366,6 +1368,24 @@ describe('CreativesTreeController requestReload', () => {
       application.stop()
     },
   )
+
+  test('discards a changed reconnect response that predates a text-only save', async () => {
+    const { queuedCreativeCompletion } = await import('../../../modules/queued_creative_row')
+    const { application, row, render, resolve } = await reconnectTree()
+    const complete = queuedCreativeCompletion(row, jest.fn(), jest.fn())
+    complete({ description_embedded_html: 'Saved' })
+    resolve({ ok: true, json: async () => ({ creatives: [{ id: 1, description: 'Old' }] }) })
+    await jest.advanceTimersByTimeAsync(0)
+    expect(render).not.toHaveBeenCalled()
+    expect(row.descriptionHtml).toBe('Saved')
+
+    const saved = { creatives: [{ id: 1, description: 'Saved' }] }
+    global.fetch.mockResolvedValueOnce({ ok: true, json: async () => saved })
+    await jest.advanceTimersByTimeAsync(300)
+    expect(render).toHaveBeenCalledTimes(1)
+    expect(render.mock.calls[0][0]).toEqual(saved)
+    application.stop()
+  })
 
   test('refetches without rendering a reconnect response older than a completed save', async () => {
     const { application, row, render, resolve } = await reconnectTree()
