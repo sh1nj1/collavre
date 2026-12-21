@@ -1,0 +1,12 @@
+<% if errors.any? %>
+  <div class="alert alert-danger" role="alert" data-alert>
+    <% if local_assigns[:title].present? %>
+      <strong><%= title %></strong>
+    <% end %>
+    <ul class="mb-0 ps-3">
+      <% errors.full_messages.each do |message| %>
+        <li><%= message %></li>
+      <% end %>
+    </ul>
+  </div>
+<% end %>

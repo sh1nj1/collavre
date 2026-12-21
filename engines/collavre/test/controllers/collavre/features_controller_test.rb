@@ -396,6 +396,7 @@ module Collavre
       get "/landing", params: { locale: "ko" }, env: request_env
 
       assert_response :success
+      assert_select ".landing-cta a[href=?]", "/collavre/users/new?locale=ko", count: 1
       assert_select "a[href=?]", "/collavre/features?locale=ko",
                     text: I18n.t("collavre.landing.features.explore", locale: :ko)
     end

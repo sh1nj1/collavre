@@ -26,9 +26,7 @@
   <table class="users-table">
     <thead>
       <tr>
-        <th><%= t('collavre.users.table.avatar') %></th>
-        <th><%= t('collavre.users.table.name') %></th>
-        <th><%= t('collavre.users.table.email') %></th>
+        <%= render 'collavre/users/identity_headers' %>
         <th><%= t('collavre.users.table.joined_at') %></th>
         <th><%= t('collavre.users.table.last_login_at') %></th>
         <th><%= t('collavre.users.table.push_token') %></th>

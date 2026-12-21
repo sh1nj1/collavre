@@ -159,18 +159,8 @@
   <% end %>
 
   <%# ═══════════════════════════════════════ FINAL CTA ════════════════════════════════════════ %>
-  <section class="landing-section landing-cta">
-    <div class="landing-container">
-      <h2 class="landing-cta-title"><%= t('collavre.landing.cta.title') %></h2>
-      <p class="landing-cta-sub"><%= t('collavre.landing.cta.subtitle') %></p>
-      <%= link_to t('collavre.landing.cta.start'), collavre.new_user_path, class: "landing-btn landing-btn-lg" %>
-    </div>
-  </section>
+  <%= render 'collavre/landing/signup' %>
 
   <%# ═══════════════════════════════════════ FOOTER ═══════════════════════════════════════════ %>
-  <footer class="landing-footer">
-    <div class="landing-container landing-footer-inner">
-      <p class="landing-footer-copy"><%= t('collavre.landing.footer.copyright', year: Date.today.year, app_name: t('app.name')) %></p>
-    </div>
-  </footer>
+  <%= render 'collavre/landing/footer' %>
 </div>

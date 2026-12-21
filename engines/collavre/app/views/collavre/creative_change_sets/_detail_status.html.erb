@@ -1,0 +1,6 @@
+<div data-creative-history-detail-target="content" aria-live="polite"></div>
+<p data-creative-history-detail-target="loading" hidden><%= t("collavre.creative_history.loading") %></p>
+<div data-creative-history-detail-target="error" hidden role="alert">
+  <%= t("collavre.creative_history.load_error") %>
+  <button type="button" data-action="creative-history-detail#load"><%= t("collavre.creative_history.retry") %></button>
+</div>

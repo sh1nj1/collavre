@@ -51,9 +51,5 @@
     </div>
   </article>
 
-  <footer class="landing-footer">
-    <div class="landing-container landing-footer-inner">
-      <p class="landing-footer-copy"><%= t('collavre.landing.footer.copyright', year: Date.today.year, app_name: t('app.name')) %></p>
-    </div>
-  </footer>
+  <%= render 'collavre/landing/footer' %>
 </div>

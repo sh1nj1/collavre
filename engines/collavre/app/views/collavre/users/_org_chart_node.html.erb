@@ -60,11 +60,7 @@
                         data-share-id="<%= share.id %>"
                         data-update-url="<%= collavre.creative_creative_share_path(effective, share) %>"
                         data-action="change->org-chart#updatePermission">
-                  <% %w[admin write feedback read no_access].each do |perm| %>
-                    <option value="<%= perm %>" <%= 'selected' if share.permission == perm %>>
-                      <%= t("collavre.contacts.org_chart.permissions.#{perm}") %>
-                    </option>
-                  <% end %>
+                  <%= render Collavre::PermissionOptionsComponent.new(selected: share.permission) %>
                 </select>
               <% else %>
                 <span class="org-chart-permission-badge org-chart-permission-<%= share.permission %>">
@@ -78,11 +74,7 @@
               <% if share.user.ai_user? && share.user.created_by_id == Current.user.id %>
                 <%= link_to t('collavre.users.edit_ai.link'), collavre.edit_ai_user_path(share.user), class: "btn btn-xs btn-secondary" %>
                 <%= link_to t('collavre.users.copy_ai.link'), collavre.new_ai_users_path(copy_from: share.user.id), class: "btn btn-xs btn-secondary" %>
-                <%= button_to t('collavre.users.destroy.delete_ai_user'),
-                    collavre.user_path(share.user),
-                    method: :delete,
-                    form: { data: { turbo_confirm: t('collavre.users.destroy.confirm_ai') } },
-                    class: "btn btn-xs btn-danger" %>
+                <%= render 'collavre/users/delete_ai_button', user: share.user %>
               <% end %>
               <%= link_to t('collavre.contacts.org_chart.view_profile'), collavre.user_path(share.user), class: "btn btn-xs btn-secondary" %>
               <% if is_admin %>
@@ -127,11 +119,7 @@
               <select class="org-chart-permission-select org-chart-permission-<%= invitation.permission %>"
                       data-update-url="<%= collavre.creative_invitation_path(effective, invitation) %>"
                       data-action="change->org-chart#updatePermission">
-                <% %w[admin write feedback read no_access].each do |perm| %>
-                  <option value="<%= perm %>" <%= 'selected' if invitation.permission == perm %>>
-                    <%= t("collavre.contacts.org_chart.permissions.#{perm}") %>
-                  </option>
-                <% end %>
+                <%= render Collavre::PermissionOptionsComponent.new(selected: invitation.permission) %>
               </select>
             </div>
 

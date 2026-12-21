@@ -49,11 +49,7 @@
               <%= link_to t('collavre.users.copy_ai.link'),
                   collavre.new_ai_users_path(copy_from: user.id),
                   class: "btn btn-xs btn-secondary" %>
-              <%= button_to t('collavre.users.destroy.delete_ai_user'),
-                  collavre.user_path(user),
-                  method: :delete,
-                  form: { data: { turbo_confirm: t('collavre.users.destroy.confirm_ai') } },
-                  class: "btn btn-xs btn-danger" %>
+              <%= render 'collavre/users/delete_ai_button', user: user %>
             </div>
           </div>
         <% end %>
