@@ -141,6 +141,12 @@ class InlineAgentLoginsControllerTest < ActionDispatch::IntegrationTest
     assert_includes response.headers["Cache-Control"], "no-store"
   end
 
+  test "inline card links to the full connection screen for base-URL-only engines" do
+    get inline_agent_login_path(comment_id: @reply.id)
+    assert_select "[data-agent-connection-connection-url-value=?]", agent_connection_user_path(@agent)
+    assert_select "[data-agent-connection-connection-link-value=?]", I18n.t("collavre.inline_agent_login.connection_settings")
+  end
+
   test "other users cannot authenticate or retry the requester's workspace" do
     @creative.update!(user: @owner)
     sign_in_as(@owner, password: "password")

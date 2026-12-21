@@ -17,6 +17,8 @@ export default class extends AgentAuthController {
     baseUrlHelp: String,
     cancel: String,
     openUrl: String,
+    connectionUrl: String,
+    connectionLink: String,
     approve: String,
     revoke: String,
     error: String,
@@ -109,6 +111,15 @@ export default class extends AgentAuthController {
         button.dataset.action = "agent-connection#login"
         action.append(button)
       })
+      // Inline cards hide base-URL flows; point to the screen that accepts them.
+      if (flows.length === 0 && this.hasConnectionUrlValue) {
+        const link = document.createElement("a")
+        link.href = this.connectionUrlValue
+        link.dataset.turboFrame = "_top"
+        link.className = "btn btn-sm btn-primary"
+        link.textContent = this.connectionLinkValue
+        action.append(link)
+      }
       row.append(name, state, action)
       body.append(row)
     })

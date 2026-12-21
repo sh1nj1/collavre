@@ -94,6 +94,24 @@ describe("AgentConnectionController", () => {
       .map((button) => button.dataset.flow)).toEqual(expected)
   })
 
+  test("links engines without inline flows to the connection screen only when configured", async () => {
+    await mount()
+    const controller = application.getControllerForElementAndIdentifier(
+      document.querySelector('[data-controller="agent-connection"]'), "agent-connection"
+    )
+    controller.renderEngines([{ engine: "codex_custom", flows: [] }])
+    expect(controller.enginesTarget.querySelector("a")).toBeNull()
+
+    controller.connectionUrlValue = "/users/7/agent_connection"
+    controller.connectionLinkValue = "연결 설정 열기"
+    controller.renderEngines([{ engine: "codex_custom", flows: [] }, { engine: "codex", flows: ["device-code"] }])
+    const links = controller.enginesTarget.querySelectorAll("a")
+    expect(links).toHaveLength(1)
+    expect(links[0].getAttribute("href")).toBe("/users/7/agent_connection")
+    expect(links[0].dataset.turboFrame).toBe("_top")
+    expect(links[0].textContent).toBe("연결 설정 열기")
+  })
+
   test("renders engine, provisioning, and session states with localized labels", async () => {
     await mount()
 
