@@ -21,6 +21,13 @@ class CliProxyInlineLoginTest < ActiveSupport::TestCase
     assert_nil Collavre::CliProxy::EngineUnauthenticatedError.from_response(StandardError.new("Login required"), workspace: @workspace)
   end
 
+  test "classifies an unprovisioned custom Codex provider as a login requirement" do
+    body = @body.deep_merge("error" => { "engine" => "codex_custom" })
+    response = Struct.new(:status, :body).new(401, body.to_json)
+    error = Collavre::CliProxy::EngineUnauthenticatedError.from_response(RubyLLM::UnauthorizedError.new(response: response), workspace: @workspace)
+    assert_equal "codex_custom", error.engine
+  end
+
   test "real RubyLLM SSE parser preserves machine code across fragmented data events" do
     config = RubyLLM.config.dup
     config.openai_api_key = "test-key"

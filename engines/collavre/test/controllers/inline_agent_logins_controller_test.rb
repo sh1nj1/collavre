@@ -141,6 +141,40 @@ class InlineAgentLoginsControllerTest < ActionDispatch::IntegrationTest
     assert_includes response.headers["Cache-Control"], "no-store"
   end
 
+  test "inline card labels the custom provider base URL field" do
+    get inline_agent_login_path(comment_id: @reply.id)
+    assert_select "[data-agent-connection-base-url-label-value=?]", I18n.t("collavre.agent_connections.base_url.label")
+    assert_select "[data-agent-connection-base-url-help-value=?]", I18n.t("collavre.agent_connections.base_url.help")
+  end
+
+  test "inline submit forwards a public custom provider base URL" do
+    set_data("session_id" => "session-one", "session_user_id" => @requester.id)
+    fake = Minitest::Mock.new
+    fake.expect(:submit_auth_session, { "status" => "pending" }, [ "codex", "session-one", "provider-secret" ], base_url: "https://openrouter.ai/api/v1")
+    resolver = Object.new
+    resolver.define_singleton_method(:getaddresses) { |_host| [ "104.18.2.115" ] }
+    Collavre::CliProxy::EndpointPolicy.stub(:new, Collavre::CliProxy::EndpointPolicy.new(resolver: resolver)) do
+      Collavre::CliProxy::Client.stub(:new, fake) do
+        post inline_agent_login_session_path(comment_id: @reply.id, session_id: "session-one"),
+          params: { auth_secret: "provider-secret", base_url: "https://openrouter.ai/api/v1" }, as: :json
+      end
+    end
+    assert_response :success
+    fake.verify
+  end
+
+  test "inline submit rejects an internal custom provider base URL before contacting the proxy" do
+    set_data("session_id" => "session-one", "session_user_id" => @requester.id)
+    proxy = Object.new
+    proxy.define_singleton_method(:submit_auth_session) { |*, **| flunk "proxy must not be contacted" }
+    Collavre::CliProxy::Client.stub(:new, proxy) do
+      post inline_agent_login_session_path(comment_id: @reply.id, session_id: "session-one"),
+        params: { auth_secret: "provider-secret", base_url: "https://127.0.0.1:3000" }, as: :json
+    end
+    assert_response :unprocessable_entity
+    assert_equal "insecure_base_url", response.parsed_body.dig("error", "code")
+  end
+
   test "other users cannot authenticate or retry the requester's workspace" do
     @creative.update!(user: @owner)
     sign_in_as(@owner, password: "password")
@@ -236,7 +270,7 @@ class InlineAgentLoginsControllerTest < ActionDispatch::IntegrationTest
     fake.expect(:create_auth_session, created) do |engine, flow:, provisioning_url:|
       engine == "codex" && flow == "api-key" && provisioning_url.include?(@workspace.manifest_token)
     end
-    fake.expect(:submit_auth_session, created.merge("status" => "authorized"), [ "codex", "session-one", "private-login-secret" ])
+    fake.expect(:submit_auth_session, created.merge("status" => "authorized"), [ "codex", "session-one", "private-login-secret" ], base_url: nil)
     Collavre::CliProxy::Client.stub(:new, ->(gateway:, workspace:) { assert_equal @workspace, workspace; fake }) do
       post inline_agent_login_sessions_path(comment_id: @reply.id), params: { engine: "claude", flow: "api-key" }, as: :json
       assert_response :created
@@ -686,7 +720,8 @@ class InlineAgentLoginsControllerTest < ActionDispatch::IntegrationTest
     Collavre::CliProxy::Client.stub(:new, fake) { get inline_agent_login_status_path(comment_id: @reply.id), as: :json }
     assert_response :success
     assert_equal "PRIVATE-CODE", response.parsed_body.dig("session", "userCode")
-    assert_equal [ "api-key" ], response.parsed_body["engines"].first["flows"]
+    assert_equal [ "api-key", "custom" ], response.parsed_body["engines"].first["flows"]
+    assert_equal [ "custom" ], response.parsed_body["engines"].first["base_url_flows"]
     assert_not_includes @task.reload.trigger_event_payload.to_json, "PRIVATE-CODE"
     fake.verify
   end
@@ -1737,14 +1772,14 @@ class InlineAgentLoginsControllerTest < ActionDispatch::IntegrationTest
     end
   end
 
-  test "status preserves an explicitly empty list after filtering every custom flow" do
+  test "status keeps base-URL-only flows so the card can collect the URL inline" do
     proxy = Object.new
     proxy.define_singleton_method(:engines) do
       { "data" => [ { "engine" => "codex", "flow" => "custom", "flows" => [ "custom" ], "base_url_flows" => [ "custom" ] } ] }
     end
     Collavre::CliProxy::Client.stub(:new, proxy) { get inline_agent_login_status_path(comment_id: @reply.id), as: :json }
     assert_response :success
-    assert_empty response.parsed_body["engines"].first["flows"]
+    assert_equal [ "custom" ], response.parsed_body["engines"].first["flows"]
   end
 
   private

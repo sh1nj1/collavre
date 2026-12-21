@@ -17,6 +17,8 @@
          data-agent-connection-submit-value="<%= t('collavre.agent_connections.submit') %>"
          data-agent-connection-cancel-value="<%= t('common.cancel') %>"
          data-agent-connection-open-url-value="<%= t('collavre.agent_connections.open_url') %>"
+         data-agent-connection-base-url-label-value="<%= t('collavre.agent_connections.base_url.label') %>"
+         data-agent-connection-base-url-help-value="<%= t('collavre.agent_connections.base_url.help') %>"
          data-agent-connection-error-value="<%= t('collavre.agent_connections.error') %>"
          data-agent-connection-status-labels-value="<%= t('collavre.agent_connections.statuses').to_json %>">
       <p><%= t(@login.data["retryable"] ? "collavre.inline_agent_login.help" : "collavre.inline_agent_login.partial") %></p>

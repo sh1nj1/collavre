@@ -3,6 +3,10 @@
 module Collavre
   module CliProxy
     class EngineUnauthenticatedError < StandardError
+      # Every engine an agent model can route to; the proxy names codex_custom
+      # when no custom provider is provisioned, and that must reach the login card.
+      ENGINES = AdapterEngine::BY_ADAPTER.values.uniq.freeze
+
       attr_reader :engine, :workspace
 
       def initialize(engine:, workspace:)
@@ -20,7 +24,7 @@ module Collavre
         body = JSON.parse(body) if body.is_a?(String)
         detail = body.is_a?(Hash) && body["error"]
         return unless detail.is_a?(Hash) && detail["code"] == "engine_unauthenticated"
-        return unless %w[claude codex].include?(detail["engine"])
+        return unless ENGINES.include?(detail["engine"])
 
         new(engine: detail["engine"], workspace: workspace)
       rescue JSON::ParserError

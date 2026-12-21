@@ -3,6 +3,7 @@
 module Collavre
   class AgentConnectionsController < ApplicationController
     include Collavre::ProxyErrorResponse
+    include Collavre::CustomBaseUrlValidation
     before_action :set_agent_and_workspace
     rescue_from Collavre::CliProxy::Client::Error, with: :render_connection_proxy_error
 
@@ -130,24 +131,6 @@ module Collavre
         agent_id: @agent.id,
         token: @workspace.manifest_token
       )}"
-    end
-
-    # A custom provider URL is supplied by an agent user but fetched by the
-    # proxy with its credentials. Check it here as well as at the proxy boundary
-    # so a non-admin user cannot use the login form as an internal-network probe.
-    def validate_custom_gateway_base_url!(base_url)
-      return if Current.user.system_admin?
-
-      policy = Collavre::CliProxy::EndpointPolicy.new
-      return policy.resolve!(base_url) if policy.safe_literal?(base_url)
-
-      raise Collavre::CliProxy::EndpointPolicy::UnsafeEndpoint
-    rescue Collavre::CliProxy::EndpointPolicy::UnsafeEndpoint
-      raise Collavre::CliProxy::Client::Error.new(
-        t("collavre.agent_connections.errors.insecure_base_url"),
-        status: 422,
-        code: "insecure_base_url"
-      )
     end
   end
 end

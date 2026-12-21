@@ -83,16 +83,48 @@ class InlineAgentLoginTest < ApplicationSystemTestCase
     page.driver.browser.execute_cdp("Emulation.clearDeviceMetricsOverride")
   end
 
-  test "chat card does not offer flows requiring a custom provider URL" do
+  test "chat card collects a custom provider base URL inline and resumes the original request" do
+    payload = @task.trigger_event_payload
+    @task.update!(trigger_event_payload: payload.merge("engine_login" => payload["engine_login"].merge("engine" => "codex_custom")))
+    submitted = nil
+    resumed = []
     proxy = Object.new
     proxy.define_singleton_method(:engines) do
-      { "data" => [ { "engine" => "claude", "flow" => "custom", "flows" => [ "custom" ], "base_url_flows" => [ "custom" ] } ] }
+      { "data" => [ { "engine" => "codex_custom", "flows" => [ "api-key" ], "base_url_flows" => [ "api-key" ] } ] }
     end
-    Collavre::CliProxy::Client.stub(:new, proxy) do
-      visit collavre.creative_path(@creative, open_comments: true)
-      within("#inline_agent_login_#{@reply.id}") do
-        assert_selector "table", text: "claude"
-        assert_no_selector '[data-action="agent-connection#login"]'
+    proxy.define_singleton_method(:create_auth_session) do |engine, **_options|
+      { "engine" => engine, "flow" => "api-key", "sessionId" => "custom-session", "status" => "pending",
+        "expiresAt" => 10.minutes.from_now.iso8601 }
+    end
+    proxy.define_singleton_method(:auth_session) do |engine, id|
+      { "engine" => engine, "flow" => "api-key", "sessionId" => id, "status" => "pending",
+        "expiresAt" => 10.minutes.from_now.iso8601 }
+    end
+    proxy.define_singleton_method(:submit_auth_session) do |engine, id, value, base_url: nil|
+      submitted = [ value, base_url ]
+      { "engine" => engine, "flow" => "api-key", "sessionId" => id, "status" => "authorized" }
+    end
+    # Keep the endpoint policy offline; its DNS checks have their own unit tests.
+    resolver = Object.new
+    resolver.define_singleton_method(:getaddresses) { |_host| [ "104.18.2.115" ] }
+    policy = Collavre::CliProxy::EndpointPolicy.new(resolver: resolver)
+    Collavre::CliProxy::EndpointPolicy.stub(:new, policy) do
+      Collavre::CliProxy::Client.stub(:new, proxy) do
+        Collavre::InlineAgentReplayJob.stub(:perform_later, ->(*args) { resumed << args; Collavre::InlineAgentReplayJob.new.tap { |job| job.successfully_enqueued = true } }) do
+          visit collavre.creative_path(@creative, open_comments: true)
+          within("#inline_agent_login_#{@reply.id}") do
+            assert_selector "table", text: "codex_custom"
+            click_button "Log in (api-key)"
+            find('[data-role="base-url"]').set("https://openrouter.ai/api/v1")
+            find('[data-role="secret"]').set("private-provider-key")
+            find('[data-action="agent-connection#submit"]').click
+            assert_text "Login complete. The original request has been queued again."
+            assert_no_selector '[data-role="base-url"]'
+          end
+          assert_equal [ "private-provider-key", "https://openrouter.ai/api/v1" ], submitted
+          assert_equal 1, resumed.length
+          assert_not_includes @task.reload.trigger_event_payload.to_json, "private-provider-key"
+        end
       end
     end
   end
@@ -110,7 +142,7 @@ class InlineAgentLoginTest < ApplicationSystemTestCase
       { "engine" => engine, "flow" => "paste-code", "sessionId" => id, "status" => "pending",
         "verificationUrl" => "https://claude.com/login", "expiresAt" => 10.minutes.from_now.iso8601 }
     end
-    proxy.define_singleton_method(:submit_auth_session) do |engine, id, value|
+    proxy.define_singleton_method(:submit_auth_session) do |engine, id, value, base_url: nil|
       submitted = value
       { "engine" => engine, "flow" => "paste-code", "sessionId" => id, "status" => "authorized" }
     end
