@@ -6,9 +6,7 @@
       <table class="contacts-table">
         <thead>
           <tr>
-            <th><%= t('collavre.users.table.avatar') %></th>
-            <th><%= t('collavre.users.table.name') %></th>
-            <th><%= t('collavre.users.table.email') %></th>
+            <%= render 'collavre/users/identity_headers' %>
             <th><%= t('collavre.contacts.table.shared_creatives') %></th>
             <th><%= t('collavre.contacts.table.shared_with_me') %></th>
             <% if show_actions %>
@@ -41,11 +39,7 @@
                   <% if contact_user.ai_user? && contact_user.created_by_id == Current.user.id %>
                     <%= link_to t('collavre.users.edit_ai.link'), collavre.edit_ai_user_path(contact_user), class: "btn btn-sm btn-secondary mr-1" %>
                     <%= link_to t('collavre.users.copy_ai.link'), collavre.new_ai_users_path(copy_from: contact_user.id), class: "btn btn-sm btn-secondary mr-1" %>
-                    <%= button_to t('collavre.users.destroy.delete_ai_user'),
-                                  collavre.user_path(contact_user),
-                                  method: :delete,
-                                  form: { data: { turbo_confirm: t('collavre.users.destroy.confirm_ai') } },
-                                  class: "btn btn-xs btn-danger" %>
+                    <%= render 'collavre/users/delete_ai_button', user: contact_user %>
                   <% end %>
                 </td>
               <% end %>

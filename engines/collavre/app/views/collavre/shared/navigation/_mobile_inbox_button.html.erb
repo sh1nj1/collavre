@@ -1,15 +1,1 @@
-<% if Current.user %>
-  <% inbox = Collavre::Creative.inbox_for(Current.user) %>
-  <button class="inbox-menu-btn"
-          type="button"
-          data-creative-id="<%= inbox.id %>"
-          data-can-comment="true"
-          data-creative-snippet="<%= inbox.creative_snippet %>"
-          name="show-comments-btn"><%= t('app.inbox') %><%= render 'collavre/inbox_attentions/badge',
-            count: Collavre::InboxAttention.waiting_count_for(Current.user),
-            badge_id: 'mobile-inbox-attention-badge' %><%= render Collavre::Inbox::BadgeComponent.new(
-            creative: inbox,
-            user: Current.user,
-            badge_id: 'mobile-inbox-badge'
-          ) %></button>
-<% end %>
+<%= render 'collavre/shared/navigation/inbox_button', device: 'mobile' %>

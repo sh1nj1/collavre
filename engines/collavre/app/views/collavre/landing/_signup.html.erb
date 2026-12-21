@@ -1,0 +1,7 @@
+<section class="landing-section landing-cta">
+  <div class="landing-container">
+    <h2 class="landing-cta-title"><%= t('collavre.landing.cta.title') %></h2>
+    <p class="landing-cta-sub"><%= t('collavre.landing.cta.subtitle') %></p>
+    <%= link_to t('collavre.landing.cta.start'), collavre.new_user_path(locale: I18n.locale, script_name: request.script_name), class: "landing-btn landing-btn-lg" %>
+  </div>
+</section>

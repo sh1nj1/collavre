@@ -28,12 +28,7 @@
                data-action="toggle->creative-history-detail#load"
                data-creative-history-detail-url-value="<%= creative_change_set_path(creative, change_set) %>">
         <summary><%= t("collavre.creative_history.view_diff") %></summary>
-        <div data-creative-history-detail-target="content" aria-live="polite"></div>
-        <p data-creative-history-detail-target="loading" hidden><%= t("collavre.creative_history.loading") %></p>
-        <div data-creative-history-detail-target="error" hidden role="alert">
-          <%= t("collavre.creative_history.load_error") %>
-          <button type="button" data-action="creative-history-detail#load"><%= t("collavre.creative_history.retry") %></button>
-        </div>
+        <%= render 'collavre/creative_change_sets/detail_status' %>
       </details>
     </article>
   <% end %>

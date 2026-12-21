@@ -25,11 +25,7 @@
     <%= javascript_include_tag "collavre_history", "data-turbo-track": "reload", defer: true %>
     <%= javascript_include_tag "application", "data-turbo-track": "reload", defer: true, type: "module" %>
 
-    <%# Admin-configured default themes for users without personal theme %>
-    <% default_styles = default_theme_styles %>
-    <% if default_styles.present? %>
-      <style id="default-theme-styles" data-turbo-track="reload"><%= default_styles %></style>
-    <% end %>
+    <%= render 'collavre/shared/default_theme_styles' %>
   </head>
   <body class="<%= body_theme_class %> landing-page">
     <%# This layout carries no application navigation, so every page under it —

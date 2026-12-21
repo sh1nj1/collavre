@@ -1,13 +1,5 @@
 <%= form_with model: agent_gateway, class: "stacked-form gateway-form" do |form| %>
-  <% if agent_gateway.errors.any? %>
-    <div class="alert alert-danger" role="alert">
-      <ul class="mb-0 ps-3">
-        <% agent_gateway.errors.full_messages.each do |message| %>
-          <li><%= message %></li>
-        <% end %>
-      </ul>
-    </div>
-  <% end %>
+  <%= render 'collavre/shared/form_errors', errors: agent_gateway.errors %>
 
   <fieldset class="gateway-form__section">
     <legend><%= t("collavre.agent_gateways.sections.connection") %></legend>

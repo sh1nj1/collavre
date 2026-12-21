@@ -1,3 +1,4 @@
+import { cancelTask } from './comments/task_cancellation'
 import { addCodeCopyButtons } from '../lib/utils/code_copy'
 import { Controller } from "@hotwired/stimulus"
 import { renderCommentMarkdown, renderMermaidDiagrams } from '../lib/utils/markdown'
@@ -6,10 +7,7 @@ import QuoteSelectionPopup, { messageQuoteActionItems, startPickedSubTopic, watc
 import { commentQuoteRanges } from '../lib/creative_quote'
 import csrfFetch from '../lib/api/csrf_fetch'
 import { alertDialog, confirmDialog } from '../lib/utils/dialog'
-
-// Global tracker: persists streaming state across Turbo replacements
-// (each replacement creates a new controller instance, losing instance state)
-if (!window._streamingCommentIds) window._streamingCommentIds = new Set()
+import { finishStream, isStreaming, trackStream } from './comments/comment_streams'
 
 // Connects to data-controller="comment"
 export default class extends Controller {
@@ -17,18 +15,6 @@ export default class extends Controller {
 
   get _commentId() {
     return this.element.dataset.commentId
-  }
-
-  get _isStreaming() {
-    return window._streamingCommentIds.has(this._commentId)
-  }
-
-  set _isStreaming(val) {
-    if (val) {
-      window._streamingCommentIds.add(this._commentId)
-    } else {
-      window._streamingCommentIds.delete(this._commentId)
-    }
   }
 
   // --- Streaming state helpers ---
@@ -49,12 +35,12 @@ export default class extends Controller {
   }
 
   // Should we treat this comment as currently streaming?
-  // True when the server says so OR the global Set remembers it,
+  // True when the server says so OR a recent chunk preceded this replacement,
   // but NOT if the server explicitly signalled completion.
   _shouldStream(text) {
     if (!this._isAiComment || !text.trim()) return false
     if (this._serverStreamingDone) return false
-    return this._isStreaming || this._serverStreaming
+    return this._serverStreaming || isStreaming(this._commentId)
   }
 
   _appendStreamingCursor(el) {
@@ -68,29 +54,26 @@ export default class extends Controller {
     target.appendChild(cursor)
   }
 
-  _resetStreamingTimeout() {
-    if (this._streamingTimeout) clearTimeout(this._streamingTimeout)
-    this._streamingTimeout = setTimeout(() => {
-      const currentEl = this.element?.querySelector('.comment-content')
-      if (currentEl) {
-        currentEl.dataset.rendering = 'true'
-        try {
-          currentEl.classList.remove('streaming')
-          currentEl.querySelector('.streaming-cursor')?.remove()
-        } finally {
-          requestAnimationFrame(() => { currentEl.dataset.rendering = 'false' })
-        }
-      }
-      this._isStreaming = false
-    }, 10000)
+  _restoreStream(contentElement, alreadyRendered) {
+    if (!contentElement?.classList.contains('streaming')) return
+    if (contentElement.querySelector('.streaming-dots')) {
+      // A queued reply can wait longer than the chunk timeout.
+      this._releaseStream = trackStream(this._commentId)
+    } else if (!alreadyRendered || isStreaming(this._commentId)) {
+      this._watchStream(contentElement)
+    } else {
+      contentElement.classList.remove('streaming')
+      contentElement.querySelector('.streaming-cursor')?.remove()
+    }
   }
 
-  _cleanupStreaming() {
-    this._isStreaming = false
-    if (this._streamingTimeout) {
-      clearTimeout(this._streamingTimeout)
-      this._streamingTimeout = null
-    }
+  _watchStream(content) {
+    this._releaseStream = trackStream(this._commentId, () => {
+      content.dataset.rendering = 'true'
+      content.classList.remove('streaming')
+      content.querySelector('.streaming-cursor')?.remove()
+      requestAnimationFrame(() => { content.dataset.rendering = 'false' })
+    })
   }
 
   _renderMarkdown(contentElement, text) {
@@ -103,34 +86,33 @@ export default class extends Controller {
   initialize() { this.findFormController()?.markInboxReplyTarget() }
 
   connect() {
-    if (!this._streamingTimeout) this._streamingTimeout = null
     const contentElement = this.element.querySelector('.comment-content')
-    if (contentElement && contentElement.dataset.rendered !== 'true') {
+    const alreadyRendered = contentElement?.dataset.rendered === 'true'
+    if (contentElement && !alreadyRendered) {
       contentElement.dataset.rendering = 'true'
       try {
         const text = contentElement.textContent || ''
         if (this._isAiComment && text.trim() === '...') {
           // Streaming placeholder — show animated dots
-          this._isStreaming = true
           contentElement.innerHTML = '<span class="streaming-dots"><span>.</span><span>.</span><span>.</span></span>'
           contentElement.classList.add('streaming')
         } else if (this._shouldStream(text)) {
           // Streaming content arrived — render markdown with cursor
-          this._isStreaming = true
           contentElement.innerHTML = renderCommentMarkdown(text)
           this._appendStreamingCursor(contentElement)
           contentElement.classList.add('streaming')
-          this._resetStreamingTimeout()
         } else {
           this._renderMarkdown(contentElement, text)
           contentElement.classList.remove('streaming')
-          if (this._isStreaming) this._cleanupStreaming()
+          finishStream(this._commentId)
         }
         contentElement.dataset.rendered = 'true'
       } finally {
         requestAnimationFrame(() => { contentElement.dataset.rendering = 'false' })
       }
     }
+
+    this._restoreStream(contentElement, alreadyRendered)
 
     const actionMarkdownElement = this.element.querySelector('.comment-action-markdown')
     if (actionMarkdownElement && actionMarkdownElement.dataset.rendered !== 'true') {
@@ -178,20 +160,19 @@ export default class extends Controller {
     }
   }
 
-  cancelTask(event) {
+  async cancelTask(event) {
     event.preventDefault()
     event.stopPropagation()
-    const taskId = event.currentTarget.dataset.taskId
-    if (!taskId) return
-    event.currentTarget.disabled = true
-    csrfFetch(`/tasks/${taskId}/cancel`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-    })
-      .then((response) => {
-        if (!response.ok) event.currentTarget.disabled = false
-      })
-      .catch(() => { event.currentTarget.disabled = false })
+    const button = event.currentTarget
+    const { taskId } = button.dataset
+    if (!taskId || button.disabled) return
+    button.disabled = true
+    try {
+      const response = await cancelTask(taskId)
+      button.disabled = response.ok
+    } catch {
+      button.disabled = false
+    }
   }
 
   triggerReactionPicker(event) {
@@ -252,10 +233,7 @@ export default class extends Controller {
   }
 
   disconnect() {
-    if (this._streamingTimeout) {
-      clearTimeout(this._streamingTimeout)
-      this._streamingTimeout = null
-    }
+    this._releaseStream?.()
     this._unwatchSelection?.()
     this._quotePopup?.destroy()
     this._quotePopup = null

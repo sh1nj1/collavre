@@ -1,3 +1,4 @@
+import { alertDialog } from '../../lib/utils/dialog'
 import { setSubmitMode } from './submit_button_mode'
 
 // Answering a "Needs attention" row borrows the chat composer: the row names
@@ -16,13 +17,13 @@ function canBorrowComposer(form) {
   if (!form || form.sending || !form.canComment) return false
   // Neither edits nor quoted feedback can be saved as topic drafts.
   if (form.editingId) {
-    window.alert(form._getI18nText('inboxUnfinishedEdit',
+    alertDialog(form._getI18nText('inboxUnfinishedEdit',
       'Save or cancel your changes in the chat before replying.'))
     return false
   }
   if (!form._reviewStore.holdsReview) return true
 
-  window.alert(form._getI18nText('inboxUnfinishedReview',
+  alertDialog(form._getI18nText('inboxUnfinishedReview',
     'Send or cancel your quoted message in the chat before replying.'))
   return false
 }

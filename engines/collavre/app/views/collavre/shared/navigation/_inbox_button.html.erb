@@ -1,6 +1,7 @@
 <% if Current.user %>
+  <% device = local_assigns.fetch(:device, 'desktop') %>
   <% inbox = Collavre::Creative.inbox_for(Current.user) %>
-  <button id="inbox-menu-btn"
+  <button <% if device == 'desktop' %>id="inbox-menu-btn"<% end %>
           class="inbox-menu-btn"
           type="button"
           data-creative-id="<%= inbox.id %>"
@@ -8,9 +9,9 @@
           data-creative-snippet="<%= inbox.creative_snippet %>"
           name="show-comments-btn"><%= t('app.inbox') %><%= render 'collavre/inbox_attentions/badge',
             count: Collavre::InboxAttention.waiting_count_for(Current.user),
-            badge_id: 'desktop-inbox-attention-badge' %><%= render Collavre::Inbox::BadgeComponent.new(
+            badge_id: "#{device}-inbox-attention-badge" %><%= render Collavre::Inbox::BadgeComponent.new(
             creative: inbox,
             user: Current.user,
-            badge_id: local_assigns[:badge_id] || 'desktop-inbox-badge'
+            badge_id: local_assigns[:badge_id] || "#{device}-inbox-badge"
           ) %></button>
 <% end %>

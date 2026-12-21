@@ -41,8 +41,11 @@
         <div id="generated-token" class="doorkeeper-token-code" style="margin-bottom: 0; padding-right: 80px;">
           <%= flash[:access_token] %>
         </div>
-        <button type="button" data-action="copy-token" style="position: absolute; top: 5px; right: 5px; color: var(--color-btn-text); background: var(--color-btn-bg); border: 1px solid var(--color-border); padding: 4px 8px; border-radius: 4px; cursor: pointer;">
-          Copy
+        <button type="button" data-action="copy-token"
+                data-copied="<%= t('doorkeeper.applications.personal_access_token.copied') %>"
+                data-failed="<%= t('doorkeeper.applications.personal_access_token.failed') %>"
+                style="position: absolute; top: 5px; right: 5px; color: var(--color-btn-text); background: var(--color-btn-bg); border: 1px solid var(--color-border); padding: 4px 8px; border-radius: 4px; cursor: pointer;">
+          <%= t('doorkeeper.applications.personal_access_token.copy') %>
         </button>
       </div>
     </div>

@@ -2,10 +2,12 @@
  * @jest-environment jsdom
  */
 import { jest } from '@jest/globals'
+const alertDialog = jest.fn()
+jest.unstable_mockModule('../../../lib/utils/dialog', () => ({ alertDialog, confirmDialog: jest.fn(), promptDialog: jest.fn() }))
 import { Application } from '@hotwired/stimulus'
-import FormController from '../form_controller'
+const { default: FormController } = await import('../form_controller')
 import { appendCommentDestination, parseCommentRequestResponse } from '../comment_form_request'
-import { beginAttentionReply, endAttentionReply } from '../attention_reply'
+const { beginAttentionReply, endAttentionReply } = await import('../attention_reply')
 
 const T = 'data-comments--form-target'
 const FIXTURE = `
@@ -67,13 +69,12 @@ describe('answering a Needs attention row in the chat composer', () => {
   })
 
   test('keeps an unfinished message edit until the user cancels it', () => {
-    const alert = jest.spyOn(window, 'alert').mockImplementation(() => {})
     popup.dataset.inboxUnfinishedEdit = 'Finish editing first'
     form.startEditing({ id: '90', content: 'Original message' })
     form.textareaTarget.value = 'Unsubmitted changes'
 
     expect(beginAttentionReply(form, TARGET)).toBe(false)
-    expect(alert).toHaveBeenCalledWith('Finish editing first')
+    expect(alertDialog).toHaveBeenCalledWith('Finish editing first')
     expect(form.editingId).toBe('90')
     expect(form.textareaTarget.value).toBe('Unsubmitted changes')
     expect(form._attentionReply).toBeFalsy()
@@ -83,7 +84,6 @@ describe('answering a Needs attention row in the chat composer', () => {
   })
 
   test.each(['review', 'question'])('keeps unfinished %s feedback in the topic composer', (type) => {
-    const alert = jest.spyOn(window, 'alert').mockImplementation(() => {})
     popup.dataset.inboxUnfinishedReview = 'Finish your review first'
     const store = form._reviewStore
     store.add(90, 'Latest notice', { type })
@@ -91,7 +91,7 @@ describe('answering a Needs attention row in the chat composer', () => {
     form.textareaTarget.value = 'Still typing'
 
     expect(beginAttentionReply(form, TARGET)).toBe(false)
-    expect(alert).toHaveBeenCalledWith('Finish your review first')
+    expect(alertDialog).toHaveBeenCalledWith('Finish your review first')
     expect(store.activeQuote).toMatchObject({ commentId: 90, type, feedback: 'Earlier feedback' })
     expect(form.textareaTarget.value).toBe('Still typing')
     expect(form._attentionReply).toBeFalsy()

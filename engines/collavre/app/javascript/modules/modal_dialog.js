@@ -38,3 +38,14 @@ function handleKeydown(event) {
 }
 
 document.addEventListener('keydown', handleKeydown)
+
+// Only one dialog may consume the same Escape, including when closing it
+// exposes another dialog before the event finishes bubbling.
+export function consumeDialogEscape(event, dialog) {
+  if (event.key !== 'Escape' || event.defaultPrevented || event.isComposing) return false
+  const open = document.querySelectorAll('.modal-dialog.open')
+  if (!dialog || open[open.length - 1] !== dialog) return false
+  event.preventDefault()
+  event.stopImmediatePropagation()
+  return true
+}

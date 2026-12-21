@@ -1,15 +1,12 @@
+import { appendMentionAvatar } from './mention_avatar'
 import CommonPopup from '../lib/common_popup'
 import { caretAnchor } from '../utils/caret_position'
 
 function renderMention(user) {
   const item = document.createElement('div')
   item.className = 'mention-item'
-  const avatar = document.createElement('img')
-  avatar.src = user.avatar_url
-  avatar.width = 20
-  avatar.height = 20
-  avatar.className = 'avatar'
-  item.append(avatar, document.createTextNode(` ${user.name}`))
+  appendMentionAvatar(item, user)
+  item.append(document.createTextNode(` ${user.name}`))
   return item.outerHTML
 }
 

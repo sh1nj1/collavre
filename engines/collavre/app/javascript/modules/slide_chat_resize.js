@@ -1,3 +1,4 @@
+import { ResizePointer } from '../lib/resize_pointer'
 // The divider between the slide and the slide chat (modules/slide_chat) on wide
 // screens: dragging it, or pressing ← / → / Home / End on it, sets the chat's
 // width, which is remembered across visits. The width lives in the
@@ -53,7 +54,7 @@ class SlideChatResize {
   constructor(doc, win, panel, divider) {
     Object.assign(this, { doc, win, panel, divider })
     this.width = readStoredWidth(win)
-    this.dragging = null
+    this.pointer = new ResizePointer(this.divider)
     this.listening = new win.AbortController()
   }
 
@@ -73,6 +74,7 @@ class SlideChatResize {
 
   destroy() {
     this.listening.abort()
+    this.pointer.release()
     this.doc.body.classList.remove(RESIZING_CLASS)
   }
 
@@ -107,23 +109,19 @@ class SlideChatResize {
   }
 
   startDrag(event) {
-    if (event.button !== 0) return
-    event.preventDefault()
-    this.dragging = event.pointerId
-    this.divider.setPointerCapture?.(event.pointerId)
+    if (!this.pointer.start(event)) return
     // The chat frame would otherwise swallow the pointer once it crosses it.
     this.doc.body.classList.add(RESIZING_CLASS)
   }
 
   drag(event) {
-    if (this.dragging !== event.pointerId) return
+    if (this.pointer.id !== event.pointerId) return
     this.resizeTo(this.viewportWidth - event.clientX)
   }
 
   endDrag(event) {
-    if (this.dragging !== event.pointerId) return
-    this.dragging = null
-    this.divider.releasePointerCapture?.(event.pointerId)
+    if (this.pointer.id !== event.pointerId) return
+    this.pointer.release()
     this.doc.body.classList.remove(RESIZING_CLASS)
     if (this.width !== null) storeWidth(this.win, this.width)
   }

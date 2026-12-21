@@ -1,4 +1,5 @@
-import { $copyNode, $isTextNode, $createRangeSelection, $createTextNode, $getRoot, $getSelection, $isRangeSelection, $setSelection } from 'lexical'
+import { selectionAtDrop } from './drop_selection'
+import { $copyNode, $isTextNode, $createTextNode, $getRoot, $getSelection, $isRangeSelection, $setSelection } from 'lexical'
 import { $isLinkNode } from '@lexical/link'
 import { $isCodeNode } from '@lexical/code'
 import { $findMatchingParent } from '@lexical/utils'
@@ -8,21 +9,8 @@ import { getCreativeDropLabel } from '../dnd/creative_label'
 import { $createCreativeLinkNode } from './creative_link_node'
 
 function selectDropPosition(root, event) {
-  const doc = root.ownerDocument
-  let range = doc.caretRangeFromPoint?.(event.clientX, event.clientY)
-  if (!range && doc.caretPositionFromPoint) {
-    const caret = doc.caretPositionFromPoint(event.clientX, event.clientY)
-    if (caret) {
-      range = doc.createRange()
-      range.setStart(caret.offsetNode, caret.offset)
-      range.collapse(true)
-    }
-  }
-  if (range && root.contains(range.startContainer)) {
-    const selection = $createRangeSelection()
-    selection.applyDOMRange(range)
-    $setSelection(selection)
-  }
+  const position = selectionAtDrop(root, event)
+  if (position) $setSelection(position)
   let selection = $getSelection()
   if (!$isRangeSelection(selection)) selection = $getRoot().selectEnd()
   // A drop inserts at the caret without deleting an existing text selection.

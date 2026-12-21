@@ -1,3 +1,4 @@
+import { ResizePointer } from '../../lib/resize_pointer'
 import { bodyText } from '../../lib/quote_text_ranges'
 
 // The frame around the message a sub-topic was started from
@@ -97,7 +98,7 @@ export default class SubTopicSourceFrame {
     const state = readState(win)
     this.collapsed = state.collapsed === true
     this.shares = { height: storedShare(state.height), width: storedShare(state.width) }
-    this.dragging = null
+    this.pointer = new ResizePointer(this.resizer)
     this.scrollTop = 0
     this.listening = new win.AbortController()
     this.listen()
@@ -120,6 +121,7 @@ export default class SubTopicSourceFrame {
 
   destroy() {
     this.listening.abort()
+    this.pointer.release()
     this.split.classList.remove(RESIZING_CLASS)
   }
 
@@ -199,16 +201,13 @@ export default class SubTopicSourceFrame {
   }
 
   startDrag(event) {
-    if (event.button !== 0) return
-    event.preventDefault()
-    this.dragging = event.pointerId
-    this.resizer.setPointerCapture?.(event.pointerId)
+    if (!this.pointer.start(event)) return
     // Dragging across the messages must not select their text.
     this.split.classList.add(RESIZING_CLASS)
   }
 
   drag(event) {
-    if (this.dragging !== event.pointerId) return
+    if (this.pointer.id !== event.pointerId) return
 
     const { name, start, pointer } = this.axis
     const rect = this.split.getBoundingClientRect()
@@ -216,9 +215,8 @@ export default class SubTopicSourceFrame {
   }
 
   endDrag(event) {
-    if (this.dragging !== event.pointerId) return
-    this.dragging = null
-    this.resizer.releasePointerCapture?.(event.pointerId)
+    if (this.pointer.id !== event.pointerId) return
+    this.pointer.release()
     this.split.classList.remove(RESIZING_CLASS)
     this.store()
   }

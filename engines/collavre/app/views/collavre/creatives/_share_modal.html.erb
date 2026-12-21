@@ -54,11 +54,7 @@
                 <select class="org-chart-permission-select org-chart-permission-<%= share.permission %> share-modal-permission-select"
                         data-share-id="<%= share.id %>"
                         data-update-url="<%= collavre.creative_creative_share_path(@parent_creative || @creative, share) %>">
-                  <% %w[admin write feedback read no_access].each do |perm| %>
-                    <option value="<%= perm %>" <%= 'selected' if share.permission == perm %>>
-                      <%= t("collavre.contacts.org_chart.permissions.#{perm}") %>
-                    </option>
-                  <% end %>
+                  <%= render Collavre::PermissionOptionsComponent.new(selected: share.permission) %>
                 </select>
               </span>
               <span>
@@ -88,11 +84,7 @@
               </span>
               <span>
                 <select class="org-chart-permission-select org-chart-permission-<%= share.permission %> share-modal-permission-select" disabled>
-                  <% %w[admin write feedback read no_access].each do |perm| %>
-                    <option value="<%= perm %>" <%= 'selected' if share.permission == perm %>>
-                      <%= t("collavre.contacts.org_chart.permissions.#{perm}") %>
-                    </option>
-                  <% end %>
+                  <%= render Collavre::PermissionOptionsComponent.new(selected: share.permission) %>
                 </select>
               </span>
               <span></span>

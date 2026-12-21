@@ -1,3 +1,4 @@
+import { copyTextToClipboard } from "collavre/utils/clipboard"
 // Doorkeeper token copy functionality
 // Handles copying access tokens and closing the token modal
 import { alertDialog } from "collavre/lib/utils/dialog"
@@ -5,7 +6,7 @@ import { alertDialog } from "collavre/lib/utils/dialog"
 function showCopyFeedback(btn, success) {
   if (!btn) return
   btn.dataset.originalText ||= btn.innerText
-  btn.innerText = success ? 'Copied!' : 'Failed'
+  btn.innerText = success ? btn.dataset.copied : btn.dataset.failed
   clearTimeout(btn._copyFeedbackTimer)
   btn._copyFeedbackTimer = setTimeout(function() {
     btn.innerText = btn.dataset.originalText
@@ -19,39 +20,10 @@ function copyToken() {
   const tokenText = tokenElement.innerText.trim()
   const btn = document.querySelector('#token-modal [data-action="copy-token"]')
 
-  // Feature detection for clipboard API
-  if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
-    navigator.clipboard.writeText(tokenText).then(function() {
-      showCopyFeedback(btn, true)
-    }, function() {
-      // Clipboard API failed, try fallback
-      copyTokenFallback(tokenText, btn)
-    })
-  } else {
-    // No clipboard API, use fallback
-    copyTokenFallback(tokenText, btn)
-  }
-}
-
-function copyTokenFallback(text, btn) {
-  // Fallback for non-secure contexts or older browsers
-  const textarea = document.createElement('textarea')
-  textarea.value = text
-  textarea.style.position = 'fixed'
-  textarea.style.opacity = '0'
-  document.body.appendChild(textarea)
-  textarea.select()
-  try {
-    const success = document.execCommand('copy')
-    showCopyFeedback(btn, success)
-    if (!success) {
-      console.error('execCommand copy returned false')
-    }
-  } catch (err) {
-    showCopyFeedback(btn, false)
-    console.error('Could not copy text: ', err)
-  }
-  document.body.removeChild(textarea)
+  return copyTextToClipboard(tokenText).then(
+    () => showCopyFeedback(btn, true),
+    () => showCopyFeedback(btn, false)
+  )
 }
 
 function closeTokenModal() {

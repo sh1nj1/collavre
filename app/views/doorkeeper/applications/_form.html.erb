@@ -1,14 +1,5 @@
 <%= form_for application, url: application.new_record? ? oauth_applications_path : oauth_application_path(application), html: { role: 'form', class: 'profile-form' } do |f| %>
-  <% if application.errors.any? %>
-    <div class="alert alert-danger" data-alert>
-      <div style="font-weight: bold; margin-bottom: 0.5rem;"><%= t('doorkeeper.applications.form.error') %></div>
-      <ul style="margin: 0; padding-left: 1.2rem;">
-        <% application.errors.full_messages.each do |msg| %>
-          <li><%= msg %></li>
-        <% end %>
-      </ul>
-    </div>
-  <% end %>
+  <%= render 'collavre/shared/form_errors', errors: application.errors, title: t('doorkeeper.applications.form.error') %>
 
   <div>
     <%= f.label :name %>

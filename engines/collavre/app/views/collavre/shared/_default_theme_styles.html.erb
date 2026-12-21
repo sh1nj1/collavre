@@ -1,0 +1,5 @@
+<%# Admin-configured default themes for users without personal theme %>
+<% default_styles = default_theme_styles %>
+<% if default_styles.present? %>
+  <style id="default-theme-styles" data-turbo-track="reload"><%= default_styles %></style>
+<% end %>
