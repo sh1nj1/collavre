@@ -52,7 +52,7 @@ export default class extends ReloadableTree {
     this.handleResize = this.updateAlignmentOffset.bind(this)
     this._renderedNodes = null
     this._syncGeneration = 0
-    // Turbo can patch rows and ancestor progress without creative-tree:updated.
+    // Turbo and local saves can patch rows and ancestor progress without creative-tree:updated.
     this._handleCreativeSync = () => {
       this._syncGeneration += 1
       this._renderedNodes = null
@@ -80,6 +80,7 @@ export default class extends ReloadableTree {
     window.addEventListener('resize', this.handleResize)
     this.element.addEventListener('creative-tree:updated', this.handleTreeUpdated)
     document.addEventListener('collavre:creative-synced', this._handleCreativeSync)
+    document.addEventListener('creative-tree:progress-saved', this._handleCreativeSync)
     document.addEventListener('creative-editing:start', this._handleEditStart)
     document.addEventListener('creative-editing:stop', this._handleEditStop)
     this._stopReloadEvents = listenForTreeReloads({
@@ -102,6 +103,7 @@ export default class extends ReloadableTree {
     window.removeEventListener('resize', this.handleResize)
     this.element.removeEventListener('creative-tree:updated', this.handleTreeUpdated)
     document.removeEventListener('collavre:creative-synced', this._handleCreativeSync)
+    document.removeEventListener('creative-tree:progress-saved', this._handleCreativeSync)
     document.removeEventListener('creative-editing:start', this._handleEditStart)
     document.removeEventListener('creative-editing:stop', this._handleEditStop)
     this._stopReloadEvents()

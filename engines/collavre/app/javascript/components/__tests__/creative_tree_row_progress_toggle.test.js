@@ -69,6 +69,8 @@ test('updates checkbox metadata and ancestor progress after a successful toggle'
   document.body.appendChild(ancestor)
   const row = await mountRow(INCOMPLETE_TOGGLE)
 
+  const saved = jest.fn()
+  document.addEventListener('creative-tree:progress-saved', saved, { once: true })
   row.querySelector('[data-progress-toggle]').click()
   await Promise.resolve()
   await row.updateComplete
@@ -76,6 +78,7 @@ test('updates checkbox metadata and ancestor progress after a successful toggle'
   expect(csrfFetch).toHaveBeenCalledWith('/creatives/7', expect.objectContaining({ method: 'PATCH' }))
   expect(row.dataset.progressValue).toBe('1')
   expect(ancestor.progressHtml).toContain('50%')
+  expect(saved).toHaveBeenCalledTimes(1)
 })
 
 test('flips the completion state optimistically so the mark shows before the request settles', async () => {

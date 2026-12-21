@@ -559,6 +559,9 @@ class CreativeTreeRow extends LitElement {
       });
       if (!response.ok) throw new Error(`HTTP ${response.status}`);
       const data = await response.json();
+      // The acting user does not receive the Turbo broadcast. The row may
+      // already be detached, but the response can still patch live ancestors.
+      document.dispatchEvent(new CustomEvent("creative-tree:progress-saved"));
       // Update this row's progressHtml from server response
       if (data.progress_html) {
         this._applyProgressHtml(this, data.progress_html);

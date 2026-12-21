@@ -1352,6 +1352,19 @@ describe('CreativesTreeController requestReload', () => {
     application.stop()
   })
 
+  test.each(['creative-tree:progress-saved', 'creative-tree:updated'])(
+    'renders a missed revert after a local change (%s)', async eventName => {
+      const { application, render, resolve } = await reconnectTree(row => {
+        row.dataset.progressValue = '1'
+        row.dispatchEvent(new CustomEvent(eventName, { bubbles: true }))
+      })
+      resolve({ ok: true, json: async () => ({ creatives: [{ id: 1, progress: 0 }] }) })
+      await jest.advanceTimersByTimeAsync(0)
+      expect(render).toHaveBeenCalledTimes(1)
+      application.stop()
+    },
+  )
+
   test('renders a missed revert after a stream updated progress in place', async () => {
     const { application, render, resolve } = await reconnectTree(row => {
       row.dataset.progressValue = '0.5'
