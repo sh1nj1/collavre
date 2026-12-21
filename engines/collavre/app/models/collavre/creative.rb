@@ -92,6 +92,10 @@ module Collavre
     has_closure_tree order: :sequence, name_column: :description, hierarchy_table_name: "creative_hierarchies"
     include SubtreeMove
 
+    # files.attach can save the record again, clearing the parent change and
+    # new-record flag that closure_tree needs to build the permission paths.
+    after_save :reconcile_description_attachments
+
     # --- Archive scopes ---
     scope :active, -> { where(archived_at: nil) }
     scope :archived, -> { where.not(archived_at: nil) }
