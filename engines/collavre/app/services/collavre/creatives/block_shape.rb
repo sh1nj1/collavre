@@ -22,14 +22,44 @@ module Collavre
       HEADING_PREFIX = /\A\#{1,6}\s+/
       NOT_A_TITLE = /\A(?:[-*+]\s|\||`{3}|~{3}|!\[)/
 
-      def initialize(markdown)
+      def initialize(markdown, definitions: nil)
+        @definitions = definitions
         @text = markdown.to_s.gsub(/\r\n?/, "\n")
       end
 
       def oversize?
         return false if whole?
 
-        lines.size > MAX_LINES || @text.strip.length > MAX_CHARS || (lines.size > 1 && media?)
+        heading? || lines.size > MAX_LINES || @text.strip.length > MAX_CHARS || (lines.size > 1 && media?)
+      end
+
+      def heading?
+        first_line.match?(HEADING_PREFIX) && !single_indented_code_block?
+      end
+
+      # Only top-level ATX headings can start siblings. In particular, ignore
+      # heading-like text inside fenced code, HTML, lists and block quotes.
+      def sections
+        return [ self ] unless heading?
+
+        content, definitions = document_parts
+        source = content.lines
+        depth = first_line[/\A#+/].size
+        starts = [ title_line_index ]
+        MarkdownImportBlocks.heading_lines(content).each do |index|
+          next if index <= title_line_index
+
+          marker = source[index][/\A {0,3}(\#{1,6})[ \t]+/, 1]
+          next unless marker && marker.size <= depth
+
+          starts << index
+          depth = marker.size
+        end
+        return [ self ] if starts.one?
+
+        (starts << source.size).each_cons(2).map do |from, to|
+          self.class.new(source[from...to].join, definitions: definitions)
+        end
       end
 
       def title
@@ -112,7 +142,7 @@ module Collavre
       end
 
       def document_parts
-        @document_parts ||= MarkdownReferences.extract(@text)
+        @document_parts ||= @definitions ? [ @text, @definitions ] : MarkdownReferences.extract(@text)
       end
 
       def first_line

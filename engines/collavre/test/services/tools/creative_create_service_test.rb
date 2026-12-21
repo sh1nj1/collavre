@@ -21,6 +21,24 @@ module Collavre
         ActiveJob::Base.queue_adapter = @original_adapter
       end
 
+      test "short and long sections preserve nesting, order and fenced headings" do
+        result = CreativeCreateService.new.call(parent_id: @parent_creative.id,
+          description: "## A\nintro\n### B\nbody\n## C\n```\n## literal\n```\nmore\nend")
+        roots = @parent_creative.children.reload
+        assert_equal roots.map(&:id), result[:sections].pluck(:id)
+        assert_equal %w[A C], roots.map { |c| c.data["markdown_source"] }
+        assert_equal 2, roots.first.children.count
+        assert_includes roots.first.children.last.children.first.description, "body"
+        assert_includes roots.last.children.first.description, "## literal"
+      end
+
+      test "a failure in the second section rolls back both roots" do
+        assert_no_difference("Creative.count") do
+          result = CreativeCreateService.new.call(parent_id: @parent_creative.id, description: "## A\nintro\n## B\n### \nend")
+          assert result[:error]
+        end
+      end
+
       test "create rolls back when a split child fails validation" do
         markdown = "Title\nFirst child\n## \nAlpha\nBeta\nGamma\nDelta"
 
@@ -411,11 +429,10 @@ module Collavre
 
         assert result[:success], "Expected success but got: #{result[:error]}"
         creative = Creative.find(result[:id])
-        assert_includes creative.description, "Heading</h1>"
-        assert_includes creative.description, "<li>one</li>"
-        assert_includes creative.description, "<li>two</li>"
-        assert_includes creative.description, "<strong>bold</strong>"
-        assert_equal "# Heading\n\n- one\n- two\n\n**bold** text", creative.data["markdown_source"]
+        assert_equal "Heading", creative.data["markdown_source"]
+        assert_includes creative.children.first.description, "one"
+        assert_includes creative.children.last.description, "two"
+        assert_includes creative.children.last.children.first.description, "<strong>bold</strong>"
       end
 
       test "passes raw HTML through (backward compatible)" do
