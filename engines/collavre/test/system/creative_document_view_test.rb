@@ -687,9 +687,11 @@ class CreativeDocumentViewTest < ApplicationSystemTestCase
     find('[aria-controls="creative-overflow-menu"]').click
     assert_selector "#toggle-edit-btn"
   end
+
   def attach_svg(creative, name, width, height)
     content = %(<svg xmlns="http://www.w3.org/2000/svg" width="#{width}" height="#{height}"><rect width="#{width}" height="#{height}" fill="teal"/></svg>)
-    blob = ActiveStorage::Blob.create_and_upload!(io: StringIO.new(content), filename: name, content_type: "image/svg+xml")
+    blob = ActiveStorage::Blob.create_and_upload!(io: StringIO.new(content), filename: name, content_type: "image/svg+xml",
+      metadata: { "width" => width, "height" => height, "analyzed" => true })
     creative.files.attach(blob)
     Rails.application.routes.url_helpers.rails_blob_path(blob, only_path: true)
   end
@@ -705,21 +707,32 @@ class CreativeDocumentViewTest < ApplicationSystemTestCase
   end
 
   test "unsized images are capped to read with the text, sized ones keep their width, and a click enlarges" do
+    auto = attach_svg(@first, "auto.svg", 1280, 8908)
     tall = attach_svg(@first, "tall.svg", 1000, 3000)
     sized = attach_svg(@first, "sized.svg", 1000, 3000)
-    @first.update!(description: "<p>Shots</p><img src='#{tall}' alt='Tall' width='inherit'><img src='#{sized}' alt='Sized' width='120'>")
+    @first.update!(description: <<~HTML)
+      <p>Shots</p>
+      <img src="#{auto}" alt="Auto">
+      <img src="#{tall}" alt="Tall" width="inherit">
+      <img src="#{sized}" alt="Sized" width="120">
+    HTML
 
     visit collavre.creative_path(@root)
+    assert_selector "img[alt=Auto][width='1280'][height='8908']"
+    assert_operator image_size("auto.svg")[1], :>, 520
     assert_operator image_size("tall.svg")[1], :>, 520
 
     visit collavre.creative_path(@root, view: "document")
     width, height = image_size("tall.svg")
     assert_in_delta [ page.evaluate_script("window.innerHeight") * 0.6, 520 ].min, height, 1
+    auto_width, auto_height = image_size("auto.svg")
+    assert_in_delta height, auto_height, 1
+    assert_in_delta height * 1280 / 8908, auto_width, 1
     assert_in_delta height / 3.0, width, 1
     assert_in_delta 120, image_size("sized.svg")[0], 1
 
-    find("img[alt='Tall']").click
-    assert_selector ".image-lightbox-dialog[open] .image-lightbox-image[alt='Tall']"
+    find("img[alt='Auto']").click
+    assert_selector ".image-lightbox-dialog[open] .image-lightbox-image[alt='Auto']"
     assert_no_selector ".lexical-content-editable", visible: true
   end
 end

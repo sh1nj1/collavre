@@ -44,6 +44,7 @@ module Collavre
         return unless size
 
         image["width"], image["height"] = size
+        image.add_class("creative-auto-dimensions")
       end
     end
   end
