@@ -706,6 +706,28 @@ class CreativeDocumentViewTest < ApplicationSystemTestCase
     JS
   end
 
+  test "wide images fit the document column up to 800px unless explicitly sized" do
+    resize_window_to(2600, 900)
+    wide = attach_svg(@first, "wide.svg", 2400, 600)
+    resized = attach_svg(@first, "resized.svg", 2400, 600)
+    @first.update!(description: <<~HTML)
+      <img src="#{wide}" alt="Wide">
+      <img src="#{resized}" alt="Resized" width="900">
+    HTML
+
+    visit collavre.creative_path(@root, view: "document")
+    width, height = image_size("wide.svg")
+    assert_in_delta 800, width, 1
+    assert_in_delta 200, height, 1
+    assert_in_delta 900, image_size("resized.svg")[0], 1
+
+    resize_window_to(720, 900)
+    image = find("img[alt=Wide]")
+    column = page.evaluate_script("arguments[0].parentElement.clientWidth", image)
+    assert_operator column, :<, 800
+    assert_in_delta column, image_size("wide.svg")[0], 1
+  end
+
   test "slide images and backgrounds retain their layout in document view" do
     src = attach_svg(@first, "slide.svg", 1280, 960)
     @first.update!(description: <<~HTML)

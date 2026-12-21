@@ -56,6 +56,7 @@
 .creative-document-view :is(.creative-content, .creative-title-content) img:is(:not([width]), [width="inherit"], .creative-auto-dimensions):not(:where(.ppt-slide *)) {
     width: auto;
     height: auto;
+    max-width: min(100%, 800px);
     max-height: min(60vh, 520px);
     object-fit: contain;
 }
