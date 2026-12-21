@@ -36,7 +36,7 @@ export default class extends Controller {
     this.manualSearchQuery = null
     this.initialLoadComplete = false
     this.highlightCreativeId = null
-    this._loadCommentsVersion = 0
+    this._loadCommentsVersion ??= 0
     this.markReadTimeout = null
     this.commentReadTracker = new CommentReadTracker(this)
     this.prevMsgNavigator = new PrevMessageNavigator()
@@ -97,6 +97,7 @@ export default class extends Controller {
   }
 
   disconnect() {
+    pages.cancelPendingLoad(this)
     this.flushPendingRead({ keepalive: true })
     this.listTarget.removeEventListener('scroll', this.handleScroll)
     PREV_MSG_USER_INPUT_EVENTS.forEach((name) => {
@@ -108,10 +109,8 @@ export default class extends Controller {
     this.dnd?.destroy()
     this.subTopicSource?.disconnect()
     document.removeEventListener('turbo:before-stream-render', this.handleStreamRender)
-    if (this.listObserver) {
-      this.listObserver.disconnect()
-      this.listObserver = null
-    }
+    this.listObserver?.disconnect()
+    this.listObserver = null
     this.element.removeEventListener('comments--topics:change', this.handleTopicChange)
     this.element.removeEventListener('comments--topics:move-to-topic', this.handleMoveToTopic)
   }
@@ -154,8 +153,8 @@ export default class extends Controller {
   }
 
   onPopupClosed() {
+    pages.cancelPendingLoad(this)
     this.flushPendingRead()
-    this._loadCommentsVersion += 1
     this.creativeId = null
     this.getCommentReadTracker().resetRenderedSnapshot()
     this.highlightAfterLoad = null

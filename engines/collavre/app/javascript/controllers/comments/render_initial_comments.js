@@ -2,26 +2,39 @@ import { exitResend, prefillResend } from './resend_prefill'
 import { replaceCommentsPreservingLogins } from './inline_login_preservation'
 import { resetPaginationState } from './pagination_state'
 import { renderMarkdownInContainer } from '../../lib/utils/markdown'
+import { captureScrollAnchor, restoreScrollAnchor } from './retry_scroll_anchor'
 
-export function renderInitialComments(controller, html, { firstPage, latestId, requestedHighlightId }) {
+export function renderInitialComments(controller, html, { firstPage, latestId, requestedHighlightId, retrying }) {
+  const anchor = captureRetryAnchor(controller, retrying, firstPage, requestedHighlightId)
   replaceCommentsPreservingLogins(controller.listTarget, html, controller.currentTopicId)
   if (!firstPage) controller.subTopicSource?.adopt(controller.listTarget)
   resetPaginationState(controller)
   renderMarkdownInContainer(controller.listTarget)
   controller.popupController?.updatePosition()
 
-  positionLoadedMessages(controller, firstPage, latestId, requestedHighlightId)
+  if (restoreScrollAnchor(controller.listTarget, anchor)) {
+    // A retry reloads the latest page, so keep the reader's message in view.
+    controller.stickToBottom = false
+  } else {
+    positionLoadedMessages(controller, firstPage, latestId, requestedHighlightId)
+  }
 
   controller.initialLoadComplete = true
   controller.updateFirstMessageButton()
   if (controller.formController?.shouldAutoFocusOnOpen()) {
     controller.formController.focusTextarea()
   }
-  if (controller.formController?.resendSource) exitResend(controller.formController, true)
+  if (!retrying && controller.formController?.resendSource) exitResend(controller.formController, true)
   controller.element.dispatchEvent(new CustomEvent('comments--list:loaded', { bubbles: true }))
-  if (!firstPage && !requestedHighlightId) prefillResend(controller)
+  if (!retrying && !firstPage && !requestedHighlightId) prefillResend(controller)
   controller.reportRenderedAllTopics()
   controller.markCommentsRead()
+}
+
+function captureRetryAnchor(controller, retrying, firstPage, requestedHighlightId) {
+  const preserve = retrying && !firstPage && !requestedHighlightId &&
+    controller.listTarget.querySelector('.comment-item') && !controller.isNearBottom()
+  return preserve ? captureScrollAnchor(controller.listTarget) : null
 }
 
 function positionLoadedMessages(controller, firstPage, latestId, requestedHighlightId) {

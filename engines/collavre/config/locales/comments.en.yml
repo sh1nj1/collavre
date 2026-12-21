@@ -69,6 +69,8 @@ en:
           partial: "%{added} added, %{failed} failed."
           failed: Could not add members. Please try again.
     comments:
+      load_failed: Could not load messages.
+      retry_load: Try again
       creative_progress: Creative progress
       agent_model:
         help: "Saves this agent’s default model and Thinking level for all chats, independently of the chat’s temporary choice."

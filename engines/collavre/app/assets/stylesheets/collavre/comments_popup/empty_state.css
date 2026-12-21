@@ -264,3 +264,16 @@
     background: var(--surface-hover);
     font-size: 0.75rem;
 }
+
+.comments-load-banner {
+    position: sticky;
+    bottom: 0;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    padding: 12px;
+    background: var(--surface-section);
+    color: var(--text-primary);
+}

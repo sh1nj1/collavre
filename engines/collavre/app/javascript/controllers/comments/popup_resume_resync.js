@@ -15,7 +15,7 @@ export const RESUME_RESYNC_DEDUPE_MS = 1000
 const states = new WeakMap()
 
 /**
- * @param {{element: HTMLElement, listController?: {loadInitialComments: () => Promise<boolean | void>}}} popup
+ * @param {{element: HTMLElement, listController?: {pendingLoadRetry?: {retry: () => Promise<boolean | void> | void}, loadInitialComments: () => Promise<boolean | void>}}} popup
  * @param {{force?: boolean}} [options]
  */
 export function resumeResync(popup, { force = false } = {}) {
@@ -28,7 +28,8 @@ export function resumeResync(popup, { force = false } = {}) {
 
   state.lastAt = now
   const token = ++state.token
-  Promise.resolve(popup.listController?.loadInitialComments()).then((ok) => {
+  const list = popup.listController
+  Promise.resolve(list?.pendingLoadRetry ? list.pendingLoadRetry.retry() : list?.loadInitialComments()).then((ok) => {
     if (ok === false && state.token === token) state.lastAt = undefined
   })
 }
