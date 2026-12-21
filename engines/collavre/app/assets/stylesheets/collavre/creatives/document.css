@@ -47,6 +47,20 @@
     cursor: text;
 }
 
+/* An image no one sized would fill the now unbounded width, and a tall capture
+   would take several screens, so it is capped to read along with the text; a
+   click opens it at full size. A width set with the editor's resize handle is
+   the author's choice and stays (the editor writes "inherit" when unset). */
+.creative-document-view :is(.creative-content, .creative-title-content) img:is(:not([width]), [width="inherit"]) {
+    width: auto;
+    max-height: min(60vh, 520px);
+    object-fit: contain;
+}
+
+.creative-document-view :is(.creative-content, .creative-title-content) img[role="button"] {
+    cursor: zoom-in;
+}
+
 .creative-document-view .creative-row-end {
     opacity: 0.55;
     transition: opacity 0.15s var(--ease-out-2);

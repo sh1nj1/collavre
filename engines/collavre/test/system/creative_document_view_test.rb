@@ -687,4 +687,39 @@ class CreativeDocumentViewTest < ApplicationSystemTestCase
     find('[aria-controls="creative-overflow-menu"]').click
     assert_selector "#toggle-edit-btn"
   end
+  def attach_svg(creative, name, width, height)
+    content = %(<svg xmlns="http://www.w3.org/2000/svg" width="#{width}" height="#{height}"><rect width="#{width}" height="#{height}" fill="teal"/></svg>)
+    blob = ActiveStorage::Blob.create_and_upload!(io: StringIO.new(content), filename: name, content_type: "image/svg+xml")
+    creative.files.attach(blob)
+    Rails.application.routes.url_helpers.rails_blob_path(blob, only_path: true)
+  end
+
+  def image_size(name)
+    image = find("img[src*='#{name}']")
+    page.evaluate_async_script(<<~JS, image)
+      const image = arguments[0], done = arguments[arguments.length - 1];
+      const report = () => { const box = image.getBoundingClientRect(); done([box.width, box.height]); };
+      if (image.complete && image.naturalWidth) report();
+      else image.addEventListener("load", report, { once: true });
+    JS
+  end
+
+  test "unsized images are capped to read with the text, sized ones keep their width, and a click enlarges" do
+    tall = attach_svg(@first, "tall.svg", 1000, 3000)
+    sized = attach_svg(@first, "sized.svg", 1000, 3000)
+    @first.update!(description: "<p>Shots</p><img src='#{tall}' alt='Tall' width='inherit'><img src='#{sized}' alt='Sized' width='120'>")
+
+    visit collavre.creative_path(@root)
+    assert_operator image_size("tall.svg")[1], :>, 520
+
+    visit collavre.creative_path(@root, view: "document")
+    width, height = image_size("tall.svg")
+    assert_in_delta [ page.evaluate_script("window.innerHeight") * 0.6, 520 ].min, height, 1
+    assert_in_delta height / 3.0, width, 1
+    assert_in_delta 120, image_size("sized.svg")[0], 1
+
+    find("img[alt='Tall']").click
+    assert_selector ".image-lightbox-dialog[open] .image-lightbox-image[alt='Tall']"
+    assert_no_selector ".lexical-content-editable", visible: true
+  end
 end
