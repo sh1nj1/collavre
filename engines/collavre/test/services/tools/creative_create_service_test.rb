@@ -21,6 +21,13 @@ module Collavre
         ActiveJob::Base.queue_adapter = @original_adapter
       end
 
+      test "create nests details under a Setext heading in a split body" do
+        result = CreativeCreateService.new.call(parent_id: @parent_creative.id, description: "# Parent\nChild\n-----\nDetails")
+        child = Creative.find(result[:id]).children.sole
+        assert_includes child.description, "Child"
+        assert_includes child.children.first.description, "Details"
+      end
+
       test "unanchored sections follow the last existing sibling in source order" do
         Creative.create!(parent: @parent_creative, user: @user, description: "old", sequence: 9)
         result = CreativeCreateService.new.call(parent_id: @parent_creative.id, description: "## A\n## B")

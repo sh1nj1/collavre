@@ -35,7 +35,8 @@ module Collavre
       while i < lines.size
         line = lines[i]
 
-        if (block = blocks[i])
+        block = blocks[i]
+        if block && block.type != :heading
           description, i = render_preserved_block(block, lines, i, &render_inline)
           created << create_child(user: user, parent: stack.last[1], description: description, seq: seq, **child_options)
           next
@@ -60,16 +61,13 @@ module Collavre
           c = create_child(user: user, parent: new_parent, description: table_html, seq: seq, **child_options)
           created << c
           i = table_data[:next_index]
-        # CommonMark allows up to three spaces before an ATX heading marker.
-        elsif line =~ /^ {0,3}(#+)\s+(.*)$/
-          level = $1.length
-          desc = render_inline.call($2.strip)
-          stack.pop while stack.any? && stack.last[0] >= level
-          new_parent = stack.any? ? stack.last[1] : root
-          c = create_child(user: user, parent: new_parent, description: desc, seq: seq, **child_options)
+        elsif (heading = MarkdownImportBlocks.parse_heading(lines, i, block))
+          level, title, i = heading
+          desc = render_inline.call(title)
+          stack.pop while stack.last[0] >= level
+          c = create_child(user: user, parent: stack.last[1], description: desc, seq: seq, **child_options)
           created << c
           stack << [ level, c ]
-          i += 1
         elsif line =~ /^([ \t]*)([-*+])\s+(.*)$/
           indent = $1.length
           desc = render_inline.call($3.strip)

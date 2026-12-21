@@ -17,6 +17,14 @@ module Collavre
         Current.user = nil
       end
 
+      test "update nests details under a Setext heading in a split body" do
+        CreativeUpdateService.new.call(id: @creative.id, description: "# Parent\nChild\n=====\nDetails\n## Next\nMore")
+        child = @creative.reload.children.sole
+        assert_includes child.description, "Child"
+        assert_includes child.children.first.description, "Details"
+        assert_includes child.children.last.children.sole.description, "More"
+      end
+
       test "a short heading appends its body after existing children" do
         old = Creative.create!(user: @user, parent: @creative, description: "old")
         result = CreativeUpdateService.new.call(id: @creative.id, description: "## Title\nbody")
