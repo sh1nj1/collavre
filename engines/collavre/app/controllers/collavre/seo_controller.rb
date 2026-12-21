@@ -3,11 +3,9 @@
 module Collavre
   # robots.txt and sitemap.xml for the public creative pages.
   #
-  # The sitemap lists root creatives that carry their own public share and is
-  # still readable signed out; descendants are part of that page's outline
-  # rather than separate entries. When creatives require a
-  # login there is nothing public to crawl, so robots disallows everything and
-  # the sitemap is empty.
+  # List explicitly published creatives at any depth. Inherited access
+  # alone does not give a descendant its own sitemap entry.
+  # When login is required, robots blocks crawling and the sitemap is empty.
   class SeoController < ApplicationController
     allow_unauthenticated_access
 
@@ -47,13 +45,11 @@ module Collavre
 
     private
 
-    # Reads the shares table directly rather than the permission cache: the
-    # cache is rebuilt by a background job, and a publicly cached sitemap must
-    # not drop a newly published root during that window. A root has no
-    # ancestors, so its own non-denying public share is what makes it readable.
+    # Read direct grants so publishing and revoking take effect even while
+    # the background job is rebuilding the permission cache.
     def published_creatives
       shared_ids = CreativeShare.where(user_id: nil).where.not(permission: :no_access).select(:creative_id)
-      Creative.active.where(id: shared_ids, origin_id: nil, parent_id: nil).where.not(public_id: nil)
+      Creative.active.where(id: shared_ids, origin_id: nil).where.not(public_id: nil)
     end
 
     def robots_body

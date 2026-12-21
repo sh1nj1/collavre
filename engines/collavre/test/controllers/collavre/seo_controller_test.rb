@@ -75,10 +75,24 @@ module Collavre
       Collavre::Engine.routes.default_url_options.replace(defaults)
     end
 
-    test "sitemap excludes descendants and linked placements" do
+    test "sitemap lists a post published under a private parent until revoked" do
+      parent = Creative.create!(user: @owner, description: "Private")
+      post = Creative.create!(user: @owner, parent: parent, description: "Post")
+      share = CreativeShare.create!(creative: post, user: nil, permission: :read)
+
+      get "/sitemap.xml"
+      assert_equal [ "http://www.example.com/p/#{post.reload.public_id}/post" ], sitemap_locs
+
+      share.update!(permission: :no_access)
+      get "/sitemap.xml"
+      assert_empty sitemap_locs
+    end
+
+    test "sitemap includes explicit shares but excludes inherited access and linked placements" do
       root = publish("Root")
       inherited = Creative.create!(user: @owner, parent: root, description: "Inherited")
       explicit = Creative.create!(user: @owner, parent: root, description: "Explicit")
+      inherited.ensure_public_id!
       linked = Creative.create!(user: @owner, origin: root)
       perform_enqueued_jobs do
         CreativeShare.create!(creative: explicit, user: nil, permission: :read)
@@ -87,7 +101,10 @@ module Collavre
 
       get "/sitemap.xml"
 
-      assert_equal [ "http://www.example.com/p/#{root.public_id}/root" ], sitemap_locs
+      assert_equal [
+        "http://www.example.com/p/#{root.public_id}/root",
+        "http://www.example.com/p/#{explicit.reload.public_id}/explicit"
+      ], sitemap_locs
       assert inherited.publicly_readable?
     end
 
