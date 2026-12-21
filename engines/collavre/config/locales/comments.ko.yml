@@ -69,6 +69,8 @@ ko:
           partial: "%{added}명 추가, %{failed}명 실패."
           failed: 멤버를 추가하지 못했습니다. 다시 시도해 주세요.
     comments:
+      load_failed: 메시지를 불러오지 못했습니다.
+      retry_load: 다시 시도
       creative_progress: Creative 진행률
       agent_model:
         help: "이 에이전트의 모든 채팅에 적용되는 기본 모델과 추론 수준을 저장합니다. 채팅창의 임시 선택과는 별개입니다."

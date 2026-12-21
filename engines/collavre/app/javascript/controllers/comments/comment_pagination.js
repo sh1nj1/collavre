@@ -1,13 +1,14 @@
-import { safeHtml } from '../../lib/html_escape.js'
+import { clearLoadRetry, showLoadError } from './comment_load_retry'
 import * as previousMessageNavigation from './previous_message_navigation'
 import { renderInitialComments } from './render_initial_comments'
 import { renderMarkdownInContainer } from '../../lib/utils/markdown'
 import { beginCommentsReload } from './pagination_state'
 
-export function loadInitialComments(owner, { firstPage = false } = {}) {
+export function loadInitialComments(owner, { firstPage = false, attempt = 0, retrying = false } = {}) {
   if (!owner.creativeId) return
   if (owner.selection.size > 0) return
 
+  if (!retrying) clearLoadRetry(owner)
   const requestVersion = beginCommentsReload(owner)
   owner.updateFirstMessageButton()
   const latestId = firstPage && owner.allNewerLoaded ? owner.getMaxId() : null
@@ -19,30 +20,20 @@ export function loadInitialComments(owner, { firstPage = false } = {}) {
   const requestTopicId = owner.currentTopicId || ""
   const requestCreativeId = owner.creativeId
 
-  // Resolves true when this load rendered, false when it rendered an error,
-  // and undefined when it was superseded. Callers may ignore it.
-  return owner.fetchComments(params, { loadVersion: requestVersion }).then((html) => {
-    // Discard stale responses if creative or topic changed while fetching.
-    // This prevents a race condition where switching creatives causes
-    // the old creative's comments to overwrite the new creative's list.
-    if (requestVersion !== owner._loadCommentsVersion) return
-    if (owner.creativeId !== requestCreativeId) return
-    // A server-resolved deep link moves currentTopicId off the topic this
-    // request asked for. That is this request's own answer, not a stale one,
-    // so the topic guard has to let it through — otherwise the list sits on
-    // "Loading..." forever for every comment link pointing outside the
-    // restored topic.
-    if (!owner.isServerResolvedTopic(requestVersion) &&
-        String(owner.currentTopicId || "") !== String(requestTopicId)) return
+  const isCurrent = () => requestVersion === owner._loadCommentsVersion &&
+    owner.creativeId === requestCreativeId &&
+    (owner.isServerResolvedTopic(requestVersion) || String(owner.currentTopicId || "") === String(requestTopicId))
 
-    renderInitialComments(owner, html, { firstPage, latestId, requestedHighlightId })
+  // Resume resync distinguishes rendered, failed and superseded loads.
+  return owner.fetchComments(params, { loadVersion: requestVersion }).then((html) => {
+    if (!isCurrent()) return
+    clearLoadRetry(owner)
+    renderInitialComments(owner, html, { firstPage, latestId, requestedHighlightId, retrying })
     return true
-  }).catch((error) => {
-    if (requestVersion !== owner._loadCommentsVersion) return
-    if (owner.creativeId !== requestCreativeId) return
-    if (!owner.isServerResolvedTopic(requestVersion) &&
-        String(owner.currentTopicId || "") !== String(requestTopicId)) return
-    owner.listTarget.innerHTML = safeHtml`<div class="comments-list-error">${error.message}</div>`
+  }, (error) => {
+    if (!isCurrent()) return
+    clearLoadRetry(owner)
+    showLoadError(owner, error, { firstPage, attempt, isCurrent })
     return false
   })
 }

@@ -11,7 +11,7 @@ export async function throwCommentListError(response, element) {
   } catch (_error) {
     // Keep the fallback when the error body is not JSON.
   }
-  throw new Error(message)
+  throw Object.assign(new Error(message), { status: response.status })
 }
 
 /**

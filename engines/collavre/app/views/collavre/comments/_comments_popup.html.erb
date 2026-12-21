@@ -26,6 +26,8 @@
      data-creative-snippet="<%= popup_creative.creative_snippet %>"
      data-can-comment="<%= popup_creative.has_permission?(Current.user, :feedback) %>"
      <% end %>
+     data-load-failed="<%= t('collavre.comments.load_failed') %>"
+     data-retry-load="<%= t('collavre.comments.retry_load') %>"
      data-loading-html="<%= render('collavre/comments/loading').to_str %>"
      data-delete-confirm-text="<%= t("collavre.comments.delete_confirm") %>"
      data-update-comment-text="<%= t('collavre.comments.update_comment') %>"

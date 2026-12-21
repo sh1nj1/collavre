@@ -3,23 +3,31 @@ import { replaceCommentsPreservingLogins } from './inline_login_preservation'
 import { resetPaginationState } from './pagination_state'
 import { renderMarkdownInContainer } from '../../lib/utils/markdown'
 
-export function renderInitialComments(controller, html, { firstPage, latestId, requestedHighlightId }) {
+export function renderInitialComments(controller, html, { firstPage, latestId, requestedHighlightId, retrying }) {
+  const preserveScroll = retrying && !firstPage && !requestedHighlightId &&
+    controller.listTarget.querySelector('.comment-item') && !controller.isNearBottom()
+  const scrollTop = controller.listTarget.scrollTop
   replaceCommentsPreservingLogins(controller.listTarget, html, controller.currentTopicId)
   if (!firstPage) controller.subTopicSource?.adopt(controller.listTarget)
   resetPaginationState(controller)
   renderMarkdownInContainer(controller.listTarget)
   controller.popupController?.updatePosition()
 
-  positionLoadedMessages(controller, firstPage, latestId, requestedHighlightId)
+  if (preserveScroll) {
+    controller.stickToBottom = false
+    controller.listTarget.scrollTop = scrollTop
+  } else {
+    positionLoadedMessages(controller, firstPage, latestId, requestedHighlightId)
+  }
 
   controller.initialLoadComplete = true
   controller.updateFirstMessageButton()
   if (controller.formController?.shouldAutoFocusOnOpen()) {
     controller.formController.focusTextarea()
   }
-  if (controller.formController?.resendSource) exitResend(controller.formController, true)
+  if (!retrying && controller.formController?.resendSource) exitResend(controller.formController, true)
   controller.element.dispatchEvent(new CustomEvent('comments--list:loaded', { bubbles: true }))
-  if (!firstPage && !requestedHighlightId) prefillResend(controller)
+  if (!retrying && !firstPage && !requestedHighlightId) prefillResend(controller)
   controller.reportRenderedAllTopics()
   controller.markCommentsRead()
 }

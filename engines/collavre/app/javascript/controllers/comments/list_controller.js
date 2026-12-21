@@ -16,6 +16,7 @@ import { paginationItems, resetPaginationState } from './pagination_state'
 import SubTopicSource from './sub_topic_source'
 import * as selectionActions from './comment_selection_actions'
 import * as actions from './comment_actions'
+import { clearLoadRetry } from './comment_load_retry'
 import * as pages from './comment_pagination'
 
 // CommonPopup is now used via TopicSearchController (Stimulus)
@@ -36,7 +37,7 @@ export default class extends Controller {
     this.manualSearchQuery = null
     this.initialLoadComplete = false
     this.highlightCreativeId = null
-    this._loadCommentsVersion = 0
+    this._loadCommentsVersion ??= 0
     this.markReadTimeout = null
     this.commentReadTracker = new CommentReadTracker(this)
     this.prevMsgNavigator = new PrevMessageNavigator()
@@ -97,6 +98,8 @@ export default class extends Controller {
   }
 
   disconnect() {
+    clearLoadRetry(this)
+    this._loadCommentsVersion += 1
     this.flushPendingRead({ keepalive: true })
     this.listTarget.removeEventListener('scroll', this.handleScroll)
     PREV_MSG_USER_INPUT_EVENTS.forEach((name) => {
@@ -154,6 +157,7 @@ export default class extends Controller {
   }
 
   onPopupClosed() {
+    clearLoadRetry(this)
     this.flushPendingRead()
     this._loadCommentsVersion += 1
     this.creativeId = null
