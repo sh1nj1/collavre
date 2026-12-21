@@ -94,7 +94,7 @@ export function handleRecognitionResult(owner, event) {
     if (!transcript) continue
 
     const previous = owner.lastVoiceResult
-    const base = extendsAndroidResult(previous, value, transcript, event.timeStamp, i === start)
+    const base = extendsAndroidResult(previous, value, transcript, { time: event.timeStamp, firstInEvent: i === start })
       ? previous.base : value
     const separator = base && !base.endsWith(' ') ? ' ' : ''
     value = base + separator + transcript
@@ -109,7 +109,7 @@ export function handleRecognitionResult(owner, event) {
 
 // Some Android engines label partial hypotheses as finals. Only replace the
 // unedited last segment when it was provisional or the update came in a burst.
-function extendsAndroidResult(previous, value, transcript, time, firstInEvent) {
+function extendsAndroidResult(previous, value, transcript, { time, firstInEvent }) {
   return previous && previous.value === value && /Android/i.test(navigator.userAgent) &&
     transcript.startsWith(previous.transcript) &&
     (previous.confidence === 0 ||
