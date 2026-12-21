@@ -6,6 +6,7 @@ import { parseEmojis } from "../utils/emoji_parser";
 import { highlightCodeBlocks } from "../lib/utils/markdown";
 import { addCreativeTableDownloadButtons } from "../lib/utils/table_download";
 import { sanitizeDescriptionHtml } from "../lib/utils/sanitize_description";
+import { holdCreativeTreeReload } from "../creatives/tree_controller_lookup";
 import csrfFetch from "../lib/api/csrf_fetch";
 import { replaceProgressControl, syncProgressHtmlFromDom } from "../creatives/tree_renderer";
 import {
@@ -548,6 +549,7 @@ class CreativeTreeRow extends LitElement {
       if (checkbox) checkbox.setAttribute("aria-label", label);
     }
     wrap.classList.add("progress-toggle-saving");
+    const releaseReload = holdCreativeTreeReload();
 
     try {
       const body = new FormData();
@@ -565,13 +567,9 @@ class CreativeTreeRow extends LitElement {
       // Update this row's progressHtml from server response
       if (data.progress_html) this._applyProgressHtml(this, data.progress_html);
       // Update progressValue for inline editor
-      if (data.progress != null) {
-        this.dataset.progressValue = String(data.progress);
-      }
+      if (data.progress != null) this.dataset.progressValue = String(data.progress);
       // Update has_children if returned
-      if (data.has_children != null) {
-        this.hasChildren = data.has_children;
-      }
+      if (data.has_children != null) this.hasChildren = data.has_children;
       // Update ancestor rows progress if returned
       if (data.ancestors) {
         for (const ancestor of data.ancestors) {
@@ -596,6 +594,7 @@ class CreativeTreeRow extends LitElement {
       console.error("Progress toggle failed:", err);
     } finally {
       wrap.classList.remove("progress-toggle-saving");
+      releaseReload();
     }
   }
 
