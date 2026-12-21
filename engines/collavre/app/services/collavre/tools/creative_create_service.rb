@@ -97,11 +97,10 @@ module Tools
         start = append_sequence(attributes) if shapes.many?
         shapes.each_with_index do |shape, index|
           attributes[:sequence] = start + index if start
-          result = perform_create(description: shape.title_with_references, **attributes)
+          result = create_section(shape, attributes)
           results << result
           raise ActiveRecord::Rollback unless result[:success]
 
-          result.merge!(file_block_body(shape, under: Creative.find(result[:id]))) if shape.body.present?
           attributes[:after_id] = result[:id] if attributes[:after_id] && !attributes[:before_id]
         end
       end
@@ -110,6 +109,13 @@ module Tools
       results.first.merge(sections: results)
     rescue ActiveRecord::RecordInvalid => error
       { error: block_split_message(:child_save_failed), details: error.record.errors.full_messages, id: attributes[:parent]&.id }
+    end
+
+    def create_section(shape, attributes)
+      result = perform_create(description: shape.title_with_references, **attributes)
+      return result unless result[:success] && shape.body.present?
+
+      result.merge(file_block_body(shape, under: Creative.find(result[:id])))
     end
 
     def append_sequence(attributes)
