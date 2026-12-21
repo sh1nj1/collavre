@@ -10,7 +10,7 @@ module Collavre
       BLOCK_GUIDE = "Before writing, read the parent and its siblings and match their shape: where the siblings " \
         "are one-line titles, write a one-line title and put the detail in child Creatives under it. " \
         "A Creative is one block: a title, or one short piece of information of at most " \
-        "#{Creatives::BlockShape::MAX_LINES} lines. Content longer than that, or carrying an image, table or code " \
+        "#{Creatives::BlockShape::MAX_LINES} lines. Start with a Markdown heading to split even short documents. Content longer than that, or carrying an image, table or code " \
         "block besides its first line, is split automatically: the first line (#{Creatives::BlockShape::MAX_TITLE_CHARS} " \
         "characters or fewer, plain text or a heading) stays as this Creative's title and the rest is filed under " \
         "it as child Creatives (headings nest, each table or code block stays one block, plain lines become one " \
@@ -23,12 +23,13 @@ module Collavre
       # [shape, error]: the shape to split by (nil when the content is stored
       # as one block), or the error refusing content that needs a split but
       # does not start with a title.
-      def block_split_plan(description, whole:, id:)
+      def block_split_plan(description, whole:, id:, multiple: false)
         return [ nil, nil ] if whole || description.blank?
 
         shape = Creatives::BlockShape.new(description)
         return [ nil, nil ] unless shape.oversize?
-        return [ shape, nil ] if shape.title_like?
+        sections = multiple ? shape.sections : [ shape ]
+        return [ multiple ? sections : shape, nil ] if sections.all?(&:title_like?)
 
         [ nil, { error: block_split_message(:title_required, max: Creatives::BlockShape::MAX_TITLE_CHARS), id: id } ]
       end

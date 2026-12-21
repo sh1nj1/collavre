@@ -233,6 +233,19 @@ class MarkdownImporterTest < ActiveSupport::TestCase
       "Imported siblings must get contiguous 0-based sequence values"
   end
 
+  test "nests under headings indented by up to three spaces but not indented code" do
+    user = users(:one)
+    parent = Creative.create!(user: user, description: "Parent")
+
+    MarkdownImporter.import("# Parent\n  ## Child\nDetails\n    ## code", parent: parent, user: user)
+
+    child = parent.children.sole.children.sole
+    assert_equal "Child", plain_text(child.description)
+    details, literal = child.children.order(:sequence).to_a
+    assert_equal "Details", plain_text(details.description)
+    assert_empty literal.children, "an indented code line must not open a heading level"
+  end
+
   test "assigns per-parent sequence for nested headings" do
     user = users(:one)
     parent = Creative.create!(user: user, description: "Parent")

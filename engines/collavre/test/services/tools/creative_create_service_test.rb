@@ -21,6 +21,59 @@ module Collavre
         ActiveJob::Base.queue_adapter = @original_adapter
       end
 
+      test "create preserves inline heading text when splitting" do
+        result = CreativeCreateService.new.call(parent_id: @parent_creative.id, description: "# ---\nDetails\n## Plan #\nNext")
+        root = Creative.find(result[:id])
+        assert_equal "—", Nokogiri::HTML.fragment(root.description).text.strip
+        assert_equal "Plan", Nokogiri::HTML.fragment(root.children.last.description).text.strip
+      end
+
+      test "create nests details under a Setext heading in a split body" do
+        result = CreativeCreateService.new.call(parent_id: @parent_creative.id, description: "# Parent\nChild\n-----\nDetails")
+        child = Creative.find(result[:id]).children.sole
+        assert_includes child.description, "Child"
+        assert_includes child.children.first.description, "Details"
+      end
+
+      test "unanchored sections follow the last existing sibling in source order" do
+        Creative.create!(parent: @parent_creative, user: @user, description: "old", sequence: 9)
+        result = CreativeCreateService.new.call(parent_id: @parent_creative.id, description: "## A\n## B")
+        assert_equal [ 9, 10, 11 ], @parent_creative.children.reload.pluck(:sequence)
+        assert_equal result[:sections].pluck(:id), @parent_creative.children.last(2).map(&:id)
+      end
+
+      test "indented code followed by prose is not a heading" do
+        markdown = "    # literal\n\nA paragraph"
+        result = CreativeCreateService.new.call(parent_id: @parent_creative.id, description: markdown)
+        assert_equal markdown, Creative.find(result[:id]).data["markdown_source"]
+        assert_nil result[:split]
+      end
+
+      test "indented headings keep their hierarchy in a short split document" do
+        result = CreativeCreateService.new.call(parent_id: @parent_creative.id, description: "# Parent\n  ## Child\nDetails")
+        root = Creative.find(result[:id])
+        assert_equal [ "Parent" ], @parent_creative.children.reload.map { |c| c.data["markdown_source"] }
+        assert_includes root.children.sole.children.sole.description, "Details"
+      end
+
+      test "short and long sections preserve nesting, order and fenced headings" do
+        result = CreativeCreateService.new.call(parent_id: @parent_creative.id,
+          description: "## A\nintro\n### B\nbody\n## C\n```\n## literal\n```\nmore\nend")
+        roots = @parent_creative.children.reload
+        assert_equal roots.map(&:id), result[:sections].pluck(:id)
+        assert_equal %w[A C], roots.map { |c| c.data["markdown_source"] }
+        assert_equal 2, roots.first.children.count
+        assert_includes roots.first.children.last.children.first.description, "body"
+        assert_includes roots.last.children.first.description, "## literal"
+      end
+
+      test "a failure in the second section rolls back both roots" do
+        assert_no_difference("Creative.count") do
+          result = CreativeCreateService.new.call(parent_id: @parent_creative.id, description: "## A\nintro\n## B\n### \nend")
+          assert result[:error]
+        end
+      end
+
       test "create rolls back when a split child fails validation" do
         markdown = "Title\nFirst child\n## \nAlpha\nBeta\nGamma\nDelta"
 
@@ -411,11 +464,10 @@ module Collavre
 
         assert result[:success], "Expected success but got: #{result[:error]}"
         creative = Creative.find(result[:id])
-        assert_includes creative.description, "Heading</h1>"
-        assert_includes creative.description, "<li>one</li>"
-        assert_includes creative.description, "<li>two</li>"
-        assert_includes creative.description, "<strong>bold</strong>"
-        assert_equal "# Heading\n\n- one\n- two\n\n**bold** text", creative.data["markdown_source"]
+        assert_equal "Heading", creative.data["markdown_source"]
+        assert_includes creative.children.first.description, "one"
+        assert_includes creative.children.last.description, "two"
+        assert_includes creative.children.last.children.first.description, "<strong>bold</strong>"
       end
 
       test "passes raw HTML through (backward compatible)" do

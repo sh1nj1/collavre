@@ -11,6 +11,7 @@ module Collavre
     attribute :agent_turn
     attribute :authoritative_permissions
     attribute :draft_capture_turn
+    attribute :draft_blob_keys
     attribute :change_set
     attribute :creative_history_context
     attribute :screening

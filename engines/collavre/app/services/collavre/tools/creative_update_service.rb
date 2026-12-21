@@ -35,12 +35,12 @@ module Tools
       base = creative.effective_origin
       destination = Creative.find_by(id: parent_id) if parent_id.present? && parent_id != 0
 
-      affects_progress = progress.present? || rule_conversion?(creative_type) || reopens_slide?(base, description)
-      targets = review_targets(creative, base, destination, affects_progress, parent_id)
-      return type_review_error(id) if type_change_under_review?(creative_type, rule, targets)
-
       shape, title_error = block_split_plan(description, whole: rule_body?(creative, base, creative_type, rule), id: id)
       return title_error if title_error
+
+      affects_progress = shape&.body.present? || progress.present? || rule_conversion?(creative_type) || reopens_slide?(base, description)
+      targets = review_targets(creative, base, destination, affects_progress, parent_id)
+      return type_review_error(id) if type_change_under_review?(creative_type, rule, targets)
 
       Creatives::AiWritePolicy.capture(
         creatives: targets, anchor: Creatives::AiWritePolicy.agent_anchor || creative
@@ -113,7 +113,7 @@ module Tools
         result = save_rule(creative, rule) || success_result(creative, base) if result[:success] && !rule.nil?
         raise ActiveRecord::Rollback if result[:error]
 
-        result = result.merge(file_block_body(shape, under: base)) if shape
+        result = result.merge(file_block_body(shape, under: base)) if shape&.body.present?
       end
       result
     rescue ActiveRecord::RecordInvalid => error

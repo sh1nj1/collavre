@@ -49,7 +49,7 @@ module Collavre
       def capture
         payload = { result: nil, change_set: nil, changes: nil, blobs: [] }
         ApplicationRecord.transaction(requires_new: true) do
-          Current.set(user: @actor, agent_turn: nil, draft_capture_turn: @agent_turn,
+          Current.set(user: @actor, agent_turn: nil, draft_capture_turn: @agent_turn, draft_blob_keys: Set.new,
                       mcp_request: nil, change_set: nil, creative_history_context: nil) do
             History.track(**history_context) do
               payload[:result] = yield
@@ -88,6 +88,8 @@ module Collavre
         payload[:change_set] = change_set.attributes.slice(*CHANGE_SET_KEYS)
         payload[:changes] = changes.map { |change| serialized_change(change) }
         payload[:blobs] = added_snapshot_blobs(changes)
+        # The capture transaction rolls back, but these objects back the persisted draft.
+        payload[:blobs].each { |blob| Current.draft_blob_keys.add(blob[:attributes].fetch("key")) }
       end
 
       def serialized_change(change)

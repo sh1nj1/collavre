@@ -296,6 +296,25 @@ class PptImporterTest < ActiveSupport::TestCase
     assert_raises(PptImporter::InvalidArchive) { importer.send(:read_entry, entry) }
   end
 
+  test "review drafts retain imported PowerPoint image bytes after capture rolls back" do
+    user = users(:one)
+    parent = Creative.create!(user: user, description: "Review", data: { "ai_write_policy" => "review" })
+    with_archive("ppt/slides/slide1.xml" => rich_slide_xml,
+                 "ppt/slides/_rels/slide1.xml.rels" => rich_slide_relationships_xml,
+                 "ppt/media/image1.png" => SAMPLE_IMAGE) do |file|
+      parent.files.attach(ActiveStorage::Blob.create_and_upload!(io: file, filename: "review.pptx",
+        content_type: "application/octet-stream", identify: false))
+    end
+
+    result = Collavre::Current.set(user: user, mcp_request: true) do
+      Collavre::Tools::CreativeImportService.new.call(parent_id: parent.id, attachment_id: parent.files.sole.id)
+    end
+    assert result[:pending_review], result.inspect
+    assert_empty parent.children.reload
+    changes = Collavre::CreativeChangeSet.find(result[:change_set_id]).creative_changes
+    assert_equal SAMPLE_IMAGE, changes.flat_map { |change| change.history_file_attachments.map(&:blob) }.sole.download
+  end
+
   test "rolls back records and removes uploaded bytes when a later slide is corrupt" do
     blobs = []
     original = ActiveStorage::Blob.method(:build_after_unfurling)
