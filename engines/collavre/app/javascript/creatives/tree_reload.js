@@ -1,7 +1,10 @@
+import { deferOffscreenRows } from './tree_first_paint'
 import { fetchTree } from './tree_snapshot'
 import { treeHeaders } from './tree_pagination'
 import { Controller } from '@hotwired/stimulus'
 import { hasPendingCreativeSaves } from '../modules/pending_creative_sync'
+
+const TREE_RETRY_DELAYS_MS = [200, 600]
 
 // Coordinates whole-tree and branch refreshes around edits, saves and reload holds.
 export class ReloadableTree extends Controller {
@@ -27,6 +30,67 @@ export class ReloadableTree extends Controller {
       detail: { preserveView: this._preserveView, retry: this._retryCount, prefetched: Boolean(initial) },
     }))
     return request
+  }
+
+  _fetchTree(viewRestoreGeneration, initial, background) {
+    if (viewRestoreGeneration !== this._viewRestoreGeneration) return
+
+    this._treeRequest(initial)
+      .then((response) => {
+        if (!response.ok) {
+          const error = new Error(`Failed to load creatives: ${response.status}`)
+          error.status = response.status
+          throw error
+        }
+        return response.json()
+      })
+      .then(data => this._applyTreeResponse(data, viewRestoreGeneration, background))
+      .catch((error) => {
+        if (error.name === 'AbortError' || viewRestoreGeneration !== this._viewRestoreGeneration) return
+        // Transient network failures (ERR_NETWORK_CHANGED, offline blips, VPN
+        // toggles) surface as TypeError "Failed to fetch". Retry briefly so a
+        // momentary network event doesn't leave the user with an empty tree.
+        if (this._isTransientNetworkError(error) && this._retryCount < TREE_RETRY_DELAYS_MS.length) {
+          const delay = TREE_RETRY_DELAYS_MS[this._retryCount]
+          this._retryCount += 1
+          this._retryTimer = setTimeout(() => this._fetchTree(viewRestoreGeneration, undefined, background), delay)
+          return
+        }
+        console.error(error)
+        if (background && ![401, 403, 404].includes(error.status)) return
+        this._teardownPagination()
+        this.hideLoadingIndicator()
+        this.showErrorState()
+      })
+  }
+
+  _isTransientNetworkError(error) {
+    return error instanceof TypeError && /fetch|network/i.test(error.message || '')
+  }
+
+  _applyTreeResponse(data, viewRestoreGeneration, background) {
+    if (viewRestoreGeneration !== this._viewRestoreGeneration) return
+    const nodes = JSON.stringify(data?.creatives)
+    if (background) {
+      if (nodes === this._renderedNodes) return
+      if (this._reloadBlocked()) return this.requestReload('reconnect')
+      this._prepareRender(true)
+    }
+    return this._renderTreeResponse(data, viewRestoreGeneration, nodes)
+  }
+
+  _renderTreeResponse(data, viewRestoreGeneration, nodes) {
+    this.hideLoadingIndicator()
+    if (viewRestoreGeneration === 1 && (data?.pagination?.next_cursor || data?.pagination?.branches?.length)) {
+      deferOffscreenRows(this.element, this.abortController.signal)
+    }
+    const syncGeneration = this._syncGeneration
+    return this.renderData(data, viewRestoreGeneration).then(() => {
+      if (syncGeneration !== this._syncGeneration) return
+      if (viewRestoreGeneration === this._viewRestoreGeneration && !data?.pagination?.has_more) {
+        this._renderedNodes = nodes
+      }
+    })
   }
 
   debouncedLoad({ preserveView = false } = {}) {

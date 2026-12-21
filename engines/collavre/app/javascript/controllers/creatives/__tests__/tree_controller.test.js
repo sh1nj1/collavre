@@ -7,7 +7,9 @@ import { jest } from '@jest/globals'
 jest.unstable_mockModule('../../../creatives/tree_renderer', () => ({
   renderCreativeTree: jest.fn(),
   appendCreativeNodes: jest.fn(),
-  dispatchCreativeTreeUpdated: jest.fn(),
+  dispatchCreativeTreeUpdated: (container, detail) => container.dispatchEvent(
+    new CustomEvent('creative-tree:updated', { bubbles: true, detail }),
+  ),
   applyRowProperties: jest.fn(),
 }))
 
@@ -1386,6 +1388,22 @@ describe('CreativesTreeController requestReload', () => {
     resolve({ ok: true, json: async () => ({ creatives: [{ id: 2 }] }) })
     await jest.advanceTimersByTimeAsync(0)
     expect(controller._renderedNodes).toBeNull()
+    application.stop()
+  })
+
+  test('refetches restored branches when the next reconnect returns identical parents', async () => {
+    const { application, controller, container, render, resolve } = await reconnectTree()
+    const response = { ok: true, json: async () => ({ creatives: [{ id: 2 }] }) }
+    // Restoration loads children after the full render announces its own update.
+    container.addEventListener('creative-tree:updated', () => {
+      container.dispatchEvent(new CustomEvent('creative-tree:updated', { bubbles: true }))
+    }, { once: true })
+    resolve(response)
+    await jest.advanceTimersByTimeAsync(0)
+    global.fetch.mockResolvedValueOnce(response)
+    controller.requestReload('reconnect')
+    await jest.advanceTimersByTimeAsync(300)
+    expect(render).toHaveBeenCalledTimes(2)
     application.stop()
   })
 

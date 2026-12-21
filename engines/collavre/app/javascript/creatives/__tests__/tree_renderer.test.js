@@ -5,12 +5,22 @@ import { jest } from '@jest/globals'
 
 import {
   applyRowProperties,
+  dispatchCreativeTreeUpdated,
   replaceProgressControl,
   syncProgressHtmlFromDom,
   updateProgressHtml,
 } from '../tree_renderer'
 
 const TOGGLE_HTML = '<span class="progress-toggle-wrap" data-progress-toggle="true" data-current-progress="0" data-new-progress="1" data-mark-complete="Mark complete" data-mark-incomplete="Mark incomplete" title="Mark complete"><input type="checkbox" class="progress-toggle-checkbox" aria-label="Mark complete"></span>'
+
+test('only full renders mark their tree update as a full replacement', () => {
+  const tree = document.createElement('div')
+  const updates = []
+  tree.addEventListener('creative-tree:updated', event => updates.push(event.detail))
+  dispatchCreativeTreeUpdated(tree, { fullRender: true })
+  dispatchCreativeTreeUpdated(tree)
+  expect(updates).toEqual([{ fullRender: true }, null])
+})
 
 test('updates checkbox markup and the next action for binary progress broadcasts', () => {
   const complete = updateProgressHtml(TOGGLE_HTML, 1, '100%')

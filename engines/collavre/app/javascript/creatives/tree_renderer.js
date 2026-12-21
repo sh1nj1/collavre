@@ -399,8 +399,8 @@ export function appendCreativeNodes(container, nodes) {
   appendNodes(container, nodes)
 }
 
-export function dispatchCreativeTreeUpdated(container) {
+export function dispatchCreativeTreeUpdated(container, detail) {
   if (!container) return
-  const event = new CustomEvent('creative-tree:updated', { bubbles: true })
+  const event = new CustomEvent('creative-tree:updated', { bubbles: true, detail })
   container.dispatchEvent(event)
 }

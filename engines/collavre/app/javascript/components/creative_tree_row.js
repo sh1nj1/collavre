@@ -563,9 +563,7 @@ class CreativeTreeRow extends LitElement {
       // already be detached, but the response can still patch live ancestors.
       document.dispatchEvent(new CustomEvent("creative-tree:progress-saved"));
       // Update this row's progressHtml from server response
-      if (data.progress_html) {
-        this._applyProgressHtml(this, data.progress_html);
-      }
+      if (data.progress_html) this._applyProgressHtml(this, data.progress_html);
       // Update progressValue for inline editor
       if (data.progress != null) {
         this.dataset.progressValue = String(data.progress);
