@@ -1,0 +1,9 @@
+en:
+  lookbook_examples:
+    translation:
+      original: "Original"
+      translated: "Fully translated"
+      partial: "Partially translated"
+      retry: "The second line is still in the original language. Select “Show translation” to retry."
+      title: "Design review"
+      body: "Please check the new buttons."

@@ -1,3 +1,16 @@
-<button type="button" aria-pressed="false"><%= t("collavre_translation.show_translation") %></button>
-<button type="button" aria-pressed="true"><%= t("collavre_translation.original") %></button>
-<button type="button" aria-pressed="true"><%= t("collavre_translation.show_translation") %></button>
+<% target = I18n.locale %>
+<% source = target == :ko ? :en : :ko %>
+<% { original: [source, source], translated: [target, target], partial: [target, source] }.each do |state, (title_lang, body_lang)| %>
+  <section aria-labelledby="<%= state %>">
+    <h2 id="<%= state %>"><%= t("lookbook_examples.translation.#{state}") %></h2>
+    <p>
+      <strong lang="<%= title_lang %>"><%= t("lookbook_examples.translation.title", locale: title_lang) %></strong><br>
+      <span lang="<%= body_lang %>"><%= t("lookbook_examples.translation.body", locale: body_lang) %></span>
+    </p>
+    <% if state == :partial %>
+      <p id="retry-hint"><%= t("lookbook_examples.translation.retry") %></p>
+    <% end %>
+    <%= tag.button t(state == :translated ? "collavre_translation.original" : "collavre_translation.show_translation"),
+          type: "button", aria: { pressed: state != :original, describedby: ("retry-hint" if state == :partial) } %>
+  </section>
+<% end %>
