@@ -4,6 +4,11 @@ import { renderInitialComments } from './render_initial_comments'
 import { renderMarkdownInContainer } from '../../lib/utils/markdown'
 import { beginCommentsReload } from './pagination_state'
 
+export function cancelPendingLoad(owner) {
+  owner._loadCommentsVersion += 1
+  clearLoadRetry(owner)
+}
+
 export function loadInitialComments(owner, { firstPage = false, attempt = 0, retrying = false } = {}) {
   if (!owner.creativeId) return
   if (owner.selection.size > 0) return

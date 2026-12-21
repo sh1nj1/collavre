@@ -4,8 +4,7 @@ import { resetPaginationState } from './pagination_state'
 import { renderMarkdownInContainer } from '../../lib/utils/markdown'
 
 export function renderInitialComments(controller, html, { firstPage, latestId, requestedHighlightId, retrying }) {
-  const preserveScroll = retrying && !firstPage && !requestedHighlightId &&
-    controller.listTarget.querySelector('.comment-item') && !controller.isNearBottom()
+  const preserveScroll = shouldPreserveScroll(controller, retrying, firstPage, requestedHighlightId)
   const scrollTop = controller.listTarget.scrollTop
   replaceCommentsPreservingLogins(controller.listTarget, html, controller.currentTopicId)
   if (!firstPage) controller.subTopicSource?.adopt(controller.listTarget)
@@ -30,6 +29,11 @@ export function renderInitialComments(controller, html, { firstPage, latestId, r
   if (!retrying && !firstPage && !requestedHighlightId) prefillResend(controller)
   controller.reportRenderedAllTopics()
   controller.markCommentsRead()
+}
+
+function shouldPreserveScroll(controller, retrying, firstPage, requestedHighlightId) {
+  return retrying && !firstPage && !requestedHighlightId &&
+    controller.listTarget.querySelector('.comment-item') && !controller.isNearBottom()
 }
 
 function positionLoadedMessages(controller, firstPage, latestId, requestedHighlightId) {

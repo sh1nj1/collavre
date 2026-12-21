@@ -16,7 +16,6 @@ import { paginationItems, resetPaginationState } from './pagination_state'
 import SubTopicSource from './sub_topic_source'
 import * as selectionActions from './comment_selection_actions'
 import * as actions from './comment_actions'
-import { clearLoadRetry } from './comment_load_retry'
 import * as pages from './comment_pagination'
 
 // CommonPopup is now used via TopicSearchController (Stimulus)
@@ -98,8 +97,7 @@ export default class extends Controller {
   }
 
   disconnect() {
-    clearLoadRetry(this)
-    this._loadCommentsVersion += 1
+    pages.cancelPendingLoad(this)
     this.flushPendingRead({ keepalive: true })
     this.listTarget.removeEventListener('scroll', this.handleScroll)
     PREV_MSG_USER_INPUT_EVENTS.forEach((name) => {
@@ -111,10 +109,8 @@ export default class extends Controller {
     this.dnd?.destroy()
     this.subTopicSource?.disconnect()
     document.removeEventListener('turbo:before-stream-render', this.handleStreamRender)
-    if (this.listObserver) {
-      this.listObserver.disconnect()
-      this.listObserver = null
-    }
+    this.listObserver?.disconnect()
+    this.listObserver = null
     this.element.removeEventListener('comments--topics:change', this.handleTopicChange)
     this.element.removeEventListener('comments--topics:move-to-topic', this.handleMoveToTopic)
   }
@@ -157,9 +153,8 @@ export default class extends Controller {
   }
 
   onPopupClosed() {
-    clearLoadRetry(this)
+    pages.cancelPendingLoad(this)
     this.flushPendingRead()
-    this._loadCommentsVersion += 1
     this.creativeId = null
     this.getCommentReadTracker().resetRenderedSnapshot()
     this.highlightAfterLoad = null
