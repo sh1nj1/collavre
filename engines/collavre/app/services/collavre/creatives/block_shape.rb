@@ -34,7 +34,7 @@ module Collavre
       end
 
       def heading?
-        first_line.match?(HEADING_PREFIX) && !single_indented_code_block?
+        first_line.match?(HEADING_PREFIX) && heading_lines.first == title_line_index
       end
 
       # Only top-level ATX headings can start siblings. In particular, ignore
@@ -46,7 +46,7 @@ module Collavre
         source = content.lines
         depth = first_line[/\A#+/].size
         starts = [ title_line_index ]
-        MarkdownImportBlocks.heading_lines(content).each do |index|
+        heading_lines.each do |index|
           next if index <= title_line_index
 
           marker = source[index][/\A {0,3}(\#{1,6})[ \t]+/, 1]
@@ -84,6 +84,10 @@ module Collavre
       end
 
       private
+
+      def heading_lines
+        @heading_lines ||= MarkdownImportBlocks.heading_lines(document_parts.first)
+      end
 
       def title_line_index
         document_parts.first.lines.index { |line| line.strip.present? && !line.strip.match?(RULE_LINE) } || 0

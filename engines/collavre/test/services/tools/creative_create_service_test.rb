@@ -21,6 +21,20 @@ module Collavre
         ActiveJob::Base.queue_adapter = @original_adapter
       end
 
+      test "unanchored sections follow the last existing sibling in source order" do
+        Creative.create!(parent: @parent_creative, user: @user, description: "old", sequence: 9)
+        result = CreativeCreateService.new.call(parent_id: @parent_creative.id, description: "## A\n## B")
+        assert_equal [ 9, 10, 11 ], @parent_creative.children.reload.pluck(:sequence)
+        assert_equal result[:sections].pluck(:id), @parent_creative.children.last(2).map(&:id)
+      end
+
+      test "indented code followed by prose is not a heading" do
+        markdown = "    # literal\n\nA paragraph"
+        result = CreativeCreateService.new.call(parent_id: @parent_creative.id, description: markdown)
+        assert_equal markdown, Creative.find(result[:id]).data["markdown_source"]
+        assert_nil result[:split]
+      end
+
       test "short and long sections preserve nesting, order and fenced headings" do
         result = CreativeCreateService.new.call(parent_id: @parent_creative.id,
           description: "## A\nintro\n### B\nbody\n## C\n```\n## literal\n```\nmore\nend")

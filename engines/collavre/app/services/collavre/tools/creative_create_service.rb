@@ -94,7 +94,9 @@ module Tools
 
       results = []
       Creative.transaction(requires_new: true) do
-        shapes.each do |shape|
+        start = append_sequence(attributes) if shapes.many?
+        shapes.each_with_index do |shape, index|
+          attributes[:sequence] = start + index if start
           result = perform_create(description: shape.title_with_references, **attributes)
           results << result
           raise ActiveRecord::Rollback unless result[:success]
@@ -108,6 +110,13 @@ module Tools
       results.first.merge(sections: results)
     rescue ActiveRecord::RecordInvalid => error
       { error: block_split_message(:child_save_failed), details: error.record.errors.full_messages, id: attributes[:parent]&.id }
+    end
+
+    def append_sequence(attributes)
+      return if attributes[:before_id] || attributes[:after_id]
+
+      siblings = attributes[:parent]&.children || Creative.roots
+      (siblings.maximum(:sequence) || -1) + 1
     end
 
     # A workflow rule cannot have children, so its body is never split.
@@ -129,7 +138,7 @@ module Tools
       targets.concat(parent ? parent.children.to_a : Creative.roots.to_a)
     end
 
-    def perform_create(description:, parent:, progress:, after_id:, before_id:, creative_type:, rule:)
+    def perform_create(description:, parent:, progress:, after_id:, before_id:, creative_type:, rule:, sequence: nil)
       # Build the creative. The description is authored as Markdown: store it as
       # the canonical markdown_source and let Describable#convert_markdown_to_html
       # render it to the HTML description (markdown_editor defaults to the
@@ -138,6 +147,7 @@ module Tools
         parent: parent,
         progress: progress || 0
       )
+      creative.sequence = sequence if sequence
       creative.content_type_input = "markdown"
       creative.markdown_source = description
 
