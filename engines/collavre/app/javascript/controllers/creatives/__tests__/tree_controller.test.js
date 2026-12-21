@@ -7,8 +7,12 @@ import { jest } from '@jest/globals'
 jest.unstable_mockModule('../../../creatives/tree_renderer', () => ({
   renderCreativeTree: jest.fn(),
   appendCreativeNodes: jest.fn(),
-  dispatchCreativeTreeUpdated: jest.fn(),
+  dispatchCreativeTreeUpdated: (container, detail) => container.dispatchEvent(
+    new CustomEvent('creative-tree:updated', { bubbles: true, detail }),
+  ),
   applyRowProperties: jest.fn(),
+  replaceProgressControl: jest.fn(),
+  syncProgressHtmlFromDom: jest.fn(),
 }))
 
 jest.unstable_mockModule('../../../utils/emoji_parser', () => ({
@@ -1325,6 +1329,159 @@ describe('CreativesTreeController requestReload', () => {
     global.fetch = originalFetch
     document.body.innerHTML = ''
     jest.restoreAllMocks()
+  })
+
+  const reconnectTree = async (beforeReconnect = () => {}) => {
+    global.fetch.mockResolvedValue({ ok: true, json: async () => ({ creatives: [{ id: 1, progress: 0 }] }) })
+    const { application, controller, container, load } = await installConnected()
+    load.mockRestore()
+    const row = document.createElement('creative-tree-row')
+    container.appendChild(row)
+    beforeReconnect(row)
+    const render = jest.spyOn(controller, 'renderData')
+    let resolve
+    global.fetch.mockReturnValueOnce(new Promise(done => { resolve = done }))
+    controller.requestReload('reconnect')
+    await jest.advanceTimersByTimeAsync(300)
+    expect(row.isConnected).toBe(true)
+    return { application, controller, container, row, render, resolve }
+  }
+
+  test('keeps the same rows when reconnect confirms unchanged data', async () => {
+    const { application, row, render, resolve } = await reconnectTree()
+    resolve({ ok: true, json: async () => ({ creatives: [{ id: 1, progress: 0 }] }) })
+    await jest.advanceTimersByTimeAsync(0)
+    expect(render).not.toHaveBeenCalled()
+    expect(row.isConnected).toBe(true)
+    application.stop()
+  })
+
+  test.each(['creative-tree:progress-saved', 'creative-tree:updated'])(
+    'renders a missed revert after a local change (%s)', async eventName => {
+      const { application, render, resolve } = await reconnectTree(row => {
+        row.dataset.progressValue = '1'
+        row.dispatchEvent(new CustomEvent(eventName, { bubbles: true }))
+      })
+      resolve({ ok: true, json: async () => ({ creatives: [{ id: 1, progress: 0 }] }) })
+      await jest.advanceTimersByTimeAsync(0)
+      expect(render).toHaveBeenCalledTimes(1)
+      application.stop()
+    },
+  )
+
+  test('discards a changed reconnect response that predates a text-only save', async () => {
+    const { queuedCreativeCompletion } = await import('../../../modules/queued_creative_row')
+    const { application, row, render, resolve } = await reconnectTree()
+    const complete = queuedCreativeCompletion(row, jest.fn(), jest.fn())
+    complete({ description_embedded_html: 'Saved' })
+    resolve({ ok: true, json: async () => ({ creatives: [{ id: 1, description: 'Old' }] }) })
+    await jest.advanceTimersByTimeAsync(0)
+    expect(render).not.toHaveBeenCalled()
+    expect(row.descriptionHtml).toBe('Saved')
+
+    const saved = { creatives: [{ id: 1, description: 'Saved' }] }
+    global.fetch.mockResolvedValueOnce({ ok: true, json: async () => saved })
+    await jest.advanceTimersByTimeAsync(300)
+    expect(render).toHaveBeenCalledTimes(1)
+    expect(render.mock.calls[0][0]).toEqual(saved)
+    application.stop()
+  })
+
+  test('refetches without rendering a reconnect response older than a completed save', async () => {
+    const { application, row, render, resolve } = await reconnectTree()
+    row.dataset.progressValue = '1'
+    row.dispatchEvent(new CustomEvent('creative-tree:progress-saved', { bubbles: true }))
+    resolve({ ok: true, json: async () => ({ creatives: [{ id: 1, progress: 0 }] }) })
+    await jest.advanceTimersByTimeAsync(0)
+    expect(render).not.toHaveBeenCalled()
+    expect(row.isConnected).toBe(true)
+
+    const saved = { creatives: [{ id: 1, progress: 1 }] }
+    global.fetch.mockResolvedValueOnce({ ok: true, json: async () => saved })
+    await jest.advanceTimersByTimeAsync(300)
+    expect(render).toHaveBeenCalledTimes(1)
+    expect(render.mock.calls[0][0]).toEqual(saved)
+    application.stop()
+  })
+
+  test('renders a missed revert after a stream updated progress in place', async () => {
+    const { application, render, resolve } = await reconnectTree(row => {
+      row.dataset.progressValue = '0.5'
+      document.dispatchEvent(new CustomEvent('collavre:creative-synced', {
+        detail: { action: 'updated', creative: { id: 1, progress: 0.5 } },
+      }))
+    })
+    resolve({ ok: true, json: async () => ({ creatives: [{ id: 1, progress: 0 }] }) })
+    await jest.advanceTimersByTimeAsync(0)
+    expect(render).toHaveBeenCalledTimes(1)
+    application.stop()
+  })
+
+  test('does not restore a stale baseline when a stream arrives during rendering', async () => {
+    const { application, controller, render, resolve } = await reconnectTree()
+    render.mockImplementationOnce(async () => {
+      document.dispatchEvent(new CustomEvent('collavre:creative-synced'))
+    })
+    resolve({ ok: true, json: async () => ({ creatives: [{ id: 2 }] }) })
+    await jest.advanceTimersByTimeAsync(0)
+    expect(controller._renderedNodes).toBeNull()
+    application.stop()
+  })
+
+  test('refetches restored branches when the next reconnect returns identical parents', async () => {
+    const { application, controller, container, render, resolve } = await reconnectTree()
+    const response = { ok: true, json: async () => ({ creatives: [{ id: 2 }] }) }
+    // Restoration loads children after the full render announces its own update.
+    container.addEventListener('creative-tree:updated', () => {
+      container.dispatchEvent(new CustomEvent('creative-tree:updated', { bubbles: true }))
+    }, { once: true })
+    resolve(response)
+    await jest.advanceTimersByTimeAsync(0)
+    global.fetch.mockResolvedValueOnce(response)
+    controller.requestReload('reconnect')
+    await jest.advanceTimersByTimeAsync(300)
+    expect(render).toHaveBeenCalledTimes(2)
+    application.stop()
+  })
+
+  test('renders missed changes after reconnect', async () => {
+    const { application, render, resolve } = await reconnectTree()
+    resolve({ ok: true, json: async () => ({ creatives: [{ id: 2 }] }) })
+    await jest.advanceTimersByTimeAsync(0)
+    expect(render).toHaveBeenCalledTimes(1)
+    application.stop()
+  })
+
+  test('defers changed data if editing began during reconnect', async () => {
+    const { application, controller, render, resolve } = await reconnectTree()
+    controller._handleEditStart()
+    resolve({ ok: true, json: async () => ({ creatives: [] }) })
+    await jest.advanceTimersByTimeAsync(0)
+    expect(render).not.toHaveBeenCalled()
+    expect(controller._pendingRefetch).toBe(true)
+    controller._handleEditStop()
+    await jest.advanceTimersByTimeAsync(300)
+    expect(global.fetch).toHaveBeenCalledTimes(3)
+    application.stop()
+  })
+
+  test.each([[503, true], [401, false], [403, false], [404, false]])('reconnect status %i preserves rows only on temporary failure', async (status, keep) => {
+    jest.spyOn(console, 'error').mockImplementation(() => {})
+    const { application, row, resolve } = await reconnectTree()
+    expect(global.fetch.mock.calls.at(-1)[1].headers['X-Requested-With']).toBe('XMLHttpRequest')
+    resolve({ ok: false, status })
+    await jest.advanceTimersByTimeAsync(0)
+    expect(row.isConnected).toBe(keep)
+    application.stop()
+  })
+
+  test('regular invalidation takes priority over reconnect', async () => {
+    const { application, controller, load } = await installConnected()
+    controller.requestReload('sync')
+    controller.requestReload('reconnect')
+    jest.advanceTimersByTime(300)
+    expect(load).toHaveBeenCalledWith({ preserveView: true })
+    application.stop()
   })
 
   test('retries each connected branch once after editing and pending saves settle', async () => {

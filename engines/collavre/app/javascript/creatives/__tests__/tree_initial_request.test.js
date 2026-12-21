@@ -42,7 +42,9 @@ describe('early workspace tree request', () => {
 
   test.each(['/app/creatives/42', '/app/creatives?id=42'])('hands off a single request for %s', async url => {
     visit(url)
-    expect(global.fetch).toHaveBeenCalledWith(treeUrl, expect.objectContaining({ headers: { Accept: 'application/json' } }))
+    expect(global.fetch).toHaveBeenCalledWith(treeUrl, expect.objectContaining({
+      headers: { Accept: 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
+    }))
     const tree = render()
     const request = takeTreeRequest(tree, treeUrl)
     expect(await request.response).toEqual({ ok: true })

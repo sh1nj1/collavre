@@ -44,6 +44,11 @@ describe('listenForTreeReloads', () => {
 
   afterEach(() => stop())
 
+  test('distinguishes reconnect from ordinary invalidations', () => {
+    document.dispatchEvent(new CustomEvent('creative-sync:refetch', { detail: { reconnect: true } }))
+    expect(reload).toHaveBeenCalledWith('reconnect')
+  })
+
   test('a refetch request reloads', () => {
     document.dispatchEvent(new CustomEvent('creative-sync:refetch'))
 

@@ -66,7 +66,7 @@ export default class extends Controller {
     this.streamObserver = new MutationObserver(records => {
       for (const record of records) {
         if (record.oldValue !== null) continue
-        if (connected) document.dispatchEvent(new CustomEvent('creative-sync:refetch'))
+        if (connected) document.dispatchEvent(new CustomEvent('creative-sync:refetch', { detail: { reconnect: true } }))
         connected = true
       }
     })

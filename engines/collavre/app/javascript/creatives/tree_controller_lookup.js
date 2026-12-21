@@ -7,3 +7,12 @@ export function creativeTreeController() {
   if (!container) return null;
   return window.Stimulus?.getControllerForElementAndIdentifier?.(container, 'creatives--tree') || null;
 }
+
+// Keep the original controller until the mutation settles, even if the row detaches.
+export function holdCreativeTreeReload() {
+  const controller = creativeTreeController();
+  if (typeof controller?.beginReloadHold !== 'function' ||
+      typeof controller?.endReloadHold !== 'function') return function () {};
+  controller.beginReloadHold();
+  return function () { controller.endReloadHold(); };
+}

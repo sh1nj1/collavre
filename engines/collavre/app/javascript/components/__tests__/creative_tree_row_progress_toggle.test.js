@@ -69,6 +69,8 @@ test('updates checkbox metadata and ancestor progress after a successful toggle'
   document.body.appendChild(ancestor)
   const row = await mountRow(INCOMPLETE_TOGGLE)
 
+  const saved = jest.fn()
+  document.addEventListener('creative-tree:progress-saved', saved, { once: true })
   row.querySelector('[data-progress-toggle]').click()
   await Promise.resolve()
   await row.updateComplete
@@ -76,6 +78,7 @@ test('updates checkbox metadata and ancestor progress after a successful toggle'
   expect(csrfFetch).toHaveBeenCalledWith('/creatives/7', expect.objectContaining({ method: 'PATCH' }))
   expect(row.dataset.progressValue).toBe('1')
   expect(ancestor.progressHtml).toContain('50%')
+  expect(saved).toHaveBeenCalledTimes(1)
 })
 
 test('flips the completion state optimistically so the mark shows before the request settles', async () => {
@@ -252,4 +255,38 @@ test('restores checkbox metadata when a toggle request fails', async () => {
   expect(toggle.dataset.newProgress).toBe('1')
   expect(toggle.title).toBe('Mark complete')
   expect(toggle.querySelector('input').getAttribute('aria-label')).toBe('Mark complete')
+})
+
+test('defers a changed reconnect response until the progress PATCH settles', async () => {
+  const { ReloadableTree } = await import('../../creatives/tree_reload')
+  const row = await mountRow(INCOMPLETE_TOGGLE)
+  const container = document.createElement('div')
+  container.id = 'creatives'
+  document.body.append(container)
+  container.append(row)
+  await row.updateComplete
+  const tree = new ReloadableTree({ scope: { element: container } })
+  Object.assign(tree, {
+    _reloadHoldCount: 0, _pendingBranches: new Map(), _viewRestoreGeneration: 1,
+    _prepareRender: jest.fn(), _renderTreeResponse: jest.fn(), debouncedLoad: jest.fn(),
+  })
+  const original = window.Stimulus
+  window.Stimulus = { getControllerForElementAndIdentifier: () => tree }
+  try {
+    let finish
+    csrfFetch.mockReturnValueOnce(new Promise(resolve => { finish = resolve }))
+    row.querySelector('[data-progress-toggle]').click()
+    tree._applyTreeResponse({ creatives: [{ id: 7, progress: 0 }, { id: 8 }] }, 1, { background: true })
+    expect(tree._prepareRender).not.toHaveBeenCalled()
+    expect(tree.debouncedLoad).not.toHaveBeenCalled()
+
+    finish({ ok: true, json: async () => ({ progress: 1 }) })
+    await Promise.resolve()
+    await row.updateComplete
+    expect(row.dataset.progressValue).toBe('1')
+    expect(tree.debouncedLoad).toHaveBeenCalledTimes(1)
+    expect(tree._reconnectOnly).toBe(true)
+  } finally {
+    window.Stimulus = original
+  }
 })

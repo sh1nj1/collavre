@@ -1,5 +1,4 @@
 import { takeTreeRequest } from '../../creatives/tree_initial_request'
-import { deferOffscreenRows } from '../../creatives/tree_first_paint'
 import { workspaceScrollRestoration } from '../../lib/workspace_scroll_restoration'
 import { advanceTreePage, createTreeLoadingIndicator, createLoadMoreIndicator, syncTreeSentinel, takeTreePagination, markPendingBranch, nextTreeRequest, treeHeaders } from '../../creatives/tree_pagination'
 import { applyPendingCreativeSyncData } from '../../modules/pending_creative_sync'
@@ -17,7 +16,7 @@ import {
   restoreCreativeTreeViewState,
 } from '../../creatives/tree_view_state'
 
-const TREE_RETRY_DELAYS_MS = [200, 600]
+const ROW_MUTATIONS = ['collavre:creative-synced', 'creative-tree:progress-saved', 'creative-sync:release']
 
 export default class extends ReloadableTree {
   static values = {
@@ -50,7 +49,7 @@ export default class extends ReloadableTree {
     this._pendingCronMessageDrafts = null
     this._viewRestoreGeneration = 0
     this.handleResize = this.updateAlignmentOffset.bind(this)
-    this.handleTreeUpdated = () => this.queueAlignmentUpdate()
+    this._setupRenderTracking()
     this._handleEditStart = () => { this._editing = true }
     this._handleEditStop = () => {
       this._editing = false
@@ -69,6 +68,7 @@ export default class extends ReloadableTree {
     this.queueAlignmentUpdate()
     window.addEventListener('resize', this.handleResize)
     this.element.addEventListener('creative-tree:updated', this.handleTreeUpdated)
+    ROW_MUTATIONS.forEach(name => document.addEventListener(name, this._handleCreativeSync))
     document.addEventListener('creative-editing:start', this._handleEditStart)
     document.addEventListener('creative-editing:stop', this._handleEditStop)
     this._stopReloadEvents = listenForTreeReloads({
@@ -78,6 +78,21 @@ export default class extends ReloadableTree {
       invalidateCursor: () => this._teardownPagination(),
     })
     this._setupArchiveToggle()
+  }
+
+  _setupRenderTracking() {
+    this._renderedNodes = null
+    this._syncGeneration = 0
+    // Turbo and local saves can patch rows and ancestor progress without creative-tree:updated.
+    this._handleCreativeSync = () => {
+      this._syncGeneration += 1
+      this._renderedNodes = null
+    }
+    this.handleTreeUpdated = event => {
+      // Restoring expanded branches can add rows absent from the full response.
+      if (!event.detail?.fullRender) this._handleCreativeSync()
+      this.queueAlignmentUpdate()
+    }
   }
 
   disconnect() {
@@ -90,6 +105,7 @@ export default class extends ReloadableTree {
     }
     window.removeEventListener('resize', this.handleResize)
     this.element.removeEventListener('creative-tree:updated', this.handleTreeUpdated)
+    ROW_MUTATIONS.forEach(name => document.removeEventListener(name, this._handleCreativeSync))
     document.removeEventListener('creative-editing:start', this._handleEditStart)
     document.removeEventListener('creative-editing:stop', this._handleEditStop)
     this._stopReloadEvents()
@@ -151,7 +167,7 @@ export default class extends ReloadableTree {
     applyPendingCreativeSyncData(this.element)
   }
 
-  load({ preserveView = false } = {}) {
+  load({ preserveView = false, background = false } = {}) {
     if (!this.hasUrlValue) return
 
     const viewRestoreGeneration = this._viewRestoreGeneration + 1
@@ -162,6 +178,17 @@ export default class extends ReloadableTree {
     // capturing the placeholder would overwrite it with empty expansion/focus.
     // A saved selection or expansion may be beyond the first cursor page.
     this._preserveView = preserveView || workspaceScrollRestoration.isRestoring()
+    if (!background) this._prepareRender(preserveView)
+
+    this.abortController?.abort()
+    const initial = takeTreeRequest(this.element, this.urlValue, this._preserveView)
+    this._prepareRequest(initial)
+    this._retryCount = 0
+    if (!background) this.showLoadingIndicator()
+    this._fetchTree(viewRestoreGeneration, initial?.response, background)
+  }
+
+  _prepareRender(preserveView) {
     this._pendingViewState = preserveView
       ? (this._pendingViewState || captureCreativeTreeViewState(this.element))
       : null
@@ -176,50 +203,6 @@ export default class extends ReloadableTree {
     // refetch), so any active load-more session is stale — tear it down before
     // re-rendering page 1.
     this._teardownPagination()
-
-    this.abortController?.abort()
-    const initial = takeTreeRequest(this.element, this.urlValue, this._preserveView)
-    this._prepareRequest(initial)
-    this._retryCount = 0
-    this.showLoadingIndicator()
-    this._fetchTree(viewRestoreGeneration, initial?.response)
-  }
-
-  _fetchTree(viewRestoreGeneration, initial) {
-    if (viewRestoreGeneration !== this._viewRestoreGeneration) return
-
-    this._treeRequest(initial)
-      .then((response) => {
-        if (!response.ok) throw new Error(`Failed to load creatives: ${response.status}`)
-        return response.json()
-      })
-      .then((data) => {
-        if (viewRestoreGeneration !== this._viewRestoreGeneration) return
-        this.hideLoadingIndicator()
-        if (viewRestoreGeneration === 1 && (data?.pagination?.next_cursor || data?.pagination?.branches?.length)) {
-          deferOffscreenRows(this.element, this.abortController.signal)
-        }
-        return this.renderData(data, viewRestoreGeneration)
-      })
-      .catch((error) => {
-        if (error.name === 'AbortError' || viewRestoreGeneration !== this._viewRestoreGeneration) return
-        // Transient network failures (ERR_NETWORK_CHANGED, offline blips, VPN
-        // toggles) surface as TypeError "Failed to fetch". Retry briefly so a
-        // momentary network event doesn't leave the user with an empty tree.
-        if (this._isTransientNetworkError(error) && this._retryCount < TREE_RETRY_DELAYS_MS.length) {
-          const delay = TREE_RETRY_DELAYS_MS[this._retryCount]
-          this._retryCount += 1
-          this._retryTimer = setTimeout(() => this._fetchTree(viewRestoreGeneration), delay)
-          return
-        }
-        console.error(error)
-        this.hideLoadingIndicator()
-        this.showErrorState()
-      })
-  }
-
-  _isTransientNetworkError(error) {
-    return error instanceof TypeError && /fetch|network/i.test(error.message || '')
   }
 
   async renderData(data, viewRestoreGeneration = this._viewRestoreGeneration) {
@@ -230,7 +213,7 @@ export default class extends ReloadableTree {
 
     if (nodes.length === 0) {
       this.showEmptyState()
-      dispatchCreativeTreeUpdated(this.element)
+      dispatchCreativeTreeUpdated(this.element, { fullRender: true })
       await restoreCreativeTreeViewState(this.element, viewState, { isCurrent })
       if (isCurrent() && this._pendingViewState === viewState) this._pendingViewState = null
       if (isCurrent() && this._pendingCronMessageDrafts === cronMessageDrafts) {
@@ -248,7 +231,7 @@ export default class extends ReloadableTree {
       this._pendingCronMessageDrafts = deferredCronMessageDrafts
     }
     this.markContentLoaded()
-    dispatchCreativeTreeUpdated(this.element)
+    dispatchCreativeTreeUpdated(this.element, { fullRender: true })
     this.queueAlignmentUpdate()
     this._setupPagination(data?.pagination)
     await restoreCreativeTreeViewState(this.element, viewState, { isCurrent })

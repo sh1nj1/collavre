@@ -1,6 +1,7 @@
 // Clients without automatic load-more support still receive the full tree.
 export function treeHeaders(preserveView = false) {
-  const headers = { Accept: 'application/json' }
+  // Request a 401 instead of following a login redirect when the session expires.
+  const headers = { Accept: 'application/json', 'X-Requested-With': 'XMLHttpRequest' }
   if (!preserveView && typeof IntersectionObserver !== 'undefined') headers['X-Tree-Page'] = '1'
   return headers
 }

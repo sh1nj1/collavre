@@ -102,13 +102,4 @@ export function reloadCreativeTree() {
   return true;
 }
 
-// A successful close releases any pending tree reload, but archive still has
-// to land before that reload is safe: otherwise it can render the pre-archive
-// server state and replace the row reference the response handler later removes.
-export function holdCreativeTreeReload() {
-  const controller = creativeTreeController();
-  if (typeof controller?.beginReloadHold !== 'function' ||
-      typeof controller?.endReloadHold !== 'function') return function () {};
-  controller.beginReloadHold();
-  return function () { controller.endReloadHold(); };
-}
+export { holdCreativeTreeReload } from '../../creatives/tree_controller_lookup';
