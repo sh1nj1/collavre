@@ -96,24 +96,60 @@ describe('chat load recovery', () => {
     expect(controller.listTarget.textContent).toBe('Recovered')
   })
 
-  test('manual recovery cancels the timer and keeps the draft and scroll position', async () => {
+  // jsdom has no layout: place each message by its text so anchors can be measured.
+  const layOut = (tops) => {
+    jest.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function () {
+      const top = this === controller.listTarget ? 0 : tops[this.textContent] - controller.listTarget.scrollTop
+      return { top, bottom: top + 50 }
+    })
+  }
+  const item = (id, text) => `<div class="comment-item" data-comment-id="${id}">${text}</div>`
+
+  const retryWithReadingPosition = async (html) => {
     const list = controller.listTarget
-    list.innerHTML = '<div class="comment-item">Old</div>'
-    list.scrollTop = 125
+    list.innerHTML = item(1, 'One') + item(2, 'Two') + item(3, 'Three')
+    list.scrollTop = 120
     Object.defineProperty(list, 'scrollHeight', { value: 500 })
+    layOut({ One: 0, Two: 100, Three: 200, Zero: 0, 'Two again': 300, Latest: 900 })
     const form = { textareaTarget: { value: 'Draft' }, resendSource: { content: 'Draft' },
       shouldAutoFocusOnOpen: () => false }
     Object.defineProperty(controller, 'formController', { value: form })
     await controller.loadInitialComments()
-    expect(list.querySelector('.comment-item').textContent).toBe('Old')
-    fetchComments.mockResolvedValue('<div class="comment-item">Updated</div>')
+    expect(list.querySelectorAll('.comment-item')).toHaveLength(3)
+    fetchComments.mockResolvedValue(html)
     button().click()
     await jest.advanceTimersByTimeAsync(5000)
     expect(fetchComments).toHaveBeenCalledTimes(2)
-    expect(list.textContent).toBe('Updated')
-    expect(list.scrollTop).toBe(125)
+    return { list, form }
+  }
+
+  test('manual recovery cancels the timer and keeps the draft and visible message', async () => {
+    // Message 2 was 20px above the viewport; it moves from 100 to 300 in the new page.
+    const { list, form } = await retryWithReadingPosition(item(0, 'Zero') + item(2, 'Two again'))
+    expect(list.textContent).toBe('ZeroTwo again')
+    expect(list.scrollTop).toBe(320)
+    expect(controller.stickToBottom).toBe(false)
+    expect(controller.allNewerLoaded).toBe(true)
     expect(controller.scrollToBottom).not.toHaveBeenCalled()
     expect(form.textareaTarget.value).toBe('Draft')
+  })
+
+  test('recovery falls back to the latest messages when the visible one is gone', async () => {
+    const { list } = await retryWithReadingPosition(item(9, 'Latest'))
+    expect(list.textContent).toBe('Latest')
+    expect(controller.scrollToBottom).toHaveBeenCalled()
+  })
+
+  test('recovery without identifiable messages uses the latest messages', async () => {
+    const list = controller.listTarget
+    list.innerHTML = '<div class="comment-item">Old</div>'
+    Object.defineProperty(list, 'scrollHeight', { value: 500 })
+    await controller.loadInitialComments()
+    fetchComments.mockResolvedValue('Updated')
+    button().click()
+    await jest.advanceTimersByTimeAsync(5000)
+    expect(list.textContent).toBe('Updated')
+    expect(controller.scrollToBottom).toHaveBeenCalled()
   })
 
   test('offline waits for online resync and preserves the original first-page request', async () => {

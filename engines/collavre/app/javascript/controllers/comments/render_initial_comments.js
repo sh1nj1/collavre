@@ -2,19 +2,19 @@ import { exitResend, prefillResend } from './resend_prefill'
 import { replaceCommentsPreservingLogins } from './inline_login_preservation'
 import { resetPaginationState } from './pagination_state'
 import { renderMarkdownInContainer } from '../../lib/utils/markdown'
+import { captureScrollAnchor, restoreScrollAnchor } from './retry_scroll_anchor'
 
 export function renderInitialComments(controller, html, { firstPage, latestId, requestedHighlightId, retrying }) {
-  const preserveScroll = shouldPreserveScroll(controller, retrying, firstPage, requestedHighlightId)
-  const scrollTop = controller.listTarget.scrollTop
+  const anchor = captureRetryAnchor(controller, retrying, firstPage, requestedHighlightId)
   replaceCommentsPreservingLogins(controller.listTarget, html, controller.currentTopicId)
   if (!firstPage) controller.subTopicSource?.adopt(controller.listTarget)
   resetPaginationState(controller)
   renderMarkdownInContainer(controller.listTarget)
   controller.popupController?.updatePosition()
 
-  if (preserveScroll) {
+  if (restoreScrollAnchor(controller.listTarget, anchor)) {
+    // A retry reloads the latest page, so keep the reader's message in view.
     controller.stickToBottom = false
-    controller.listTarget.scrollTop = scrollTop
   } else {
     positionLoadedMessages(controller, firstPage, latestId, requestedHighlightId)
   }
@@ -31,9 +31,10 @@ export function renderInitialComments(controller, html, { firstPage, latestId, r
   controller.markCommentsRead()
 }
 
-function shouldPreserveScroll(controller, retrying, firstPage, requestedHighlightId) {
-  return retrying && !firstPage && !requestedHighlightId &&
+function captureRetryAnchor(controller, retrying, firstPage, requestedHighlightId) {
+  const preserve = retrying && !firstPage && !requestedHighlightId &&
     controller.listTarget.querySelector('.comment-item') && !controller.isNearBottom()
+  return preserve ? captureScrollAnchor(controller.listTarget) : null
 }
 
 function positionLoadedMessages(controller, firstPage, latestId, requestedHighlightId) {
