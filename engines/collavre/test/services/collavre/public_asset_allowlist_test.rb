@@ -2,6 +2,7 @@
 
 require "test_helper"
 require Collavre::Engine.root.join("db/migrate/20261012000001_publish_landing_public_assets")
+require Collavre::Engine.root.join("db/migrate/20261222150000_publish_refreshed_landing_media")
 
 module Collavre
   class PublicAssetAllowlistTest < ActiveSupport::TestCase
@@ -37,8 +38,16 @@ module Collavre
     test "landing signed ids come from the landing locales" do
       ids = PublicAssetAllowlist.landing_signed_ids
 
-      assert_equal 8, ids.size
+      assert_equal 12, ids.size
       assert(ids.all? { |id| id.include?("--") })
+    end
+
+    test "the refresh publishes new media and preserves access on rollback" do
+      migration = PublishRefreshedLandingMedia.new
+      PublicAssetAllowlist.stub(:landing_signed_ids, [ @blob.signed_id ]) { migration.up }
+      assert public?(@blob)
+      migration.down
+      assert public?(@blob)
     end
 
     test "the landing migration publishes landing blobs present in this database" do
