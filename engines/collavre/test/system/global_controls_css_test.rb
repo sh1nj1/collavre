@@ -22,6 +22,9 @@ class GlobalControlsCssTest < ApplicationSystemTestCase
       <input type="submit" id="inline-primary" class="primary-action-button" value="Submit">
     </div>
     <span class="text-muted">Help</span>
+    <button class="btn btn-danger">Delete</button>
+    <span class="badge">12</span>
+    <span class="comment-status-label private-label">Private</span>
     <small class="form-text">Help</small>
     <div class="comments-popup-actions"><button class="popup-close-btn">×</button></div>
     <form id="new-comment-form" style="width:280px"><textarea></textarea></form>
@@ -68,6 +71,7 @@ class GlobalControlsCssTest < ApplicationSystemTestCase
       emulate_color_scheme(expected[:scheme])
       page.execute_script("document.body.className = arguments[0]", body_class)
 
+      assert_control_colors(body_class)
       assert_shared_controls
       assert_topic_inputs(body_class)
       assert_selected_topic_actions(body_class)
@@ -76,6 +80,32 @@ class GlobalControlsCssTest < ApplicationSystemTestCase
   end
 
   private
+
+  def assert_control_colors(theme)
+    colors = page.evaluate_script(<<~JS)
+      (() => {
+        const style = selector => getComputedStyle(document.querySelector(selector))
+        return {
+          primary: style('#btn-submit').backgroundColor,
+          danger: style('.btn-danger').color,
+          badge: style('.badge').backgroundColor,
+          privacy: style('.private-label').color,
+          helper: style('.form-text').fontSize
+        }
+      })()
+    JS
+    light = theme == "light-mode"
+    assert_equal "rgb(35, 122, 59)", colors["primary"]
+    assert_equal(light ? "rgb(180, 35, 59)" : "rgb(255, 137, 153)", colors["danger"])
+    assert_equal "rgb(191, 53, 77)", colors["badge"]
+    assert_equal(light ? "rgb(24, 90, 188)" : "rgb(110, 168, 254)", colors["privacy"])
+    assert_equal "14px", colors["helper"]
+    find(".btn-danger").hover
+    assert_selector ".btn-danger:hover" do |button|
+      page.evaluate_script("getComputedStyle(arguments[0]).backgroundColor", button) == "rgb(180, 35, 59)"
+    end
+    find(".form-text").hover
+  end
 
   def assert_shared_controls
     geometry = page.evaluate_script(<<~JS)

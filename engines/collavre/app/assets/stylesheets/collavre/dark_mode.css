@@ -188,9 +188,9 @@ a:focus-visible,
 }
 
 .btn-primary {
-  background: var(--color-brand);
+  background: var(--color-brand-strong);
   color: var(--text-on-badge);
-  border-color: var(--color-brand);
+  border-color: var(--color-brand-strong);
 }
 
 .btn-secondary {
@@ -212,12 +212,12 @@ a:focus-visible,
 
 .btn-danger {
   background: transparent;
-  color: var(--color-danger);
-  border-color: var(--color-danger);
+  color: var(--color-danger-text);
+  border-color: var(--color-danger-text);
 }
 
 .btn-danger:hover {
-  background: var(--color-danger);
+  background: var(--color-danger-fill);
   color: var(--text-on-badge);
 }
 
