@@ -1,0 +1,58 @@
+<% labels = t("lookbook_examples.colors", locale: language) %>
+<% groups = {
+  surfaces: %w[surface-bg surface-section surface-input surface-secondary],
+  type: %w[text-primary text-muted color-link border-color],
+  actions: %w[color-brand-strong color-brand color-active color-badge-bg color-danger-text color-danger-fill text-on-badge]
+} %>
+<style>
+  main:has(.palette) { background: transparent; }
+  .palette { max-width: 64rem; margin: auto; font: var(--text-body-sm)/1.5 var(--font-sans); }
+  .palette h1 { font-size: var(--text-5); margin: 0; }
+  .palette h2 { font-size: var(--text-lg); margin: var(--space-5) 0 var(--space-2); }
+  .palette p { margin: var(--space-1) 0 var(--space-3); }
+  .palette-demo, .palette-row { display: flex; align-items: center; gap: var(--space-2); }
+  .palette-demo { flex-wrap: wrap; justify-content: space-between; padding: var(--space-4);
+    background: var(--surface-section); border: 1px solid var(--border-color); border-radius: var(--radius-3); }
+  .palette-demo .palette-row { flex-wrap: wrap; }
+  .palette-grid { display: grid; gap: var(--space-3); grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr)); }
+  .palette-sample { width: 3rem; height: 3rem; flex: none; border-radius: var(--space-2);
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--text-primary) 12%, transparent); }
+  .palette code, .palette small { display: block; font: var(--text-0)/1.5 var(--font-mono); color: var(--text-muted); }
+</style>
+<article class="palette" lang="<%= language %>">
+  <h1><%= labels.fetch(:title) %></h1>
+  <p class="form-text"><%= labels.fetch(:guide) %></p>
+  <div class="palette-demo">
+    <div class="palette-row">
+      <strong><%= labels.fetch(:inbox) %><%= render Collavre::Inbox::BadgeComponent.new(count: 12) %></strong>
+      <span class="comment-status-label private-label">🔒 <%= t("collavre.comments.private", locale: language) %></span>
+    </div>
+    <div class="palette-row">
+      <% { save: "primary", cancel: "secondary", delete: "danger" }.each do |label, variant| %>
+        <button type="button" class="btn btn-<%= variant %>"><%= labels.fetch(label) %></button>
+      <% end %>
+    </div>
+  </div>
+  <% groups.each do |group, tokens| %>
+    <section>
+      <h2><%= labels.fetch(group) %></h2>
+      <div class="palette-grid">
+        <% tokens.each do |token| %>
+          <div class="palette-row">
+            <span class="palette-sample" style="background: var(--<%= token %>)"></span>
+            <div>
+              <%= labels.fetch(token.to_sym) %>
+              <code>--<%= token %></code>
+              <small></small>
+            </div>
+          </div>
+        <% end %>
+      </div>
+    </section>
+  <% end %>
+</article>
+<script>
+  document.querySelectorAll(".palette code").forEach(code => {
+    code.nextElementSibling.textContent = getComputedStyle(code).getPropertyValue(code.textContent).trim()
+  })
+</script>

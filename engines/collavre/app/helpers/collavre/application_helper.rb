@@ -204,6 +204,12 @@ module Collavre
     # alias declarations so old CSS picks up the custom theme values.
     def legacy_alias_declarations(variables)
       aliases = {}
+      # Existing custom palettes provide one brand and one destructive color.
+      aliases["--color-brand-strong"] = variables["--color-brand"] if variables.key?("--color-brand")
+      if variables.key?("--color-danger")
+        aliases["--color-danger-text"] = variables["--color-danger"]
+        aliases["--color-danger-fill"] = variables["--color-danger"]
+      end
       variables.each do |key, value|
         if (legacy_name = SEMANTIC_TO_LEGACY[key])
           aliases[legacy_name] = value

@@ -3,6 +3,14 @@ require "test_helper"
 class Collavre::ApplicationHelperTest < ActionView::TestCase
   include Collavre::ApplicationHelper
 
+  test "custom themes retain their button colors" do
+    colors = legacy_alias_declarations("--color-brand" => "#123456", "--color-danger" => "#a12345")
+    assert_equal "#123456", colors["--color-brand-strong"]
+    assert_equal "#a12345", colors["--color-danger-text"]
+    assert_equal "#a12345", colors["--color-danger-fill"]
+    assert_empty legacy_alias_declarations({})
+  end
+
   setup do
     @user = users(:one)
   end
