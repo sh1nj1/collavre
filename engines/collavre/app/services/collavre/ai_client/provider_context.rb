@@ -14,6 +14,10 @@ module Collavre
           end
           configure_provider(config)
           config.request_timeout = effective_request_timeout_seconds
+          # Each proxy request is a whole CLI turn: a transport replay reruns
+          # it, and a session cap fails every replay. Quota suspension and
+          # task recovery own retries for these turns.
+          config.max_retries = 0 if vendor == "cli_proxy"
         end
       end
 

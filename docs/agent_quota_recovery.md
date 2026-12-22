@@ -38,6 +38,12 @@ preserves that envelope and derives a synthetic error status from its `code`
 codes; 2.1 keyed on `type` and usually produced 400). Classification therefore
 uses the structured error code rather than the HTTP status.
 
+RubyLLM's transport retries are disabled for the `cli_proxy` vendor. Each
+proxy request runs a whole CLI turn, so a replay is a second run, and a session
+cap failed the first attempt and all three replays within seconds before the
+quota path saw the error. A failure now reaches session recovery or the normal
+failure path after one attempt. Direct model APIs keep RubyLLM's retries.
+
 Valid delta seconds and HTTP-date headers schedule the original task for the
 reset plus 5–30 seconds of positive jitter. Past, invalid, absent or more than
 14-day resets use bounded 30/60/120-minute backoff. A replay of the original task
