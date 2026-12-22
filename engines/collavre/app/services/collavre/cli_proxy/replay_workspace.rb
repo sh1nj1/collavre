@@ -12,11 +12,14 @@ module Collavre
 
         Task.uncached do
           current_agent = User.find_by(id: agent.id)
-          next false unless current_agent&.cli_proxy_agent? && current_agent.agent_gateway.active?
+          next false unless current_agent
 
           claims = Task.where(id: ids, agent_id: agent.id, creative_id: payload.dig("creative", "id"),
                               topic_id: payload.dig("topic", "id")).to_a
           next false unless claims.size == ids.size
+
+          next provider_current?(current_agent, claims) unless current_agent.cli_proxy_agent?
+          next false unless current_agent.agent_gateway.active?
 
           workspace_ids = claims.map { |claim| claim.trigger_event_payload&.dig("engine_login", "workspace_id") }
           next false unless workspace_ids.uniq.size == 1
@@ -24,6 +27,14 @@ module Collavre
           workspace = AgentWorkspace.find_by(id: workspace_ids.first, agent_id: agent.id,
                                              agent_gateway_id: current_agent.agent_gateway_id)
           current?(workspace, current_agent, payload)
+        end
+      end
+
+      def self.provider_current?(agent, claims)
+        binding = ProviderLogin.binding_for(agent)
+        claims.all? do |claim|
+          login = claim.trigger_event_payload["engine_login"]
+          login&.fetch("provider", false) && login["authorized"] && login["binding"] == binding
         end
       end
 
@@ -47,7 +58,7 @@ module Collavre
           user && !user.ai_user? ? user : agent.creator
         end
       end
-      private_class_method :current?, :principal
+      private_class_method :provider_current?, :current?, :principal
     end
   end
 end

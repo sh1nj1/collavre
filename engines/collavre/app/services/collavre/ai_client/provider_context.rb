@@ -3,6 +3,24 @@
 module Collavre
   class AiClient
     module ProviderContext
+      # Probe with a fixed message only, outside the conversation and tool loop.
+      def provider_connected?
+        context = build_llm_context
+        context.config.max_retries = 0
+        if gateway_url.present? && !Current.user&.system_admin?
+          context.config.faraday_adapter = CliProxy::SafeNetHttpAdapter
+        end
+        if vendor == "typesafe"
+          context.judge({ input: "OK" }, questions: { ok: { type: :probability, instructions: "Is the input OK?", criteria: { yes: "OK", no: "Other" } } },
+            model: model, provider: :typesafe, assume_model_exists: true).answers.present?
+        else
+          context.chat(**conversation_options(vendor)).ask("Reply OK").content.present?
+        end
+      rescue StandardError => error
+        Rails.logger.info("[ProviderLogin] probe failed vendor=#{vendor} error=#{error.class}")
+        false
+      end
+
       private
 
       # RubyLLM duplicates the global configuration; credentials and timeouts

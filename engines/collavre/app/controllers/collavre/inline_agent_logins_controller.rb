@@ -15,10 +15,29 @@ module Collavre
     end
 
     def status
+      return render_provider_status if @login.direct?
+
       engine = @login.client.engines.fetch("data", []).find { |row| row["engine"] == @login.engine }
       engine = engine.merge("flows" => Array(engine["flows"]).presence || [ engine["flow"] ]) if engine
       snapshot = @login.session_snapshot
       render json: { engines: Array.wrap(engine), session: snapshot, resumed: @login.data["resumed"], authorized: @login.data["authorized"] }
+    end
+
+    def provider
+      @login.check_session_mutable!
+      return head :conflict if @login.data["authorized"]
+
+      fields = params.permit(:model, :auth_secret, :base_url)
+      base_url = fields[:base_url].to_s.strip.presence
+      validate_custom_gateway_base_url!(base_url) if base_url
+      attributes = ProviderLogin.new(@login.agent).verified_attributes(
+        model: fields[:model], secret: fields[:auth_secret], base_url: base_url)
+      return render_connection_error unless attributes
+
+      @login.save_provider!(attributes)
+      render json: { status: "authorized", engine: @login.engine }
+    rescue ActiveRecord::RecordInvalid
+      render_connection_error
     end
 
     def create_session
@@ -53,13 +72,26 @@ module Collavre
 
     private
 
+    def render_provider_status
+      authorized = @login.data["authorized"]
+      session = ProviderLogin.new(@login.agent).session unless authorized
+      render json: { session: session, authorized: authorized, resumed: @login.data["resumed"] }
+    end
+
+    def render_connection_error
+      render json: { error: { message: t("collavre.inline_agent_login.connection_failed") } }, status: :unprocessable_entity
+    end
+
     def set_login
       response.headers["Cache-Control"] = "private, no-store"
       @comment = Comment.visible_to(Current.user).find(params[:comment_id])
       @login = CliProxy::InlineLogin.new(@comment, Current.user)
       return if action_name == "show" && @login.settled_card_visible?
 
-      head :not_found unless @login.accessible?
+      return head :not_found unless @login.accessible?
+      return if %w[show status resume].include?(action_name)
+
+      head :not_found unless @login.direct? == (action_name == "provider")
     end
 
     def require_manager

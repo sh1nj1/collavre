@@ -6,6 +6,12 @@
   <% elsif @login.manageable? %>
     <div class="comment-action-block agent-connection-ui settings-card agent-connection-inline" data-controller="agent-connection"
          data-agent-connection-status-url-value="<%= collavre.inline_agent_login_status_path(comment_id: @comment.id) %>"
+         <% if @login.direct? %>
+           data-agent-connection-provider-url-value="<%= collavre.inline_agent_login_provider_path(comment_id: @comment.id) %>"
+           data-agent-connection-model-label-value="<%= t('collavre.inline_agent_login.model') %>"
+           data-agent-connection-key-label-value="<%= t('collavre.inline_agent_login.api_key') %>"
+           data-agent-connection-connected-value="<%= t('collavre.inline_agent_login.connected') %>"
+         <% end %>
          data-agent-connection-session-url-value="<%= collavre.inline_agent_login_sessions_path(comment_id: @comment.id) %>"
          data-agent-connection-session-detail-url-value="<%= collavre.inline_agent_login_session_path(comment_id: @comment.id, session_id: '__SESSION__') %>"
          <% if @login.data["retryable"] %>
@@ -14,12 +20,12 @@
          data-agent-connection-resumed-value="<%= t('collavre.inline_agent_login.resumed') %>"
          data-agent-connection-expired-value="<%= t('collavre.inline_agent_login.expired') %>"
          data-agent-connection-login-value="<%= t('collavre.agent_connections.login') %>"
-         data-agent-connection-submit-value="<%= t('collavre.agent_connections.submit') %>"
+         data-agent-connection-submit-value="<%= t(@login.direct? ? 'collavre.inline_agent_login.connect' : 'collavre.agent_connections.submit') %>"
          data-agent-connection-cancel-value="<%= t('common.cancel') %>"
          data-agent-connection-open-url-value="<%= t('collavre.agent_connections.open_url') %>"
          data-agent-connection-base-url-label-value="<%= t('collavre.agent_connections.base_url.label') %>"
-         data-agent-connection-base-url-help-value="<%= t('collavre.agent_connections.base_url.help') %>"
-         data-agent-connection-error-value="<%= t('collavre.agent_connections.error') %>"
+         data-agent-connection-base-url-help-value="<%= t(@login.direct? ? 'collavre.inline_agent_login.endpoint_help' : 'collavre.agent_connections.base_url.help') %>"
+         data-agent-connection-error-value="<%= t(@login.direct? ? 'collavre.inline_agent_login.connection_error' : 'collavre.agent_connections.error') %>"
          data-agent-connection-status-labels-value="<%= t('collavre.agent_connections.statuses').to_json %>">
       <p><%= t(@login.data["retryable"] ? "collavre.inline_agent_login.help" : "collavre.inline_agent_login.partial") %></p>
       <div data-agent-connection-target="error" class="agent-connection-notice agent-connection-notice--error" role="alert" hidden></div>
@@ -28,6 +34,6 @@
       <button type="button" class="btn btn-sm btn-secondary" data-action="agent-connection#refresh"><%= t('collavre.agent_connections.refresh') %></button>
     </div>
   <% else %>
-    <p class="text-muted"><%= t(@login.workspace.agent_gateway.shared? ? "collavre.inline_agent_login.owner_required" : "collavre.inline_agent_login.requester_required") %></p>
+    <p class="text-muted"><%= t(@login.direct? ? "collavre.inline_agent_login.manager_required" : (@login.workspace.agent_gateway.shared? ? "collavre.inline_agent_login.owner_required" : "collavre.inline_agent_login.requester_required")) %></p>
   <% end %>
 <% end %>

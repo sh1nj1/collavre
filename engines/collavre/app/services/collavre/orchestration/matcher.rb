@@ -320,6 +320,8 @@ module Collavre
         live_ids = live_claude_agent_ids if agent.claude_channel_agent?
         return true if agent.agent_online?(live_claude_agent_ids: live_ids)
 
+        return true if human_mention? && !@matched_workflow_rule && ProviderLogin.setup_turn?(agent, @context)
+
         # Scheduler parks this turn through Quota::PendingDispatch.
         return true if allow_quota_wait && !agent.quota_retry_exhausted? && agent.quota_blocked_until&.future?
 

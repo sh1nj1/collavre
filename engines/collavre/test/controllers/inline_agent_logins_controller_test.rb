@@ -30,6 +30,81 @@ class InlineAgentLoginsControllerTest < ActionDispatch::IntegrationTest
     ActiveJob::Base.queue_adapter = @previous_adapter
   end
 
+  def direct_card(vendor = "gemini", manager: @requester)
+    @agent.update!(llm_vendor: vendor, llm_model: "old", agent_gateway: nil, created_by_id: manager.id)
+    @task.running!
+    Collavre::CliProxy::InlineLogin.record!(@task, @reply, Collavre::ProviderLogin::Required.new(vendor),
+      content: "", retryable: true)
+    @task.done!
+  end
+
+  test "direct setup keeps secrets out of the card and replays once" do
+    direct_card
+    get inline_agent_login_path(comment_id: @reply.id)
+    assert_response :success
+    assert_select "[data-agent-connection-provider-url-value]"
+    get inline_agent_login_status_path(comment_id: @reply.id), as: :json
+    assert_equal "old", response.parsed_body.dig("session", "model")
+    refute response.parsed_body["session"].key?("base_url")
+    post inline_agent_login_sessions_path(comment_id: @reply.id), as: :json
+    assert_response :not_found
+    Collavre::AiClient.stub(:new, Struct.new(:provider_connected?).new(true)) do
+      post inline_agent_login_provider_path(comment_id: @reply.id), params: { model: "new", auth_secret: "sensitive-string" }, as: :json
+    end
+    assert_response :success
+    assert_equal "new", @agent.reload.llm_model
+    assert_equal "sensitive-string", @agent.llm_api_key
+    refute_includes response.body + @reply.reload.content + @task.reload.trigger_event_payload.to_json, "sensitive-string"
+    assert_enqueued_jobs 1, only: Collavre::InlineAgentReplayJob do
+      2.times do
+        post inline_agent_login_resume_path(comment_id: @reply.id), as: :json
+        assert_response :success
+      end
+    end
+    assert_equal 1, execute_replay_payloads.size
+  end
+
+  test "only a manager can configure a direct agent and proxy cards cannot change providers" do
+    post inline_agent_login_provider_path(comment_id: @reply.id), as: :json
+    assert_response :not_found
+    direct_card("anthropic", manager: @owner)
+    get inline_agent_login_path(comment_id: @reply.id)
+    assert_response :success
+    assert_select "[data-agent-connection-provider-url-value]", count: 0
+    post inline_agent_login_provider_path(comment_id: @reply.id), as: :json
+    assert_response :forbidden
+    get inline_agent_login_status_path(comment_id: @reply.id), as: :json
+    assert_response :forbidden
+  end
+
+  test "a stale card cannot overwrite a newer configuration or replay against another endpoint" do
+    direct_card("openai")
+    login = Collavre::CliProxy::InlineLogin.new(@reply.reload, @requester)
+    login.save_provider!(llm_model: "installed", llm_api_key: "new")
+    claims = Collavre::CliProxy::ReplayClaims.attach(@task.trigger_event_payload, @task.id)
+    assert Collavre::CliProxy::ReplayWorkspace.permitted?(claims, @agent)
+    @agent.update!(gateway_url: "https://other.example.com")
+    refute Collavre::CliProxy::ReplayWorkspace.permitted?(claims, @agent)
+    assert_raises(Collavre::CliProxy::Client::Error) { login.save_provider!(llm_model: "older") }
+    assert_equal "installed", @agent.reload.llm_model
+  end
+
+  test "failed checks and unsafe endpoints leave settings intact" do
+    direct_card("openai")
+    get inline_agent_login_status_path(comment_id: @reply.id), as: :json
+    assert_equal "", response.parsed_body.dig("session", "base_url")
+    post inline_agent_login_provider_path(comment_id: @reply.id), params: { model: "bad", base_url: "http://localhost" }, as: :json
+    assert_response :unprocessable_entity
+    Collavre::AiClient.stub(:new, Struct.new(:provider_connected?).new(false)) do
+      post inline_agent_login_provider_path(comment_id: @reply.id), params: { model: "new", auth_secret: "wrong" }, as: :json
+    end
+    assert_response :unprocessable_entity
+    assert_equal "old", @agent.reload.llm_model
+    assert_nil @agent.llm_api_key
+    post inline_agent_login_resume_path(comment_id: @reply.id), as: :json
+    assert_response :conflict
+  end
+
   test "a login card needs attention once until the requester signs in" do
     @task.running!
     error = Collavre::CliProxy::EngineUnauthenticatedError.new(engine: "codex", workspace: @workspace)

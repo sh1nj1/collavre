@@ -88,7 +88,10 @@ module Collavre
       def seed!
         kollavy = Identity.for_seed
         kollavy.email_verified_at ||= Time.current
-        kollavy.assign_attributes(agent_attributes)
+        attributes = agent_attributes
+        # Keep an installed connection paired with its chosen provider and model.
+        attributes = attributes.except(:llm_vendor, :llm_model) if kollavy.llm_api_key.present? || kollavy.gateway_url.present?
+        kollavy.assign_attributes(attributes)
         kollavy.save!
         attach_avatar(kollavy)
         Creative.inboxes.includes(:user).find_each { |inbox| onboard_inbox(inbox, kollavy) }

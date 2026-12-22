@@ -139,6 +139,10 @@ module Collavre
         log_action("start", { message: "Starting agent execution" })
         @creative = find_creative
         run_pre_dispatch_hooks!
+        return if @agent.agent_online? || !ProviderLogin.setup_turn?(@agent, @context)
+
+        prepare_response_stream
+        raise ProviderLogin::Required.new(@agent.llm_vendor.strip.downcase)
       end
 
       def judge_pre_dispatch!

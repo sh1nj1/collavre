@@ -17,6 +17,7 @@ scope "comments/:comment_id/agent-login", as: :inline_agent_login do
   get "sessions/:session_id", to: "inline_agent_logins#show_session", as: :session
   post "sessions/:session_id", to: "inline_agent_logins#submit"
   delete "sessions/:session_id", to: "inline_agent_logins#cancel"
+  post "provider", to: "inline_agent_logins#provider", as: :provider
   post "resume", to: "inline_agent_logins#resume", as: :resume
 end
 

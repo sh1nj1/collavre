@@ -3,7 +3,7 @@ import { Controller } from "@hotwired/stimulus"
 import csrfFetch from "../lib/api/csrf_fetch"
 
 export default class extends Controller {
-  static values = { resumeUrl: String, resumed: String, expired: String }
+  static values = { providerUrl: String, modelLabel: String, keyLabel: String, connected: String, resumeUrl: String, resumed: String, expired: String }
 
   connect() {
     this.disconnected = false
@@ -40,19 +40,22 @@ export default class extends Controller {
   async submit(event) {
     const secret = this.sessionTarget.querySelector('[data-role="secret"]')
     const baseUrl = this.sessionTarget.querySelector('[data-role="base-url"]')
-    if (baseUrl && !baseUrl.checkValidity()) {
-      baseUrl.reportValidity()
+    const model = this.sessionTarget.querySelector('[data-role="model"]')
+    const invalid = [model, baseUrl].find(input => input && !input.checkValidity())
+    if (invalid) {
+      invalid.reportValidity()
       return
     }
 
     const generation = this.sessionGeneration
+    this.hideError()
+    const button = event.currentTarget || {}
+    button.disabled = true
     try {
-      const data = await this.request(this.sessionDetailUrl(event.params.engine, event.params.session), {
+      const url = this.hasProviderUrlValue ? this.providerUrlValue : this.sessionDetailUrl(event.params.engine, event.params.session)
+      const data = await this.request(url, {
         method: "POST",
-        body: JSON.stringify({
-          auth_secret: secret?.value || "",
-          ...(baseUrl ? { base_url: baseUrl.value } : {})
-        })
+        body: this.credentialBody(model, secret, baseUrl)
       })
       if (!this.currentSession(generation)) return
       this.renderSession(data)
@@ -60,8 +63,17 @@ export default class extends Controller {
     } catch (error) {
       if (this.currentSession(generation)) this.showError(error.message)
     } finally {
+      button.disabled = false
       if (secret) secret.value = ""
     }
+  }
+
+  credentialBody(model, secret, baseUrl) {
+    return JSON.stringify({
+      ...(model ? { model: model.value } : {}),
+      auth_secret: secret?.value || "",
+      ...(baseUrl ? { base_url: baseUrl.value } : {})
+    })
   }
 
   async cancel(event) {
@@ -115,7 +127,7 @@ export default class extends Controller {
     if (session.status === "pending" && session.flow !== "device-code") {
       this.appendSecretForm(panel, session)
     }
-    if (session.status === "pending") panel.append(this.actionButton(this.cancelValue, "agent-connection#cancel", session))
+    if (session.status === "pending" && !this.hasProviderUrlValue) panel.append(this.actionButton(this.cancelValue, "agent-connection#cancel", session))
     if (session.error?.message) {
       const error = document.createElement("p")
       error.textContent = session.error.message
@@ -125,7 +137,19 @@ export default class extends Controller {
   }
 
   appendSecretForm(panel, session) {
-    if (this.requiresBaseUrl(session.engine, session.flow)) {
+    if (this.hasProviderUrlValue) {
+      const label = document.createElement("label")
+      label.className = "agent-connection-field"
+      label.textContent = this.modelLabelValue
+      const model = document.createElement("input")
+      model.className = "stacked-form-control"
+      model.dataset.role = "model"
+      model.required = true
+      model.value = session.model || ""
+      label.append(model)
+      panel.append(label)
+    }
+    if (this.hasProviderUrlValue ? session.base_url !== undefined : this.requiresBaseUrl(session.engine, session.flow)) {
       const baseUrlLabel = document.createElement("label")
       baseUrlLabel.className = "agent-connection-field"
       baseUrlLabel.textContent = this.baseUrlLabelValue
@@ -137,14 +161,16 @@ export default class extends Controller {
       baseUrl.className = "stacked-form-control"
       baseUrl.placeholder = "https://openrouter.ai/api/v1"
       baseUrl.dataset.role = "base-url"
-      baseUrl.required = true
+      baseUrl.required = !this.hasProviderUrlValue
+      if (this.hasProviderUrlValue) baseUrl.value = session.base_url
       baseUrlLabel.append(baseUrl)
       panel.append(baseUrlLabel, baseUrlHelp)
     }
     const secret = document.createElement("input")
     secret.type = "password"
     secret.autocomplete = "off"
-    secret.setAttribute("aria-label", this.submitValue)
+    if (this.hasProviderUrlValue) secret.placeholder = this.keyLabelValue
+    secret.setAttribute("aria-label", secret.placeholder || this.submitValue)
     secret.className = "stacked-form-control"
     secret.dataset.role = "secret"
     const submit = this.actionButton(this.submitValue, "agent-connection#submit", session)
@@ -201,6 +227,8 @@ export default class extends Controller {
       await this.request(this.resumeUrlValue, { method: "POST" })
       this.sessionTarget.replaceChildren(document.createTextNode(this.resumedValue))
       this.enginesTarget.replaceChildren()
+    } else if (this.hasProviderUrlValue) {
+      this.sessionTarget.replaceChildren(document.createTextNode(this.connectedValue))
     } else {
       this.refresh()
     }
