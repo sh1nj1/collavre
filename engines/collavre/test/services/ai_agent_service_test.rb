@@ -88,6 +88,36 @@ class AiAgentServiceTest < ActiveSupport::TestCase
     ActiveJob::Base.queue_adapter = previous
   end
 
+  test "a provider at capacity suspends the turn for a short jittered retry" do
+    @task.update!(trigger_event_payload: Collavre::Orchestration::ExecutionFence.stamp(@task.trigger_event_payload))
+    previous = ActiveJob::Base.queue_adapter
+    ActiveJob::Base.queue_adapter = :test
+    options = nil
+    client = Object.new
+    client.define_singleton_method(:handed_off?) { false }
+    client.define_singleton_method(:chat) do |*args, **kwargs, &block|
+      raise Collavre::ProviderCapacityError, "Selected model is at capacity. Please try a different model."
+    end
+    freeze_time do
+      factory = ->(**kwargs) { options = kwargs; client }
+      AiClient.stub(:new, factory) do
+        assert_raises(Collavre::TaskSuspendedError) { AiAgentService.new(@task).call }
+      end
+      @task.reload
+      assert_equal "suspended", @task.status
+      assert_equal "provider_capacity", @task.suspend_reason
+      delay = Collavre::AiAgent::GatewayInterruption::CAPACITY_RESUME_DELAY
+      jitter = Collavre::AiAgent::GatewayInterruption::CAPACITY_RESUME_JITTER
+      assert_operator @task.resume_not_before, :>=, delay.from_now
+      assert_operator @task.resume_not_before, :<, (delay + jitter.seconds).from_now
+    end
+    assert options[:suspend_on_provider_capacity], "agent turns must opt in to capacity suspension"
+    assert_includes @creative.comments.order(:id).last.content,
+                    I18n.t("collavre.orchestration.suspension.suspended.provider_capacity", agent: @agent.display_name)
+  ensure
+    ActiveJob::Base.queue_adapter = previous
+  end
+
   test "gateway interruption losing to a stop unwinds as a cancellation" do
     @task.update!(trigger_event_payload: Collavre::Orchestration::ExecutionFence.stamp(@task.trigger_event_payload))
     task = @task

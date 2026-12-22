@@ -239,7 +239,7 @@ class AiAgentJobTest < ActiveJob::TestCase
     attr_reader :captured_context
 
     def initialize(vendor:, model:, system_prompt:, llm_api_key:, gateway_url: nil, context: {},
-                   before_tool_call: nil, request_timeout_seconds: nil)
+                   before_tool_call: nil, request_timeout_seconds: nil, suspend_on_provider_capacity: false)
       @captured_system_prompt = system_prompt
       @captured_context = context
     end

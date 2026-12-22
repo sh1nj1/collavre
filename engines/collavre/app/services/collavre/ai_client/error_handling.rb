@@ -18,6 +18,7 @@ module Collavre
         quota_error = session_quota_error(e)
         raise quota_error if quota_error
         raise GatewayInterruptedError, e.message if gateway_interrupted?(e)
+        raise_provider_capacity_error(e)
         raise_cli_proxy_login_error(e)
         log_error_response(e) if @log_interactions
         Rails.logger.error "Partial response length: #{response_content.length} chars" if response_content.present?
@@ -51,6 +52,15 @@ module Collavre
           seen += 1
         end
         nil
+      end
+
+      # Only callers that can suspend and retry the turn opt in; a judge or a
+      # translation keeps the "AI Error" result it already handles.
+      def raise_provider_capacity_error(error)
+        return unless @suspend_on_provider_capacity && ProviderCapacity.transient?(error, vendor: vendor)
+
+        Rails.logger.warn "AI Client provider at capacity (external, retrying later): [#{error.class.name}]"
+        raise ProviderCapacityError, error.message
       end
 
       def raise_cli_proxy_login_error(error)
