@@ -51,7 +51,10 @@ class CliProxyTransportRetryTest < ActiveSupport::TestCase
       status: 200, body: "data: #{quota_envelope.to_json}\n\n", headers: { "Content-Type" => "text/event-stream" }
     )
 
-    assert_raises(Collavre::Quota::ExceededError) { chat(proxy_client) }
+    travel_to(Time.utc(2026, 12, 2, 16, 52)) do
+      error = assert_raises(Collavre::Quota::ExceededError) { chat(proxy_client) }
+      assert_equal Time.utc(2026, 12, 2, 19, 10), error.reset_at
+    end
     assert_requested stub, times: 1
   end
 
