@@ -38,6 +38,10 @@ class InlineAgentLoginsControllerTest < ActionDispatch::IntegrationTest
     @task.done!
   end
 
+  def provider_client(connected)
+    Object.new.tap { |client| client.define_singleton_method(:provider_connected?) { |**| connected } }
+  end
+
   test "direct setup keeps secrets out of the card and replays once" do
     direct_card
     get inline_agent_login_path(comment_id: @reply.id)
@@ -48,7 +52,7 @@ class InlineAgentLoginsControllerTest < ActionDispatch::IntegrationTest
     refute response.parsed_body["session"].key?("base_url")
     post inline_agent_login_sessions_path(comment_id: @reply.id), as: :json
     assert_response :not_found
-    Collavre::AiClient.stub(:new, Struct.new(:provider_connected?).new(true)) do
+    Collavre::AiClient.stub(:new, provider_client(true)) do
       post inline_agent_login_provider_path(comment_id: @reply.id), params: { model: "new", auth_secret: "sensitive-string" }, as: :json
     end
     assert_response :success
@@ -146,7 +150,7 @@ class InlineAgentLoginsControllerTest < ActionDispatch::IntegrationTest
     assert_equal "", response.parsed_body.dig("session", "base_url")
     post inline_agent_login_provider_path(comment_id: @reply.id), params: { model: "bad", base_url: "http://localhost" }, as: :json
     assert_response :unprocessable_entity
-    Collavre::AiClient.stub(:new, Struct.new(:provider_connected?).new(false)) do
+    Collavre::AiClient.stub(:new, provider_client(false)) do
       post inline_agent_login_provider_path(comment_id: @reply.id), params: { model: "new", auth_secret: "wrong" }, as: :json
     end
     assert_response :unprocessable_entity
@@ -154,6 +158,22 @@ class InlineAgentLoginsControllerTest < ActionDispatch::IntegrationTest
     assert_nil @agent.llm_api_key
     post inline_agent_login_resume_path(comment_id: @reply.id), as: :json
     assert_response :conflict
+  end
+
+  test "private endpoints follow the agent's owner so setup and background health agree" do
+    url = "http://127.0.0.1:11434/v1"
+    { @owner => :unprocessable_entity, @requester => :success, nil => :success }.each do |creator, expected|
+      direct_card("openai")
+      @requester.update!(system_admin: true)
+      @agent.update!(created_by_id: creator&.id)
+      Collavre::AiClient.stub(:new, provider_client(true)) do
+        post inline_agent_login_provider_path(comment_id: @reply.id), params: { model: "local", base_url: url }, as: :json
+      end
+      assert_response expected
+      policy = Collavre::AgentHealth::OpenaiEndpointChecker.new(agent: @agent.reload).send(:endpoint_policy)
+      assert_equal expected == :success, policy.nil?
+      assert_equal expected == :success, @agent.gateway_url == url
+    end
   end
 
   test "a login card needs attention once until the requester signs in" do

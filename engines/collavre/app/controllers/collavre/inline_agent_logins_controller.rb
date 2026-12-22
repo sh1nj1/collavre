@@ -29,7 +29,7 @@ module Collavre
 
       fields = params.permit(:model, :auth_secret, :base_url)
       base_url = fields[:base_url].to_s.strip.presence
-      validate_custom_gateway_base_url!(base_url) if base_url
+      validate_custom_gateway_base_url!(base_url, allow_private: @login.agent.private_endpoint_allowed?) if base_url
       attributes = ProviderLogin.new(@login.agent).verified_attributes(
         model: fields[:model], secret: fields[:auth_secret], base_url: base_url)
       return render_connection_error unless attributes

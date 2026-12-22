@@ -88,7 +88,7 @@ module Collavre
       end
       client = AiClient.new(vendor: @vendor, model: model, system_prompt: "", llm_api_key: attributes[:llm_api_key],
         gateway_url: attributes[:gateway_url], log_interactions: false, request_timeout_seconds: -> { 10 })
-      attributes if client.provider_connected?
+      attributes if client.provider_connected?(allow_private_endpoint: @agent.private_endpoint_allowed?)
     end
 
     private

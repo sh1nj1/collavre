@@ -4,10 +4,10 @@ module Collavre
   class AiClient
     module ProviderContext
       # Probe with a fixed message only, outside the conversation and tool loop.
-      def provider_connected?
+      def provider_connected?(allow_private_endpoint: false)
         context = build_llm_context
         context.config.max_retries = 0
-        if gateway_url.present? && !Current.user&.system_admin?
+        if gateway_url.present? && !allow_private_endpoint
           context.config.faraday_adapter = CliProxy::SafeNetHttpAdapter
         end
         if vendor == "typesafe"

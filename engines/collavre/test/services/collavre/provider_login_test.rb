@@ -62,6 +62,25 @@ class Collavre::ProviderLoginTest < ActiveSupport::TestCase
     assert_nil login.verified_attributes(model: "local", secret: "invalid", base_url: url)
   end
 
+  test "the probe pins endpoints by the agent's owner, not by the configuring user" do
+    url = "http://127.0.0.1:11434/v1"
+    request = stub_request(:post, "#{url}/chat/completions")
+      .to_return(headers: { "Content-Type" => "application/json" }, body: {
+        model: "local", choices: [ { message: { role: "assistant", content: "OK" }, finish_reason: "stop" } ]
+      }.to_json)
+    @user.update!(system_admin: true)
+    Collavre::Current.user = @user
+    @agent.assign_attributes(llm_vendor: "openai", creator: users(:two))
+    login = Collavre::ProviderLogin.new(@agent)
+    assert_nil login.verified_attributes(model: "local", secret: "", base_url: url)
+    assert_not_requested request
+
+    [ @user, nil ].each do |creator|
+      @agent.creator = creator
+      assert_equal url, login.verified_attributes(model: "local", secret: "", base_url: url)&.fetch(:gateway_url)
+    end
+  end
+
   test "Typesafe checks its judge endpoint without a chat completion" do
     Collavre::Current.user = @user
     @agent.llm_vendor = "typesafe"
