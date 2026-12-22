@@ -65,6 +65,24 @@ describe("AgentConnectionController", () => {
     expect(secret.value).toBe("")
   })
 
+  test("direct provider without a retryable turn confirms the connection and never resumes", async () => {
+    const session = { engine: "gemini", flow: "provider", status: "pending", model: "gemini-pro" }
+    const replies = [{ session }, { session }, { status: "authorized" }]
+    global.fetch = jest.fn(async () => ({ ok: true, headers: new Headers(), text: async () => JSON.stringify(replies.shift()) }))
+    await mount()
+    const root = document.querySelector('[data-controller="agent-connection"]')
+    root.dataset.agentConnectionProviderUrlValue = "/provider"
+    root.dataset.agentConnectionConnectedValue = "Connected"
+    const controller = application.getControllerForElementAndIdentifier(root, "agent-connection")
+    await controller.refresh()
+    root.querySelector('[data-role="secret"]').value = "test-key"
+    root.querySelector('[data-action="agent-connection#submit"]').click()
+    await new Promise(resolve => setTimeout(resolve, 0))
+    expect(global.fetch.mock.calls.map(([url]) => url)).toEqual(["/status", "/status", "/provider"])
+    expect(controller.sessionTarget.textContent).toBe("Connected")
+    expect(root.querySelector('[data-role="secret"]')).toBeNull()
+  })
+
   beforeEach(() => {
     global.fetch = async () => ({
       ok: true,
