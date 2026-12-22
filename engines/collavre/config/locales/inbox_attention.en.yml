@@ -19,6 +19,7 @@ en:
         approval: Approval
         question: Question
         review: Review
+        login: Sign in
         handoff: Workflow
       waiting: "waiting %{time}"
       resolve: Mark done
@@ -38,6 +39,7 @@ en:
         denied: Denied
         replied: Replied
         granted: Access granted
+        signed_in: Signed in
         manual: Marked done
       empty:
         pending: You're all caught up

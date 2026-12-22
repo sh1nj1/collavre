@@ -89,7 +89,7 @@ module Collavre
 
         if kind == "approval"
           reconcile_approval!
-        elsif answered?
+        elsif kind.in?(InboxAttention::REPLY_KINDS) && answered?
           resolve!(via: "replied")
         end
       end

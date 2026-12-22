@@ -19,6 +19,7 @@ ko:
         approval: 승인
         question: 질의
         review: 검토
+        login: 로그인
         handoff: 워크플로
       waiting: "%{time} 대기"
       resolve: 확인 완료
@@ -38,6 +39,7 @@ ko:
         denied: 거부됨
         replied: 답글 보냄
         granted: 권한 부여됨
+        signed_in: 로그인 완료
         manual: 확인 완료
       empty:
         pending: 모두 확인했어요
