@@ -89,6 +89,43 @@ class InlineAgentLoginsControllerTest < ActionDispatch::IntegrationTest
     assert_equal "installed", @agent.reload.llm_model
   end
 
+  # A replay that fails authentication again gets its own card, while its
+  # payload keeps the claim of the card that started it.
+  def reauthentication_card
+    direct_card("openai")
+    Collavre::CliProxy::InlineLogin.new(@reply.reload, @requester).save_provider!(llm_model: "old", llm_api_key: "expired")
+    payload = Collavre::CliProxy::ReplayClaims.attach(@task.reload.trigger_event_payload.except("engine_login"), @task.id)
+    replay = Collavre::Task.create!(name: "Replay", agent: @agent, status: :running, creative: @creative,
+      topic_id: @original.topic_id, trigger_event_name: "comment_created", trigger_event_payload: payload)
+    reply = @creative.comments.create!(user: @agent, content: "Reply", task: replay, topic_id: @original.topic_id, skip_dispatch: true)
+    Collavre::CliProxy::InlineLogin.record!(replay, reply, Collavre::ProviderLogin::Required.new("openai"),
+      content: "", retryable: true)
+    replay.done!
+    Collavre::CliProxy::InlineLogin.new(reply.reload, @requester)
+  end
+
+  test "reauthenticating a failed replay carries its inherited claims to the new configuration" do
+    login = reauthentication_card
+    login.save_provider!(llm_model: "old", llm_api_key: "replacement")
+    assert_enqueued_jobs(1, only: Collavre::InlineAgentReplayJob) { login.resume! }
+
+    claims = Collavre::CliProxy::ReplayClaims.attach(login.replay_payload, login.task.id)
+    assert_equal [ @task.id, login.task.id ].sort, Collavre::CliProxy::ReplayClaims.ids(claims).sort
+    assert Collavre::CliProxy::ReplayWorkspace.permitted?(claims, @agent)
+    @agent.reload.update!(gateway_url: "https://other.example.com")
+    refute Collavre::CliProxy::ReplayWorkspace.permitted?(claims, @agent)
+  end
+
+  test "reauthentication never adopts an inherited claim bound to another configuration" do
+    login = reauthentication_card
+    data = @task.reload.trigger_event_payload
+    @task.update!(trigger_event_payload: data.merge("engine_login" => data["engine_login"].merge("binding" => "unrelated")))
+    login.save_provider!(llm_model: "old", llm_api_key: "replacement")
+
+    assert_equal "unrelated", @task.reload.trigger_event_payload.dig("engine_login", "binding")
+    assert_raises(Collavre::CliProxy::Client::Error) { login.resume! }
+  end
+
   test "failed checks and unsafe endpoints leave settings intact" do
     direct_card("openai")
     get inline_agent_login_status_path(comment_id: @reply.id), as: :json

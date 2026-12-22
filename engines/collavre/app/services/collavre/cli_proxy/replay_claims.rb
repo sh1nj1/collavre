@@ -20,6 +20,20 @@ module Collavre
         payload
       end
 
+      # Reauthentication replaces the configuration this turn's earlier claims
+      # were verified against. Move only claims still bound to the configuration
+      # the manager just replaced; any other binding must keep blocking replay.
+      # Caller holds the task and agent locks.
+      def self.rebind!(task, from:, to:)
+        Task.where(id: ids(task.trigger_event_payload), agent_id: task.agent_id, creative_id: task.creative_id,
+                   topic_id: task.topic_id).order(:id).lock.each do |claim|
+          data = claim.trigger_event_payload&.fetch("engine_login", nil)
+          next unless data && data["provider"] && data["authorized"] && data["binding"] == from
+
+          claim.update!(trigger_event_payload: claim.trigger_event_payload.merge("engine_login" => data.merge("binding" => to)))
+        end
+      end
+
       # The reply task owns loop completion; settling its historical login card
       # must not evaluate that card's authentication notice as another result.
       def self.complete!(task)

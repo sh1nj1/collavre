@@ -90,13 +90,16 @@ module Collavre
           fail_with!("session_superseded") unless direct? && manageable? && !data["authorized"] &&
             data["binding"] == ProviderLogin.binding_for(agent)
 
+          previous = data["binding"]
           agent.update!(attributes)
           # The configuration change clears health. The successful probe is
           # fresh evidence for replay admission, before the periodic check.
           agent.update_columns(endpoint_health_status: :online, endpoint_health_checked_at: Time.current, endpoint_health_error: nil)
+          binding = ProviderLogin.binding_for(agent)
           update_data! do |value|
-            value.merge("authorized" => true, "session_user_id" => @user.id, "binding" => ProviderLogin.binding_for(agent))
+            value.merge("authorized" => true, "session_user_id" => @user.id, "binding" => binding)
           end
+          ReplayClaims.rebind!(task, from: previous, to: binding)
         end
       end
 
