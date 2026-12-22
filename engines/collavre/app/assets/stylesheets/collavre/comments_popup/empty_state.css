@@ -216,17 +216,8 @@
     margin-left: 0;
 }
 
-.comments-popup-header,
-.creative-tree-title {
+.comments-popup-header {
     position: relative;
-}
-
-.document-header-progress {
-    display: none;
-}
-
-.creative-document-view .document-header-progress {
-    display: contents;
 }
 
 .creative-header-progress {

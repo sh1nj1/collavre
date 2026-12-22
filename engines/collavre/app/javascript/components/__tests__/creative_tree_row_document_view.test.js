@@ -723,6 +723,15 @@ describe("creative-tree-row in document view", () => {
     expect(handler).toHaveBeenCalledTimes(1);
   });
 
+  test("the document title keeps inline progress without a bar underneath", async () => {
+    const title = await mountRow({
+      creativeId: "5", isTitle: true, progressValue: 0.5, progressHtml: "50%",
+    }, page().root);
+
+    expect(title.querySelector("h1 .creative-progress-area").textContent).toBe("50%");
+    expect(title.querySelector("creative-header-progress")).toBeNull();
+  });
+
   test("the title edits on a plain click, but not on its links or in select mode", async () => {
     stubSelection(true);
     const el = await mountRow({ creativeId: "5", canWrite: true, isTitle: true }, page().root);
