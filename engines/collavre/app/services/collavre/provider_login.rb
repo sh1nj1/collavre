@@ -20,12 +20,16 @@ module Collavre
     # only. Never widen ambient, workflow, quota or channel routing.
     def self.setup_turn?(agent, context)
       return false unless context && context["event_name"] == "comment_created" && context.dig("sender", "is_ai") == false
-      return false unless context.dig("comment", "id") && !context.dig("comment", "keep_loop_generation")
+      return false if context.dig("comment", "id").blank? || automated_loop_turn?(context)
       return false if agent.claude_channel_agent? || Quota::Recovery.window_blocked?(agent)
       return false unless VENDORS.include?(agent.llm_vendor.to_s.strip.downcase)
       return false unless addressed?(agent, context)
 
       new(agent).needs_setup?
+    end
+
+    def self.automated_loop_turn?(context)
+      context["comment"].values_at("keep_loop_generation", "loop_instruction", Orchestration::RuleTurnAdmission::KEY).any?
     end
 
     def self.addressed?(agent, context)

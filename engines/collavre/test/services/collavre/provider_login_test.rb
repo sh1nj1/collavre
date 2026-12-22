@@ -98,6 +98,9 @@ class Collavre::ProviderLoginTest < ActiveSupport::TestCase
     refute Collavre::ProviderLogin.setup_turn?(@agent, context)
     context["chat"] = { "mentioned_users" => [ { "id" => @agent.id } ] }
     assert Collavre::ProviderLogin.setup_turn?(@agent, context)
+    %w[keep_loop_generation loop_instruction rule_loop_turn].each do |marker|
+      refute Collavre::ProviderLogin.setup_turn?(@agent, context.deep_merge("comment" => { marker => 1 })), marker
+    end
     context["sender"]["is_ai"] = true
     refute Collavre::ProviderLogin.setup_turn?(@agent, context)
   end
