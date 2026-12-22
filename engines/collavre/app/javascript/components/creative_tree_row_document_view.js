@@ -4,7 +4,6 @@
 // The title row sits beside the tree, so it only has the controller's class.
 import { html, nothing } from "lit";
 import { unsafeHTML } from "lit/directives/unsafe-html.js";
-import "./creative_header_progress";
 
 const DOCUMENT_TREE_SELECTOR = '[data-view-mode="document"]';
 const DOCUMENT_VIEW_SELECTOR = `${DOCUMENT_TREE_SELECTOR}, .creative-document-view`;
@@ -244,8 +243,6 @@ export function renderDocumentTitle(row) {
            </h1>
         </div>
       </div>
-      <creative-header-progress class="document-header-progress" .value=${row.progressValue}
-                                label=${row.dataset.progressLabel || ""}></creative-header-progress>
     </div>
   `;
 }
