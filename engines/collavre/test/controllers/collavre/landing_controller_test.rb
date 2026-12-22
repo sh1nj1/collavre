@@ -37,6 +37,17 @@ module Collavre
       assert_includes response.body, footer_copy(:ko)
     end
 
+    test "each locale embeds its public screenshots, videos and posters for both themes" do
+      { en: "launch", ko: "launch-ko" }.each do |locale, name|
+        get "/landing", params: { locale: locale }
+        [ "", "-dark" ].each do |theme|
+          [ "interface-#{locale}#{theme}.png", "#{name}#{theme}.mp4", "#{name}#{theme}-poster.jpg" ].each do |file|
+            assert_match %r{https://collavre\.com/public-assets/blobs/[^/"]+/#{Regexp.escape(file)}"}, response.body
+          end
+        end
+      end
+    end
+
     test "the configured demo URL is a full absolute URL, not a host-relative path" do
       get "/landing"
       assert_response :success

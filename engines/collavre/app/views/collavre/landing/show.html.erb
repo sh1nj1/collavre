@@ -88,12 +88,12 @@
       <p class="landing-section-sub"><%= t('collavre.landing.interface.subtitle') %></p>
 
       <div class="landing-shot-frame landing-shot-light">
-        <%= image_tag "collavre/landing/interface-#{I18n.locale == :ko ? 'ko' : 'en'}.png",
+        <%= image_tag t('collavre.landing.interface.image'),
                       class: "landing-shot-img",
                       alt: t('collavre.landing.interface.alt'), loading: "lazy" %>
       </div>
       <div class="landing-shot-frame landing-shot-dark">
-        <%= image_tag "collavre/landing/interface-#{I18n.locale == :ko ? 'ko' : 'en'}-dark.png",
+        <%= image_tag t('collavre.landing.interface.image_dark'),
                       class: "landing-shot-img",
                       alt: t('collavre.landing.interface.alt'), loading: "lazy" %>
       </div>

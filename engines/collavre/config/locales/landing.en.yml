@@ -39,6 +39,8 @@ en:
           title: "Real-time Chat & Topics"
           desc: "Every block has a chat. Organize conversations with topics, move messages between blocks, and keep discussions focused."
       interface:
+        image: "https://collavre.com/public-assets/blobs/eyJfcmFpbHMiOnsiZGF0YSI6MTQ3NzQsInB1ciI6ImJsb2JfaWQifX0=--79ccfe722a015e21214526269bfa9a6419c8a29a/interface-en.png"
+        image_dark: "https://collavre.com/public-assets/blobs/eyJfcmFpbHMiOnsiZGF0YSI6MTQ3NzcsInB1ciI6ImJsb2JfaWQifX0=--121a63b9adbf581afa4f8da513de031efb6a392e/interface-en-dark.png"
         title: "The document is the tree"
         subtitle: "A heading, a paragraph, a code block, a table — each one is a block, carrying its own progress on the right and its own thread inside. You do not fill in a tracker. You write the spec, and the plan is already there."
         alt: "A refund spec in Collavre. Prose, a syntax-highlighted code block and a table sit as siblings next to work items, each with its own progress and its own discussion."
@@ -48,10 +50,10 @@ en:
         presence: "See who is in the document and who is editing which block."
       demo:
         title: "See it in action"
-        video: "https://collavre.com/public-assets/blobs/eyJfcmFpbHMiOnsiZGF0YSI6NDY2LCJwdXIiOiJibG9iX2lkIn19--724536948e4fa3474e57997958427e1850775c08/launch.mp4"
-        poster: "https://collavre.com/public-assets/blobs/eyJfcmFpbHMiOnsiZGF0YSI6NDY3LCJwdXIiOiJibG9iX2lkIn19--7713d27bd154806053991bc8e8abca60475a2ab8/launch-poster.jpg"
-        video_dark: "https://collavre.com/public-assets/blobs/eyJfcmFpbHMiOnsiZGF0YSI6NDY4LCJwdXIiOiJibG9iX2lkIn19--63349dc7270a3e6a0503c45a413d3b176f791dc2/launch-dark.mp4"
-        poster_dark: "https://collavre.com/public-assets/blobs/eyJfcmFpbHMiOnsiZGF0YSI6NDY5LCJwdXIiOiJibG9iX2lkIn19--25a756ed0d6ff5b4f40ef864b8216c7aa540449c/launch-dark-poster.jpg"
+        video: "https://collavre.com/public-assets/blobs/eyJfcmFpbHMiOnsiZGF0YSI6MTQ3ODQsInB1ciI6ImJsb2JfaWQifX0=--533d7506f419dca13bd70d2c74b35eb2d771d7e3/launch.mp4"
+        poster: "https://collavre.com/public-assets/blobs/eyJfcmFpbHMiOnsiZGF0YSI6MTQ3ODUsInB1ciI6ImJsb2JfaWQifX0=--e9c74aa6b5337a2b9ccd72d3383884a5675a8f9a/launch-poster.jpg"
+        video_dark: "https://collavre.com/public-assets/blobs/eyJfcmFpbHMiOnsiZGF0YSI6MTQ3NzgsInB1ciI6ImJsb2JfaWQifX0=--1077c4360737df2988e0661318aadc0a29f55e9f/launch-dark.mp4"
+        poster_dark: "https://collavre.com/public-assets/blobs/eyJfcmFpbHMiOnsiZGF0YSI6MTQ3NzksInB1ciI6ImJsb2JfaWQifX0=--6f8a3ace3eab892e783c4cd277512d63241462fa/launch-dark-poster.jpg"
       cta:
         title: "Ready to collaborate smarter?"
         subtitle: "Start organizing your work with AI-powered context."
