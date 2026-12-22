@@ -77,6 +77,20 @@ class InlineAgentLoginsControllerTest < ActionDispatch::IntegrationTest
     assert_response :forbidden
   end
 
+  test "rotating the shared credential invalidates authorized replay" do
+    claims = Collavre::IntegrationSettings.stub(:fetch, "first") do
+      direct_card
+      Collavre::CliProxy::InlineLogin.new(@reply.reload, @requester).save_provider!(llm_model: "chosen", llm_api_key: nil)
+      Collavre::CliProxy::ReplayClaims.attach(@task.trigger_event_payload, @task.id)
+    end
+    Collavre::IntegrationSettings.stub(:fetch, "first") do
+      assert Collavre::CliProxy::ReplayWorkspace.permitted?(claims, @agent)
+    end
+    Collavre::IntegrationSettings.stub(:fetch, "second") do
+      refute Collavre::CliProxy::ReplayWorkspace.permitted?(claims, @agent)
+    end
+  end
+
   test "a stale card cannot overwrite a newer configuration or replay against another endpoint" do
     direct_card("openai")
     login = Collavre::CliProxy::InlineLogin.new(@reply.reload, @requester)

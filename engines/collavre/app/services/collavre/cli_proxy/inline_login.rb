@@ -91,10 +91,7 @@ module Collavre
             data["binding"] == ProviderLogin.binding_for(agent)
 
           previous = data["binding"]
-          agent.update!(attributes)
-          # The configuration change clears health. The successful probe is
-          # fresh evidence for replay admission, before the periodic check.
-          agent.update_columns(endpoint_health_status: :online, endpoint_health_checked_at: Time.current, endpoint_health_error: nil)
+          install_provider!(attributes)
           binding = ProviderLogin.binding_for(agent)
           update_data! do |value|
             value.merge("authorized" => true, "session_user_id" => @user.id, "binding" => binding)
@@ -224,6 +221,16 @@ module Collavre
       end
 
       private
+
+      def install_provider!(attributes)
+        if Kollavy::Identity.agent?(agent)
+          agent.agent_conf = agent.parsed_agent_conf.merge("provider_configured" => true).to_yaml
+        end
+        agent.update!(attributes)
+        # The configuration change clears health. The successful probe is
+        # fresh evidence for replay admission, before the periodic check.
+        agent.update_columns(endpoint_health_status: :online, endpoint_health_checked_at: Time.current, endpoint_health_error: nil)
+      end
 
       def original_comment
         return unless task && comment.creative_id == task.creative_id && comment.topic_id == task.topic_id

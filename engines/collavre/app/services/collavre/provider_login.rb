@@ -56,6 +56,9 @@ module Collavre
 
     def self.binding_for(agent)
       values = [ agent.id, agent.llm_vendor, agent.llm_model, agent.gateway_url, agent.llm_api_key ]
+      if agent.llm_api_key.blank? && AgentHealth::EndpointRequest::VENDORS.include?(agent.llm_vendor.to_s.strip.downcase)
+        values << AgentHealth::EndpointRequest.new(agent: agent).headers
+      end
       OpenSSL::HMAC.hexdigest("SHA256", Rails.application.secret_key_base, values.to_json)
     end
 

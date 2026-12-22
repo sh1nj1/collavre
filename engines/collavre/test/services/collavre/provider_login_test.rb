@@ -9,7 +9,7 @@ class Collavre::ProviderLoginTest < ActiveSupport::TestCase
     @agent = users(:ai_bot)
   end
 
-  test "the first human message in a seeded Inbox reaches setup without contacting a provider" do
+  def first_setup_reply
     inbox = Collavre::Creative.inbox_for(@user)
     agent = Collavre::Kollavy.seed!
     topic = inbox.topics.find_by!(primary_agent: agent)
@@ -21,7 +21,11 @@ class Collavre::ProviderLoginTest < ActiveSupport::TestCase
         end
       end
     end
-    reply = topic.comments.where(user: agent).last
+    topic.comments.where(user: agent).last
+  end
+
+  test "the first human message in a seeded Inbox reaches setup without contacting a provider" do
+    reply = first_setup_reply
     assert reply
     assert reply.task.done?
     assert reply.task.trigger_event_payload.dig("engine_login", "retryable")
@@ -32,6 +36,14 @@ class Collavre::ProviderLoginTest < ActiveSupport::TestCase
     agent = Collavre::Kollavy.seed!
     agent.update!(llm_api_key: "local-key", llm_model: "installed-model")
     assert_equal "installed-model", Collavre::Kollavy.seed!.llm_model
+  end
+
+  test "inline model selection survives repeated seeds without an individual key or endpoint" do
+    reply = first_setup_reply
+    Collavre::IntegrationSettings.stub(:fetch, nil) do
+      Collavre::CliProxy::InlineLogin.new(reply, @user).save_provider!(llm_model: "chosen", llm_api_key: nil)
+    end
+    2.times { assert_equal "chosen", Collavre::Kollavy.seed!.llm_model }
   end
 
   test "the probe uses the submitted OpenAI endpoint without forwarding stored credentials" do

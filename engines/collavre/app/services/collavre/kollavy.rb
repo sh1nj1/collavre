@@ -40,10 +40,11 @@ module Collavre
       cron_list
     ] + APPROVAL_TOOLS).freeze
 
-    AGENT_CONF = {
+    DEFAULT_CONF = {
       "context" => { "chat_history" => 20, "chat_history_size" => 30_000, "creative_children_level" => 1 },
       "approval" => { "tools" => APPROVAL_TOOLS }
-    }.to_yaml.freeze
+    }.freeze
+    AGENT_CONF = DEFAULT_CONF.to_yaml.freeze
 
     SYSTEM_PROMPT = <<~PROMPT
       You are Kollavy, Collavre's built-in guide. You help people understand Collavre's features and use them well, and you can carry out Collavre actions for them.
@@ -90,7 +91,11 @@ module Collavre
         kollavy.email_verified_at ||= Time.current
         attributes = agent_attributes
         # Keep an installed connection paired with its chosen provider and model.
-        attributes = attributes.except(:llm_vendor, :llm_model) if kollavy.llm_api_key.present? || kollavy.gateway_url.present?
+        configured = kollavy.parsed_agent_conf["provider_configured"]
+        attributes[:agent_conf] = DEFAULT_CONF.merge("provider_configured" => true).to_yaml if configured
+        if configured || kollavy.llm_api_key.present? || kollavy.gateway_url.present?
+          attributes = attributes.except(:llm_vendor, :llm_model)
+        end
         kollavy.assign_attributes(attributes)
         kollavy.save!
         attach_avatar(kollavy)
