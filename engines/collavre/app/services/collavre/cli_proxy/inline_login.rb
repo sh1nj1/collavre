@@ -23,7 +23,13 @@ module Collavre
           # The commit callback broadcasts the card once. An immediate broadcast
           # would let users start a form that the queued replacement then discards.
           comment.update!(content: [ content.presence, text ].compact.join("\n\n"))
+          LoginAttentionJob.perform_later(task.id)
         end
+      end
+
+      def self.resolve_attention(task, via)
+        InboxAttention.unresolved.where(kind: "login", source_comment_id: Comment.where(task_id: task.id).select(:id))
+          .find_each { |row| row.resolve!(via: via) }
       end
 
       def initialize(comment, user)
@@ -171,6 +177,7 @@ module Collavre
           task.update!(trigger_event_payload: task.trigger_event_payload.merge("engine_login" =>
             data.merge("retryable" => false, "resumed" => false, "replay_abandoned" => true)))
         end
+        resolve_attention(task, :cancelled)
         # The task is already terminal, so saving its payload cannot run these
         # status-change callbacks. Release loop completion and refresh the card once.
         task.fire_completion_callbacks_after_external_claim
@@ -227,7 +234,10 @@ module Collavre
         task.with_lock do
           # A proxy response can arrive after resume! commits its replay claim.
           check_session_mutable!
-          task.update!(trigger_event_payload: task.trigger_event_payload.merge("engine_login" => yield(data)))
+          updated = yield(data)
+          newly_authorized = updated["authorized"] && !data["authorized"]
+          task.update!(trigger_event_payload: task.trigger_event_payload.merge("engine_login" => updated))
+          self.class.resolve_attention(task, :signed_in) if newly_authorized
         end
       end
 

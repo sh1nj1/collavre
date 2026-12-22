@@ -30,6 +30,60 @@ class InlineAgentLoginsControllerTest < ActionDispatch::IntegrationTest
     ActiveJob::Base.queue_adapter = @previous_adapter
   end
 
+  test "a login card needs attention once until the requester signs in" do
+    @task.running!
+    error = Collavre::CliProxy::EngineUnauthenticatedError.new(engine: "codex", workspace: @workspace)
+    perform_enqueued_jobs(only: Collavre::LoginAttentionJob) do
+      Collavre::CliProxy::InlineLogin.record!(@task, @reply, error, content: "Private output", retryable: true)
+    end
+    @task.done!
+    attention = Collavre::InboxAttention.waiting.find_by!(kind: "login", source_comment: @reply)
+    assert_equal @requester, attention.recipient
+    assert_includes attention.inbox_comment.content, "comment_id=#{@reply.id}"
+    refute_includes attention.inbox_comment.content, "Private output"
+    @creative.comments.create!(user: @requester, content: "Unrelated", topic: @reply.topic, skip_dispatch: true)
+    assert_no_difference [ "Collavre::InboxAttention.count", "Collavre::Comment.count" ] do
+      Collavre::LoginAttentionJob.perform_now(@task.id)
+    end
+    assert attention.reload.waiting?
+    attention.snooze!(1.hour.from_now)
+    login = Collavre::CliProxy::InlineLogin.new(@reply.reload, @requester)
+    login.remember_session!({ "sessionId" => "abc", "status" => "authorized" }, attempt: login.begin_session!)
+    assert_equal "signed_in", attention.reload.resolved_via
+    assert attention.done?
+  end
+
+  test "shared login only reaches an eligible owner and closes on abandonment" do
+    @gateway.update!(workspace_mode: :shared)
+    workspace = Collavre::AgentWorkspace.resolve!(agent: @agent, user: @requester)
+    set_data("workspace_id" => workspace.id)
+    assert_no_difference "Collavre::InboxAttention.count" do
+      Collavre::LoginAttentionJob.perform_now(@task.id)
+    end
+    @creative.update!(user: @owner)
+    Collavre::LoginAttentionJob.perform_now(@task.id)
+    attention = Collavre::InboxAttention.waiting.find_by!(kind: "login", source_comment: @reply)
+    assert_equal @owner, attention.recipient
+    Collavre::CliProxy::InlineLogin.abandon_replay!(@task, pending: true)
+    assert_equal "cancelled", attention.reload.resolved_via
+  end
+
+  test "backfill links existing retryable cards in the login filter" do
+    require_relative "../../db/migrate/20261222010000_backfill_login_attentions"
+    perform_enqueued_jobs(only: Collavre::LoginAttentionJob) { BackfillLoginAttentions.new.up }
+    get collavre.inbox_attentions_path(kind: "login")
+    assert_response :success
+    assert_select ".kind-login a[href*='comment_id=#{@reply.id}']"
+    assert_select ".kind-login [data-attention-action=reply]", 0
+  end
+
+  test "delayed login notifications skip authorized cards" do
+    set_data("authorized" => true)
+    assert_no_difference "Collavre::InboxAttention.count" do
+      Collavre::LoginAttentionJob.perform_now(@task.id)
+    end
+  end
+
   test "replacement keep rejects an already scheduled inline login replay" do
     config = Collavre::TriggerLoopConfig.build(@original.topic_id, source: "keep",
       start_comment_id: @original.id, current_comment_id: @original.id)

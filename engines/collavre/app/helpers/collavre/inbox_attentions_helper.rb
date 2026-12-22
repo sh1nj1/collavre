@@ -47,7 +47,7 @@ module Collavre
     end
 
     def attention_outcome(attention)
-      via = attention.resolved_via.presence_in(%w[approved denied replied granted cancelled]) || "manual"
+      via = attention.resolved_via.presence_in(%w[approved denied replied granted cancelled signed_in]) || "manual"
       [ t("collavre.inbox_attention.outcome.#{via}"),
         (l(attention.resolved_at.in_time_zone, format: :chat_timestamp) if attention.resolved_at) ].compact.join(" · ")
     end

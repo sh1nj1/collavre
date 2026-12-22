@@ -5,7 +5,7 @@ module Collavre
     # The server decides, when a notification is written, whether it needs the
     # recipient's attention. Only explicit requests qualify: an approval, a
     # message that quotes its subject and mentions the recipient (question or
-    # review), a permission request, a workflow handoff. A plain mention, a
+    # review), a permission request, a workflow handoff or a login request. A plain mention, a
     # completion report, an added comment or a share stays an ordinary
     # notification.
     module Classification

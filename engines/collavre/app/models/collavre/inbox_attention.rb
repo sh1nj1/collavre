@@ -12,7 +12,7 @@ module Collavre
     include AutoResolution
     include Broadcasting
 
-    KINDS = %w[approval question review handoff].freeze
+    KINDS = %w[approval question review handoff login].freeze
     STATES = %w[pending snoozed done].freeze
     REPLY_KINDS = %w[question review handoff].freeze
 
