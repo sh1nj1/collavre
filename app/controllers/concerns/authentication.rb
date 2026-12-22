@@ -52,11 +52,22 @@ module Authentication
     def request_authentication
       return head :unauthorized if request.xhr?
 
-      if request.get? && !request.path.start_with?("/inbox") && request.format.html?
+      if request.get? && !request.path.start_with?("/inbox") && request.format.html? && navigational_request?
         session[:return_to_after_authenticating] = request.url
       end
       # Use collavre engine routes for session
       redirect_to collavre.new_session_path
+    end
+
+    # Background fetches (e.g. the comments list loader) send HTML GETs without
+    # X-Requested-With. Only full page loads and Turbo Drive visits may set the
+    # post-login destination; otherwise a stray fetch from a stale tab would send
+    # the user to a partial endpoint after signing in.
+    def navigational_request?
+      return false if request.headers["Turbo-Frame"].present?
+
+      fetch_mode = request.headers["Sec-Fetch-Mode"]
+      fetch_mode.blank? || fetch_mode == "navigate" || request.headers["X-Turbo-Request-Id"].present?
     end
 
     def after_authentication_url
