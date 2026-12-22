@@ -120,6 +120,7 @@ module Creatives
 
       assert_equal [ [ "1200", "800" ], [ "1200", "800" ], [ "200", nil ], [ nil, nil ] ],
         images.map { |image| [ image["width"], image["height"] ] }
+      assert_equal [ true, true, false, false ], images.map { |image| image.classes.include?("creative-auto-dimensions") }
       assert_equal creative.description, node.dig(:inline_editor_payload, :description_raw_html)
     end
 
