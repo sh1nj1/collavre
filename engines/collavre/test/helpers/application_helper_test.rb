@@ -11,6 +11,17 @@ class Collavre::ApplicationHelperTest < ActionView::TestCase
     assert_empty legacy_alias_declarations({})
   end
 
+  test "custom dark theme button overrides take precedence over fallback colors" do
+    variables = {
+      "--color-brand" => "#00ffff", "--color-brand-strong" => "#237a3b",
+      "--color-danger" => "#ff0000", "--color-danger-text" => "#ff8999", "--color-danger-fill" => "#b4233b"
+    }
+    aliases = legacy_alias_declarations(variables)
+    assert_empty aliases.keys & variables.keys
+    assert_equal "#00ffff", aliases["--color-complete"]
+    assert_equal "#ff0000", legacy_alias_declarations(variables.except("--color-danger-fill"))["--color-danger-fill"]
+  end
+
   setup do
     @user = users(:one)
   end

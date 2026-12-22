@@ -215,7 +215,7 @@ module Collavre
           aliases[legacy_name] = value
         end
       end
-      aliases
+      aliases.except(*variables.keys)
     end
   end
 end
