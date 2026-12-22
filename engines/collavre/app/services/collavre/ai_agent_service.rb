@@ -144,10 +144,10 @@ module Collavre
           comment: @reply_comment || @original_comment,
           workspace_user: workspace_user,
           screening_flagged: @screening_flagged,
-          reasoning_effort: run_options&.reasoning_effort
+          reasoning_effort: run_options&.reasoning_effort,
+          suspend_on_provider_capacity: true
         },
         request_timeout_seconds: @lifecycle_manager.method(:remaining_deadline_seconds),
-        suspend_on_provider_capacity: true,
         # The streaming block below checks cancellation only when a text delta
         # arrives; a tool-only loop emits none, so the tool-call boundary is
         # that loop's only checkpoint against terminal status and the deadline.

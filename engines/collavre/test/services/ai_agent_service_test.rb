@@ -111,7 +111,7 @@ class AiAgentServiceTest < ActiveSupport::TestCase
       assert_operator @task.resume_not_before, :>=, delay.from_now
       assert_operator @task.resume_not_before, :<, (delay + jitter.seconds).from_now
     end
-    assert options[:suspend_on_provider_capacity], "agent turns must opt in to capacity suspension"
+    assert options[:context][:suspend_on_provider_capacity], "agent turns must opt in to capacity suspension"
     assert_includes @creative.comments.order(:id).last.content,
                     I18n.t("collavre.orchestration.suspension.suspended.provider_capacity", agent: @agent.display_name)
   ensure

@@ -23,7 +23,7 @@ class ProviderCapacityTest < ActiveSupport::TestCase
 
   def proxy_client(suspend: true)
     Collavre::AiClient.new(vendor: "cli_proxy", model: @agent.llm_model, system_prompt: "Help",
-                           context: { user: @agent }, log_interactions: false, suspend_on_provider_capacity: suspend)
+                           context: { user: @agent, suspend_on_provider_capacity: suspend }, log_interactions: false)
   end
 
   def stream_error(error)

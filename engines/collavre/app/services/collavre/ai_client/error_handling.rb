@@ -57,7 +57,7 @@ module Collavre
       # Only callers that can suspend and retry the turn opt in; a judge or a
       # translation keeps the "AI Error" result it already handles.
       def raise_provider_capacity_error(error)
-        return unless @suspend_on_provider_capacity && ProviderCapacity.transient?(error, vendor: vendor)
+        return unless context&.dig(:suspend_on_provider_capacity) && ProviderCapacity.transient?(error, vendor: vendor)
 
         Rails.logger.warn "AI Client provider at capacity (external, retrying later): [#{error.class.name}]"
         raise ProviderCapacityError, error.message
