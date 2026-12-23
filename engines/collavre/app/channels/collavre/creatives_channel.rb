@@ -24,6 +24,8 @@ module Collavre
       return unless @root && current_user
 
       creative_id = data["creative_id"].to_i
+      return unless readable_creative?(creative_id)
+
       payload = {
         editing: {
           creative_id: creative_id,
@@ -39,6 +41,8 @@ module Collavre
       return unless @root && current_user
 
       creative_id = data["creative_id"].to_i
+      return unless readable_creative?(creative_id)
+
       payload = {
         stopped_editing: {
           creative_id: creative_id,
@@ -49,6 +53,11 @@ module Collavre
     end
 
     private
+
+    # The id comes from the client, and the notice reaches every ancestor's viewers.
+    def readable_creative?(creative_id)
+      Creative.find_by(id: creative_id)&.has_permission?(current_user, :read)
+    end
 
     def broadcast_to_all_ancestors(creative_id, payload)
       @ancestor_roots_cache ||= {}

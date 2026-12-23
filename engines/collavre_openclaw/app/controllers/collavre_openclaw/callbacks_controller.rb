@@ -1,5 +1,7 @@
 module CollavreOpenclaw
   class CallbacksController < ApplicationController
+    TARGET_KEYS = %i[creative_id comment_id thread_id topic_id parent_comment_id].freeze
+
     skip_forgery_protection only: :create
     allow_unauthenticated_access only: :create
 
@@ -61,12 +63,16 @@ module CollavreOpenclaw
     end
 
     def merge_pending_callback_context(payload, pending)
-      # Add context from pending callback
-      payload[:context] ||= {}
-      payload[:context][:creative_id] ||= pending.creative_id
-      payload[:context][:comment_id] ||= pending.comment_id
-      payload[:context][:thread_id] ||= pending.thread_id
-      payload[:context][:topic_id] ||= pending.thread_id
+      # The nonce is bound to the request it was issued for. Targets named by the
+      # caller are replaced, or it could write to any creative or comment.
+      payload = payload.except(*TARGET_KEYS)
+      context = payload[:context].is_a?(Hash) ? payload[:context].except(*TARGET_KEYS) : {}
+      payload[:context] = context.merge(
+        creative_id: pending.creative_id,
+        comment_id: pending.comment_id,
+        thread_id: pending.thread_id,
+        topic_id: pending.thread_id
+      ).compact
 
       # Merge any extra context stored in pending callback
       if pending.context.present?

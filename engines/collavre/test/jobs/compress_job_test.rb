@@ -273,4 +273,25 @@ class Collavre::CompressJobTest < ActiveSupport::TestCase
     )
     agent
   end
+
+  test "leaves private comments alone and out of the prompt" do
+    create_ai_agent_for_creative
+    private_comment = @creative.comments.create!(user: users(:two), content: "private aside", topic: @topic, private: true)
+    prompts = []
+    client = Object.new
+    client.define_singleton_method(:chat) do |messages, **, &block|
+      prompts << messages.to_s
+      block.call("summary")
+      "summary"
+    end
+
+    Collavre::AiClient.stub(:new, client) do
+      Collavre::CompressJob.perform_now(@creative.id, @topic.id, @user.id)
+    end
+
+    assert_includes prompts.sole, "First point discussed"
+    assert_not_includes prompts.sole, "private aside"
+    assert Collavre::Comment.exists?(private_comment.id)
+    assert_not Collavre::Comment.exists?(@comment1.id)
+  end
 end

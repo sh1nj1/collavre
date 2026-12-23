@@ -41,10 +41,12 @@ module CollavreOpenclaw
 
       normalize_topic_context!(context)
 
-      if comment_id.present?
-        # Update existing comment (streaming completion)
-        comment = Collavre::Comment.find_by(id: comment_id)
-        if comment && content.present?
+      # comment_id is usually the message the agent was answering. Only the agent's
+      # own comment may be completed in place; anything else gets a new reply.
+      comment = Collavre::Comment.find_by(id: comment_id, user: @user) if comment_id.present?
+
+      if comment
+        if content.present?
           comment.update!(content: content)
           Rails.logger.info("[CollavreOpenclaw] Updated comment #{comment_id} with callback response")
         end
@@ -140,7 +142,7 @@ module CollavreOpenclaw
 
       # Handle topic/thread if specified
       if context[:thread_id].present?
-        topic = Collavre::Topic.find_by(id: context[:thread_id])
+        topic = effective_creative.topics.find_by(id: context[:thread_id])
         comment_attrs[:topic] = topic if topic
       end
 

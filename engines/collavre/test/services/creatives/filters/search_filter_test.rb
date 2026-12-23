@@ -162,6 +162,26 @@ module Creatives
       test "MAX_SEARCH_WORDS constant is 5" do
         assert_equal 5, SearchFilter::MAX_SEARCH_WORDS
       end
+
+      test "private comments match only for people who can see them" do
+        author = users(:two)
+        approver = users(:three)
+        @creative2.comments.create!(user: author, content: "hidden zebra stripes", private: true, approver: approver)
+
+        [ "zebra", "zebra stripes" ].each do |search|
+          matches = ->(user) { SearchFilter.new(params: { search: search }, scope: @scope, user: user).match }
+          assert_equal [ @creative2.id ], matches.(author)
+          assert_equal [ @creative2.id ], matches.(approver)
+          assert_empty matches.(@owner)
+          assert_empty matches.(nil)
+        end
+      end
+
+      test "public comments match for signed-out viewers" do
+        @creative2.comments.create!(user: @owner, content: "visible zebra stripes")
+
+        assert_equal [ @creative2.id ], SearchFilter.new(params: { search: "zebra stripes" }, scope: @scope).match
+      end
     end
   end
 end

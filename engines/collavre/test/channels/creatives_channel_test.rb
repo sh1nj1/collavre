@@ -58,4 +58,19 @@ class CreativesChannelTest < ActionCable::Channel::TestCase
       perform :stopped_editing, creative_id: @creative.id
     end
   end
+
+  test "editing notices about an unreadable creative are not broadcast" do
+    stub_connection current_user: users(:two)
+    own = Creative.create!(description: "Own", user: users(:two))
+    private_root = Creative.create!(description: "Private", user: users(:one))
+    private_child = Creative.create!(description: "Child", user: users(:one), parent: private_root)
+    subscribe root_id: own.id
+
+    [ own, private_root ].each do |root|
+      assert_no_broadcasts(Collavre::CreativesChannel.broadcasting_for(root)) do
+        perform :editing, creative_id: private_child.id
+        perform :stopped_editing, creative_id: private_child.id
+      end
+    end
+  end
 end

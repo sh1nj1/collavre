@@ -83,8 +83,9 @@ module Collavre
       end
 
       def apply_tags(creative)
-        @tag_ids.each do |tag_id|
-          creative.tags.create(label_id: tag_id)
+        # A tag shows its label's text, so an unreadable label cannot be attached.
+        Label.where(id: @tag_ids).includes(:creative).each do |label|
+          creative.tags.create(label: label) if label.readable_by?(@user)
         end
       end
     end

@@ -208,6 +208,18 @@ module CollavreOpenclaw
       Process.clock_gettime(Process::CLOCK_MONOTONIC)
     end
 
+    # The session key comes from the gateway, so it may only name agents that
+    # gateway serves. Agents without their own gateway inherit the creator's.
+    def served_by_same_gateway?(agent_user_id, connection_owner)
+      return true if agent_user_id == connection_owner.id
+
+      agent = ::User.find_by(id: agent_user_id)
+      return false unless agent&.ai_user?
+
+      gateway_url = agent.gateway_url.presence || agent.creator&.gateway_url
+      gateway_url.present? && gateway_url.strip == connection_owner.gateway_url.to_s.strip
+    end
+
     def dispatch_to_job(user, content, context, run_id = nil)
       creative_id = context[:creative_id]
 
@@ -219,6 +231,13 @@ module CollavreOpenclaw
       # Use user_id from session_key (the actual agent) rather than
       # the connection owner (which may be a different agent sharing the gateway)
       agent_user_id = context[:user_id] || user.id
+      unless served_by_same_gateway?(agent_user_id, user)
+        Rails.logger.warn(
+          "[CollavreOpenclaw::Proactive] Dropping message: user #{agent_user_id} is not an agent " \
+          "on the gateway of user #{user.id}"
+        )
+        return
+      end
 
       Rails.logger.info(
         "[CollavreOpenclaw::Proactive] Dispatching proactive message " \

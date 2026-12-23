@@ -315,25 +315,26 @@ module CollavreOpenclaw
     # Shared connection support
     # ─────────────────────────────────────────────
 
-    test "uses user_id from session_key, not connection owner" do
-      # Simulate shared connection: connection_owner is different from session agent
-      connection_owner = OpenStruct.new(id: 999, email: "connection-owner@test.com")
-      actual_agent_id = 42
+    test "uses user_id from session_key for an agent on the same gateway" do
+      agent = create_gateway_user("shared-agent@example.com", gateway_url: @user.gateway_url)
 
-      dispatched = capture_job_dispatch do
-        @handler.handle(connection_owner, {
-          runId: "run-shared",
-          sessionKey: "agent:bot:collavre:#{actual_agent_id}:creative:100:topic:200",
-          state: "final",
-          message: { content: "Message for agent 42" }
-        })
+      assert_equal [ agent.id ], authors_dispatched_for(agent.id)
+    end
+
+    test "accepts an agent that inherits the gateway from its creator" do
+      creator = create_gateway_user("gateway-creator@example.com", gateway_url: @user.gateway_url)
+      agent = create_gateway_user("inheriting-agent@example.com", gateway_url: nil, created_by_id: creator.id)
+
+      assert_equal [ agent.id ], authors_dispatched_for(agent.id)
+    end
+
+    test "drops messages naming a user the gateway does not serve" do
+      elsewhere = create_gateway_user("other-gateway@example.com", gateway_url: "https://elsewhere.example.com")
+      human = ::User.create!(email: "human@example.com", password: "password123", name: "Human")
+
+      [ elsewhere.id, human.id, 0 ].each do |user_id|
+        assert_empty authors_dispatched_for(user_id)
       end
-
-      assert_equal 1, dispatched.size
-      job = dispatched.first
-      # Should use agent's user_id from session_key, not connection_owner's id
-      assert_equal actual_agent_id, job[:user_id], "Should use user_id from session_key"
-      refute_equal connection_owner.id, job[:user_id], "Should NOT use connection owner's id"
     end
 
     test "falls back to connection owner when session_key has no user_id" do
@@ -554,6 +555,23 @@ module CollavreOpenclaw
     # Capture dispatch_to_job calls by stubbing the handler's private method.
     # This avoids monkey-patching CallbackProcessorJob which can leak to other tests.
     # Preserves the creative_id guard from the real implementation.
+    def create_gateway_user(email, **attributes)
+      ::User.create!(email: email, password: "password123", name: email, llm_vendor: "openclaw", **attributes)
+    end
+
+    def authors_dispatched_for(user_id)
+      authors = []
+      CallbackProcessorJob.stub(:perform_later, ->(author_id, _payload) { authors << author_id }) do
+        @handler.handle(@user, {
+          runId: "run-#{SecureRandom.hex(4)}",
+          sessionKey: "agent:bot:collavre:#{user_id}:creative:100:topic:200",
+          state: "final",
+          message: { content: "Shared gateway message" }
+        })
+      end
+      authors
+    end
+
     def capture_job_dispatch
       dispatched = []
 

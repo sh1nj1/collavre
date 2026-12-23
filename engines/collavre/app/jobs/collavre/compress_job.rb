@@ -10,8 +10,9 @@ module Collavre
       topic = Topic.find(topic_id)
       user = User.find(user_id)
 
-      # Collect all comments in topic (chronological), excluding /compress command
-      all_comments = creative.comments
+      # Collect the topic's comments in order. Private ones stay out: the summary
+      # is public and the summarized originals are deleted.
+      all_comments = creative.comments.public_only
         .where(topic_id: topic_id)
         .order(created_at: :asc)
         .includes(:user, images_attachments: :blob)

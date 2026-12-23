@@ -9,6 +9,8 @@ module CollavreSlack
     end
 
     def created
+      return if @comment.private?
+
       with_slack_error_handling("Failed to dispatch to Slack") do
         # Don't dispatch if this comment came from Slack (prevent loop)
         if @comment.instance_variable_get(:@from_slack)

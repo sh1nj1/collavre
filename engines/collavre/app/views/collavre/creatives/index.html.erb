@@ -299,7 +299,7 @@
         "creative-tree-row",
         content_tag(:template, data: { part: "description" }) do
           if params[:tags].present?
-            render_tags(Label.where(id: params[:tags]), "unstyled-link")
+            render_tags(Label.where(id: params[:tags]).includes(:creative).select { |label| label.readable_by?(Current.user) }, "unstyled-link")
           else
             t('.creatives')
           end
