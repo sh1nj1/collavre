@@ -58,7 +58,7 @@ authorization, `private, no-store` responses, and authenticated direct uploads.
   publicly served images;
 - a public share is removed, downgraded to `no_access`, moved to another
   creative or reassigned to a user, or a publicly readable creative is moved —
-  invalidates `/public-assets/*` after the permission cache is updated.
+  invalidates `/public-assets/*` after the change is saved.
 
 Jobs are enqueued after the surrounding transaction commits, so a racing request
 cannot re-cache a blob the transaction is hiding. Each invalidation is repeated

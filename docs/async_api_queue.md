@@ -69,6 +69,6 @@ Located in `engines/collavre/app/javascript/lib/api/__tests__/queue_manager.test
 - Run with: `npm test`
 
 ### System Tests (Rails)
-Located in `test/system/creative_inline_edit_test.rb` and `test/system/creative_upload_race_test.rb`.
+Located in `engines/collavre/test/system/creative_inline_edit_test.rb` and `engines/collavre/test/system/creative_upload_race_test.rb`.
 - Verifies end-to-end functionality, including UI responsiveness and data persistence.
-- Run with: `rails test test/system/creative_inline_edit_test.rb`
+- Run with: `bin/rails test engines/collavre/test/system/creative_inline_edit_test.rb`

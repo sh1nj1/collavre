@@ -139,9 +139,15 @@ done < "$RUBOCOP_FILES_FILE"
 
 if [ ${#RUBOCOP_FILES[@]} -gt 0 ]; then
     echo -e "${YELLOW}▶ Running Rubocop on ${#RUBOCOP_FILES[@]} changed file(s)...${NC}"
+    before=$(git hash-object -- "${RUBOCOP_FILES[@]}")
     ./bin/rubocop -a --force-exclusion "${RUBOCOP_FILES[@]}"
     if [ $? -ne 0 ]; then
 	echo -e "${RED}❌ Rubocop failed. Please fix the issues and try again.${NC}"
+	exit 1
+    fi
+    # The commits being pushed don't contain what -a just rewrote.
+    if [ "$before" != "$(git hash-object -- "${RUBOCOP_FILES[@]}")" ]; then
+	echo -e "${RED}❌ Rubocop corrected files. Commit the corrections and push again.${NC}"
 	exit 1
     fi
     echo -e "${GREEN}✓ Rubocop passed${NC}"
@@ -163,7 +169,7 @@ fi
 echo -e "${YELLOW}▶ Checking for dead code...${NC}"
 
 # Check for binding.pry or debugger statements
-if grep -rn "binding\.pry\|binding\.irb\|debugger\|byebug" --include="*.rb" app lib 2>/dev/null; then
+if grep -rn "binding\.pry\|binding\.irb\|debugger\|byebug" --include="*.rb" app lib engines 2>/dev/null; then
     echo -e "${RED}❌ Found debug statements. Please remove them.${NC}"
     exit 1
 fi

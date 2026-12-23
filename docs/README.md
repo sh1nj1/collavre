@@ -17,8 +17,8 @@ thin agent entry point that indexes into this directory.
   technology goes where (Turbo/Stimulus by default, Lit for tree rows,
   Lexical/React for the editor, lazy loading), and how the import boundaries
   and opt-in type checking are enforced.
-- [permissions.md](permissions.md) — the permission system and the converged
-  `CreativeSharesCache` / `PermissionFilter` architecture.
+- [permissions.md](permissions.md) — the permission system and the share-based
+  `PermissionFilter` architecture.
 
 - [features/keep-command.md](features/keep-command.md) — start bounded agent
   loops with `/keep` or the external `keep` tool, optional goals and agent selection,

@@ -12,7 +12,6 @@ User.create!(
       password: test_password,
       password_confirmation: test_password,
       system_admin: false,
-      display_level: 6,
       timezone: "UTC",
       email_verified_at: Time.current
     )

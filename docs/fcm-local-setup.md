@@ -146,10 +146,9 @@ This guide explains how to set up Firebase Cloud Messaging (FCM) push notificati
    
    if device && device.fcm_token.present?
      PushNotificationJob.perform_now(
-       user: user,
+       user.id,
        title: "Test Notification",
-       body: "This is a test from localhost!",
-       data: { test: true }
+       message: "This is a test from localhost!"
      )
    end
    ```

@@ -68,6 +68,6 @@ Rails.application.configure do
   # Allow all hosts in test
   config.hosts.clear
 
-  # Execute jobs inline in tests to ensure permission cache is populated immediately
+  # Execute jobs inline in tests so their effects are visible immediately
   config.active_job.queue_adapter = :inline
 end

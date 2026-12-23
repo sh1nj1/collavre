@@ -10,7 +10,9 @@ This application supports signing in with Google using OpenID Connect.
    `https://YOUR_DOMAIN/auth/google_oauth2/callback`
 4. Note the **Client ID** and **Client Secret**.
 
-Store these values in `config/credentials.yml.enc`:
+Set them in the admin integration settings, or as the `GOOGLE_CLIENT_ID` and
+`GOOGLE_CLIENT_SECRET` environment variables. They can also live in
+`config/credentials.yml.enc`:
 
 ```yaml
 google:
@@ -28,7 +30,9 @@ the email and name from Google.
 
 ## Scopes
 
-The default scope is `https://www.googleapis.com/auth/userinfo.email`. 
-To request access to Google Calendar,
-* add `https://www.googleapis.com/auth/calendar` (but this needs verification for production).
-* or add `https://www.googleapis.com/auth/calendar.app.created` without verification. (this app will create app calendar)
+`config/initializers/omniauth.rb` requests:
+
+- `https://www.googleapis.com/auth/userinfo.email`
+- `https://www.googleapis.com/auth/calendar.app.created` — lets the app create and
+  manage its own calendar. Unlike the broader `auth/calendar` scope, it needs no
+  Google verification for production.

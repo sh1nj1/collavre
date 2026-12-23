@@ -38,6 +38,7 @@ Start at [`docs/README.md`](docs/README.md) for the full map. Quick reference:
   separation, and the environment-variable propagation rule
   (`.env.*` + `.kamal/secrets` + `config/deploy.yml`) are all mandatory — see
   [`docs/conventions.md`](docs/conventions.md).
-- **Before every PR:** `./bin/rubocop -a`, `bin/rails test`, and
-  `bin/rails test:system` must pass. No merge without CI passing.
+- **Before every PR:** `./bin/rubocop -a`, `bundle exec rake test`, and
+  `bundle exec rake test:system` must pass (`bin/rails test` alone skips every
+  engine). No merge without CI passing.
 - **Merge process:** rebase → CI pass → squash merge → delete the feature branch.

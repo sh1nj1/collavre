@@ -8,7 +8,7 @@ Creatives use `closure_tree` gem for nested hierarchy:
 
 ```ruby
 class Creative < ApplicationRecord
-  has_closure_tree order: 'sort_order', numeric_order: true
+  has_closure_tree order: :sequence, numeric_order: true
 
   # Tree navigation
   creative.parent          # Direct parent
@@ -27,12 +27,12 @@ end
 ```ruby
 # Core fields
 description: text          # Main content (markdown)
-progress: decimal          # 0.0 to 1.0
+progress: float            # 0.0 to 1.0
 user_id: integer          # Creator/owner
 origin_id: integer        # Root for permission inheritance
 sequence: integer         # Sort order within siblings
 archived_at: datetime     # Set when archived (nil = active)
-data: jsonb               # Flexible metadata (e.g. kind: 'inbox')
+data: json                # Flexible metadata (e.g. kind: 'inbox')
 
 # Computed
 effective_origin          # Self if root, else origin
@@ -43,7 +43,7 @@ effective_origin          # Self if root, else origin
 Permissions are stored as `CreativeShare` records and cascade from the root (origin) creative:
 
 ```ruby
-# Check permission (uses CreativeSharesCache for fast lookups)
+# Check permission (resolved from shares along the ancestor chain)
 creative.has_permission?(user, :read)   # => true/false
 creative.has_permission?(user, :write)
 creative.has_permission?(user, :admin)

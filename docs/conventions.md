@@ -130,8 +130,8 @@ engines/collavre_openclaw/config/locales/
 # Required before every PR
 ./bin/rubocop -a          # Auto-fix style issues
 bin/complexity_check      # Complexity ratchet, Ruby + JavaScript (~8s, needs `npm ci`)
-bin/rails test            # Unit/integration tests
-bin/rails test:system     # System tests
+bundle exec rake test         # Unit/integration tests, host + all engines
+bundle exec rake test:system  # System tests, host + all engines
 ```
 
 **No merge without CI passing.** See [testing.md](testing.md) for the full test

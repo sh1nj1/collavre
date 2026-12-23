@@ -10,7 +10,7 @@
 -- This app keeps everything in ONE database: the Solid Queue / Cache / Cable
 -- tables (solid_queue_jobs, etc.) are created by a primary `db/migrate`
 -- migration and live in the single `db/schema.rb` — there are no separate
--- queue/cache/cable schema files. The production topology (config/render.yaml)
+-- queue/cache/cable schema files. The production topology (render.yaml)
 -- sets only DATABASE_URL, so cache/queue/cable connect to this same database.
 -- Do NOT create separate _cache/_queue/_cable databases: they would be empty
 -- with no path to load the Solid tables, and CronScheduler/SolidQueue would

@@ -2,6 +2,13 @@
 
 This document describes how to rotate Active Record encryption keys and re-encrypt existing data.
 
+> **Do not rotate keys yet.** `config/initializers/active_record_encryption.rb`
+> makes failed decryption return nil instead of raising, so Rails never falls back
+> to previous keys and Step 3 has no effect. `encryption:verify` and
+> `encryption:reencrypt` report such values as unreadable and leave them alone,
+> but the app reads them as blank. The initializer has to change before this
+> procedure can work.
+
 ## Background
 
 Collavre uses Rails Active Record Encryption for sensitive fields like `User#llm_api_key`. By default, encryption keys are derived from `secret_key_base` as a fallback (see `config/initializers/active_record_encryption.rb`).
@@ -10,12 +17,12 @@ For production environments, dedicated encryption keys should be configured via 
 
 ## Encrypted Fields
 
-| Model | Attribute | Deterministic |
-|-------|-----------|---------------|
-| User | llm_api_key | No |
-| User | google_access_token | No |
-| User | google_refresh_token | No |
-| GithubAccount | token | No |
+Both rake tasks find every model that declares `encrypts`, in all engines. To list
+them:
+
+```bash
+bin/rails runner 'EncryptionMaintenance.models.each { |m| puts "#{m}: #{m.encrypted_attributes.to_a.join(", ")}" }'
+```
 
 ## Key Rotation Procedure
 
@@ -116,10 +123,9 @@ bin/rails encryption:reencrypt
 ```
 
 This task:
-1. Finds all records with encrypted attributes
-2. Decrypts using either current or previous keys
-3. Re-encrypts using the new primary key
-4. Saves the record
+1. Walks every record of every model with encrypted attributes
+2. Skips and reports records with a value it cannot decrypt, leaving them untouched
+3. Re-encrypts the rest using the current primary key
 
 ### Step 6: Remove Previous Keys (optional)
 
@@ -147,9 +153,7 @@ If you need to roll back to the old keys:
 
 When adding encryption to a new model/attribute:
 
-1. Add `encrypts :attribute_name` to the model
-2. Update `lib/tasks/encryption.rake` to include the new model and attribute in `encrypted_models`
-3. Update this document's "Encrypted Fields" table
+Add `encrypts :attribute_name` to the model. The rake tasks pick it up automatically.
 
 ## References
 
