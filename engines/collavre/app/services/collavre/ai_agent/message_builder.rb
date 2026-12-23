@@ -117,7 +117,7 @@ module Collavre
         creatives = load_prompt_context_creatives(active_ids).values_at(*active_ids.uniq).compact
         @injected_creative_ids.merge(creatives.map(&:id))
         @context_list = ContextCreativeList.new(
-          creatives, levels: @agent.creative_children_level, prune: method(:workflow_context?),
+          creatives, levels: @agent.creative_children_level, prune: method(:excluded_context?),
           budget: context_size("context_creatives_total_size", DEFAULT_CONTEXT_CREATIVES_TOTAL_SIZE)
         )
         messages << @context_list.message if @context_list.message
