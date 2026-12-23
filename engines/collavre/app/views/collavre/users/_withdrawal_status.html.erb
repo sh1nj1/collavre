@@ -1,0 +1,6 @@
+<div class="withdrawal-status">
+  <strong class="<%= "is-held" if withdrawal.held_at? %>">
+    <%= t(withdrawal.held_at? ? "collavre.withdrawal.held" : "collavre.withdrawal.pending") %>
+  </strong>
+  <%= time_tag withdrawal.created_at, t("collavre.withdrawal.requested_at", date: l(withdrawal.created_at, format: :short)) %>
+</div>

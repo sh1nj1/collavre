@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_23_020000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_23_083000) do
   create_table "active_storage_attachments", force: :cascade do |t|
     t.bigint "blob_id", null: false
     t.datetime "created_at", null: false
@@ -1426,6 +1426,14 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_23_020000) do
     t.index ["webauthn_id"], name: "index_webauthn_credentials_on_webauthn_id", unique: true
   end
 
+  create_table "withdrawal_requests", force: :cascade do |t|
+    t.integer "user_id", null: false
+    t.datetime "held_at"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["user_id"], name: "index_withdrawal_requests_on_user_id", unique: true
+  end
+
   create_table "workflow_chains", force: :cascade do |t|
     t.string "correlation_id", null: false
     t.datetime "created_at", null: false
@@ -1618,6 +1626,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_23_020000) do
   add_foreign_key "users", "agent_gateways"
   add_foreign_key "users", "creatives", column: "last_visited_creative_id", on_delete: :nullify
   add_foreign_key "webauthn_credentials", "users"
+  add_foreign_key "withdrawal_requests", "users", on_delete: :cascade
   add_foreign_key "workflow_executions", "workflow_chains", column: "chain_id"
   add_foreign_key "workflow_hook_runs", "comments", on_delete: :cascade
   add_foreign_key "workflow_outboxes", "workflow_executions", column: "execution_id"

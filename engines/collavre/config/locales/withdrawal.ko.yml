@@ -1,0 +1,23 @@
+ko:
+  collavre:
+    withdrawal:
+      title: 회원 탈퇴
+      hint: 신청 즉시 삭제되지 않습니다. 요청 확인 후 계정과 관련 자료가 삭제되며, 처리 전까지 신청을 취소할 수 있습니다.
+      request: 회원 탈퇴 신청
+      confirm: 요청 확인 후 계정과 관련 자료가 삭제되며 복구할 수 없습니다. 탈퇴를 신청하시겠습니까?
+      submitted: 탈퇴 신청이 접수되었습니다.
+      pending: 요청 확인 대기 중
+      held: 탈퇴 신청 보류 중
+      cancel: 탈퇴 신청 취소
+      cancelled: 탈퇴 신청을 취소했습니다.
+      queue: 탈퇴 신청 관리
+      warning: 보존할 자료가 있다면 삭제를 보류하세요.
+      creatives: 계정 삭제 시 모든 세션이 종료되고, 소유한 Creative와 하위 자료가 삭제됩니다. 다른 사람 소유의 하위 자료도 포함됩니다.
+      agents: 생성한 AI 에이전트와 사용자·에이전트의 댓글, 작업, 토픽도 삭제됩니다.
+      topics: 다른 사람의 Creative에 만든 토픽과 그 안의 다른 사용자 댓글도 삭제됩니다.
+      requested_at: "%{date} 신청"
+      waiting_hint: 요청 확인 후 계정과 관련 자료가 삭제됩니다. 처리 전까지 신청을 취소할 수 있습니다.
+      hold: 보류
+      approve: 요청 확인 후 계정 삭제
+      confirm_delete: "%{email} 계정과 관련 자료를 영구 삭제하시겠습니까? 복구할 수 없습니다."
+      review_required: 탈퇴 신청 관리에서 요청을 확인해 주세요.

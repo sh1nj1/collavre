@@ -5,6 +5,8 @@
 <h1><%= t('collavre.users.index_title') %></h1>
 
 <%= render "admin/shared/tabs" %>
+<% withdrawal_user_ids = @withdrawals.map(&:user_id).to_set %>
+<%= render "collavre/users/withdrawals", withdrawals: @withdrawals if withdrawal_user_ids.any? %>
 
 <%= form_with url: collavre.users_path, method: :get, class: "users-filters" do |form| %>
   <%= form.search_field :q, value: @filters[:q], placeholder: t("collavre.users.search_hint"),
@@ -95,11 +97,13 @@
                               class: 'btn btn-xs btn-danger',
                               form: { data: { turbo_confirm: t('collavre.users.lock.confirm') } } %>
               <% end %>
-              <%= button_to t('collavre.users.delete'),
-                            collavre.user_path(user, @filters.merge(page: @user_page)),
-                            method: :delete,
-                            class: 'btn btn-xs btn-danger',
-                            form: { data: { turbo_confirm: t('collavre.users.confirm_destroy') } } %>
+              <% unless withdrawal_user_ids.include?(user.id) %>
+                <%= button_to t('collavre.users.delete'),
+                              collavre.user_path(user, @filters.merge(page: @user_page)),
+                              method: :delete,
+                              class: 'btn btn-xs btn-danger',
+                              form: { data: { turbo_confirm: t('collavre.users.confirm_destroy') } } %>
+              <% end %>
             <% else %>
               <span class="text-muted"><%= t('collavre.users.table.current_user') %></span>
             <% end %>

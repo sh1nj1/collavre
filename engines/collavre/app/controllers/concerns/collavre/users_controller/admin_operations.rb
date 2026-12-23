@@ -9,6 +9,7 @@ module Collavre
     end
 
     def index
+      @withdrawals = WithdrawalRequest.includes(:user).order(:created_at)
       @filters = user_filters
       users = filtered_users
       @total_user_pages = [ (users.count.to_f / USERS_PER_PAGE).ceil, 1 ].max
@@ -34,6 +35,11 @@ module Collavre
       unless allowed
         fallback = user_path(Current.user, tab: "contacts")
         redirect_back fallback_location: fallback, alert: I18n.t("collavre.users.destroy.not_authorized")
+        return
+      end
+
+      if @user.withdrawal_request
+        redirect_to users_index_redirect_path, alert: I18n.t("collavre.withdrawal.review_required")
         return
       end
 

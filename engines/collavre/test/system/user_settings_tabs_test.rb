@@ -5,7 +5,7 @@ class UserSettingsTabsTest < ApplicationSystemTestCase
     user = users(:two)
     user.update!(password: SystemHelpers::PASSWORD, email_verified_at: Time.current,
                  calendar_id: "original", justify_creative_descriptions: false)
-    sign_in_via_ui(user)
+    Capybara.using_wait_time(10) { sign_in_via_ui(user) }
     visit collavre.user_path(user, tab: "unknown")
     assert_selector ".tab-button", count: 5
     fill_in "user_name", with: "Updated", fill_options: { clear: :backspace }
@@ -23,9 +23,45 @@ class UserSettingsTabsTest < ApplicationSystemTestCase
     assert user.justify_creative_descriptions?
     assert_equal "Updated", user.name
     find('[data-tabs-tab-param="security"]').click
-    assert_selector ".tab-panel.active .setting-hint", count: 4
+    assert_selector ".tab-panel.active .setting-hint", count: 5
     find('[data-tabs-tab-param="contacts"]').click
     assert_selector ".contacts-view-switcher"
+  end
+
+  test "request and cancel account deletion from security settings" do
+    user = users(:two)
+    user.update!(password: SystemHelpers::PASSWORD, email_verified_at: Time.current)
+    Capybara.using_wait_time(10) { sign_in_via_ui(user) }
+    visit collavre.user_path(user, tab: "security")
+    click_button I18n.t("collavre.withdrawal.request")
+    assert_text I18n.t("collavre.withdrawal.confirm")
+    find(".modal-dialog-btn-primary").click
+    assert_text I18n.t("collavre.withdrawal.pending")
+    assert_selector ".withdrawal-settings time[datetime]"
+    assert_text I18n.t("collavre.withdrawal.waiting_hint")
+    click_button I18n.t("collavre.withdrawal.cancel")
+    assert_button I18n.t("collavre.withdrawal.request")
+    assert_nil user.reload.withdrawal_request
+  end
+
+  test "admin can hold a request and confirm deletion later" do
+    admin = users(:one)
+    user = users(:two)
+    Collavre::WithdrawalRequest.create!(user: user)
+    admin.update!(password: SystemHelpers::PASSWORD, email_verified_at: Time.current)
+    Capybara.using_wait_time(10) { sign_in_via_ui(admin) }
+    visit collavre.users_path
+    assert_selector ".withdrawal-warning li", count: 3
+    assert_selector ".withdrawal-row", text: user.email
+    click_button I18n.t("collavre.withdrawal.hold")
+    assert_text I18n.t("collavre.withdrawal.held")
+    assert_selector ".withdrawal-status .is-held", text: I18n.t("collavre.withdrawal.held")
+    assert_no_button I18n.t("collavre.withdrawal.hold")
+    click_button I18n.t("collavre.withdrawal.approve")
+    assert_text I18n.t("collavre.withdrawal.confirm_delete", email: user.email)
+    find(".modal-dialog-btn-danger").click
+    assert_no_button I18n.t("collavre.withdrawal.approve")
+    assert_not Collavre::User.exists?(user.id)
   end
 
   private
