@@ -171,6 +171,7 @@
           </button>
         <% end %>
         <% if authenticated? && current_creative %>
+          <%= render_extension_slot(:creative_overflow_menu, creative: current_creative) %>
           <% items = render 'integrations_menu', creative: current_creative, can_manage: can_manage_integrations %>
           <% if items.present? %>
             <div class="creative-overflow-divider"></div>

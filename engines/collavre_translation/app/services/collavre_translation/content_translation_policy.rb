@@ -1,11 +1,15 @@
 module CollavreTranslation
   class ContentTranslationPolicy
     def self.enabled?(record, reader)
-      if record.is_a?(Collavre::Comment) && reader && !CreativeTranslationPolicy.enabled?(reader)
-        return false
+      if public_content?(record)
+        return false if record.is_a?(Collavre::Comment) && reader && !CreativeTranslationPolicy.enabled?(reader)
+
+        return CollavreTranslation.enabled_for?(record.user)
       end
 
-      return CollavreTranslation.enabled_for?(record.user) if public_content?(record)
+      if record.is_a?(Collavre::Comment) && reader
+        return CollavreTranslation.enabled? && ChatPreference.settings(reader, record.creative)[:enabled]
+      end
 
       CreativeTranslationPolicy.enabled?(reader)
     end

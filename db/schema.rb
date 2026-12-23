@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_22_150000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_23_010000) do
   create_table "active_storage_attachments", force: :cascade do |t|
     t.bigint "blob_id", null: false
     t.datetime "created_at", null: false
@@ -245,6 +245,14 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_22_150000) do
     t.index ["source", "state"], name: "index_collavre_loop_runs_live_on_source_and_state", where: "archived_at IS NULL"
     t.index ["topic_id"], name: "index_collavre_loop_runs_on_topic_id"
     t.index ["topic_id"], name: "index_collavre_loop_runs_one_live_per_topic", unique: true, where: "archived_at IS NULL"
+  end
+
+  create_table "collavre_translation_chat_preferences", force: :cascade do |t|
+    t.integer "user_id", null: false
+    t.integer "creative_id", null: false
+    t.boolean "enabled", null: false
+    t.index ["creative_id"], name: "index_collavre_translation_chat_preferences_on_creative_id"
+    t.index ["user_id", "creative_id"], name: "idx_on_user_id_creative_id_6140bb3ffd", unique: true
   end
 
   create_table "collavre_translation_translations", force: :cascade do |t|
@@ -1511,6 +1519,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_22_150000) do
   add_foreign_key "channels", "topics"
   add_foreign_key "collavre_loop_runs", "creatives", on_delete: :cascade
   add_foreign_key "collavre_loop_runs", "topics", on_delete: :cascade
+  add_foreign_key "collavre_translation_chat_preferences", "creatives", on_delete: :cascade
+  add_foreign_key "collavre_translation_chat_preferences", "users", on_delete: :cascade
   add_foreign_key "comment_notification_deliveries", "workflow_executions"
   add_foreign_key "comment_reactions", "comments"
   add_foreign_key "comment_reactions", "users"

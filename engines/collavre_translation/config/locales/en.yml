@@ -1,5 +1,12 @@
 en:
   collavre_translation:
+    chat:
+      label: "Auto-translate chat"
+      inherit: "Inherit (%{state})"
+      enabled: "On"
+      disabled: "Off"
+      help: "Only for you in this creative and its descendants. Public messages are excluded."
+      error: "Could not save chat translation settings."
     translate: "Translate"
     loading: "Translating…"
     original: "Show original"

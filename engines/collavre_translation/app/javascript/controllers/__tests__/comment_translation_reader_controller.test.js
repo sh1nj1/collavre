@@ -122,3 +122,71 @@ test('hydrates a directly inserted template without scanning the document', asyn
   expect(query).not.toHaveBeenCalledWith(expect.stringContaining('data-comment-translation-template'))
   query.mockRestore()
 })
+
+const scopedMessage = (id, url) => markup(id).replace('comment_1', 'comment_' + id)
+  .replace('data-comment-translation-template', 'data-comment-translation-template data-comment-translation-reader-gated data-chat-preference-url="' + url + '"')
+const preference = enabled => ({ ok: true, json: async () => ({ enabled }) })
+
+test('scoped lookup is shared across live messages and isolated between chats', async () => {
+  document.body.innerHTML = `<span data-controller="comment-translation-reader" data-comment-translation-reader-enabled-value="false"
+    data-comment-translation-reader-scoped-value="true"></span>${scopedMessage(1, '/a')}${scopedMessage(2, '/b')}${markup('public')}`
+  fetchMock.mockResolvedValueOnce(preference(true)).mockResolvedValueOnce(preference(false))
+  app = Application.start()
+  registerControllers(app)
+  await settle()
+  document.body.insertAdjacentHTML('beforeend', scopedMessage(3, '/a'))
+  await settle()
+  expect(fetchMock.mock.calls.map(([url]) => url)).toEqual(['/a', '/b'])
+  expect([...document.querySelectorAll('[data-controller="comment-translation"]')].map(el => el.parentElement.id))
+    .toEqual(['comment_1', 'comment_3'])
+})
+
+test('saving updates the open chat, ignores stale responses and reverts failed changes', async () => {
+  document.body.innerHTML = `<span data-controller="comment-translation-reader"></span>${scopedMessage(1, '/child')}
+    <select data-controller="chat-preference" data-chat-preference-url-value="/parent" data-chat-preference-error-value="Failed"
+    data-action="change->chat-preference#save"><option>inherit</option><option>on</option><option>off</option></select>`
+  app = Application.start()
+  registerControllers(app)
+  await settle()
+  const select = document.querySelector('select')
+  const change = async mode => {
+    select.value = mode
+    select.dispatchEvent(new Event('change'))
+    await settle()
+  }
+  const mounted = () => document.querySelector('[data-controller="comment-translation"]')
+  expect(mounted()).toBeTruthy()
+  let resolveOld
+  fetchMock.mockResolvedValueOnce(preference(true)).mockReturnValueOnce(new Promise(resolve => { resolveOld = resolve }))
+  await change('on')
+  fetchMock.mockResolvedValueOnce(preference(false)).mockResolvedValueOnce(preference(false))
+  await change('off')
+  expect(fetchMock).toHaveBeenCalledWith('/parent', expect.objectContaining({ method: 'PATCH', body: '{"mode":"off"}' }))
+  resolveOld(preference(true))
+  await settle()
+  expect(mounted()).toBeNull()
+  const alert = jest.spyOn(window, 'alert').mockImplementation(() => {})
+  fetchMock.mockResolvedValueOnce({ ok: false })
+  await change('inherit')
+  expect(alert).toHaveBeenCalledWith('Failed')
+  alert.mockRestore()
+  expect(select.value).toBe('off')
+  expect(select.disabled).toBe(false)
+  fetchMock.mockResolvedValueOnce(preference(true)).mockResolvedValueOnce(preference(true))
+  await change('inherit')
+  expect(mounted()).toBeTruthy()
+})
+
+test('failed preference lookups leave originals visible and allow a later retry', async () => {
+  document.body.innerHTML = `<span data-controller="comment-translation-reader" data-comment-translation-reader-scoped-value="true"></span>
+    ${scopedMessage(1, '/a')}${scopedMessage(2, '/b')}`
+  fetchMock.mockRejectedValueOnce(new Error('offline')).mockResolvedValueOnce({ ok: false })
+  app = Application.start()
+  registerControllers(app)
+  await settle()
+  expect(intersections).toHaveLength(0)
+  fetchMock.mockResolvedValueOnce(preference(true))
+  document.body.insertAdjacentHTML('beforeend', scopedMessage(3, '/a'))
+  await settle()
+  expect(document.querySelector('#comment_3 [data-controller="comment-translation"]')).toBeTruthy()
+})
