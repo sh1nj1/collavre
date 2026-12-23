@@ -28,23 +28,30 @@ module Collavre
       end
 
       test "sheds the oldest history first, then later linked and context creatives" do
-        limit!(80)
+        first, second = %w[c1 c2].map { |text| Creative.create!(description: text * 10, user: users(:one)) }
+        list = ContextCreativeList.new([ first, second ], levels: 0, budget: 1_000, prune: ->(_) { false })
+        path = entry(:creative_context, "Creative Path: Root (id: 1)\n# Root")
+        kept = total([ path, list.message, entry(:trigger, "now") ])
+        limit!(kept)
         messages = [
-          entry(:creative_context, "Creative Path: Root (id: 1)\n# Root"),
-          entry(:context_creative, "c1" * 10), entry(:context_creative, "c2" * 10),
+          path, list.message,
           entry(:referenced_creative, "r" * 20),
           entry(:chat_history, "h" * 20, comment_id: 1), entry(:chat_history, "h" * 20, comment_id: 2),
           entry(:trigger, "now")
         ]
 
-        result = PromptBudget.enforce!(messages, @agent)
+        result = PromptBudget.enforce!(messages, @agent, context_list: list)
 
-        assert_equal [ :creative_context, :context_creative, :context_creative, :trigger ], result.map { |m| m[:kind] }
-        assert_operator total(result), :<=, 80
+        assert_equal [ :creative_context, :context_creative, :trigger ], result.map { |m| m[:kind] }
+        assert_equal kept, total(result)
 
-        limit!(60)
-        result = PromptBudget.enforce!(result, @agent)
-        assert_equal [ "c1" * 10 ], result.select { |m| m[:kind] == :context_creative }.map { |m| m.dig(:parts, 0, :text) }
+        limit!(kept - 1)
+        result = PromptBudget.enforce!(result, @agent, context_list: list)
+        assert_equal "Context Creatives:\n[#{first.id}] #{"c1" * 10}", result[1].dig(:parts, 0, :text)
+
+        limit!(total([ path, entry(:trigger, "now") ]))
+        result = PromptBudget.enforce!(result, @agent, context_list: list)
+        assert_equal [ :creative_context, :trigger ], result.map { |m| m[:kind] }
       end
 
       test "removes identical history entries one at a time" do

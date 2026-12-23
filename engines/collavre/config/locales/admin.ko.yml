@@ -91,6 +91,7 @@ ko:
       reference: "참조 문서 읽기"
       read_full: "전체 문서 읽기"
       read_tree: "하위 문서 읽기"
+      context_list: "생략된 컨텍스트 하위 항목 읽기"
       shared: "공통"
       en: "영어"
       ko: "한국어"
