@@ -18,6 +18,7 @@ class WorkflowRuleInlineEditorTest < ApplicationSystemTestCase
   test "a child becomes a rule, starts from a template and saves panel edits" do
     open_editor(@item)
     assert_no_selector "[data-workflow-rule-panel]", visible: true
+    find(".creative-type-trigger").click
     fill_in "inline-creative-type", with: "Work"
     find("#inline-creative-type").send_keys(:enter)
 
@@ -33,7 +34,7 @@ class WorkflowRuleInlineEditorTest < ApplicationSystemTestCase
     assert_equal "workflow_rule", @item.creative_type
     assert_equal "child_added", rule.fetch("on")
     assert_equal({ "mode" => "until_done", "max" => 10, "cooldown" => 30 }, rule.fetch("run"))
-    assert_field "inline-creative-type", disabled: true
+    assert_selector ".creative-type-trigger:disabled"
 
     within "[data-workflow-rule-panel]" do
       find("summary", text: I18n.t("collavre.workflow.editor.panel.advanced")).click

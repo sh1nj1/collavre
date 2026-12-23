@@ -4,12 +4,19 @@
      data-options="<%= [{ value: "", name: t('collavre.creatives.types.general') }, *%w[workflow_rule prompt deck slide].map { |key| { value: key, name: "#{Collavre::CreativeTypes.icon(key)} #{t("collavre.creatives.types.#{key}")}" } }].to_json %>"
      data-save-failed="<%= t('collavre.creatives.index.save_failed_alert') %>"
      data-add-label="<%= t('collavre.creatives.types.add', name: '%{name}') %>">
-  <label for="inline-creative-type"><%= t('collavre.creatives.types.label') %></label>
-  <input id="inline-creative-type" type="text" role="combobox" autocomplete="off"
-         aria-label="<%= t('collavre.creatives.types.label') %>"
-         placeholder="<%= t('collavre.creatives.types.search') %>" maxlength="64">
+  <button type="button" class="creative-type-trigger btn btn-secondary btn-sm"
+          aria-expanded="false" aria-controls="inline-type-popup"
+          aria-labelledby="inline-type-label inline-type-value">
+    <span hidden id="inline-type-label"><%= t('collavre.creatives.types.label') %></span>
+    <span id="inline-type-value" data-type-value><%= t('collavre.creatives.types.general') %></span>
+  </button>
   <input type="hidden" name="creative[creative_type]" disabled>
-  <div class="common-popup" style="display:none;"><ul class="common-popup-list"></ul></div>
-  <button type="button" class="btn btn-secondary btn-sm"><%= t('collavre.creatives.types.cancel') %></button>
+  <div id="inline-type-popup" class="common-popup" style="display:none;">
+    <input id="inline-creative-type" type="text" role="combobox" autocomplete="off"
+           aria-label="<%= t('collavre.creatives.types.label') %>"
+           placeholder="<%= t('collavre.creatives.types.search') %>" maxlength="64">
+    <ul class="common-popup-list"></ul>
+  </div>
+  <button type="button" data-type-cancel hidden class="btn btn-secondary btn-sm"><%= t('collavre.creatives.types.cancel') %></button>
   <span role="alert"></span>
 </div>

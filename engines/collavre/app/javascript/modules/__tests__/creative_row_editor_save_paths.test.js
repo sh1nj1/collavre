@@ -102,7 +102,7 @@ beforeEach(() => {
   typeRoot.dataset.creativeTypeEditor = ''
   typeRoot.dataset.options = JSON.stringify([{ name: 'General', value: '' }, { name: 'Workflow', value: 'workflow' }, { name: '⚡ Workflow rule', value: 'workflow_rule' }])
   typeRoot.dataset.addLabel = 'Add %{name}'
-  typeRoot.innerHTML = '<input id="type" role="combobox"><input type="hidden" name="creative[creative_type]" disabled><div class="common-popup" style="display:none"><ul></ul></div><button type="button">Cancel</button><span role="alert"></span><a hidden>Rules</a>'
+  typeRoot.innerHTML = '<button type="button" class="creative-type-trigger"><span data-type-value></span></button><input type="hidden" name="creative[creative_type]" disabled><div class="common-popup" style="display:none"><input id="type" role="combobox"><ul></ul></div><button type="button" data-type-cancel>Cancel</button><span role="alert"></span><a hidden>Rules</a>'
   form.appendChild(typeRoot)
   window.HTMLElement.prototype.scrollIntoView = jest.fn()
   initializeCreativeRowEditor()
@@ -417,7 +417,7 @@ test('closing after a failed autosave retries the retained type instead of disca
   await jest.advanceTimersByTimeAsync(0)
   expect(save).toHaveBeenCalledTimes(2)
   expect(document.getElementById('inline-edit-form').style.display).toBe('block')
-  expect(document.getElementById('type').value).toBe('Workflow')
+  expect(document.querySelector('[data-type-value]').textContent).toBe('Workflow')
 })
 
 async function openEmptyRow() {
@@ -432,7 +432,7 @@ test('canceling a type on a new empty row before submission creates no creative'
   jest.useFakeTimers()
   await openEmptyRow()
   selectType('Workflow')
-  document.querySelector('[data-creative-type-editor] button').click()
+  document.querySelector('[data-type-cancel]').click()
   await jest.advanceTimersByTimeAsync(5000)
   document.getElementById('inline-close').click()
   await flushPromises()
@@ -445,7 +445,7 @@ test('canceling a type preserves independent body edits on a new row', async () 
   await openEmptyRow()
   editorOptions.onChange({ html: '<p>Keep this draft</p>', markdown: 'Keep this draft' })
   selectType('Workflow')
-  document.querySelector('[data-creative-type-editor] button').click()
+  document.querySelector('[data-type-cancel]').click()
   let submitted
   save.mockImplementation((_path, _method, form) => {
     submitted = new FormData(form)
@@ -470,11 +470,11 @@ test('cancel during an in-flight type save persists the restored type after ackn
   })
   selectType('Workflow')
   await jest.advanceTimersByTimeAsync(0)
-  document.querySelector('[data-creative-type-editor] button').click()
+  document.querySelector('[data-type-cancel]').click()
   settle({ ok: true, text: async () => JSON.stringify({ id: 42, creative_type: 'workflow' }) })
   await jest.advanceTimersByTimeAsync(0)
   expect(submitted).toEqual(['workflow', ''])
-  expect(document.getElementById('type').value).toBe('General')
+  expect(document.querySelector('[data-type-value]').textContent).toBe('General')
 })
 
 

@@ -13,9 +13,10 @@ export function escapeOption(value) {
 // Shared by model and creative type selectors. Consumers decide when a chosen
 // value is persisted; typing alone never calls onSelect.
 export default class SearchCombobox extends CommonPopup {
-  constructor(element, { input, allowCustom = false, addLabel = '', ...options }) {
+  constructor(element, { input, anchor = input, allowCustom = false, addLabel = '', ...options }) {
     super(element, options)
     this.input = input
+    this.anchor = anchor
     this.allowCustom = allowCustom
     this.addLabel = addLabel
     this.listElement.id ||= `${input.id}-options`
@@ -34,13 +35,13 @@ export default class SearchCombobox extends CommonPopup {
         !options.some(item => normalizeOption(label(item)) === query || item.value === query)) {
       filtered.push({ name: this.addLabel.replace('%{name}', query), value: query, custom: true })
     }
-    if (!filtered.length) return this.hide()
+    if (!filtered.length && this.anchor === this.input) return this.hide()
     this.setItems(filtered)
     Array.from(this.listElement.children).forEach((row, index) => {
       row.id = `${this.listElement.id}-${index}`
       row.setAttribute('role', 'option')
     })
-    this.showAt(elementAnchor(this.input))
+    this.showAt(elementAnchor(this.anchor))
     this.input.setAttribute('aria-expanded', 'true')
     this.syncActive()
   }
@@ -51,6 +52,7 @@ export default class SearchCombobox extends CommonPopup {
     })
     const row = this.listElement.children[this.activeIndex]
     if (row) this.input.setAttribute('aria-activedescendant', row.id)
+    else this.input.removeAttribute('aria-activedescendant')
   }
 
   hide(reason) {
