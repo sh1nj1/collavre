@@ -137,8 +137,7 @@ class CommentsPresenceChannel < ApplicationCable::Channel
   def unsubscribed
     if @creative_id && current_user
       CommentPresenceStore.remove(@creative_id, current_user.id, subscription_id: @presence_subscription_id)
-      creative = Creative.find(@creative_id)
-      Comment.broadcast_badge(creative, current_user)
+      broadcast_badge
       broadcast_presence
     end
   end
@@ -166,7 +165,7 @@ class CommentsPresenceChannel < ApplicationCable::Channel
       rendered_topic_ids: @rendered_topic_ids,
       rendered_legacy_topic: @rendered_legacy_topic
     )
-    Comment.broadcast_badge(Creative.find(@creative_id), current_user)
+    broadcast_badge
   end
 
   # The browser keeps this lease alive while its Action Cable subscription is
@@ -196,7 +195,7 @@ class CommentsPresenceChannel < ApplicationCable::Channel
     else
       CommentPresenceStore.add(@creative_id, current_user.id, subscription_id: @presence_subscription_id)
     end
-    Comment.broadcast_badge(Creative.find(@creative_id), current_user)
+    broadcast_badge
     broadcast_presence
   end
 
@@ -263,6 +262,12 @@ class CommentsPresenceChannel < ApplicationCable::Channel
 
   def stream_name
     "comments_presence:#{@creative_id}"
+  end
+
+  # The creative can be deleted while its chat is still open.
+  def broadcast_badge
+    creative = Creative.find_by(id: @creative_id)
+    Comment.broadcast_badge(creative, current_user) if creative
   end
 
   def broadcast_presence

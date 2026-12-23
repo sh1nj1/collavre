@@ -15,7 +15,7 @@ module Collavre
       @total_user_pages = [ (users.count.to_f / USERS_PER_PAGE).ceil, 1 ].max
       @user_page = [ [ params[:page].to_i, 1 ].max, @total_user_pages ].min
       @users = users
-        .includes(:sessions, :devices)
+        .includes(:sessions, :devices, avatar_attachment: :blob)
         .order(created_at: :desc, id: :desc)
         .offset((@user_page - 1) * USERS_PER_PAGE)
         .limit(USERS_PER_PAGE)

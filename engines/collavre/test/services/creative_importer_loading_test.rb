@@ -8,6 +8,8 @@ class CreativeImporterLoadingTest < ActiveSupport::TestCase
       abort "Zip was already loaded" if defined?(Zip)
       abort "Nokogiri was already loaded" if defined?(Nokogiri)
 
+      I18n.load_path += Dir.glob(File.expand_path("engines/collavre/config/locales/creatives.*.yml"))
+
       module Collavre
         Dir.glob(File.expand_path("engines/collavre/app/services/collavre/ppt_*.rb")).each do |path|
           autoload File.basename(path, ".rb").camelize.to_sym, path

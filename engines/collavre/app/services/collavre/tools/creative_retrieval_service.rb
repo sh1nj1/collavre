@@ -76,17 +76,17 @@ module Tools
 
     def search_creatives(query)
       sanitized = Creative.sanitize_sql_like(query)
-      pattern = "%#{sanitized}%"
+      pattern = "%#{sanitized.downcase}%"
 
       # Scope search to user's own + shared creatives
       accessible_ids = accessible_creative_ids
 
       desc_ids = Creative.where(id: accessible_ids)
-                         .where("description LIKE ?", pattern)
+                         .where("LOWER(description) LIKE ?", pattern)
                          .pluck(:id)
 
       comment_ids = Comment.visible_to(Current.user).where(creative_id: accessible_ids)
-                           .where("content LIKE ?", pattern)
+                           .where("LOWER(content) LIKE ?", pattern)
                            .pluck(:creative_id)
 
       combined_ids = (desc_ids | comment_ids)

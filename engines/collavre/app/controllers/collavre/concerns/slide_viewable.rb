@@ -66,10 +66,7 @@ module Collavre
         until frontier.empty?
           # 1) Load own children for every node in the current level in one query.
           parent_ids = frontier.map(&:id)
-          own_children_by_parent = Creative
-            .where(parent_id: parent_ids)
-            .order(:sequence)
-            .group_by(&:parent_id)
+          own_children_by_parent = slides_under(parent_ids).group_by(&:parent_id)
 
           # 2) For nodes with an origin, load linked children (origin's children
           #    visible to the user) in a single batched query.
@@ -105,6 +102,10 @@ module Collavre
         # 4) DFS in memory using the prebuilt maps to populate @slide_ids in
         #    the same order the recursive version would have produced.
         collect_slides_in_order(root, children_by_parent, permission_cache)
+      end
+
+      def slides_under(parent_ids)
+        Creative.active.where(parent_id: parent_ids).order(:sequence)
       end
 
       # Fills @slide_ids depth-first by sequence and @slide_parent_ids with each
@@ -145,10 +146,7 @@ module Collavre
         return {} if unique_origin_ids.empty?
 
         # Single batched query for all candidate children across all origins.
-        candidate_children = Creative
-          .where(parent_id: unique_origin_ids)
-          .order(:sequence)
-          .to_a
+        candidate_children = slides_under(unique_origin_ids).to_a
         candidates_by_origin = candidate_children.group_by(&:parent_id)
         candidate_ids = candidate_children.map(&:id)
 

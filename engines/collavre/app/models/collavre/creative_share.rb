@@ -108,7 +108,7 @@ module Collavre
       creative_path = Collavre::Engine.routes.url_helpers.creative_path(creative, open_comments: true)
       creative_link = "[#{short_title}](#{creative_path})"
       msg = I18n.t(
-        "inbox.creative_shared",
+        "collavre.inbox.creative_shared",
         user: Current.user.display_name,
         short_title: creative_link,
         locale: user.locale || "en"

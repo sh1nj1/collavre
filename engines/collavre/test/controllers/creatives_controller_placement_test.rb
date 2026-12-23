@@ -113,4 +113,37 @@ class CreativesControllerPlacementTest < ActionDispatch::IntegrationTest
     get new_ai_users_url, params: { creative_id: @mine.id }
     assert_includes response.body, @mine.description
   end
+
+  test "adding at the top level leaves other users' roots alone" do
+    other_roots = 3.times.map { |i| Creative.create!(description: "Other #{i}", user: @victim, sequence: 5) }
+    anchor = Creative.create!(description: "Anchor", user: @actor, sequence: 9)
+
+    post creatives_url, params: { creative: { description: "Next" }, after_id: anchor.id }, as: :json
+
+    assert_response :success
+    created = Creative.find(response.parsed_body["id"])
+    assert_equal anchor.reload.sequence + 1, created.sequence
+    assert_equal [ 5, 5, 5 ], other_roots.map { |root| root.reload.sequence }
+  end
+
+  test "metadata without a JSON string is a client error" do
+    [ {}, { data: { a: 1 } } ].each do |params|
+      patch update_metadata_creative_url(@mine), params: params, as: :json
+      assert_response :unprocessable_entity
+    end
+  end
+
+  test "importing under a missing parent does not create roots" do
+    file = Rack::Test::UploadedFile.new(StringIO.new("# Title"), "text/markdown", original_filename: "a.md")
+
+    assert_no_difference("Creative.count") do
+      post collavre.creative_imports_path, params: { markdown: file, parent_id: 0 }
+    end
+    assert_response :not_found
+  end
+
+  test "deleting an unknown attachment is not found" do
+    delete collavre.attachment_path("bogus")
+    assert_response :not_found
+  end
 end

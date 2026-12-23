@@ -18,7 +18,7 @@ module Collavre
         source = Collavre::User.find_by(id: params[:copy_from])
         if source&.ai_user? && source.created_by_id == Current.user.id
           @copy_source = source
-          @copy_name = "#{source.name} (copy)"
+          @copy_name = t("collavre.users.new_ai.copy_name", name: source.name)
         end
       end
     end

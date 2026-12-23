@@ -133,6 +133,14 @@ module Collavre
       end
     end
 
+    def pending_invitations_by_creative(creative_ids)
+      Collavre::Invitation
+        .where(creative_id: creative_ids, accepted_at: nil)
+        .where("expires_at > ?", Time.current)
+        .order(created_at: :desc)
+        .group_by(&:creative_id)
+    end
+
     def prepare_org_chart
       # 1. Creatives with actual shares relevant to current user
       shared_creative_ids = Collavre::Creative.shared_accessible_ids(Current.user)
@@ -142,7 +150,7 @@ module Collavre
       all_tree_ids.merge(Collavre::CreativeHierarchy.where(descendant_id: shared_creative_ids).distinct.pluck(:ancestor_id))
 
       # 3. Build the tree
-      all_creatives = Collavre::Creative.where(id: all_tree_ids.to_a).order(:sequence, :id)
+      all_creatives = Collavre::Creative.where(id: all_tree_ids.to_a).includes(:origin).order(:sequence, :id)
       @org_chart_roots = all_creatives.select { |c| c.parent_id.nil? || !all_tree_ids.include?(c.parent_id) }
       @org_chart_children = all_creatives.select { |c| c.parent_id.present? && all_tree_ids.include?(c.parent_id) }.group_by(&:parent_id)
 
@@ -166,11 +174,7 @@ module Collavre
       end
 
       # 5. Preload pending invitations
-      @org_chart_invitations = Collavre::Invitation
-        .where(creative_id: all_tree_ids.to_a, accepted_at: nil)
-        .where("expires_at > ?", Time.current)
-        .order(created_at: :desc)
-        .group_by(&:creative_id)
+      @org_chart_invitations = pending_invitations_by_creative(all_tree_ids.to_a)
 
       # 6. Unassigned AI Agents: owned by current user but not in any CreativeShare
       assigned_user_ids = shares.map(&:user_id).uniq

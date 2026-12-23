@@ -20,7 +20,7 @@ module Collavre
           apply_policies!(parsed)
 
           redirect_to admin_orchestration_path, notice: t("admin.orchestration.updated")
-        rescue Psych::SyntaxError => e
+        rescue Psych::Exception => e
           flash.now[:alert] = t("admin.orchestration.yaml_syntax_error", message: e.message)
           @policies_yaml = yaml_content
           render :show, status: :unprocessable_entity

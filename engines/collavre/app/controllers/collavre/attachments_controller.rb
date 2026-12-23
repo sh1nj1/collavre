@@ -3,6 +3,7 @@ module Collavre
     # DELETE /attachments/:signed_id
     def destroy
       blob = ActiveStorage::Blob.find_signed(params[:signed_id])
+      return head :not_found unless blob
 
       unless authorized_to_purge?(blob)
         return head :forbidden
@@ -10,8 +11,6 @@ module Collavre
 
       purge_unless_referenced(blob)
       head :no_content
-    rescue ActiveRecord::RecordNotFound
-      head :not_found
     rescue StandardError => e
       Rails.logger.error("Failed to delete attachment: #{e.message}")
       head :internal_server_error

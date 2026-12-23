@@ -26,7 +26,6 @@ module Collavre
     before_action :enforce_creatives_login_policy, only: %i[ index children export_markdown show slide_view public_page ]
     before_action :set_creative, only: %i[ show edit update destroy slide_view request_permission unconvert contexts update_contexts workflow_rule update_workflow_rule update_metadata archive unarchive trigger_action remember_last_visited ]
     before_action :require_creative_write!, only: %i[archive unarchive]
-    before_action :require_creation_placement!, only: :create
     include Collavre::CreativeTypeEditable
     include Collavre::Concerns::CreativeHistoryTrackable
 
@@ -249,10 +248,7 @@ module Collavre
         previous_progress = base.progress
         requested_progress = permitted["progress"] || permitted[:progress]
 
-        # Require write permission for origin content changes (description, progress, sequence)
-        origin_changes = permitted.except("parent_id")
-        if (origin_changes.any? && !@creative.has_permission?(Current.user, :write)) ||
-            !placement_change_permitted?(permitted)
+        unless creative_update_permitted?(permitted)
           format.html { redirect_to @creative, alert: t("collavre.creatives.errors.no_permission") }
           format.json { render json: { error: t("collavre.creatives.errors.no_permission") }, status: :forbidden }
           next
@@ -331,7 +327,7 @@ module Collavre
       end
 
       new_data = begin
-        JSON.parse(params[:data])
+        JSON.parse(params[:data].to_s)
       rescue JSON::ParserError => e
         render json: { error: "Invalid JSON: #{e.message}" }, status: :unprocessable_entity
         return

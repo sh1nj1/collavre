@@ -7,7 +7,20 @@ module Collavre
   module CreativePlacementGuard
     extend ActiveSupport::Concern
 
+    included do
+      before_action :require_creation_placement!, only: :create
+    end
+
     private
+
+    # Origin content (description, progress, sequence) needs write access; a
+    # placement change has its own rule.
+    def creative_update_permitted?(attributes)
+      content_changed = attributes.except("parent_id").any?
+      return false if content_changed && !@creative.has_permission?(Current.user, :write)
+
+      placement_change_permitted?(attributes)
+    end
 
     def require_creation_placement!
       attributes = creative_params

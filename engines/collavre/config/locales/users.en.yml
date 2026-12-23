@@ -20,6 +20,7 @@ en:
           verify.
       add_ai_user: Add AI User
       new_ai:
+        copy_name: "%{name} (copy)"
         title: Add AI User
         id_label: ID
         name_label: Name
@@ -172,7 +173,6 @@ en:
       search_button: Search
       reset_filters: Reset
       index_title: Users
-      push_token_present: Push token present
       push_token_absent: No push token
       theme: Theme
       calendar_id: Calendar ID

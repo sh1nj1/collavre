@@ -18,12 +18,6 @@ module Collavre
       render json: { error: integration_forbidden_message }, status: :forbidden
     end
 
-    def ensure_write_permission
-      return if @creative.has_permission?(Current.user, :write)
-
-      render json: { error: integration_forbidden_message }, status: :forbidden
-    end
-
     def integration_forbidden_message
       "forbidden"
     end

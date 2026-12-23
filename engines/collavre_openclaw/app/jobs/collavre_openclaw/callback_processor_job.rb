@@ -141,10 +141,8 @@ module CollavreOpenclaw
       }
 
       # Handle topic/thread if specified
-      if context[:thread_id].present?
-        topic = effective_creative.topics.find_by(id: context[:thread_id])
-        comment_attrs[:topic] = topic if topic
-      end
+      topic = topic_in(effective_creative, context[:thread_id])
+      comment_attrs[:topic] = topic if topic
 
       comment = Collavre::Comment.create!(comment_attrs)
 
@@ -162,6 +160,10 @@ module CollavreOpenclaw
     rescue ActiveRecord::RecordInvalid => e
       Rails.logger.error("[CollavreOpenclaw] Failed to create comment: #{e.message}")
       nil
+    end
+
+    def topic_in(creative, topic_id)
+      creative.topics.find_by(id: topic_id) if topic_id.present?
     end
 
     def normalize_topic_context!(context)

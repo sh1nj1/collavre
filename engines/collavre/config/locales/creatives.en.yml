@@ -2,6 +2,13 @@
 en:
   collavre:
     creatives:
+      import:
+        errors:
+          unauthorized: "Please sign in to import a file."
+          empty: "The file has no content to import."
+          file_required: "Choose a file to import."
+          invalid_file_type: "Invalid file type"
+          invalid_encoding: "The file must be UTF-8 encoded."
       more_children: Load more children
       code_copy:
         copy: Copy code
@@ -155,6 +162,7 @@ en:
         richtext_to_markdown_confirm: Switching to Markdown will discard the current
           rich text content. Continue?
       share:
+        access_blocked: Access blocked.
         shared: Creative shared successfully.
         permission_updated: Permission updated successfully.
         network_error: A network error occurred. Please try again.
@@ -169,6 +177,7 @@ en:
           creative.
         cannot_share_private_ai_agent: Only the owner can share this AI Agent.
       errors:
+        parent_not_found: The parent creative no longer exists.
         no_permission: You do not have permission to perform this action.
         metadata_must_be_object: Metadata must be an object.
         description_read_only_source: cannot be changed directly for read-only source

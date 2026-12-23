@@ -72,8 +72,8 @@ module Collavre
       end
 
       def fetch_siblings(creative)
-        collection = creative.parent ? creative.parent.children.order(:sequence) : Creative.roots.order(:sequence)
-        collection.to_a.reject { |s| s.id == creative.id }
+        collection = creative.parent ? creative.parent.children : Creative.roots.where(user_id: creative[:user_id])
+        collection.order(:sequence).to_a.reject { |s| s.id == creative.id }
       end
 
       def resequence(siblings)

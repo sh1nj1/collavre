@@ -204,7 +204,7 @@ module Collavre
         notification_recipients(notification_content).each do |recipient|
           create_inbox_comment(
             recipient,
-            "inbox.comment_added",
+            "collavre.inbox.comment_added",
             {
               user: user.display_name,
               comment: notification_content,
@@ -219,7 +219,7 @@ module Collavre
         mentioned_users(notification_content).each do |mentioned|
           notice = create_inbox_comment(
             mentioned,
-            "inbox.user_mentioned",
+            "collavre.inbox.user_mentioned",
             {
               user: user.display_name,
               comment: notification_content,
@@ -252,7 +252,7 @@ module Collavre
 
         notice = create_inbox_comment(
           approver,
-          (approval_gate? || claude_channel_approval_request?) ? "collavre.inbox.approval_gate_requested" : "inbox.approval_requested",
+          (approval_gate? || claude_channel_approval_request?) ? "collavre.inbox.approval_gate_requested" : "collavre.inbox.approval_requested",
           {
             user: user&.display_name,
             tool_name: parsed_action_tool_name,

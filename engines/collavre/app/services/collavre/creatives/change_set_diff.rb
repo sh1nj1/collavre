@@ -13,7 +13,7 @@ module Collavre
       def initialize(change_set, user:)
         @change_set = change_set
         @visibility = ChangeSetVisibility.new(user: user)
-        @changes = @visibility.changes(change_set.creative_changes.order(:position))
+        @changes = @visibility.changes(change_set.creative_changes.sort_by(&:position))
         @changes_by_id = @changes.index_by(&:creative_id)
         @candidate_nodes = nil
         @parent_ids = {}

@@ -6,13 +6,11 @@ module Collavre
 
     def create
       unless authenticated?
-        render json: { error: "Unauthorized" }, status: :unauthorized and return
+        render json: { error: I18n.t("collavre.creatives.import.errors.unauthorized") }, status: :unauthorized and return
       end
 
-      parent = params[:parent_id].present? ? Creative.find_by(id: params[:parent_id]) : nil
-      if parent && !parent.has_permission?(Current.user, :write)
-        render json: { error: I18n.t("collavre.creatives.errors.no_permission") }, status: :forbidden and return
-      end
+      parent = import_parent
+      return if performed?
 
       created = Creatives::History.track(
         actor: Current.user,
@@ -27,12 +25,24 @@ module Collavre
       if created.any?
         render json: { success: true, created: created.map(&:id) }
       else
-        render json: { error: "No creatives created" }, status: :unprocessable_entity
+        render json: { error: I18n.t("collavre.creatives.import.errors.empty") }, status: :unprocessable_entity
       end
-    rescue ::Creatives::Importer::UnsupportedFile
-      render json: { error: "Invalid file type" }, status: :unprocessable_entity
     rescue ::Creatives::Importer::Error => e
       render json: { error: e.message }, status: :unprocessable_entity
+    end
+
+    private
+
+    # Renders the refusal itself when the named parent cannot be used.
+    def import_parent
+      return if params[:parent_id].blank?
+
+      parent = Creative.find_by(id: params[:parent_id])
+      return parent if parent&.has_permission?(Current.user, :write)
+
+      key, status = parent ? [ "no_permission", :forbidden ] : [ "parent_not_found", :not_found ]
+      render json: { error: I18n.t("collavre.creatives.errors.#{key}") }, status: status
+      nil
     end
   end
 end

@@ -1,6 +1,7 @@
 en:
   collavre:
     inbox_attention:
+      push_title: New notification
       read_only: The Needs attention topic is read-only.
       title: Needs attention
       filters_label: Needs attention filters

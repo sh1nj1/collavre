@@ -214,10 +214,14 @@ module CollavreOpenclaw
       return true if agent_user_id == connection_owner.id
 
       agent = ::User.find_by(id: agent_user_id)
-      return false unless agent&.ai_user?
+      gateway_url = agent.gateway_url.presence || agent.creator&.gateway_url if agent&.ai_user?
+      return true if gateway_url.present? && gateway_url.strip == connection_owner.gateway_url.to_s.strip
 
-      gateway_url = agent.gateway_url.presence || agent.creator&.gateway_url
-      gateway_url.present? && gateway_url.strip == connection_owner.gateway_url.to_s.strip
+      Rails.logger.warn(
+        "[CollavreOpenclaw::Proactive] Dropping message: user #{agent_user_id} is not an agent " \
+        "on the gateway of user #{connection_owner.id}"
+      )
+      false
     end
 
     def dispatch_to_job(user, content, context, run_id = nil)
@@ -231,13 +235,7 @@ module CollavreOpenclaw
       # Use user_id from session_key (the actual agent) rather than
       # the connection owner (which may be a different agent sharing the gateway)
       agent_user_id = context[:user_id] || user.id
-      unless served_by_same_gateway?(agent_user_id, user)
-        Rails.logger.warn(
-          "[CollavreOpenclaw::Proactive] Dropping message: user #{agent_user_id} is not an agent " \
-          "on the gateway of user #{user.id}"
-        )
-        return
-      end
+      return unless served_by_same_gateway?(agent_user_id, user)
 
       Rails.logger.info(
         "[CollavreOpenclaw::Proactive] Dispatching proactive message " \

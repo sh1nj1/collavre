@@ -1,16 +1,5 @@
 module Collavre
 class AvatarComponent < ViewComponent::Base
-  # Enable fragment caching for avatar components
-  # Cache key includes user version (for display_name changes), avatar blob key, and size
-  def self.cache_key_for(user, size)
-    if user
-      avatar_key = user.avatar.attached? ? user.avatar.blob&.key : user.avatar_url.to_s
-      "avatar/#{user.cache_key_with_version}/#{avatar_key}/#{size}"
-    else
-      "avatar/anonymous/#{size}"
-    end
-  end
-
   def initialize(user:, size: 32, classes: "", data: {})
     @user = user
     @size = size
@@ -19,11 +8,6 @@ class AvatarComponent < ViewComponent::Base
   end
 
   attr_reader :size, :classes, :data
-
-  # Cache key for this component instance
-  def cache_key
-    self.class.cache_key_for(@user, @size)
-  end
 
   def avatar_url
     # Cache avatar URL computation

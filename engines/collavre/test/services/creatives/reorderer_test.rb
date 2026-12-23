@@ -155,5 +155,15 @@ module Creatives
         end
       end
     end
+
+    test "reordering roots leaves other users' roots alone" do
+      others = 2.times.map { |i| Creative.create!(description: "Other #{i}", user: users(:two), sequence: 7) }
+      first, second = 2.times.map { |i| Creative.create!(description: "Root #{i}", user: users(:one), sequence: i) }
+
+      Collavre::Creatives::Reorderer.new(user: users(:one)).reorder(dragged_id: second.id, target_id: first.id, direction: "up")
+
+      assert_operator second.reload.sequence, :<, first.reload.sequence
+      assert_equal [ 7, 7 ], others.map { |root| root.reload.sequence }
+    end
   end
 end

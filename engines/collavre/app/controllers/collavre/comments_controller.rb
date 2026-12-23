@@ -103,7 +103,7 @@ module Collavre
           creative_path = Collavre::Engine.routes.url_helpers.creative_path(@creative, open_comments: true)
           creative_link = "[#{@creative.creative_snippet_markdown}](#{creative_path})"
           msg = I18n.t(
-            "inbox.comment_deleted_by_admin",
+            "collavre.inbox.comment_deleted_by_admin",
             admin_name: Current.user.name,
             creative_snippet: creative_link,
             comment_content: @comment.content,

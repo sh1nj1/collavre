@@ -19,6 +19,7 @@ ko:
         success_sign_up: 회원가입이 완료되었습니다. 이메일을 확인해 인증해주세요.
       add_ai_user: AI 에이전트 추가
       new_ai:
+        copy_name: "%{name} (사본)"
         title: AI 에이전트 추가
         id_label: 아이디
         name_label: 이름
@@ -167,7 +168,6 @@ ko:
       search_button: 검색
       reset_filters: 초기화
       index_title: 사용자 목록
-      push_token_present: 푸시 토큰 있음
       push_token_absent: 푸시 토큰 없음
       theme: 테마
       calendar_id: 캘린더 ID
