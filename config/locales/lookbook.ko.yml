@@ -8,6 +8,12 @@ ko:
       title: "디자인 검토"
       body: "새 버튼을 확인해 주세요."
     colors:
+      progress: "진행률과 사용량"
+      color-progress-fill: "진행 막대 채움색"
+      color-progress-track: "진행 막대 배경색"
+      chat_progress: "채팅 진행률"
+      token_usage: "토큰 사용량"
+      remaining: "구독 잔여량"
       title: "화면에서 쓰는 색상"
       guide: "테마를 바꿔 같은 요소의 색을 비교하세요. 삭제 버튼에 마우스를 올리면 배경색이 바뀝니다."
       inbox: "받은편지함"

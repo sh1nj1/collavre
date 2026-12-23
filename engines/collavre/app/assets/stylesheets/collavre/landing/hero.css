@@ -191,14 +191,14 @@
   left: 0;
   right: 0;
   height: 3px;
-  background: color-mix(in srgb, var(--text-primary) 15%, transparent);
+  background: var(--color-progress-track);
   z-index: 2;
 }
 
 .landing-demo-progress-fill {
   height: 100%;
   width: 0;
-  background: var(--color-active);
+  background: var(--color-progress-fill);
   transition: width 0.1s linear;
 }
 
