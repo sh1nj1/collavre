@@ -245,3 +245,42 @@ describe('bindMetadataPopup', () => {
     })
   })
 })
+
+describe('switching creatives while metadata loads', () => {
+  function openedOn(session, id) {
+    session.form.dataset.creativeId = id
+    session.metadataPopup.style.display = 'none'
+    session.metadataBtn.click()
+  }
+
+  test('nothing of the previous creative can be saved onto the next one', async () => {
+    const session = buildSession({ creativeId: 'a' })
+    bindMetadataPopup(session)
+    getMock.mockResolvedValueOnce({ data: { owner: 'a' } }).mockRejectedValueOnce(new Error('500'))
+    openedOn(session, 'a')
+    await flushPromises()
+    expect(session.metadataSaveBtn.disabled).toBe(false)
+
+    openedOn(session, 'b')
+    expect(session.metadataEditor.value).toBe('')
+    session.metadataSaveBtn.click()
+    await flushPromises()
+    session.metadataSaveBtn.click()
+    expect(session.metadataSaveBtn.disabled).toBe(true)
+    expect(updateMetadataMock).not.toHaveBeenCalled()
+  })
+
+  test('a late answer for the previous creative is ignored', async () => {
+    const session = buildSession({ creativeId: 'a' })
+    bindMetadataPopup(session)
+    let answerA
+    getMock.mockReturnValueOnce(new Promise(resolve => { answerA = resolve })).mockResolvedValueOnce({ data: { owner: 'b' } })
+    openedOn(session, 'a')
+    openedOn(session, 'b')
+    await flushPromises()
+    answerA({ data: { owner: 'a' } })
+    await flushPromises()
+    expect(session.metadataEditor.value).toBe('owner: b\n')
+    expect(session.metadataSaveBtn.disabled).toBe(false)
+  })
+})

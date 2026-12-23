@@ -99,10 +99,8 @@ export default class extends ReloadableTree {
     this._viewRestoreGeneration += 1
     this.abortController?.abort()
     this.abortController = null
-    if (this._retryTimer) {
-      clearTimeout(this._retryTimer)
-      this._retryTimer = null
-    }
+    clearTimeout(this._retryTimer)
+    this.stopAnimation()
     window.removeEventListener('resize', this.handleResize)
     this.element.removeEventListener('creative-tree:updated', this.handleTreeUpdated)
     ROW_MUTATIONS.forEach(name => document.removeEventListener(name, this._handleCreativeSync))

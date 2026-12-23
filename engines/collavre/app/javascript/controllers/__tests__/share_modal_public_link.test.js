@@ -57,7 +57,7 @@ describe('share modal public link', () => {
     await openModal()
     jest.useFakeTimers()
     try {
-      fetch.mockResolvedValueOnce({ json: async () => ({ url: '/invite/abc' }) })
+      fetch.mockResolvedValueOnce({ ok: true, json: async () => ({ url: '/invite/abc' }) })
       document.getElementById('creative-invite-link').click()
       await jest.advanceTimersByTimeAsync(300)
       expect(fetch).toHaveBeenCalledTimes(3)

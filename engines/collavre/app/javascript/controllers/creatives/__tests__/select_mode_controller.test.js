@@ -13,6 +13,8 @@ jest.unstable_mockModule('../../../lib/api/csrf_fetch', () => ({
   updateCsrfTokenFromResponse: jest.fn(),
   refreshCsrfToken: jest.fn(),
 }))
+const alertDialog = jest.fn()
+jest.unstable_mockModule('../../../lib/utils/dialog', () => ({ alertDialog, confirmDialog }))
 jest.unstable_mockModule('../../../lib/utils/confirm_dialog', () => ({
   default: confirmDialog,
   confirmDialog,
@@ -46,7 +48,7 @@ async function mount(rowIds) {
   document.body.innerHTML = `
     <template id="creatives-empty-state-template">${EMPTY_HTML}</template>
     <div data-controller="creatives--select-mode">
-      <button id="delete-selection-btn" data-confirm="Are you sure?"
+      <button id="delete-selection-btn" data-confirm="Are you sure?" data-failure-message="Some were not deleted"
               data-creatives--select-mode-target="deleteButton"></button>
       <div id="creatives"></div>
     </div>
@@ -247,4 +249,29 @@ describe('pressing an already selected row', () => {
     press(row.querySelector('.creative-content'))
     expect(row.classList.contains('selected')).toBe(false)
   })
+})
+
+test('only the rows the server deleted are removed; the others stay selected', async () => {
+  application = await mount(['1', '2', '3', '4'])
+  const controller = controllerFor(application)
+  controller.toggle(new Event('click'))
+  controller.rowTargets.forEach(row => controller.applySelection(row, 'add'))
+  const destroyed = jest.fn()
+  const record = event => destroyed(event.detail.creativeIds)
+  document.addEventListener('creative-destroyed', record)
+  csrfFetch.mockImplementation(url => {
+    if (url.startsWith('/creatives/1?')) return Promise.resolve({ ok: true })
+    if (url.startsWith('/creatives/2?')) return Promise.resolve({ ok: false, status: 403 })
+    if (url.startsWith('/creatives/3?')) return Promise.resolve({ ok: true, redirected: true })
+    return Promise.reject(new Error('offline'))
+  })
+
+  await controller.deleteSelected(new Event('click'))
+  document.removeEventListener('creative-destroyed', record)
+  csrfFetch.mockImplementation(() => Promise.resolve({ ok: true }))
+
+  expect(destroyed.mock.calls).toEqual([[['1']]])
+  const left = Array.from(document.querySelectorAll('.select-creative-checkbox'))
+  expect(left.map(checkbox => [checkbox.value, checkbox.checked])).toEqual([['2', true], ['3', true], ['4', true]])
+  expect(alertDialog).toHaveBeenCalledWith('Some were not deleted')
 })

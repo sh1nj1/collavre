@@ -39,7 +39,6 @@
        --creative-tree-line-color: NOT set here; inline fallback var(--border-color) used.
        This ensures dark mode's --border-color override on body is respected. */
     --creative-tree-line-opacity: 0.5;
-    --creative-conflict: #ff9800;
     --creative-presence: #4a9eff;
     --preview-spinner-track: #ccc;
     --preview-spinner-arc: #555;

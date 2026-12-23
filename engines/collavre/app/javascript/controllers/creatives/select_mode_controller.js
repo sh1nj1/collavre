@@ -1,5 +1,6 @@
 import { Controller } from '@hotwired/stimulus'
 import csrfFetch from '../../lib/api/csrf_fetch'
+import { alertDialog } from '../../lib/utils/dialog'
 import { confirmDialog } from '../../lib/utils/confirm_dialog'
 import { removeTreeElement } from '../../modules/creative_tree_dom'
 import { isRowDragSource } from '../../components/creative_tree_row_document_view'
@@ -110,7 +111,7 @@ export default class extends Controller {
       return
     }
 
-    await Promise.all(
+    const results = await Promise.allSettled(
       ids.map((id) =>
         csrfFetch(`/creatives/${id}?delete_with_children=false`, {
           method: 'DELETE',
@@ -119,23 +120,32 @@ export default class extends Controller {
       )
     )
 
-    document.dispatchEvent(new CustomEvent('creative-destroyed', {
-      detail: { creativeIds: ids.map(String) }
-    }))
+    // A refused delete redirects, so only a direct success confirms the removal.
+    const deletedIds = ids.filter((_id, index) => results[index].value?.ok && !results[index].value.redirected)
+
+    if (deletedIds.length > 0) {
+      document.dispatchEvent(new CustomEvent('creative-destroyed', {
+        detail: { creativeIds: deletedIds.map(String) }
+      }))
+    }
 
     // Route through the shared helper: it drops the enclosing <creative-tree-row>
     // wrapper (removing only the inner .creative-tree left an empty wrapper behind,
     // which reads as "still populated") and restores the empty-state placeholder
     // once the last row is gone. The destroy broadcast excludes the initiating
     // user, so nothing else repairs this window's DOM.
-    ids.forEach((id) => {
+    deletedIds.forEach((id) => {
       removeTreeElement(document.getElementById(`creative-${id}`))
     })
 
-    this.clearSelection()
     if (this.hasSelectAllTarget) {
       this.selectAllTarget.checked = false
     }
+    if (deletedIds.length === ids.length) return this.clearSelection()
+
+    // The rows that were not deleted stay selected for another attempt.
+    const failureMessage = this.hasDeleteButtonTarget && this.deleteButtonTarget.dataset.failureMessage
+    if (failureMessage) alertDialog(failureMessage)
   }
 
   checkboxTargetConnected(checkbox) {

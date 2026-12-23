@@ -28,7 +28,6 @@
 #attach-image-btn,
 #cancel-edit-btn,
 #new-comment-form button[type="submit"],
-.delete-comment-btn,
 .comment-action-btn {
     border: none;
     background: none;
@@ -38,7 +37,6 @@
 }
 
 /* Buttons inherit the body font globally; keep the per-message action strip at its prior size. */
-.delete-comment-btn,
 .comment-action-btn {
     font-size: 0.8125rem;
 }

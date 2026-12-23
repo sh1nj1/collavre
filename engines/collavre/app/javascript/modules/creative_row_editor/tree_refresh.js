@@ -39,7 +39,8 @@ export function refreshRow(tree) {
   creativesApi.get(id)
     .then(data => {
       if (current()) updateRowFromData(rowEl, data);
-    });
+    })
+    .catch(error => console.error('CreativeRowEditor: Failed to refresh the row', error));
 }
 
 export function refreshChildren(tree) {
@@ -53,7 +54,8 @@ export function refreshChildren(tree) {
       renderCreativeTree(container, nodes, { replace: false });
       container.dataset.loaded = 'true';
       dispatchCreativeTreeUpdated(container);
-    });
+    })
+    .catch(error => console.error('CreativeRowEditor: Failed to refresh the children', error));
 }
 
 export function updateParentChildrenState(parentId) {

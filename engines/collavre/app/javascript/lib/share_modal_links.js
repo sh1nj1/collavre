@@ -64,13 +64,18 @@ export function initializeInviteLink(refresh) {
         },
         body: JSON.stringify({ creative_id: creativeId, permission, email: email || undefined })
       })
-        .then(r => r.json())
+        .then(r => {
+          if (!r.ok) throw new Error(`Invite request failed: ${r.status}`)
+          return r.json()
+        })
         .then(data => {
+          if (!data.url) throw new Error("Invite response has no link")
           copyLink(data.url, copiedTemplate.replace("__PERMISSION__", permissionLabel))
           refresh()
         })
         .catch(err => {
           console.error("Failed to create invite link", err)
+          showShareMessage(document.getElementById("share-creative-modal")?.dataset.errorMessage, "error")
         })
     }
 }

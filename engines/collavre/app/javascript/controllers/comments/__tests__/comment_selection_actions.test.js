@@ -125,3 +125,14 @@ test('dragging without a row is ignored and a successful move refreshes the list
   expect(host.clearSelection).toHaveBeenCalled()
   expect(host.loadInitialComments).toHaveBeenCalled()
 })
+
+test('a refused move is reported, keeps the selection and allows another try', async () => {
+  host.element.dataset.moveErrorText = 'Unable to move'
+  host.movingComments = true
+  fetch.mockResolvedValue({ ok: false })
+  host.moveSelectedComments(8)
+  await new Promise(resolve => setTimeout(resolve, 0))
+  expect(alertDialog).toHaveBeenCalledWith('Unable to move')
+  expect(host.clearSelection).not.toHaveBeenCalled()
+  expect(host.movingComments).toBe(false)
+})

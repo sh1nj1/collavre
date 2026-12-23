@@ -160,6 +160,30 @@ describe('refreshChildren', () => {
   })
 })
 
+describe('a failed refresh', () => {
+  test('keeps the row and the children on screen', async () => {
+    const log = jest.spyOn(console, 'error').mockImplementation(() => {})
+    const { tree } = buildRow(1)
+    const children = document.createElement('div')
+    children.className = 'creative-children'
+    children.dataset.loadUrl = '/creatives/1/children'
+    tree.appendChild(children)
+    rowRefreshGuard.mockReturnValue(() => true)
+    creativesApi.get.mockRejectedValue(new Error('500'))
+    creativesApi.loadChildren.mockRejectedValue(new Error('500'))
+
+    refreshRow(tree)
+    await expect(refreshChildren(tree)).resolves.toBeUndefined()
+    await flushPromises()
+
+    expect(updateRowFromData).not.toHaveBeenCalled()
+    expect(renderCreativeTree).not.toHaveBeenCalled()
+    expect(children.dataset.loaded).toBeUndefined()
+    expect(log).toHaveBeenCalledTimes(2)
+    log.mockRestore()
+  })
+})
+
 describe('updateParentChildrenState', () => {
   test('ignores a missing id, a missing tree and a tree without a row element', () => {
     updateParentChildrenState('')

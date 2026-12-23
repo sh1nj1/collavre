@@ -296,8 +296,8 @@ body.chat-fullscreen {
 }
 
 #new-comment-form.dnd-over-into textarea {
-    border-color: var(--link);
-    box-shadow: 0 0 0 2px color-mix(in srgb, var(--link) 25%, transparent);
+    border-color: var(--color-link);
+    box-shadow: 0 0 0 2px color-mix(in srgb, var(--color-link) 25%, transparent);
 }
 
 #new-comment-form button[type="submit"] {

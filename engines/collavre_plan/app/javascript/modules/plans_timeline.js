@@ -5,9 +5,13 @@ let plansTimelineScriptInitialized = false;
 if (!plansTimelineScriptInitialized) {
   plansTimelineScriptInitialized = true;
 
+  const initializedTimelines = new WeakSet();
+
   function initPlansTimeline(container) {
-    if (!container || container.dataset.initialized) return;
-    container.dataset.initialized = 'true';
+    if (!container || initializedTimelines.has(container)) return;
+    initializedTimelines.add(container);
+    // A page restored from the Turbo cache brings the old bars back without listeners.
+    container.replaceChildren();
 
     var plans = [];
     try { plans = JSON.parse(container.dataset.plans || '[]'); } catch (e) { }
@@ -227,7 +231,10 @@ if (!plansTimelineScriptInitialized) {
       // overwrite the result of a later request (e.g. rapid chip on/off).
       var seq = ++loadSeq;
       fetch(requestUrl)
-        .then(function (r) { return r.json(); })
+        .then(function (r) {
+          if (!r.ok) throw new Error('Failed to load plans: ' + r.status);
+          return r.json();
+        })
         .then(function (newPlans) {
           if (seq !== loadSeq) return;
           plans = newPlans.map(function (p) {
@@ -242,6 +249,11 @@ if (!plansTimelineScriptInitialized) {
           planEls = [];
           renderPlans();
           updatePlanPositions();
+        })
+        .catch(function (error) {
+          console.error(error);
+          // Let the same date be requested again.
+          if (seq === loadSeq) container.dataset.lastLoadedDate = '';
         });
     }
 
@@ -327,6 +339,10 @@ if (!plansTimelineScriptInitialized) {
 
     // Listen for plan creation from delegated handler
     const onPlanCreated = function (e) {
+      if (!container.isConnected) {
+        document.removeEventListener('plan:created', onPlanCreated);
+        return;
+      }
       // While a chip is active, the planned creative's derived
       // registration/modification marker stops being eligible (plan anchors
       // are excluded server-side), so re-fetch the authoritative view to drop

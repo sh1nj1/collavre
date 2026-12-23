@@ -6,7 +6,7 @@ import { jest } from '@jest/globals'
 const apiQueue = { name: 'queue' }
 const getMock = jest.fn()
 const needsReconciliationMock = jest.fn(() => false)
-const fetchReconciledMock = jest.fn()
+const fetchReconciledMock = jest.fn(() => Promise.resolve())
 const rememberPositionMock = jest.fn()
 const recoverFailedMock = jest.fn((_queue, data) => data)
 const needsRetryMock = jest.fn(() => false)
@@ -322,6 +322,19 @@ describe('loadCreative', () => {
     inlinePayloadMock.mockReturnValue(null)
     loadCreative(session, tree)
     expect(fetchReconciledMock).toHaveBeenCalled()
+  })
+
+  test('a failed fetch is logged and leaves the form as it is', async () => {
+    const log = jest.spyOn(console, 'error').mockImplementation(() => {})
+    const error = new Error('500')
+    const session = buildSession()
+    const { tree } = buildTree()
+    inlinePayloadMock.mockReturnValue(null)
+    fetchReconciledMock.mockReturnValueOnce(Promise.reject(error))
+    loadCreative(session, tree)
+    await new Promise(resolve => setTimeout(resolve, 0))
+    expect(log).toHaveBeenCalledWith('CreativeRowEditor: Failed to load the creative', error)
+    log.mockRestore()
   })
 
   test('the fetched creative is applied only while the editor is still on that revision', () => {

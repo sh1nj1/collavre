@@ -51,6 +51,16 @@ describe('command menu typeahead', () => {
     jest.clearAllMocks()
   })
 
+  test('navigation that keeps the chat open does not bind the menu again', async () => {
+    global.fetch = jest.fn().mockResolvedValue({ ok: true, json: () => COMMANDS })
+    const { textarea } = setup()
+    document.dispatchEvent(new Event('turbo:load'))
+    document.dispatchEvent(new Event('turbo:load'))
+    type(textarea, '/')
+    await settle()
+    expect(global.fetch).toHaveBeenCalledTimes(1)
+  })
+
   test('searches full prompts and inserts editable Markdown without submitting or losing the suffix', async () => {
     const body = 'Review **this**\n코드'
     global.fetch = jest.fn().mockResolvedValue({ ok: true, json: () => [

@@ -30,7 +30,7 @@
   display: none;
   font-size: 0.7em;
   font-weight: 600;
-  background: #4A154B;
+  background: #4A154B; /* stylelint-disable-line color-no-hex -- Slack brand colour, the same in every theme */
   color: white;
   padding: 0.15em 0.45em;
   border-radius: 4px;
@@ -42,13 +42,13 @@
 }
 
 .slack-channel-badge:hover {
-  background: #611f64;
+  background: #611f64; /* stylelint-disable-line color-no-hex -- lighter Slack brand colour */
 }
 
 .slack-channel-tooltip {
   display: none;
   font-size: 0.75em;
-  color: var(--color-text-secondary);
+  color: var(--text-muted);
   margin-left: 0.4em;
   white-space: nowrap;
   vertical-align: middle;

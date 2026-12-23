@@ -28,7 +28,7 @@ async function click(selector = '.plans-menu-btn span') {
 
 beforeEach(() => {
   renderMenu()
-  global.fetch = jest.fn().mockResolvedValue({ json: async () => [{ id: 1 }] })
+  global.fetch = jest.fn().mockResolvedValue({ ok: true, json: async () => [{ id: 1 }] })
   window.initPlansTimeline = jest.fn()
   notifyPopupOpen.mockClear()
 })
@@ -98,4 +98,16 @@ test('stores plans when the timeline initializer is unavailable', async () => {
   navigate()
   await click()
   expect(document.getElementById('plans-timeline').dataset.plans).toBe('[{"id":1}]')
+})
+
+test('a failed load is retried the next time the panel opens', async () => {
+  const log = jest.spyOn(console, 'error').mockImplementation(() => {})
+  fetch.mockResolvedValueOnce({ ok: false, status: 500, json: async () => ({ error: 'boom' }) })
+  await click()
+  expect(window.initPlansTimeline).not.toHaveBeenCalled()
+  await click()
+  await click()
+  expect(fetch).toHaveBeenCalledTimes(2)
+  expect(window.initPlansTimeline).toHaveBeenCalledTimes(1)
+  log.mockRestore()
 })

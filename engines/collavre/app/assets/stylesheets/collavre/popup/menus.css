@@ -183,7 +183,7 @@ body.chat-fullscreen #topic-list-modal {
 
 .delete-share-btn:hover {
   opacity: 1;
-  color: var(--danger);
+  color: var(--color-danger);
 }
 
 .share-modal-message {
@@ -225,7 +225,7 @@ body.chat-fullscreen #topic-list-modal {
 }
 
 .share-inherited-link:hover {
-  color: var(--text-link);
+  color: var(--color-link);
 }
 
 .share-inherited-short {

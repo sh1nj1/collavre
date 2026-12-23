@@ -325,4 +325,22 @@ describe('creative expansion persistence', () => {
     expect(JSON.parse(toggleFetch.mock.calls[1][1].body).expanded).toBe(false)
   })
 
+
+  test('a branch that failed to load can be opened again', async () => {
+    const logError = jest.spyOn(console, 'error').mockImplementation(() => {})
+    children.replaceChildren()
+    children.dataset.loaded = 'false'
+    children.dataset.loadUrl = '/creatives/1/children.json'
+    toggleFetch.mockResolvedValueOnce({ ok: false, status: 500 })
+    await controller.expandRow(row)
+    expect(row.expanded).toBe(false)
+    expect(row.hasChildren).toBe(true)
+    expect(children.dataset.loaded).toBe('false')
+
+    toggleFetch.mockResolvedValueOnce({ ok: true, json: async () => ({ creatives: [{ id: 2 }] }) })
+    await controller.expandRow(row)
+    expect(row.expanded).toBe(true)
+    expect(children.querySelectorAll('creative-tree-row')).toHaveLength(1)
+    logError.mockRestore()
+  })
 })

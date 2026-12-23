@@ -60,17 +60,17 @@ export async function convertComment(owner, button) {
   // ... (Existing logic) ...
   if (!(await confirmDialog(owner.element.dataset.convertConfirmText))) return
   const commentId = button.getAttribute('data-comment-id')
+  const reportFailure = () => alertDialog(owner.element.dataset.convertErrorText)
   fetch(`/creatives/${owner.creativeId}/comments/${commentId}/convert`, {
     method: 'POST',
     headers: { 'X-CSRF-Token': document.querySelector('meta[name=csrf-token]').content },
   }).then((response) => {
-    if (response.ok) {
-      // Conversion usually converts to creative, so maybe reload or redirect?
-      // Original code reloaded initial comments. Safe to do:
-      owner.loadInitialComments()
-      owner.reloadCreativeChildren()
-    }
-  })
+    if (!response.ok) return reportFailure()
+    // Conversion usually converts to creative, so maybe reload or redirect?
+    // Original code reloaded initial comments. Safe to do:
+    owner.loadInitialComments()
+    owner.reloadCreativeChildren()
+  }, reportFailure)
 }
 
 export function reloadCreativeChildren(owner) {
@@ -87,7 +87,7 @@ export function reloadCreativeChildren(owner) {
     renderCreativeTree(container, nodes, { replace: false })
     container.dataset.loaded = 'true'
     dispatchCreativeTreeUpdated(container)
-  })
+  }).catch((error) => console.error('Failed to reload the children', error))
 }
 
 export function reloadCreativeTree(owner) {

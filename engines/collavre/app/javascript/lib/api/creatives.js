@@ -9,14 +9,21 @@ function invalidateWorkspaceTreeOnSuccess(response) {
   return response
 }
 
+// csrfFetch resolves for any HTTP status, and a failed JSON request carries a
+// JSON error body that must not be mistaken for creative data.
+function parseJson(response) {
+  if (!response.ok) throw new Error(`Creative request failed: ${response.status}`)
+  return response.json()
+}
+
 export function get(id) {
   return csrfFetch(`/creatives/${id}.json`, {
     headers: JSON_HEADERS,
-  }).then((response) => response.json())
+  }).then(parseJson)
 }
 
 export function loadChildren(url) {
-  return csrfFetch(url, { headers: JSON_HEADERS }).then((response) => response.json())
+  return csrfFetch(url, { headers: JSON_HEADERS }).then(parseJson)
 }
 
 // Browse the creative tree for the picker popup. Returns the lightweight
@@ -28,7 +35,7 @@ export function browse(parentId) {
 
   return csrfFetch(`/creatives.json?${params.toString()}`, {
     headers: JSON_HEADERS,
-  }).then((response) => response.json())
+  }).then(parseJson)
 }
 
 export function search(query, { simple = false } = {}) {
@@ -41,7 +48,7 @@ export function search(query, { simple = false } = {}) {
 
   return csrfFetch(url, {
     headers: JSON_HEADERS,
-  }).then((response) => response.json())
+  }).then(parseJson)
 }
 
 export function createFromTitle(title) {

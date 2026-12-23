@@ -29,7 +29,10 @@ document.addEventListener('click', function(event) {
   const timeline = document.getElementById('plans-timeline')
   const plansUrl = area.dataset.plansUrl || '/plans.json'
   fetch(plansUrl)
-    .then(function(r) { return r.json() })
+    .then(function(r) {
+      if (!r.ok) throw new Error('Failed to load plans: ' + r.status)
+      return r.json()
+    })
     .then(function(plans) {
       if (timeline) { timeline.dataset.plans = JSON.stringify(plans) }
       if (window.initPlansTimeline && timeline) {
@@ -37,4 +40,5 @@ document.addEventListener('click', function(event) {
       }
       loadedAreas.add(area)
     })
+    .catch(function(error) { console.error(error) })
 })

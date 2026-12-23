@@ -23,10 +23,11 @@ export default class extends Controller {
         if (ua.indexOf("like Mac") !== -1) os = "iOS"
 
         let browser = "Browser"
-        if (ua.indexOf("Chrome") !== -1) browser = "Chrome"
+        // Edge names Chrome and Safari in its user agent as well.
+        if (ua.indexOf("Edg") !== -1) browser = "Edge"
+        else if (ua.indexOf("Chrome") !== -1) browser = "Chrome"
         else if (ua.indexOf("Safari") !== -1) browser = "Safari"
         else if (ua.indexOf("Firefox") !== -1) browser = "Firefox"
-        else if (ua.indexOf("Edg") !== -1) browser = "Edge"
 
         return `${browser} on ${os}`
     }

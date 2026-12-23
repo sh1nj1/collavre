@@ -76,6 +76,8 @@ export default class extends Controller {
   disconnect() {
     document.removeEventListener('submit', this.onSessionSubmit, true)
     this.streamObserver?.disconnect()
+    this.rootObserver?.disconnect()
+    clearTimeout(this.rootObserverTimer)
     document.removeEventListener('creative-editing:start', this.handleEditStart)
     document.removeEventListener('creative-editing:stop', this.handleEditStop)
     if (this._handleTreeUpdated) {
@@ -115,12 +117,12 @@ export default class extends Controller {
 
     if (!tryInfer()) {
       // Tree may not be loaded yet, observe for changes
-      const observer = new MutationObserver(() => {
+      const observer = this.rootObserver = new MutationObserver(() => {
         if (tryInfer()) observer.disconnect()
       })
       observer.observe(this.element, { childList: true, subtree: true })
       // Cleanup after 10s
-      setTimeout(() => observer.disconnect(), 10000)
+      this.rootObserverTimer = setTimeout(() => observer.disconnect(), 10000)
     }
   }
 

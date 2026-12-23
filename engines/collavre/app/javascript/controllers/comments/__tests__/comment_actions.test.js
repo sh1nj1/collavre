@@ -133,3 +133,28 @@ test('failed decisions restore the button and surface the server message', async
   expect(button.disabled).toBe(false)
   expect(alertDialog).toHaveBeenCalledWith('not allowed')
 })
+
+test('a failed reload of the children keeps the ones on screen', async () => {
+  const log = jest.spyOn(console, 'error').mockImplementation(() => {})
+  row.id = 'creative-children-1'
+  row.dataset.loadUrl = '/children'
+  loadChildren.mockRejectedValue(new Error('500'))
+  await host.reloadCreativeChildren()
+  expect(renderCreativeTree).not.toHaveBeenCalled()
+  expect(row.dataset.loaded).toBeUndefined()
+  expect(log).toHaveBeenCalledTimes(1)
+})
+
+test.each([
+  ['a refused', () => fetch.mockResolvedValue({ ok: false })],
+  ['an unreachable', () => fetch.mockRejectedValue(new Error('offline'))],
+])('%s conversion is reported', async (_label, fail) => {
+  host.element.dataset.convertErrorText = 'Not converted'
+  confirmDialog.mockResolvedValue(true)
+  fail()
+  await host.convertComment(button)
+  await settle()
+  expect(alertDialog).toHaveBeenCalledWith('Not converted')
+  expect(host.loadInitialComments).not.toHaveBeenCalled()
+  delete host.element.dataset.convertErrorText
+})

@@ -66,6 +66,15 @@ function applyDestroyedCreative(session, removal, response) {
   if (promotesChildrenToRoot) reloadCreativeTree();
 }
 
+// The creative still exists, so it has to accept saves again. A save queued
+// before the delete was dropped with it, so the open row counts as unsaved.
+function reportRemovalFailure(session, { id, tree }) {
+  session.destroyedCreativeIds.delete(String(id));
+  if (session.currentTree === tree) session.isDirty = true;
+  const message = session.deleteBtn?.dataset.failureMessage;
+  if (message) alertDialog(message);
+}
+
 export function deleteCurrent(session, withChildren) {
   if (!session.currentTree || !session.form.dataset.creativeId) return;
   const id = session.form.dataset.creativeId;
@@ -85,7 +94,11 @@ export function deleteCurrent(session, withChildren) {
   }
 
   const removal = { id, tree, parentId, isLink, withChildren };
-  creativesApi.destroy(id, withChildren).then((response) => applyDestroyedCreative(session, removal, response));
+  const reportFailure = () => reportRemovalFailure(session, removal);
+  creativesApi.destroy(id, withChildren).then((response) => {
+    if (!response.ok || response.redirected) return reportFailure();
+    applyDestroyedCreative(session, removal, response);
+  }, reportFailure);
 }
 
 // The picker is a later edit request too, and the link goes to the row it

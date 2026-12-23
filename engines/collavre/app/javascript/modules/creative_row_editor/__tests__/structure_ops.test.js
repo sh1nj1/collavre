@@ -82,15 +82,12 @@ describe('computeNewRowLevel', () => {
   })
 
   test('defaults to level 2 when the parent level is unknown or unparsable', () => {
-    const log = jest.spyOn(console, 'log').mockImplementation(() => {})
     expect(computeNewRowLevel('404', null, '')).toBe(2)
     const tree = document.createElement('div')
     tree.id = 'creative-8'
     tree.dataset.level = 'abc'
     document.body.appendChild(tree)
     expect(computeNewRowLevel('8', null, '')).toBe(2)
-    expect(log).toHaveBeenCalledWith('use default level 2')
-    log.mockRestore()
   })
 
   test('uses the reference node level for a root-level insert', () => {

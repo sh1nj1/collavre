@@ -25,7 +25,7 @@ test('the chevrons at the ends of the controls page the deck and stop at its end
   const next = document.getElementById('slide-next')
   const counter = document.getElementById('slide-counter')
   const fetchMock = jest.spyOn(globalThis, 'fetch')
-    .mockImplementation(() => Promise.resolve({ json: async () => ({ description: 'Slide' }) }))
+    .mockImplementation(() => Promise.resolve({ ok: true, json: async () => ({ description: 'Slide' }) }))
   document.dispatchEvent(new window.Event('DOMContentLoaded'))
 
   // On the first slide only "next" works.
@@ -48,4 +48,26 @@ test('the chevrons at the ends of the controls page the deck and stop at its end
   expect(counter.textContent).toBe('1 / 3')
   expect(prev.disabled).toBe(true)
   expect(next.disabled).toBe(false)
+})
+
+test.each([
+  ['an error answer', () => Promise.resolve({ ok: false, status: 500, json: async () => ({ error: 'boom' }) })],
+  ['a network failure', () => Promise.reject(new Error('offline'))],
+])('%s leaves the deck on the slide that is on screen', async (_label, answer) => {
+  document.body.innerHTML = `
+    <div id="slide-view" data-slide-ids="5,6" data-slide-parent-ids=",5" data-initial-index="0" data-root-id="5">
+      <div id="slide-content"><div class="creative-content">Deck</div></div>
+    </div>
+    <div id="slide-counter">1 / 2</div><button type="button" id="slide-next"></button>`
+  const log = jest.spyOn(console, 'error').mockImplementation(() => {})
+  jest.spyOn(globalThis, 'fetch').mockImplementation(answer)
+  document.dispatchEvent(new window.Event('DOMContentLoaded'))
+  document.getElementById('slide-next').click()
+  await new Promise(resolve => setTimeout(resolve, 0))
+
+  expect(document.getElementById('slide-content').textContent).toContain('Deck')
+  expect(document.getElementById('slide-counter').textContent).toBe('1 / 2')
+  expect(new URL(window.location.href).searchParams.get('slide')).not.toBe('1')
+  expect(log).toHaveBeenCalledTimes(1)
+  log.mockRestore()
 })

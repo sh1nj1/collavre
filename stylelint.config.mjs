@@ -49,5 +49,6 @@ export default {
     '**/vendor/**',
     '**/design_tokens.css',   // Token definitions can use raw values
     '**/dark_mode.css',       // Theme definitions can use raw values
+    '**/code_highlight.css',  // --syntax-* token definitions
   ],
 };

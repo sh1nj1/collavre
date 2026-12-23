@@ -390,8 +390,7 @@ export default class extends Controller {
     formData.append('comment[content]', content)
     formData.append('comment[review_type]', 'question')
     applyQuoteTarget(formData, { ...quote, quotes: [quote] })
-    const isPrivate = this.privateCheckboxTarget?.checked ?? false
-    if (isPrivate) formData.append('comment[private]', '1')
+    if (this.privateCheckboxTarget?.checked) formData.append('comment[private]', '1')
     appendRunOptions(this.formTarget, formData)
     // Same destination as an ordinary send, so an inbox question goes to the shown target.
     appendCommentDestination(formData, this)
@@ -414,6 +413,7 @@ export default class extends Controller {
         }
       })
       .catch((error) => {
+        if (sendKey === sendKeyFor(this.creativeId)) quotes.returnFailedQuestion(this, quote)
         alertDialog(error?.message || 'Failed to send question')
       })
       .finally(() => {

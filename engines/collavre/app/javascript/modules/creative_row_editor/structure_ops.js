@@ -33,7 +33,6 @@ export function computeNewRowLevel(parentId, referenceNode, afterId) {
       const parsed = Number(parentTree.dataset.level);
       if (!Number.isNaN(parsed)) return parsed + 1;
     }
-    console.log('use default level 2')
     return 2;
   }
   const normalized = normalizeRowNode(referenceNode) || (afterId ? treeRowElement(document.getElementById(`creative-${afterId}`)) : null);

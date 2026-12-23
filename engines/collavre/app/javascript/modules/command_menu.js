@@ -1,10 +1,12 @@
 import CommonPopup from '../lib/common_popup'
 import { caretAnchor } from '../utils/caret_position'
+import { createClaim } from '../lib/claim_element'
 import CommandArgsForm from './command_args_form'
 import { openCreativeLinkPicker } from './creative_link_picker'
 
 let commandMenuInitialized = false
 let commandSubmissionSequence = 0
+const claimTextarea = createClaim()
 
 const escapeHtml = (value) => String(value)
   .replace(/&/g, '&amp;')
@@ -152,7 +154,7 @@ if (!commandMenuInitialized) {
     const textarea = document.querySelector('#new-comment-form textarea')
     const menu = document.getElementById('command-menu')
     const popup = document.getElementById('comments-popup')
-    if (!textarea || !menu || !popup) return
+    if (!textarea || !menu || !popup || !claimTextarea(textarea)) return
 
     const list = menu.querySelector('[data-popup-list]')
     const labels = { more: menu.dataset.moreLabel || 'More', less: menu.dataset.lessLabel || 'Less' }

@@ -129,4 +129,19 @@ describe('CreativesSyncController subscribe timing', () => {
     expect(subscribeToCreatives).toHaveBeenCalledTimes(1)
     expect(subscribeToCreatives).toHaveBeenCalledWith(991, expect.any(Object))
   })
+
+  test('a row arriving after the page was left opens no subscription', async () => {
+    const root = document.createElement('div')
+    root.setAttribute('data-controller', 'creatives--sync')
+    document.body.appendChild(root)
+    await new Promise((resolve) => setTimeout(resolve, 0))
+    const controller = application.getControllerForElementAndIdentifier(root, 'creatives--sync')
+    controller.inferAndSubscribe()
+    root.remove()
+    await new Promise((resolve) => setTimeout(resolve, 0))
+    subscribeToCreatives.mockClear()
+    root.innerHTML = '<creative-tree-row parent-id="5"></creative-tree-row>'
+    await new Promise((resolve) => setTimeout(resolve, 0))
+    expect(subscribeToCreatives).not.toHaveBeenCalled()
+  })
 })

@@ -167,7 +167,7 @@
   pointer-events: auto;
   padding: 6px;
   font: inherit;
-  color: var(--text-color);
+  color: var(--text-primary);
   filter: none;
 }
 .document-viewer:not(.pdf-viewer) #slide-controls svg {
@@ -183,7 +183,7 @@
   transform: none;
 }
 .document-viewer:not(.pdf-viewer) #slide-controls [data-ppt-counter] {
-  color: var(--text-color);
+  color: var(--text-primary);
   text-shadow: none;
   white-space: nowrap;
 }
@@ -205,7 +205,7 @@
   padding: 16px;
   box-sizing: border-box;
   background: var(--surface-bg);
-  color: var(--text-color);
+  color: var(--text-primary);
   text-align: center;
 }
 

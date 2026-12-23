@@ -1,5 +1,6 @@
 import { Controller } from '@hotwired/stimulus'
 import csrfFetch from 'collavre/lib/api/csrf_fetch'
+import { alertDialog } from 'collavre/lib/utils/dialog'
 
 export default class extends Controller {
   static values = { url: String, error: String }
@@ -22,7 +23,7 @@ export default class extends Controller {
       document.dispatchEvent(new Event('chat-preference:changed'))
     } catch {
       this.element.value = this.saved
-      window.alert(this.errorValue)
+      alertDialog(this.errorValue)
     } finally {
       this.element.disabled = false
     }

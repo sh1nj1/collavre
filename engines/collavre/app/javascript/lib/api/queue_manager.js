@@ -144,12 +144,7 @@ class ApiQueueManager {
      */
     setupNetworkListeners() {
         window.addEventListener('online', () => {
-            console.log('Network online - processing queue')
             this.processQueue()
-        })
-
-        window.addEventListener('offline', () => {
-            console.log('Network offline - queue will resume when online')
         })
     }
 
@@ -313,7 +308,6 @@ class ApiQueueManager {
 
                 // If network error, stop processing and wait for online event
                 if (!navigator.onLine) {
-                    console.log('Network offline - pausing queue processing')
                     break
                 }
             }

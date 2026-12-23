@@ -3,6 +3,7 @@ import { applyQuoteTarget } from '../../lib/creative_quote'
 import { setSubmitMode } from './submit_button_mode'
 import { endAttentionReply } from './attention_reply'
 import { unpinInboxReplyTarget } from './inbox_reply_target'
+import { installReviewQuoteSuspension } from './review_quote_suspension'
 
 // review_type (and a document-mode quote target) staged by handleSend.
 export function _appendPendingReview(owner, formData) {
@@ -32,6 +33,28 @@ export function appendReviewQuote(owner, commentId, selectedText, options = {}) 
   owner.textareaTarget.value = ''
   owner.textareaTarget.placeholder = owner._getI18nText('reviewFeedbackPlaceholder', 'Write feedback for this quote...')
   owner.focusTextarea({ explicit: true })
+}
+
+// A question whose send failed goes back to the composer with its text.
+export function returnFailedQuestion(owner, quote) {
+  const store = owner._reviewStore
+  if (owner.editingId) {
+    // A message edit began meanwhile and has the textarea: wait for its end.
+    installReviewQuoteSuspension(owner)
+    store.putAside(quote)
+    owner._renderReviewQuoteChips()
+    return
+  }
+  if (store.isEmpty) owner._flushDraftSave()
+  store.saveTextarea(owner.textareaTarget.value)
+  store.putBack(quote)
+  if (quote.commentId) owner.quotedCommentIdTarget.value = quote.commentId
+  if (store.activeId === quote.id) {
+    owner.textareaTarget.value = quote.feedback
+    owner.textareaTarget.placeholder = owner._getI18nText('reviewFeedbackPlaceholder', 'Write feedback for this quote...')
+  }
+  owner._renderReviewQuoteChips()
+  owner._updateSubmitButton()
 }
 
 export function _commitActiveQuote(owner) {

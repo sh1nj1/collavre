@@ -83,6 +83,8 @@ export default class extends Controller {
     this.unsubscribe()
     this.stopAgentTaskPoll()
     this.clearAllStreamingHeartbeats()
+    this.clearTypingTimers()
+    this.releaseVisualViewport()
     this.textareaTarget.removeEventListener('input', this.handleInput)
     this.textareaTarget.removeEventListener('focus', this.handleFocus)
     this.textareaTarget.removeEventListener('blur', this.handleBlur)
@@ -578,16 +580,14 @@ export default class extends Controller {
 
   handleBlur() {
     this.stoppedTyping()
-    if (this.typingTimeoutHandle) {
-      clearTimeout(this.typingTimeoutHandle)
-      this.typingTimeoutHandle = null
-    }
     this.element.style.bottom = ''
     this.element.style.maxHeight = ''
-    if (window.visualViewport && this.visualViewportHandler) {
-      window.visualViewport.removeEventListener('resize', this.visualViewportHandler)
-      this.visualViewportHandler = null
-    }
+    this.releaseVisualViewport()
+  }
+
+  releaseVisualViewport() {
+    window.visualViewport?.removeEventListener('resize', this.visualViewportHandler)
+    this.visualViewportHandler = null
   }
 
   resetTypingTimeout() {

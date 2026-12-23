@@ -4,18 +4,29 @@ import { alertDialog } from '../../lib/utils/dialog';
 
 // The YAML metadata popup opened from the inline editor's toolbar.
 
+function setSaveEnabled({ metadataSaveBtn }, enabled) {
+  if (metadataSaveBtn) metadataSaveBtn.disabled = !enabled;
+}
+
 export function loadMetadataForCreative(session, creativeId) {
   const { metadataPopup, metadataEditor } = session;
   if (!creativeId || !metadataPopup || !metadataEditor) return;
+  // Until this creative's metadata arrives there is nothing of its own to save.
+  metadataPopup.dataset.creativeId = creativeId;
+  metadataEditor.value = '';
+  setSaveEnabled(session, false);
+  const isCurrent = () => metadataPopup.dataset.creativeId === String(creativeId);
   creativesApi.get(creativeId)
     .then(function (data) {
+      if (!isCurrent()) return;
       const metadataObj = data.data || {};
       const yamlStr = yaml.dump(metadataObj, { lineWidth: -1 });
       metadataEditor.value = yamlStr;
+      setSaveEnabled(session, true);
     })
     .catch(function (error) {
       console.error('Failed to load metadata:', error);
-      alertDialog('Failed to load metadata');
+      if (isCurrent()) alertDialog('Failed to load metadata');
     });
 }
 
@@ -30,6 +41,7 @@ export function reloadOpenMetadata(session, creativeId, data) {
   if (data.data !== undefined) {
     // Use data already fetched from API response — avoids extra request
     session.metadataEditor.value = yaml.dump(data.data || {}, { lineWidth: -1 });
+    setSaveEnabled(session, true);
   } else {
     loadMetadataForCreative(session, creativeId);
   }
@@ -48,7 +60,6 @@ function toggleMetadataPopup(session) {
   // A later edit request: a click waiting on a pending create must not
   // move the editor, and the popup saves to the row it was opened on.
   session.editTickets.take();
-  metadataPopup.dataset.creativeId = creativeId;
   loadMetadataForCreative(session, creativeId);
   metadataPopup.style.display = 'block';
 }

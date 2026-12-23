@@ -57,4 +57,9 @@ describe('TopicsController override topic selection', () => {
 
     expect(controller.currentTopicId).toBe('533')
   })
+
+  test('falls back to the creative named by the tree URL', () => {
+    controller.element.insertAdjacentHTML('afterend', '<div id="creatives" data-creatives--tree-url-value="/creatives.json?id=77"></div>')
+    expect(controller.creativeId).toBe('77')
+  })
 })

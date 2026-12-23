@@ -28,3 +28,53 @@ test('scroll bursts update labels once without rewriting bar geometry', () => {
   frame.mockRestore()
   jest.useRealTimers()
 })
+
+const settle = () => new Promise(resolve => setTimeout(resolve, 0))
+
+function timeline() {
+  document.body.innerHTML = '<button id="chip-registrations"></button><div id="plans-timeline"></div>'
+  const container = document.getElementById('plans-timeline')
+  const now = Date.now()
+  container.dataset.startDate = new Date(now - 86400000 * 30).toISOString()
+  container.dataset.endDate = new Date(now + 86400000 * 30).toISOString()
+  container.dataset.plans = JSON.stringify([{ id: 1, created_at: now, target_date: now, progress: 0 }])
+  return container
+}
+
+test('a failed window keeps its bars and can be requested again', async () => {
+  const log = jest.spyOn(console, 'error').mockImplementation(() => {})
+  const container = timeline()
+  window.initPlansTimeline(container)
+  global.fetch = jest.fn().mockResolvedValue({ ok: false, status: 500, json: async () => ({ error: 'boom' }) })
+  document.getElementById('chip-registrations').click()
+  await settle()
+  expect(container.querySelectorAll('.plan-bar')).toHaveLength(1)
+  expect(container.dataset.lastLoadedDate).toBe('')
+  expect(log).toHaveBeenCalledWith(expect.objectContaining({ message: 'Failed to load plans: 500' }))
+  log.mockRestore()
+})
+
+test('a timeline that left the page stops listening for new plans', () => {
+  const container = timeline()
+  window.initPlansTimeline(container)
+  container.remove()
+  const removed = jest.spyOn(document, 'removeEventListener')
+  const plan = { id: 2, created_at: Date.now(), target_date: Date.now(), progress: 0 }
+  document.dispatchEvent(new CustomEvent('plan:created', { detail: plan }))
+  expect(container.querySelectorAll('.plan-bar')).toHaveLength(1)
+  expect(removed).toHaveBeenCalledWith('plan:created', expect.any(Function))
+  removed.mockRestore()
+})
+
+test('a copy restored from the page cache is set up afresh', () => {
+  const container = timeline()
+  window.initPlansTimeline(container)
+  const restored = container.cloneNode(true)
+  container.replaceWith(restored)
+  const listen = jest.spyOn(restored, 'addEventListener')
+  window.initPlansTimeline(restored)
+  window.initPlansTimeline(restored)
+  expect(listen).toHaveBeenCalledTimes(1)
+  expect(restored.querySelectorAll('.timeline-scroll')).toHaveLength(1)
+  expect(restored.querySelectorAll('.plan-bar')).toHaveLength(1)
+})

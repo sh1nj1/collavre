@@ -188,3 +188,10 @@ test.each(['input', 'creative'])('ignores a rejected request after the %s change
   await flush()
   expect(document.querySelector('#mention-menu').style.display).toBe('block')
 })
+
+test('navigation that keeps the chat open does not repeat the search', () => {
+  document.dispatchEvent(new Event('turbo:load'))
+  document.dispatchEvent(new Event('turbo:load'))
+  input('@')
+  expect(fetch).toHaveBeenCalledTimes(1)
+})
