@@ -30,6 +30,23 @@ class CreativeContextsControllerTest < ActionDispatch::IntegrationTest
     assert_equal prompt.creative_snippet, response.parsed_body.first["label"]
   end
 
+  test "prompt lookup requires read access to the final origin of a chained link" do
+    prompt = Collavre::Creative.create!(user: users(:two), creative_type: "prompt", description: "Chained secret")
+    share = Collavre::CreativeShare.create!(creative: prompt, user: @admin, permission: :read)
+    middle = Collavre::Creative.create!(user: @admin, origin: prompt)
+    link = Collavre::Creative.create!(user: @admin, origin: middle)
+    @feature_a.update!(data: { "context_ids" => [ link.id ] })
+
+    get contexts_creative_path(@feature_a, prompts: 1), as: :json
+    assert_equal [ "Chained secret" ], response.parsed_body.pluck("body")
+
+    share.destroy!
+    assert_equal middle.id, link.reload.origin_id
+    get contexts_creative_path(@feature_a, prompts: 1), as: :json
+    assert_response :success
+    assert_empty response.parsed_body
+  end
+
   test "GET contexts returns empty list when no contexts configured" do
     get contexts_creative_path(@feature_a), headers: { "ACCEPT" => "application/json" }
     assert_response :success

@@ -21,14 +21,18 @@ module Collavre
         }
       end
 
-      # Fetch full bodies only on demand, with read access to both placement and origin.
+      # Fetch full bodies only on demand, with read access to both placement and
+      # final origin: `visible` stops at the next link of a chain, so the origin
+      # whose body is returned is authorized separately.
       def prompts
         ids = @creative.ordered_context_ids - @creative.effective_disabled_context_ids
-        visible = PermissionResolver.new(@user).visible(Creative.where(id: ids)).to_a
+        resolver = PermissionResolver.new(@user)
+        visible = resolver.visible(Creative.where(id: ids)).to_a
         OriginChainPreloader.preload(visible)
-        origins = visible.index_by(&:id).values_at(*ids).compact.map(&:effective_origin)
-        origins.uniq.filter_map do |origin|
-          next unless origin.creative_type == "prompt"
+        origins = visible.index_by(&:id).values_at(*ids).compact.map(&:effective_origin).uniq
+        readable_ids = resolver.visible(Creative.where(id: origins.map(&:id))).pluck(:id).to_set
+        origins.filter_map do |origin|
+          next unless origin.creative_type == "prompt" && readable_ids.include?(origin.id)
 
           body = origin.data["markdown_source"].presence || MarkdownConverter.html_to_markdown(origin.description)
           { label: origin.creative_snippet, body: body } if body.present?
