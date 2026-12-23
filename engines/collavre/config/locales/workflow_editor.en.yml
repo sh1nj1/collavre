@@ -108,6 +108,7 @@ en:
           events:
             comment_created: "Comment created"
             child_added: "Child item added"
+            user_added: "User added to my contacts"
             creative_completed: "Item reached 100% progress"
             workflow_step_completed: "Another rule finished"
             post_response: "After an agent replies"
@@ -127,6 +128,7 @@ en:
             trigger_restart: "Trigger restart"
             workflow: "Workflow"
             child_added: "Child added"
+            user_added: "User added to my contacts"
             creative_completed: "Item completed"
             agent_reply: "Agent reply"
             agent_turn: "Agent turn"

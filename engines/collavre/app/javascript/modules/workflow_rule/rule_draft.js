@@ -32,7 +32,7 @@ export const handlerTypesFor = event => HOOK_HANDLERS[event] || ROUTED_HANDLERS
 // Events whose rules can narrow to the linked item (or its direct children).
 export const SCOPED_EVENTS = ['child_added', 'creative_completed', 'pre_routing']
 // Events that carry no comment, so conditions on the comment never match them.
-export const COMMENTLESS_EVENTS = ['github_pr_checked', 'child_added', 'creative_completed']
+export const COMMENTLESS_EVENTS = ['github_pr_checked', 'user_added', 'child_added', 'creative_completed']
 export const PR_URL_PATTERN = 'https://github\\.com/[\\w.-]+/[\\w.-]+/pull/\\d+'
 // Common credential shapes: OpenAI/Anthropic-style keys, GitHub tokens, AWS
 // access key ids and PEM private keys.

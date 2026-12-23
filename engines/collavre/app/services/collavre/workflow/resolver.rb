@@ -128,7 +128,33 @@ module Collavre
 
         rule_ids = traverse_start_points
         indexed = rule_ids.empty? ? {} : Creative.where(id: rule_ids).index_by(&:id)
-        @rule_creatives = rule_ids.filter_map { |id| indexed[id] }
+        rules = rule_ids.filter_map { |id| indexed[id] }
+        rules = contact_rules(rules) if @context["event_name"] == "user_added"
+        @rule_creatives = rules
+      end
+
+      # Recheck on resume too. A shared or inherited rule cannot subscribe
+      # another person's conversation to the owner's contacts.
+      def contact_rules(rules)
+        owner_id = @context["workspace_user_id"]
+        return [] unless owner_id && @origin&.user_id == owner_id
+
+        candidates = rules.select { |rule| rule.user_id == owner_id && direct_contact_rule?(rule) }
+        return [] if candidates.empty? || !private_contact_target?(owner_id)
+
+        candidates.select { |rule| HookAuthorization.new(rule).author&.id == owner_id }
+      end
+
+      def direct_contact_rule?(rule)
+        payload = rule.data["workflow_rule"]
+        @rule_anchors[rule.id] == @origin.id && payload.is_a?(Hash) && payload["on"] == "user_added"
+      end
+
+      def private_contact_target?(owner_id)
+        return false unless Contact.exists?(id: @context.dig("contact", "id"), user_id: owner_id,
+          contact_user_id: @context.dig("contact", "user_id"))
+
+        @origin.all_shared_users(:read).all? { |share| share.user_id == owner_id || share.user&.ai_user? }
       end
 
       # Rule IDs in priority order; each rule counts once, at its first position.

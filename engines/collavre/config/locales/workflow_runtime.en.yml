@@ -28,4 +28,5 @@ en:
         non_emitting: "This handler never emits an event; the configured emits value has no effect."
         child_added: "Added item: %{link}"
         child_added_stage: "Added to: %{link} (the parent creative it was placed under)"
+        user_added: "User added to your contacts (ID %{id})"
         creative_completed: "Completed item (100%): %{link}"

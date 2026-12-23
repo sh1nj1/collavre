@@ -89,7 +89,7 @@ reply that completed the previous step (its topic and creative). When ordinary
 routing finds nobody (for example an event without a topic and no agent with a
 matching routing expression), no instruction is posted and the execution is sealed
 with reason `no_eligible_agent`; the event does not fall through to another rule.
-Rule-only events (`child_added`, `creative_completed`, `github_pr_*`) instead fall
+Rule-only events (`child_added`, `user_added`, `creative_completed`, `github_pr_*`) instead fall
 back to an agent shared on the event's creative before sealing, the nearest
 share winning: a write agent of the new child's parent for `child_added`;
 otherwise a write agent of the event creative itself, then one with feedback
@@ -444,3 +444,16 @@ Fatal validation returns 422; insufficient permissions return 403. A rule must b
 active and placed under an active document that is not an inbox or another rule.
 A direct linked child with its own rule metadata is interpreted and updated on that
 direct row, matching the routing resolver.
+
+## User added to my contacts
+
+Choose `user_added` and link the rule or its containing document directly in
+the chat context of an item you own. You must own and save the rule yourself.
+Public items and items readable by other people are excluded, including through
+inherited shares. Agents can still be granted access to handle the rule.
+
+Each eligible item gets one event when a new Contact record commits. Reusing
+an existing contact, appearing only in share history, and signing up without
+being added to your contacts do not trigger it. Liquid can read
+`contact.user_id` (the added user) and `contact.id` (the relationship).
+The instruction includes the added user's ID only.
