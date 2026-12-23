@@ -114,6 +114,7 @@ en:
         this message.
       convert_button: Convert
       convert_to_creative: Convert to Creative
+      convert_error: "Unable to convert the message."
       convert_confirm: This will add the comment content as a child creative of the
         current creative. Continue?
       copy_link_button: Copy link

@@ -60,6 +60,8 @@ en:
         unconvert_failed: Failed to unconvert this Creative.
         unconvert_no_parent: Cannot unconvert because this Creative has no parent.
         delete_selection: Delete selected
+        delete_selection_failed: "Some Creatives could not be deleted. They are still selected."
+        delete_failed: "Failed to delete this creative. Please check your connection and try again."
         are_you_sure_delete_selection: Are you sure you want to delete selected Creatives?
           This cannot be undone.
         creatives: All Items
