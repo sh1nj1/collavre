@@ -91,7 +91,7 @@ OpenClaw wants to send proactive message
     ↓
 Extracts nonce from user context
     ↓
-POST /openclaw/callback/:account_id
+POST /openclaw/callback/:user_id
     { "nonce": "...", "type": "proactive", "content": "..." }
     ↓
 Collavre verifies nonce (one-time use)
@@ -101,7 +101,7 @@ Creates comment on the creative
 
 ## API Endpoints
 
-### `POST /openclaw/callback/:account_id`
+### `POST /openclaw/callback/:user_id`
 
 Webhook endpoint for receiving messages from OpenClaw.
 
