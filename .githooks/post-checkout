@@ -24,5 +24,6 @@ if [ "$previous_ref" = "$null_ref" ]; then
   echo "📦 New worktree detected — running setup..."
   # Use main worktree's script (new worktree may not have it yet)
   MAIN_WT=$(git worktree list --porcelain | head -1 | sed 's/^worktree //')
-  bash "$MAIN_WT/bin/setup_worktree"
+  # The worktree exists even when setup fails; don't fail `git worktree add`.
+  bash "$MAIN_WT/bin/setup_worktree" || true
 fi
