@@ -25,24 +25,12 @@ export class CreativeTypeEditor {
       onClose: () => this.trigger.setAttribute('aria-expanded', 'false'),
       renderItem: item => (item.value === this.field.value ? '✓ ' : '') + escapeOption(item.name),
       onSelect: item => {
-        if (item.custom) this.options.push({ value: item.value, name: item.value })
-        this.error.textContent = ''
-        this.field.value = item.value
-        this.field.disabled = false
-        this.restoreLabel()
-        this.closeSearch()
-        if (item.value === 'workflow_rule') this.rulePanel.previewTemplates()
-        else this.rulePanel.hide()
+        this.select(item)
         onChange()
       }
     })
     this.cancelButton.addEventListener('click', () => {
-      this.rulePanel.hide()
-      this.field.value = this.baseline
-      this.field.disabled = !isSaving()
-      this.restoreLabel()
-      this.closeSearch()
-      this.error.textContent = ''
+      this.revert(isSaving())
       onChange()
     })
     // Keep focus in the search field until the trigger click toggles it closed.
@@ -60,6 +48,28 @@ export class CreativeTypeEditor {
     this.input.addEventListener('input', () => this.show(this.input.value))
     this.input.addEventListener('keydown', event => this.keydown(event))
     this.input.addEventListener('blur', () => this.popup.hide())
+  }
+
+  select(item) {
+    if (item.custom) this.options.push({ value: item.value, name: item.value })
+    this.error.textContent = ''
+    this.field.value = item.value
+    this.field.disabled = false
+    this.restoreLabel()
+    this.closeSearch()
+    if (item.value === 'workflow_rule') this.rulePanel.previewTemplates()
+    else this.rulePanel.hide()
+  }
+
+  // A save in flight may still carry the abandoned type, so the baseline stays
+  // enabled to be sent after it.
+  revert(saving) {
+    this.rulePanel.hide()
+    this.field.value = this.baseline
+    this.field.disabled = !saving
+    this.restoreLabel()
+    this.closeSearch()
+    this.error.textContent = ''
   }
 
   closeSearch() {
