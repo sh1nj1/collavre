@@ -8,6 +8,11 @@ require "socket"
 class CollavreCliTest < ActiveSupport::TestCase
   NODE = File.realpath(ENV.fetch("PATH").split(File::PATH_SEPARATOR).map { |dir| File.join(dir, "node") }.find { |f| File.executable?(f) })
 
+  # The CLI prefers COLLAVRE_CONFIG_DIR over HOME, so one inherited from the
+  # developer's shell would point these tests at a real config and token.
+  setup { @inherited_config_dir = ENV.delete("COLLAVRE_CONFIG_DIR") }
+  teardown { ENV["COLLAVRE_CONFIG_DIR"] = @inherited_config_dir }
+
   test "auth creates and repairs credential paths with owner-only modes" do
     [ false, true ].each do |preexisting|
       Dir.mktmpdir do |home|
@@ -166,6 +171,14 @@ class CollavreCliTest < ActiveSupport::TestCase
     assert_includes stderr, "Not linked"
   end
 
+  test "characters split across network chunks are decoded whole" do
+    text = "결제 일정"
+    out = with_split_sse_server(text) { |home, port| run_cli(home, port, [ "get", "5" ]) }
+
+    assert_predicate out.last, :success?, out[1]
+    assert_equal "#{text}\n", out.first
+  end
+
   test "git-setup makes Collavre the only github.com credential helper" do
     Dir.mktmpdir do |home|
       env = { "HOME" => home, "XDG_CONFIG_HOME" => File.join(home, ".xdg"), "GIT_CONFIG_NOSYSTEM" => "1" }
@@ -223,6 +236,38 @@ class CollavreCliTest < ActiveSupport::TestCase
     reader.join(5)
     [ request, result ]
   ensure
+    server&.close
+  end
+
+  # An MCP server that sends the tool result in two writes, split inside the
+  # first multibyte character.
+  def with_split_sse_server(text)
+    server = TCPServer.new("127.0.0.1", 0)
+    thread = Thread.new do
+      stream = server.accept
+      nil until stream.gets == "\r\n"
+      stream.write("HTTP/1.1 200 OK\r\nContent-Type: text/event-stream\r\n\r\ndata: /mcp/messages?s=1\n\n")
+      post = server.accept
+      length = 0
+      while (line = post.gets) != "\r\n"
+        length = line.split(":").last.to_i if line.downcase.start_with?("content-length")
+        chunked = true if line.downcase.start_with?("transfer-encoding")
+      end
+      raw = chunked ? post.read(post.gets.to_i(16)) : post.read(length)
+      post.write("HTTP/1.1 202 Accepted\r\nContent-Length: 0\r\nConnection: close\r\n\r\n")
+      post.close
+      result = { content: [ { type: "text", text: text } ] }
+      event = "data: #{{ jsonrpc: "2.0", id: JSON.parse(raw)["id"], result: result }.to_json}\n\n".b
+      split = event.index(text[0].b) + 1
+      stream.setsockopt(Socket::IPPROTO_TCP, Socket::TCP_NODELAY, 1)
+      [ event[0...split], event[split..] ].each { |part| stream.write(part); stream.flush; sleep 0.2 }
+      stream.close
+    rescue IOError, SystemCallError
+      nil
+    end
+    Dir.mktmpdir { |home| yield home, server.addr[1] }
+  ensure
+    thread&.join(5)
     server&.close
   end
 

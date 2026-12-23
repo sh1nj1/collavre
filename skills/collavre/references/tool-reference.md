@@ -37,6 +37,8 @@ Create a new Creative.
 | `progress` | Float | No | 0 | Initial progress (0.0–1.0) |
 | `after_id` | Integer | No | — | Sibling ID to insert after |
 | `before_id` | Integer | No | — | Sibling ID to insert before |
+| `creative_type` | String | No | — | Free-form type label; `workflow_rule` makes an automation rule |
+| `rule` | Object | No | — | Rule settings; only with `creative_type: "workflow_rule"` |
 
 **Block rule:** match the shape of the siblings. A Creative is one block: a
 title, or at most 5 lines. Content longer than that (or over 500 characters, or
@@ -60,6 +62,8 @@ Update an existing Creative.
 | `description` | String | No | — | New content/title, written as Markdown (GFM); replaces the whole body |
 | `progress` | Float | No | — | Only `1.0` allowed; leaf Creatives only |
 | `parent_id` | Integer | No | — | New parent ID (0 = make root) |
+| `creative_type` | String | No | — | New type label (empty string clears it); unchanged when omitted |
+| `rule` | Object | No | — | Replaces the whole settings of a workflow rule; unchanged when omitted |
 
 **Constraints:**
 - Progress: only `1.0` accepted (mark complete). No partial progress.
@@ -140,7 +144,8 @@ Import a markdown document as a Creative tree. Uses the built-in MarkdownImporte
 
 | Param | Type | Required | Description |
 |-------|------|----------|-------------|
-| `markdown` | String | **Yes** | Markdown text to import |
+| `markdown` | String | One of | Markdown text to import |
+| `attachment_id` | Integer | the two | Readable `.md` or `.pptx` attachment, from `creative_list_attachments_service` |
 | `parent_id` | Integer | **Yes** | Parent Creative ID to import under |
 
 **Supported markdown elements:**
@@ -308,6 +313,8 @@ work.
 |-------|------|----------|-------------|
 | `topic_id` | Integer | **Yes** | Topic to post to |
 | `content` | String | **Yes** | Message body or initial instruction; Markdown is supported |
+| `quoted_comment_id` | Integer | No | Message in the same Creative this one is about; required with `review_type` |
+| `review_type` | String | No | `question` or `review`: asks the @mentioned person to answer |
 
 The caller remains the visible author. Human-authored messages follow ordinary
 comment dispatch. Agent-authored messages dispatch as A2A work, so a coordinator
