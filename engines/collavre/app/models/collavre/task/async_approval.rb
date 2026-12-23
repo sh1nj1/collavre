@@ -19,6 +19,8 @@ module Collavre
         return unless agent.cli_proxy_agent?
 
         async_approval_gates.each do |comment|
+          next if comment.approval_gate_action&.dig("cancelled")
+
           AsyncApprovalResumeJob.perform_later(comment.id)
         rescue StandardError => e
           # The committed decision is retried by AsyncApprovalSweepJob.

@@ -84,7 +84,7 @@ Collavre::Engine.routes.draw do
     resources :comments, only: [ :index, :create, :destroy, :show, :update ] do
       member do
         post :convert
-        %i[approve deny].each { |action| post action }
+        %i[approve deny cancel].each { |action| post action }
         patch :update_action
         delete :reactions, to: "comments/reactions#destroy"
         get :download_images

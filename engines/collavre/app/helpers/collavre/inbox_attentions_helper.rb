@@ -24,8 +24,9 @@ module Collavre
       source = attention.source_comment
       return [] unless attention.kind == "approval" && source && source.approval_status(user) == :ok
 
-      deniable = source.claude_channel_permission? || source.approval_gate?
-      deniable ? %w[deny approve] : %w[approve]
+      return %w[cancel deny approve] if source.approval_gate? || source.claude_channel_approval_request?
+
+      source.claude_channel_permission? ? %w[deny approve] : %w[approve]
     end
 
     def attention_decision_path(attention, decision)

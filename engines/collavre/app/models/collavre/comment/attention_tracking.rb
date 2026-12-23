@@ -19,6 +19,8 @@ module Collavre
 
       # How a decided approval reads in the attention history.
       def attention_decision
+        return "cancelled" if approval_gate_action&.dig("cancelled") || claude_channel_permission_action&.dig("cancelled")
+
         denied = approval_gate_denied? || claude_channel_permission_denied?
         denied ? "denied" : "approved"
       end

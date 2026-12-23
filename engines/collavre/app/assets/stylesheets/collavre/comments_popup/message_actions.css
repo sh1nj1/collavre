@@ -230,6 +230,7 @@
     gap: 0.5em;
 }
 
+.cancel-comment-btn,
 .edit-comment-action-btn,
 .approve-comment-btn,
 .deny-comment-btn {
@@ -337,6 +338,13 @@
     border-radius: 999px;
 }
 
+.approval-badge.cancelled-label,
+.cancel-comment-btn {
+    background: var(--surface-btn);
+    color: var(--text-secondary);
+    border: 1px solid var(--border-color);
+}
+
 .approval-badge.pending-label {
     background: color-mix(in srgb, var(--color-warning) 18%, transparent);
     color: color-mix(in srgb, var(--color-warning) 50%, var(--text-primary));
@@ -350,7 +358,7 @@
 }
 
 .kind-approval .attention-snooze > summary,
-:is(.approval-decisions, .attention-actions) :is(.approve-comment-btn, .deny-comment-btn) {
+:is(.approval-decisions, .attention-actions) :is(.approve-comment-btn, .deny-comment-btn, .cancel-comment-btn) {
     padding: 0.45em 1.1em;
     font-size: 0.875rem;
     font-weight: 600;

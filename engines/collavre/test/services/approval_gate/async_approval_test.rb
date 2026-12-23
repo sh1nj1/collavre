@@ -164,6 +164,21 @@ module Collavre
       assert_empty @task.async_approval_gates
     end
 
+    test "cancel before turn completion stays silent even on late delivery" do
+      request
+      assert_no_enqueued_jobs only: AsyncApprovalResumeJob do
+        decide("cancelled")
+        assert @task.reload.running?
+        @task.update!(status: "done")
+      end
+      assert_no_difference([ "Task.count", "Comment.count" ]) do
+        resume
+        AsyncApprovalSweepJob.perform_now
+      end
+      assert_raises(Comments::ApprovalGateDecision::InvalidDecision) { decide }
+      assert_raises(Comments::ApprovalGateDecision::InvalidDecision) { decide("cancelled") }
+    end
+
     %w[approved denied].each do |value|
       test "#{value} before turn end resumes only after completion and only once" do
         request

@@ -89,10 +89,23 @@ module Collavre
 
       assert_select "##{dom_id(gate)} button.deny-comment-btn" \
         "[data-url='#{collavre.deny_creative_comment_path(@creative, gate.source_comment)}']"
+      assert_select "##{dom_id(gate)} button.cancel-comment-btn[data-url='#{collavre.cancel_creative_comment_path(@creative, gate.source_comment)}']"
       assert_select "##{dom_id(gate)} textarea[data-approval-reason]"
       assert_select "##{dom_id(foreign)} textarea", 0
       assert_select "##{dom_id(gate)} button.approve-comment-btn"
       assert_select "##{dom_id(foreign)} button.approve-comment-btn, ##{dom_id(foreign)} button.deny-comment-btn", 0
+    end
+
+    test "cancel clears a stale async approval from the inbox without scheduling recovery" do
+      source = approval_source(action: "approval_gate", mode: "async", task_id: -1)
+      gate = track("approval", source: source)
+      post collavre.cancel_creative_comment_path(@creative, source)
+      assert_response :success
+      assert_equal "cancelled", gate.reload.resolved_via
+      refute source.reload.async_approval_recovery_pending?
+      assert_nil source.approval_gate_action["decision"]
+      get collavre.inbox_attentions_path(kind: "approval")
+      assert_select "##{dom_id(gate)}", 0
     end
 
     test "handoff chat links target the recorded topic when available" do

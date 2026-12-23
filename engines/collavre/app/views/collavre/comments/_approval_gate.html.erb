@@ -2,7 +2,7 @@
   <div class="comment-approval-reason comment-approve-hidden" data-comment-target="actionApproveControls">
     <%= render "collavre/comments/approval_reason", field_id: "approval-reason-#{comment.id}" %>
     <div class="approval-decisions">
-      <% %w[deny approve].each do |decision| %>
+      <% %w[cancel deny approve].each do |decision| %>
         <button type="button" class="<%= decision %>-comment-btn" data-comment-target="<%= decision %>Button" data-comment-id="<%= comment.id %>"><%= t("collavre.comments.#{decision}_button") %></button>
       <% end %>
     </div>

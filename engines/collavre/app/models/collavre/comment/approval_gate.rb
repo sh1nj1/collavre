@@ -25,7 +25,8 @@ module Collavre
       end
 
       def approval_gate_reason
-        approval_gate_action&.dig("decision", "reason")
+        payload = approval_gate_action
+        payload&.dig("cancelled") ? payload["reason"] : payload&.dig("decision", "reason")
       end
 
       def approval_gate_action
@@ -68,8 +69,7 @@ module Collavre
         cancelled = task.with_lock { cancel_undecided_gate(task, payload["tool_call_id"]) }
         return unless cancelled
 
-        Orchestration::ResourceTracker.for(task.agent).release!(task.id) if task.agent
-        Orchestration::AgentOrchestrator.dequeue_next_for_topic(task.topic_id, task.creative_id)
+        task.release_cancelled_gate
       end
 
       def withdraw_async_continuation(payload)
