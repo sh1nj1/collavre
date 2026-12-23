@@ -3,7 +3,7 @@ module Collavre
     self.table_name = "users"
 
     include HasInboxCreative
-    include AgentLiveness, AgentRunOptions, SystemAgentIdentity, AiCapabilities, Withdrawable
+    include AgentLiveness, AgentRunOptions, SystemAgentIdentity, AiCapabilities, Withdrawable, AccountLockout
 
     has_many :user_themes, class_name: "Collavre::UserTheme", dependent: :destroy
 
@@ -318,36 +318,6 @@ module Collavre
 
     def display_name
       name.presence || email
-    end
-
-    # Account lockout methods
-    def locked?
-      locked_at.present? && locked_at > Collavre::SystemSetting.lockout_duration.ago
-    end
-
-    def lock_account!
-      update_columns(locked_at: Time.current)
-    end
-
-    def unlock_account!
-      update_columns(locked_at: nil, failed_login_attempts: 0)
-    end
-
-    def record_failed_login!
-      with_lock do
-        attempts = failed_login_attempts.to_i + 1
-        lock_time = attempts >= Collavre::SystemSetting.max_login_attempts ? Time.current : locked_at
-        update_columns(failed_login_attempts: attempts, locked_at: lock_time)
-      end
-    end
-
-    def reset_failed_login_attempts!
-      update_column(:failed_login_attempts, 0) if failed_login_attempts.to_i > 0
-    end
-
-    def remaining_lockout_time
-      return 0 unless locked?
-      ((locked_at + Collavre::SystemSetting.lockout_duration) - Time.current).to_i
     end
 
     def password_meets_minimum_length

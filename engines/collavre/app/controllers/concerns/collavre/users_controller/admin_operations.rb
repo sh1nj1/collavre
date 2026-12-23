@@ -120,9 +120,11 @@ module Collavre
       return users unless %w[0 1].include?(filters[:locked])
 
       cutoff = Collavre::SystemSetting.lockout_duration.ago
-      return users.where("locked_at > ?", cutoff) if filters[:locked] == "1"
+      if filters[:locked] == "1"
+        return users.where("locked_at > ?", cutoff).or(users.where.not(admin_locked_at: nil))
+      end
 
-      users.where(locked_at: nil).or(users.where(locked_at: ..cutoff))
+      users.where(admin_locked_at: nil).merge(users.where(locked_at: nil).or(users.where(locked_at: ..cutoff)))
     end
 
     def users_index_redirect_path

@@ -114,4 +114,33 @@ class Webauthn::SessionsControllerTest < ActionDispatch::IntegrationTest
     assert_response :ok
     assert invitation.reload.accepted_at, "Invitation should be accepted after sign-in with token"
   end
+
+  test "an administrator lock blocks passkey sign-in" do
+    user = users(:two)
+    user.update!(email_verified_at: Time.current)
+    user.lock_account!
+
+    assert_no_difference("Session.count") { sign_in_with_passkey(user) }
+
+    assert_response :unprocessable_entity
+    assert_equal I18n.t("collavre.users.sessions.new.account_locked_by_admin"), response.parsed_body["message"]
+  end
+
+  test "failed password attempts do not block passkey sign-in" do
+    user = users(:two)
+    user.update!(email_verified_at: Time.current)
+    user.update_columns(locked_at: Time.current)
+
+    sign_in_with_passkey(user)
+
+    assert_response :ok
+  end
+
+  private
+
+  def sign_in_with_passkey(user)
+    WebauthnCredential.create!(user: user, webauthn_id: "lock_test", public_key: "public_key", sign_count: 0)
+    verified = Struct.new(:id, :sign_count) { def verify(*, **) = true }.new("lock_test", 1)
+    WebAuthn::Credential.stub(:from_get, verified) { post webauthn_session_url, params: { id: "lock_test" } }
+  end
 end

@@ -4,6 +4,7 @@ module Collavre
 
     allow_unauthenticated_access only: :callback
     before_action -> { enforce_auth_provider!(:google) }, only: :callback
+    before_action :refuse_admin_locked_account, only: :callback
 
     def callback
       auth = request.env["omniauth.auth"]
@@ -46,6 +47,12 @@ module Collavre
     end
 
     private
+
+    def refuse_admin_locked_account
+      return unless Collavre::User.find_by(email: request.env["omniauth.auth"].info.email)&.admin_locked?
+
+      redirect_to new_session_path, alert: I18n.t("collavre.users.sessions.new.account_locked_by_admin")
+    end
 
     # What the sign-in button sent along to Google and back.
     def apply_sign_in_params(user, sign_in_params)

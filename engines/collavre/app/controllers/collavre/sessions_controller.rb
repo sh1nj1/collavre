@@ -9,19 +9,14 @@ module Collavre
                only: :create,
                with: -> { redirect_to new_session_url, alert: I18n.t("collavre.users.sessions.new.try_again_later") })
 
+    before_action :refuse_locked_account, only: :create
+
     def new
     end
 
     def create
       credentials = params.permit(:email, :password)
       user = Collavre::User.find_by(email: credentials[:email]&.downcase)
-
-      # Check if account is locked
-      if user&.locked?
-        minutes = (user.remaining_lockout_time / 60.0).ceil
-        redirect_to new_session_path, alert: I18n.t("collavre.users.sessions.new.account_locked", minutes: minutes)
-        return
-      end
 
       if user && user.authenticate(credentials[:password])
         if user.email_verified?
@@ -52,5 +47,14 @@ module Collavre
     end
 
     private
+
+    def refuse_locked_account
+      user = Collavre::User.find_by(email: params.permit(:email)[:email]&.downcase)
+      return unless user&.locked?
+
+      minutes = (user.remaining_lockout_time / 60.0).ceil
+      key = user.admin_locked? ? "account_locked_by_admin" : "account_locked"
+      redirect_to new_session_path, alert: I18n.t("collavre.users.sessions.new.#{key}", minutes: minutes)
+    end
   end
 end

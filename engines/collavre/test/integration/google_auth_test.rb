@@ -56,4 +56,20 @@ class GoogleAuthTest < ActionDispatch::IntegrationTest
 
     assert creative.has_permission?(User.find_by!(email: "invited-google@example.com"), :read)
   end
+
+  test "an administrator lock blocks Google sign-in without touching the account" do
+    user = users(:two)
+    user.lock_account!
+    OmniAuth.config.mock_auth[:google_oauth2] = OmniAuth::AuthHash.new(
+      provider: "google_oauth2", uid: "locked-uid",
+      info: { email: user.email, name: "Locked" },
+      credentials: { token: "t", refresh_token: "r", expires_at: 1.hour.from_now.to_i }
+    )
+
+    assert_no_difference("Session.count") { post "/auth/google_oauth2/callback" }
+
+    assert_redirected_to collavre.new_session_path
+    assert_equal I18n.t("collavre.users.sessions.new.account_locked_by_admin"), flash[:alert]
+    assert_not_equal "locked-uid", user.reload.google_uid
+  end
 end

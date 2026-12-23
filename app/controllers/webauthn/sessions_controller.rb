@@ -1,6 +1,7 @@
 module Webauthn
   class SessionsController < ApplicationController
     include WebauthnChallenge
+    include Collavre::SuccessfulAuthentication
 
     allow_unauthenticated_access only: [ :new, :create ]
     before_action -> { enforce_auth_provider!(:passkey) }, only: %i[new create]
@@ -30,12 +31,11 @@ module Webauthn
 
           credential.update!(sign_count: webauthn_credential.sign_count)
 
-          if credential.user.email_verified?
+          if credential.user.admin_locked?
+            render json: { status: "error", message: I18n.t("collavre.users.sessions.new.account_locked_by_admin") }, status: :unprocessable_entity
+          elsif credential.user.email_verified?
             handle_invitation_for(credential.user) if params[:invite_token].present?
-            return_to = session[:return_to_after_authenticating]
-            reset_session
-            session[:return_to_after_authenticating] = return_to if return_to
-            start_new_session_for credential.user
+            rotate_session_for(credential.user)
             render json: { status: "ok", redirect_url: after_authentication_url }, status: :ok
           else
             render json: { status: "error", message: I18n.t("users.sessions.new.email_not_verified") }, status: :unprocessable_entity
