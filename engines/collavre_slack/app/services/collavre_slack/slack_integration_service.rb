@@ -6,7 +6,7 @@ module CollavreSlack
     end
 
     def link_channel(creative:, channel_id:, channel_name:)
-      SlackChannelLink.create!(
+      SlackChannelLink.create(
         creative: creative,
         slack_account: slack_account,
         channel_id: channel_id,
