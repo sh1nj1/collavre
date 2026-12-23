@@ -1,7 +1,7 @@
 <% if CollavreTranslation.enabled? %>
   <% settings = CollavreTranslation::ChatPreference.settings(Current.user, creative.effective_origin) %>
   <% scope = "collavre_translation.chat" %>
-  <label class="popup-menu-item" style="display: grid; gap: var(--space-1); padding: var(--space-1) var(--space-2); font-size: var(--text-1)"
+  <label class="popup-menu-item" data-auto-translation-setting style="display: grid; gap: var(--space-1); padding: var(--space-1) var(--space-2); font-size: var(--text-1)"
          title="<%= t("#{scope}.help") %>">
     <%= t("#{scope}.label") %>
     <select style="min-width: 0; font: inherit" data-controller="chat-preference" data-action="change->chat-preference#save"

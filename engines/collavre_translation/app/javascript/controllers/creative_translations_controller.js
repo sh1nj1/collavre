@@ -7,12 +7,20 @@ import { LABEL, ROWS, PROTECTED, translationSource, translationContent, translat
 
 
 export default class extends Controller {
-  static values = { base: String, original: String, translated: String, auto: { type: Boolean, default: true } }
+  static values = { scoped: Boolean, base: String, original: String, translated: String, auto: { type: Boolean, default: true } }
 
   connect() {
     this.rows = new Map()
-    // With automatic translation off, rows load only after the reader asks for it.
-    this.showTranslated = this.autoValue
+    // With overrides, each visible row's cache lookup also checks its inherited setting.
+    this.showTranslated = this.autoValue || this.scopedValue
+    this.refresh = () => {
+      this.scopedValue = true
+      this.manual = false
+      this.showTranslated = true
+      this.rows.forEach((state, row) => this.cleanup(row, state))
+      this.scan()
+    }
+    document.addEventListener('chat-preference:changed', this.refresh)
     this.manual = false
     this.observer = new MutationObserver(() => {
       if (this.scanFrame != null) return
@@ -63,9 +71,14 @@ export default class extends Controller {
           headers: { Accept: 'application/json' } })
         if (response.status === 403 && new URL(url, window.location.origin).searchParams.has('manual')) state.denied = true
         if (!response.ok) throw new Error('Translation unavailable')
+        if (response.status === 204) return { status: 'disabled' }
         return response.json()
       }
       let result = await request('GET')
+      if (result.status === 'disabled') {
+        state.blocked = true
+        return
+      }
       if (['missing', 'pending'].includes(result.status) || (retryFailed && result.status === 'failed')) result = await request('POST')
       if (state.abort.signal.aborted || row.dataset.creativeId !== state.id || translationSource(row) !== state.source) return
       if (row.matches(LABEL)) {
@@ -94,9 +107,9 @@ export default class extends Controller {
 
   // A reader's explicit request translates even when their automatic translation is off.
   requestUrl(path) {
-    if (!this.manual) return path
+    if (!this.manual && !this.scopedValue) return path
     const url = new URL(path, window.location.origin)
-    url.searchParams.set('manual', '1')
+    url.searchParams.set(this.manual ? 'manual' : 'auto', '1')
     return url.pathname + url.search
   }
 
@@ -151,6 +164,8 @@ export default class extends Controller {
     })
     this.updateMenu()
     menu.append(this.menuButton)
+    const setting = menu.querySelector('[data-auto-translation-setting]')
+    if (setting) menu.append(setting)
   }
 
   get translationActionAvailable() {
@@ -180,6 +195,7 @@ export default class extends Controller {
   }
 
   disconnect() {
+    document.removeEventListener('chat-preference:changed', this.refresh)
     this.menuButton?.remove()
     this.observer.disconnect()
     if (this.scanFrame != null) cancelAnimationFrame(this.scanFrame)

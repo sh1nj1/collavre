@@ -17,7 +17,7 @@ module CollavreTranslation
       set_mode(@root, "on")
       get url
       assert_response :success
-      refute ContentTranslationPolicy.enabled?(@child, @user)
+      assert ContentTranslationPolicy.enabled?(@child, @user)
       set_mode(@parent, "off")
       get url
       assert_response :forbidden
@@ -38,6 +38,26 @@ module CollavreTranslation
       assert_equal true, response.parsed_body["enabled"]
     end
 
+    test "creative cache and requests respect the nearest setting, with manual translation still available" do
+      url = "/translation/creatives/#{@child.id}/translation"
+      set_mode(@root, "on")
+      get url, params: { auto: "1" }
+      assert_equal "missing", response.parsed_body["status"]
+      post url
+      assert_response :success
+      @user.update!(auto_translation_enabled: true)
+      set_mode(@parent, "off")
+      get url, params: { auto: "1" }
+      assert_response :no_content
+      post url, params: { auto: "1" }
+      assert_response :forbidden
+      get url, params: { manual: "1" }
+      assert_response :success
+      set_mode(@parent, "inherit")
+      get url
+      assert_response :success
+    end
+
     test "menu shows only the reader's setting and inherited state" do
       ChatPreference.create!(user: users(:two), creative: @child, enabled: false)
       set_mode(@root, "on")
@@ -47,6 +67,8 @@ module CollavreTranslation
         assert_select 'option[value="inherit"][selected]', text: /켜기|On/
         assert_select "option", count: 3
       end
+      assert_select '[data-creative-translations-scoped-value="true"]'
+      assert_select '[data-auto-translation-setting]', text: /자동 번역|Auto-translate/
       assert_select '[data-comment-translation-reader-scoped-value="true"]'
     end
 
