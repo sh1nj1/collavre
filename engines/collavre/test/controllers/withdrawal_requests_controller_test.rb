@@ -22,6 +22,23 @@ class WithdrawalRequestsControllerTest < ActionDispatch::IntegrationTest
     assert @user.sessions.exists?
   end
 
+  test "a concurrent duplicate submission reuses the winning request" do
+    sign_in_as(@user, password: "password")
+    winner = nil
+    # Commit a competing request between the controller's lookup and its insert.
+    race = lambda do |event|
+      next if winner || !event.payload[:sql].match?(/\ASELECT.*FROM "withdrawal_requests"/m)
+
+      winner = :inserting
+      winner = Collavre::WithdrawalRequest.create!(user: @user)
+    end
+    ActiveSupport::Notifications.subscribed(race, "sql.active_record") do
+      post collavre.withdrawal_requests_path
+    end
+    assert_redirected_to collavre.user_path(@user, tab: "security")
+    assert_equal [ winner ], Collavre::WithdrawalRequest.where(user: @user).to_a
+  end
+
   test "only admins can review and nobody can approve their own request" do
     record = Collavre::WithdrawalRequest.create!(user: @admin)
     sign_in_as(@user, password: "password")
