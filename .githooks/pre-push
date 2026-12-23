@@ -169,7 +169,10 @@ fi
 echo -e "${YELLOW}▶ Checking for dead code...${NC}"
 
 # Check for binding.pry or debugger statements
-if grep -rn "binding\.pry\|binding\.irb\|debugger\|byebug" --include="*.rb" app lib engines 2>/dev/null; then
+# Judge by the output: GNU grep exits 2 on an unreadable path even when it found matches.
+debug_statements=$(grep -rn "binding\.pry\|binding\.irb\|debugger\|byebug" --include="*.rb" app lib engines 2>/dev/null)
+if [ -n "$debug_statements" ]; then
+    echo "$debug_statements"
     echo -e "${RED}❌ Found debug statements. Please remove them.${NC}"
     exit 1
 fi
