@@ -4,6 +4,7 @@ en:
     contexts:
       open_creative: "Open creative in a new tab"
       rule_context_label: "Automation rules apply from this context"
+      prompt_context_label: "Type $ to insert prompts from this context"
       inherited_label: "Inherited from parent"
       system_label: "System"
       remove_label: "Remove context"

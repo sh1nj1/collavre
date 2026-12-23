@@ -5,8 +5,8 @@ module Collavre
     # The chat context bar of a creative: its linked contexts in order, with
     # whether each is a system context, inherited, order-locked, disabled,
     # removable by this user (system contexts only: a person with write access,
-    # on the creative that registered it), and how many workflow rules it holds
-    # (the bar marks those with ⚡).
+    # on the creative that registered it), and how many workflow rules and
+    # insertable prompts it holds (the bar marks those with ⚡ and 💬).
     class ContextList
       def initialize(creative, user)
         @creative = creative.effective_origin(Set.new)
@@ -21,21 +21,13 @@ module Collavre
         }
       end
 
-      # Fetch full bodies only on demand, with read access to both placement and
-      # final origin: `visible` stops at the next link of a chain, so the origin
-      # whose body is returned is authorized separately.
+      # Prompts of the active contexts with their full bodies, fetched on demand.
       def prompts
         ids = @creative.ordered_context_ids - @creative.effective_disabled_context_ids
-        resolver = PermissionResolver.new(@user)
-        visible = resolver.visible(Creative.where(id: ids)).to_a
-        OriginChainPreloader.preload(visible)
-        origins = visible.index_by(&:id).values_at(*ids).compact.map(&:effective_origin).uniq
-        readable_ids = resolver.visible(Creative.where(id: origins.map(&:id))).pluck(:id).to_set
-        origins.filter_map do |origin|
-          next unless origin.creative_type == "prompt" && readable_ids.include?(origin.id)
-
-          body = origin.data["markdown_source"].presence || MarkdownConverter.html_to_markdown(origin.description)
-          { label: origin.creative_snippet, body: body } if body.present?
+        prompt_ids = PromptIndex.new(@user).by_context(ids).values.flatten.uniq
+        Creative.where(id: prompt_ids).index_by(&:id).values_at(*prompt_ids).compact.filter_map do |prompt|
+          body = prompt.data["markdown_source"].presence || MarkdownConverter.html_to_markdown(prompt.description)
+          { label: prompt.creative_snippet, body: body } if body.present?
         end
       end
 
@@ -54,13 +46,15 @@ module Collavre
         locked_ids = @creative.inherited_ordered_context_ids
         disabled_ids = @creative.effective_disabled_context_ids
         rule_counts = AutomationIndex.context_rule_counts(ids)
+        prompts = PromptIndex.new(@user).by_context(ids)
         by_id = Creative.where(id: ids).index_by(&:id)
 
         by_id.values_at(*ids).compact.map do |context|
           id = context.id
           { id: id, description: context.creative_snippet, inherited: !own_ids.include?(id),
             system: system_ids.include?(id), order_locked: locked_ids.include?(id),
-            removable: removable_ids.include?(id), disabled: disabled_ids.include?(id), rule_count: rule_counts.fetch(id, 0) }
+            removable: removable_ids.include?(id), disabled: disabled_ids.include?(id), rule_count: rule_counts.fetch(id, 0),
+            prompt_count: prompts.fetch(id).size }
         end
       end
     end

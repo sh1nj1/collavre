@@ -1,4 +1,4 @@
-import { contextBadge, contextChip, contextRemoval, hasRules, removeLabel, CONTEXT_LINK_ICON, RULE_CONTEXT_ICON } from '../context_chip'
+import { contextBadge, contextChip, contextIconKey, contextRemoval, hasRules, removeLabel, CONTEXT_LINK_ICON, PROMPT_CONTEXT_ICON, RULE_CONTEXT_ICON } from '../context_chip'
 
 describe('contextChip', () => {
     test('a context holds rules only with a positive rule_count', () => {
@@ -13,6 +13,23 @@ describe('contextChip', () => {
             icon: RULE_CONTEXT_ICON, title: 'Rules · Inherited', classes: 'context-disabled context-inherited', badge: ''
         })
         expect(RULE_CONTEXT_ICON).toContain('⚡')
+    })
+
+    test('a prompt context gets 💬 and the prompt note, after ⚡ when it also holds rules', () => {
+        const labels = { ruleContextLabel: 'Rules', promptContextLabel: 'Prompts' }
+        expect(contextChip({ prompt_count: 2 }, labels)).toMatchObject({ icon: PROMPT_CONTEXT_ICON, title: 'Prompts' })
+        expect(PROMPT_CONTEXT_ICON).toContain('💬')
+        expect(contextChip({ prompt_count: 2 }).title).toBe('Type $ to insert prompts from this context')
+        expect(contextChip({ prompt_count: 1, rule_count: 1 }, labels)).toMatchObject({
+            icon: RULE_CONTEXT_ICON + PROMPT_CONTEXT_ICON, title: 'Rules · Prompts'
+        })
+    })
+
+    test('the list popup icon key follows the same markers', () => {
+        expect(contextIconKey({ rule_count: 1 })).toBe('rule')
+        expect(contextIconKey({ prompt_count: 1 })).toBe('prompt')
+        expect(contextIconKey({ rule_count: 1, prompt_count: 1 })).toBe('rulePrompt')
+        expect(contextIconKey({ rule_count: 0, prompt_count: 0 })).toBe('context')
     })
 
     test('a plain context keeps the link icon and falls back to default labels', () => {

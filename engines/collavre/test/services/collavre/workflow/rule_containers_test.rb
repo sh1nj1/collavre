@@ -30,6 +30,15 @@ module Collavre
         assert_equal Set[only_rules.id, archived_note.id, group.id], ids
       end
 
+      test "selects documents that hold only prompts, or only prompts and rules" do
+        prompts, both, mixed = Array.new(3) { create_rule_container }
+        [ prompts, both, mixed ].each { |parent| create_workflow_creative(description: "Prompt", parent: parent, data: { "kind" => "prompt" }) }
+        create_workflow_rule(parent: both)
+        create_workflow_creative(description: "Note", parent: mixed)
+
+        assert_equal Set[prompts.id, both.id], RuleContainers.ids([ prompts, both, mixed ].map(&:id))
+      end
+
       test "returns an empty set without querying for no ids" do
         queries = []
         callback = ->(*, payload) { queries << payload[:sql] }

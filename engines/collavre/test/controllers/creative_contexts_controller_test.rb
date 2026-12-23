@@ -47,6 +47,48 @@ class CreativeContextsControllerTest < ActionDispatch::IntegrationTest
     assert_empty response.parsed_body
   end
 
+  test "prompt lookup collects every prompt below a linked context in tree order" do
+    library = Collavre::Creative.create!(user: @admin, description: "Prompt library")
+    prompt = ->(text, parent, **attrs) {
+      Collavre::Creative.create!(user: @admin, creative_type: "prompt", description: text, parent: parent, **attrs)
+    }
+    last = prompt.call("Last", library, sequence: 9)
+    first = prompt.call("First", library, sequence: 1)
+    prompt.call("Below a prompt", first)
+    group = Collavre::Creative.create!(user: @admin, description: "Group", parent: library, sequence: 2)
+    prompt.call("Grouped", group)
+    archived = Collavre::Creative.create!(user: @admin, description: "Old", parent: library, sequence: 3, archived_at: Time.current)
+    prompt.call("Archived branch", archived)
+    shared = Collavre::Creative.create!(user: @admin, description: "Shared library")
+    prompt.call("Through a link", shared)
+    Collavre::Creative.create!(user: @admin, origin: shared, parent: library, sequence: 4)
+    # A link back to the library must not loop or repeat its prompts.
+    Collavre::Creative.create!(user: @admin, origin: library, parent: shared)
+    @feature_a.update!(data: { "context_ids" => [ library.id, last.id, @development.id ] })
+
+    get contexts_creative_path(@feature_a, prompts: 1), as: :json
+    assert_equal [ "First", "Below a prompt", "Grouped", "Through a link", "Last" ], response.parsed_body.pluck("body")
+
+    get contexts_creative_path(@feature_a), as: :json
+    counts = response.parsed_body["contexts"].to_h { |ctx| [ ctx["id"], ctx["prompt_count"] ] }
+    assert_equal({ library.id => 5, last.id => 1, @development.id => 0 }, counts)
+  end
+
+  test "prompt lookup authorizes each prompt below a linked context" do
+    library = Collavre::Creative.create!(user: users(:two), description: "Shared library")
+    Collavre::CreativeShare.create!(creative: library, user: @admin, permission: :read)
+    Collavre::Creative.create!(user: users(:two), creative_type: "prompt", description: "Shared", parent: library)
+    denied = Collavre::Creative.create!(user: users(:two), creative_type: "prompt", description: "Denied", parent: library)
+    Collavre::CreativeShare.create!(creative: denied, user: @admin, permission: :no_access)
+    @feature_a.update!(data: { "context_ids" => [ library.id ] })
+
+    get contexts_creative_path(@feature_a, prompts: 1), as: :json
+    assert_equal [ "Shared" ], response.parsed_body.pluck("body")
+
+    get contexts_creative_path(@feature_a), as: :json
+    assert_equal 1, response.parsed_body["contexts"].first["prompt_count"]
+  end
+
   test "GET contexts returns empty list when no contexts configured" do
     get contexts_creative_path(@feature_a), headers: { "ACCEPT" => "application/json" }
     assert_response :success
