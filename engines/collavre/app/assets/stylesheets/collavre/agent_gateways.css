@@ -292,6 +292,23 @@
 .subscription-period progress {
   width: 100%;
   height: 1rem;
+  appearance: none;
+  border: 0;
+  border-radius: var(--radius-2);
+  overflow: hidden;
+  background: var(--color-progress-track);
+}
+
+.subscription-period progress::-webkit-progress-bar {
+  background: var(--color-progress-track);
+}
+
+.subscription-period progress::-webkit-progress-value {
+  background: var(--color-progress-fill);
+}
+
+.subscription-period progress::-moz-progress-bar {
+  background: var(--color-progress-fill);
 }
 
 .subscription-period strong {

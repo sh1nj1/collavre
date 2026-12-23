@@ -2,6 +2,7 @@
 <% groups = {
   actions: %w[color-brand-strong color-brand color-success color-active color-link color-accent-border color-accent-text
               color-warning text-on-warning color-highlight color-badge-bg text-on-badge color-danger color-danger-text color-danger-fill],
+  progress: %w[color-progress-fill color-progress-track],
   surfaces: %w[surface-bg surface-nav surface-section surface-input surface-btn surface-secondary surface-hover],
   type: %w[text-primary text-muted text-secondary color-text-muted text-on-btn text-nav text-nav-btn text-chat-btn
            text-input color-code-bg color-code-text border-color],
@@ -57,6 +58,23 @@
   <% groups.each do |group, tokens| %>
     <section>
       <h2><%= labels.fetch(group) %></h2>
+      <% if group == :progress %>
+        <div class="palette-demo">
+          <div style="position: relative; flex: 1">
+            <%= labels.fetch(:chat_progress) %> 60%
+            <span class="creative-header-progress" style="--creative-header-progress: 60%" aria-hidden="true"></span>
+          </div>
+          <div style="flex: 1">
+            <%= labels.fetch(:token_usage) %> 60%
+            <div class="agent-run-options-context-bar" style="--context-progress: 60%"></div>
+          </div>
+          <label class="subscription-period" style="flex: 1 1 17rem">
+            <%= labels.fetch(:remaining) %>
+            <progress max="100" value="60"></progress>
+            <strong>60%</strong>
+          </label>
+        </div>
+      <% end %>
       <div class="palette-grid">
         <% tokens.each do |token| %>
           <div class="palette-row" id="<%= token %>">

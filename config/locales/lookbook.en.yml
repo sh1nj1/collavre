@@ -8,6 +8,12 @@ en:
       title: "Design review"
       body: "Please check the new buttons."
     colors:
+      progress: "Progress and usage"
+      color-progress-fill: "Progress fill"
+      color-progress-track: "Progress track"
+      chat_progress: "Chat progress"
+      token_usage: "Tokens used"
+      remaining: "Remaining"
       title: "Color in context"
       guide: "Switch themes to compare the same controls. Hover over Delete to see its filled state."
       inbox: "Inbox"

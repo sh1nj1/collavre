@@ -234,8 +234,8 @@
     bottom: 0;
     height: 2px;
     background: linear-gradient(to right,
-        var(--color-active) var(--creative-header-progress),
-        var(--border-color) var(--creative-header-progress));
+        var(--color-progress-fill) var(--creative-header-progress),
+        var(--color-progress-track) var(--creative-header-progress));
 }
 
 .creative-header-progress:focus-visible {

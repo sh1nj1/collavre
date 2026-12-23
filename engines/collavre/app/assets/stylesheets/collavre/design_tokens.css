@@ -431,6 +431,8 @@ body {
 body {
   --color-text-muted: var(--text-muted);
   --text-secondary: var(--text-muted);
+  --color-progress-fill: var(--color-brand);
+  --color-progress-track: var(--border-color);
   --color-brand-strong: #237a3b;
 }
 

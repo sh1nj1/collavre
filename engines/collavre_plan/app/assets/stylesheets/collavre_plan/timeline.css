@@ -62,14 +62,14 @@
 .plan-bar {
     position: absolute;
     height: 20px;
-    background: var(--color-border);
+    background: var(--color-progress-track);
     border-radius: var(--radius-2);
     overflow: hidden;
     cursor: pointer;
 }
 
 .plan-bar .plan-progress {
-    background: var(--color-complete);
+    background: var(--color-progress-fill);
     height: 100%;
 }
 
