@@ -72,8 +72,8 @@ module Collavre
       end
 
       def injected_context_ids(result)
-        result[:messages].select { |message| message[:kind] == :context_creative }
-                         .map { |message| message[:parts].first[:text][/Context Creative \(id: (\d+)\)/, 1].to_i }
+        result[:messages].select { |message| message[:kind] == :context_creative }.sole
+                         .dig(:parts, 0, :text).scan(/^\[(\d+)\]/).flatten.map(&:to_i)
       end
     end
   end

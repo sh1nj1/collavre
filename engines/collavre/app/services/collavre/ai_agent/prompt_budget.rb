@@ -24,12 +24,13 @@ module Collavre
       SHED_ORDER = %i[chat_history referenced_creative context_creative].freeze
       TRUNCATED_NOTE = "\n\n(Message truncated to fit the context budget.)"
 
-      def self.enforce!(messages, agent, history_notice: nil)
-        new(messages, agent, history_notice: history_notice).enforce!
+      def self.enforce!(messages, agent, history_notice: nil, context_list: nil)
+        new(messages, agent, history_notice: history_notice, context_list: context_list).enforce!
       end
 
-      def initialize(messages, agent, history_notice: nil)
+      def initialize(messages, agent, history_notice: nil, context_list: nil)
         @messages = messages
+        @context_list = context_list
         @history_notice = history_notice
         @limit = (agent.parsed_agent_conf.dig("context", "max_prompt_chars") || DEFAULT_MAX_CHARS).to_i.clamp(0, Float::INFINITY)
       end
@@ -52,14 +53,19 @@ module Collavre
       # priority order, so they go from the back.
       def shed(kind)
         return shed_history if kind == :chat_history
+        return shed_context_list if kind == ContextCreativeList::KIND
 
-        candidates = @messages.select { |m| m[:kind] == kind }
-        candidates.reverse! unless kind == :chat_history
-        candidates.each do |message|
+        @messages.select { |m| m[:kind] == kind }.reverse_each do |message|
           break if total <= @limit
 
           @messages.delete_if { |m| m.equal?(message) }
         end
+      end
+
+      # Context Creatives share one message, so they leave it one at a time.
+      def shed_context_list
+        nil while total > @limit && @context_list&.drop_last
+        @messages.delete_if { |m| m[:kind] == ContextCreativeList::KIND } unless @context_list&.message
       end
 
       def shed_history
