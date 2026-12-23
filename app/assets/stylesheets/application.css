@@ -506,6 +506,7 @@ input[type="password"] {
     .withdrawal-actions .btn,
     .withdrawal-settings .btn {
         min-height: 44px;
+        justify-content: center;
         white-space: normal;
     }
 }
