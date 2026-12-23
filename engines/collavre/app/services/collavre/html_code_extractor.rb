@@ -38,7 +38,7 @@ module Collavre
       end
 
       def text(html)
-        CGI.unescapeHTML(html.gsub(/<[^>]+>/, ""))
+        Nokogiri::HTML5.fragment(html).text
       end
 
       def longest_backtick_run(text)
