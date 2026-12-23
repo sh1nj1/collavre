@@ -81,6 +81,21 @@ connection status and the next provider handoff can claim the probe with the
 existing retry count. Election and fencing survive worker restarts; old
 generations cannot release a newer quota window.
 
+## Provider capacity is not quota
+
+A model that is at capacity or overloaded is an external, short-lived limit,
+not an exhausted session and not a Collavre failure. After session-cap
+classification, an agent turn whose provider answered RubyLLM 429/529, the
+proxy's transient `rate_limit_exceeded` code, or overload wording ("at
+capacity", "overloaded", "high demand") is suspended with reason
+`provider_capacity` and retried after 60–90 seconds. The agent is not blocked
+and no quota probe is spent. Billing and exhausted-quota wording keeps the
+normal failure path. `TaskResumer::MAX_RESUMES` bounds the retries; the
+escalation notice says the provider stayed at capacity. Proxy 5xx answers stay
+ordinary failures because they can be the proxy's own fault. Only
+`AiAgentService` opts in (`suspend_on_provider_capacity:`); judges, screening
+and translation keep their "AI Error" result.
+
 ## Claude Channel
 
 The repository plugin started at 0.1.0. The inspected CLI reports Claude Code

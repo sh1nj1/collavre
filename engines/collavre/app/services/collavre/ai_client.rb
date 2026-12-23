@@ -116,6 +116,9 @@ module Collavre
     # carry no content, so #chat never yields them to the caller's streaming
     # block, where the text path runs its check. A CancelledError raised here
     # propagates out of #chat as a cancellation, not an "⚠️ AI Error" delta.
+    #
+    # context[:suspend_on_provider_capacity]: raise ProviderCapacityError out
+    # of #chat when the provider is at capacity, for a caller that retries.
     def initialize(vendor:, model:, system_prompt:, llm_api_key: nil, gateway_url: nil, context: {},
                    log_interactions: true, before_tool_call: nil, request_timeout_seconds: nil)
       @vendor = vendor.to_s.strip.downcase

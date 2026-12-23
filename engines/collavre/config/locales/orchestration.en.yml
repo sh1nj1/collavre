@@ -15,12 +15,14 @@ en:
           gateway_restart: "⏸️ The gateway connection for @%{agent} was interrupted while it was replying. The reply resumes automatically once the gateway is back."
           quota: "⏸️ @%{agent} reached its usage limit. The reply resumes automatically once the limit resets."
           quota_until: "⏸️ @%{agent} reached its usage limit. The reply resumes automatically after %{time}."
+          provider_capacity: "⏸️ @%{agent}'s model provider is at capacity right now (not a Collavre error). The reply retries automatically in about a minute."
         rerouted: "⏭️ @%{agent} reached its usage limit, so @%{successor} is replying instead."
         resumed: "▶️ Resuming @%{agent}'s paused reply."
         escalated: "⚠️ @%{agent}'s paused reply could not be resumed (%{cause}). Please send your message again."
         escalation_causes:
           expired: "it waited too long"
           too_many_resumes: "it was interrupted too many times"
+          provider_capacity: "the model provider stayed at capacity"
         resume_context: |
           [System] Your previous attempt at this turn was interrupted (%{reason}) before it finished. This is resume attempt %{attempt}. Continue the same task instead of starting over, and do not repeat work or text you have already delivered.
         resume_reasons:
@@ -28,6 +30,7 @@ en:
           server_restart: "the server restarted"
           gateway_restart: "the agent gateway restarted or disconnected"
           quota: "your usage limit was reached"
+          provider_capacity: "the model provider was at capacity"
         resume_partial_reply: "Reply text already shown to the user:"
         resume_actions: "Actions already recorded for this turn:"
     workflow:
