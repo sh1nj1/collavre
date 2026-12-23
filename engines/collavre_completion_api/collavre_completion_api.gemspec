@@ -11,7 +11,7 @@ Gem::Specification.new do |spec|
   spec.license     = "AGPL"
 
   spec.metadata["homepage_uri"] = spec.homepage
-  spec.metadata["source_code_uri"] = "https://github.com/sh1nj1/plan42"
+  spec.metadata["source_code_uri"] = "https://github.com/sh1nj1/collavre"
 
   spec.files = Dir.chdir(File.expand_path(__dir__)) do
     Dir["{app,config,lib}/**/*", "Rakefile", "README.md"]

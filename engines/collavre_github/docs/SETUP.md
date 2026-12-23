@@ -132,7 +132,7 @@ If automatic webhook creation fails:
    - **Payload URL**: `https://your-collavre-domain.com/github/webhooks`
    - **Content type**: `application/json`
    - **Secret**: Use the per-repository secret shown in the integration modal
-   - **Events**: Select **Let me select individual events** → check **Pull requests**
+   - **Events**: Select **Let me select individual events** → check **Pull requests**, **Issue comments**, **Pull request reviews**, **Pull request review comments** and **Repositories**; also check **Pushes** when Markdown sync is enabled
 3. Save and verify with **Recent Deliveries** (expect `200 OK`)
 
 ### Local Development with Webhooks

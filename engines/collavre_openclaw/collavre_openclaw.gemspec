@@ -5,13 +5,13 @@ Gem::Specification.new do |spec|
   spec.version     = CollavreOpenclaw::VERSION
   spec.authors     = [ "Collavre" ]
   spec.email       = [ "support@collavre.com" ]
-  spec.homepage    = "https://github.com/sh1nj1/plan42"
+  spec.homepage    = "https://github.com/sh1nj1/collavre"
   spec.summary     = "OpenClaw AI Gateway integration for Collavre"
   spec.description = "Enables AI agents in Collavre to use OpenClaw as their LLM backend"
   spec.license     = "AGPL-3.0"
 
   spec.metadata["homepage_uri"] = spec.homepage
-  spec.metadata["source_code_uri"] = "https://github.com/sh1nj1/plan42"
+  spec.metadata["source_code_uri"] = "https://github.com/sh1nj1/collavre"
 
   spec.files = Dir.chdir(File.expand_path(__dir__)) do
     Dir["{app,config,db,lib}/**/*", "Rakefile", "README.md"]
