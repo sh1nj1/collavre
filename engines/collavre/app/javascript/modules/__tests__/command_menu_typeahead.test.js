@@ -81,6 +81,27 @@ describe('command menu typeahead', () => {
     expect(menu.style.display).toBe('none')
   })
 
+  test('hides the prompt menu when the query stops matching and reopens it on backspace', async () => {
+    global.fetch = jest.fn().mockResolvedValue({ ok: true, json: () => [
+      { label: 'Review', body: '코드 리뷰' }
+    ] })
+    const { textarea, menu } = setup()
+
+    type(textarea, '$코드')
+    await settle()
+    expect(menu.style.display).not.toBe('none')
+
+    type(textarea, '$코드X')
+    await settle()
+    expect(menu.style.display).toBe('none')
+
+    type(textarea, '$코드')
+    await settle()
+    expect(menu.style.display).not.toBe('none')
+    expect(menu.textContent).toContain('Review')
+    expect(global.fetch).toHaveBeenCalledTimes(1)
+  })
+
   test('ignores inline dollars and drops a pending prompt lookup on escape or creative change', async () => {
     let resolve
     global.fetch = jest.fn(() => new Promise((done) => { resolve = done }))
