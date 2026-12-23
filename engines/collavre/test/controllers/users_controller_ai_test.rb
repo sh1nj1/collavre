@@ -573,6 +573,38 @@ class UsersControllerAiTest < ActionDispatch::IntegrationTest
     refute Collavre::LlmModel.exists?(llm_vendor: @ai_user.llm_vendor, name: @ai_user.llm_model)
   end
 
+  test "provider switch discards the previous key when blank or omitted" do
+    [ { llm_api_key: "" }, {} ].each do |params|
+      @ai_user.update!(llm_vendor: "gemini", llm_api_key: "old-key")
+      patch update_ai_user_url(@ai_user), params: { user: params.merge(llm_vendor: "anthropic", llm_model: "claude-sonnet-4") }
+
+      assert_response :redirect
+      assert_equal "anthropic", @ai_user.reload.llm_vendor
+      assert_nil @ai_user.llm_api_key
+    end
+  end
+
+  test "provider switch saves an explicitly supplied replacement key" do
+    @ai_user.update!(llm_vendor: "gemini", llm_api_key: "old-key")
+    patch update_ai_user_url(@ai_user), params: { user: { llm_vendor: "anthropic", llm_model: "claude-sonnet-4", llm_api_key: "new-key" } }
+
+    assert_equal "new-key", @ai_user.reload.llm_api_key
+  end
+
+  test "provider switch without a personal key survives Kollavy reseeding" do
+    agent = Collavre::Kollavy.seed!
+    patch update_ai_user_url(agent), params: {
+      user: { llm_vendor: "anthropic", llm_model: "claude-sonnet-4", llm_api_key: "", agent_conf: "custom: true" }
+    }
+
+    assert_response :redirect
+    assert agent.reload.parsed_agent_conf["custom"]
+    Collavre::Kollavy.seed!
+    assert_equal "anthropic", agent.reload.llm_vendor
+    assert_equal "claude-sonnet-4", agent.llm_model
+    assert_nil agent.llm_api_key
+  end
+
   test "should preserve existing api key when submitted value is blank" do
     @ai_user.update!(llm_api_key: "existing-secret-key")
 
