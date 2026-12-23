@@ -94,6 +94,17 @@ module Collavre
         assert_match(/^  \| x \|$/, text(doc))
       end
 
+      test "leaves html comments out of bodies and table cells" do
+        [ "<!-- hidden\nnote --><p>Shown</p>", "<p>Shown <!-- hidden --></p>",
+          "<!-- hidden --><table><tr><th>Shown<!-- hidden --></th></tr><tr><td>x<!-- hidden --></td></tr></table>" ].each do |html|
+          doc = create("placeholder")
+          doc.update_columns(description: html)
+
+          assert_includes text(doc), "Shown"
+          refute_match(/hidden|<!--/, text(doc))
+        end
+      end
+
       test "shows only the levels that fit the budget and counts the rest" do
         full = text(@env, levels: 6).delete_prefix("Context Creatives:\n")
 

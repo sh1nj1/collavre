@@ -119,7 +119,7 @@ module Collavre
 
       def body_of(node)
         @bodies[node] ||= begin
-          html = node.effective_description(nil, true).to_s.gsub(/<!--.*?-->/m, "").strip
+          html = node.effective_description(nil, true).to_s
           markdown = MarkdownConverter.html_to_markdown(html).strip
           MarkdownConverter.table_block?(markdown) ? markdown : ActionView::Base.full_sanitizer.sanitize(markdown).strip
         end
