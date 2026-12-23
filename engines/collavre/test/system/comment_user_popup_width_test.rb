@@ -79,6 +79,7 @@ class CommentUserPopupWidthTest < ApplicationSystemTestCase
           return { titleGap: title.top - editor.getBoundingClientRect().top - editor.clientTop,
             topPadding: header.top - top, bottomPadding: top + menu.clientHeight - save.bottom,
             modelLabelGap: model.top - editor.querySelector("label").getBoundingClientRect().bottom,
+            usageBarHeights: Array.from(editor.querySelectorAll('progress'), bar => bar.getBoundingClientRect().height),
             usageGap: form.top - periods[1].getBoundingClientRect().bottom,
             periodGap: periods[1].getBoundingClientRect().top - periods[0].getBoundingClientRect().bottom,
             labelGap: effort.top - label.bottom,
@@ -96,6 +97,7 @@ class CommentUserPopupWidthTest < ApplicationSystemTestCase
       %w[topPadding bottomPadding].each { |key| assert_in_delta 16, dimensions[key], 0.5 }
       %w[titleGap modelLabelGap usageGap periodGap modelGap labelGap].each { |gap| assert_in_delta 8, dimensions[gap], 0.5 }
       assert_in_delta 12, dimensions["saveGap"], 0.5
+      assert_equal [ 6, 6 ], dimensions["usageBarHeights"]
       dimensions["fields"].each do |field|
         assert_in_delta field["formLeft"], field["left"], 1
         assert_in_delta field["formRight"], field["right"], 1
