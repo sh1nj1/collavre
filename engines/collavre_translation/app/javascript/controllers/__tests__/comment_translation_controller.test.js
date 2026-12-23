@@ -74,6 +74,27 @@ test('waits for viewport then requests missing translation and polls to completi
   expect(controller.contentTarget.hidden).toBe(false)
 })
 
+test('rechecks a finalized reply when the task finishes after its broadcast', async () => {
+  jest.useFakeTimers()
+  fetchMock.mockResolvedValueOnce(result('missing')).mockResolvedValueOnce({ ok: false, status: 409 })
+    .mockResolvedValueOnce(result('missing')).mockResolvedValueOnce(result('completed', '번역'))
+  await controller.load()
+  expect(controller.original.hidden).toBe(false)
+  await jest.runOnlyPendingTimersAsync()
+  expect(fetchMock.mock.calls.map(call => call[1].method)).toEqual(['GET', 'POST', 'GET', 'POST'])
+  expect(controller.original.hidden).toBe(true)
+})
+
+test('persistent task conflicts stop automatic retries and allow manual retry', async () => {
+  jest.useFakeTimers()
+  fetchMock.mockImplementation(async (_, { method }) => method === 'GET' ? result('missing') : { ok: false, status: 409 })
+  await controller.load()
+  await jest.advanceTimersByTimeAsync(60000)
+  expect(fetchMock).toHaveBeenCalledTimes(12)
+  expect(controller.retryAvailable).toBe(true)
+  expect(controller.original.hidden).toBe(false)
+})
+
 test('cached translation does not issue POST', async () => {
   fetchMock.mockResolvedValue(result('completed', 'Cached'))
   await controller.load()

@@ -1,8 +1,8 @@
 <% unless !CollavreTranslation.enabled? || local_assigns[:streaming] || comment.content.blank? %>
-  <%# Reader-neutral gate: public content follows its author, the rest is left to the reader page. %>
-  <% public_content = CollavreTranslation::ContentTranslationPolicy.public_content?(comment) %>
-  <% if !public_content || CollavreTranslation.enabled_for?(comment.user) %>
-  <template data-comment-translation-template<%= " data-comment-translation-reader-gated" unless public_content %>
+  <%# Reader-neutral gate: author-gated content follows its author, the rest is left to the reader page. %>
+  <% author_gated = CollavreTranslation::ContentTranslationPolicy.author_gated?(comment) %>
+  <% if !author_gated || CollavreTranslation.enabled_for?(comment.user) %>
+  <template data-comment-translation-template<%= " data-comment-translation-reader-gated" unless author_gated %>
             data-chat-preference-url="<%= collavre_translation.creative_chat_preference_path(comment.creative_id) %>">
     <div data-comment-translation-url-value="<%= collavre_translation.comment_translation_path(comment_id: comment.id) %>"
        data-comment-translation-digest-value="<%= CollavreTranslation::Translation.digest(comment.content) %>"
