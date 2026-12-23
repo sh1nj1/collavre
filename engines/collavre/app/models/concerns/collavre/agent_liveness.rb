@@ -52,6 +52,13 @@ module Collavre
       !claude_channel_agent? && AgentHealth.checker_for(llm_vendor).present?
     end
 
+    # Decided by the owner, not by whoever is configuring the agent, so setup
+    # accepts exactly the endpoints background health checks can keep online.
+    # Only administrators can edit ownerless (seeded) agents.
+    def private_endpoint_allowed?
+      created_by_id.nil? || creator&.system_admin? || false
+    end
+
     def endpoint_health_fresh?
       endpoint_health_checked_at.present? && endpoint_health_checked_at > ENDPOINT_HEALTH_TTL.ago
     end

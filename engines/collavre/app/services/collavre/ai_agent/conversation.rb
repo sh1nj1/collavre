@@ -59,7 +59,7 @@ module Collavre
         @lifecycle_manager.broadcast_status("idle")
 
         @streamer.content
-      rescue CliProxy::EngineUnauthenticatedError => error
+      rescue CliProxy::EngineUnauthenticatedError, ProviderLogin::Required => error
         handle_engine_login(error)
       end
 

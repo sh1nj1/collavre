@@ -53,7 +53,7 @@ module Collavre
       end
 
       def endpoint_policy
-        return if @agent.creator&.system_admin?
+        return if @agent.private_endpoint_allowed?
 
         CliProxy::EndpointPolicy.new
       end

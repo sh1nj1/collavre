@@ -181,6 +181,18 @@ class AiAgentServiceTest < ActiveSupport::TestCase
     end
   end
 
+  test "missing Gemini credentials offer setup instead of streaming an error" do
+    @agent.update!(llm_vendor: "gemini", llm_api_key: nil)
+    Collavre::IntegrationSettings.stub(:fetch, nil) do
+      assert_nil AiAgentService.new(@task).call
+    end
+    login = @task.reload.trigger_event_payload.fetch("engine_login")
+    assert login["provider"]
+    assert login["retryable"]
+    assert_equal "gemini", login["engine"]
+    assert_includes @task.reply_comment.content, "gemini"
+  end
+
   test "engine login failure creates an inline card without dispatching another agent" do
     workspace = Struct.new(:id).new(42)
     error = Collavre::CliProxy::EngineUnauthenticatedError.new(engine: "codex", workspace: workspace)

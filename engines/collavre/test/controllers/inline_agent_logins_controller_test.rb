@@ -30,6 +30,152 @@ class InlineAgentLoginsControllerTest < ActionDispatch::IntegrationTest
     ActiveJob::Base.queue_adapter = @previous_adapter
   end
 
+  def direct_card(vendor = "gemini", manager: @requester)
+    @agent.update!(llm_vendor: vendor, llm_model: "old", agent_gateway: nil, created_by_id: manager.id)
+    @task.running!
+    Collavre::CliProxy::InlineLogin.record!(@task, @reply, Collavre::ProviderLogin::Required.new(vendor),
+      content: "", retryable: true)
+    @task.done!
+  end
+
+  def provider_client(connected)
+    Object.new.tap { |client| client.define_singleton_method(:provider_connected?) { |**| connected } }
+  end
+
+  test "direct setup keeps secrets out of the card and replays once" do
+    direct_card
+    get inline_agent_login_path(comment_id: @reply.id)
+    assert_response :success
+    assert_select "[data-agent-connection-provider-url-value]"
+    get inline_agent_login_status_path(comment_id: @reply.id), as: :json
+    assert_equal "old", response.parsed_body.dig("session", "model")
+    refute response.parsed_body["session"].key?("base_url")
+    post inline_agent_login_sessions_path(comment_id: @reply.id), as: :json
+    assert_response :not_found
+    Collavre::AiClient.stub(:new, provider_client(true)) do
+      post inline_agent_login_provider_path(comment_id: @reply.id), params: { model: "new", auth_secret: "sensitive-string" }, as: :json
+    end
+    assert_response :success
+    assert_equal "new", @agent.reload.llm_model
+    assert_equal "sensitive-string", @agent.llm_api_key
+    refute_includes response.body + @reply.reload.content + @task.reload.trigger_event_payload.to_json, "sensitive-string"
+    assert_enqueued_jobs 1, only: Collavre::InlineAgentReplayJob do
+      2.times do
+        post inline_agent_login_resume_path(comment_id: @reply.id), as: :json
+        assert_response :success
+      end
+    end
+    assert_equal 1, execute_replay_payloads.size
+  end
+
+  test "only a manager can configure a direct agent and proxy cards cannot change providers" do
+    post inline_agent_login_provider_path(comment_id: @reply.id), as: :json
+    assert_response :not_found
+    direct_card("anthropic", manager: @owner)
+    get inline_agent_login_path(comment_id: @reply.id)
+    assert_response :success
+    assert_select "[data-agent-connection-provider-url-value]", count: 0
+    post inline_agent_login_provider_path(comment_id: @reply.id), as: :json
+    assert_response :forbidden
+    get inline_agent_login_status_path(comment_id: @reply.id), as: :json
+    assert_response :forbidden
+  end
+
+  test "rotating the shared credential invalidates authorized replay" do
+    claims = Collavre::IntegrationSettings.stub(:fetch, "first") do
+      direct_card
+      Collavre::CliProxy::InlineLogin.new(@reply.reload, @requester).save_provider!(llm_model: "chosen", llm_api_key: nil)
+      Collavre::CliProxy::ReplayClaims.attach(@task.trigger_event_payload, @task.id)
+    end
+    Collavre::IntegrationSettings.stub(:fetch, "first") do
+      assert Collavre::CliProxy::ReplayWorkspace.permitted?(claims, @agent)
+    end
+    Collavre::IntegrationSettings.stub(:fetch, "second") do
+      refute Collavre::CliProxy::ReplayWorkspace.permitted?(claims, @agent)
+    end
+  end
+
+  test "a stale card cannot overwrite a newer configuration or replay against another endpoint" do
+    direct_card("openai")
+    login = Collavre::CliProxy::InlineLogin.new(@reply.reload, @requester)
+    login.save_provider!(llm_model: "installed", llm_api_key: "new")
+    claims = Collavre::CliProxy::ReplayClaims.attach(@task.trigger_event_payload, @task.id)
+    assert Collavre::CliProxy::ReplayWorkspace.permitted?(claims, @agent)
+    @agent.update!(gateway_url: "https://other.example.com")
+    refute Collavre::CliProxy::ReplayWorkspace.permitted?(claims, @agent)
+    assert_raises(Collavre::CliProxy::Client::Error) { login.save_provider!(llm_model: "older") }
+    assert_equal "installed", @agent.reload.llm_model
+  end
+
+  # A replay that fails authentication again gets its own card, while its
+  # payload keeps the claim of the card that started it.
+  def reauthentication_card
+    direct_card("openai")
+    Collavre::CliProxy::InlineLogin.new(@reply.reload, @requester).save_provider!(llm_model: "old", llm_api_key: "expired")
+    payload = Collavre::CliProxy::ReplayClaims.attach(@task.reload.trigger_event_payload.except("engine_login"), @task.id)
+    replay = Collavre::Task.create!(name: "Replay", agent: @agent, status: :running, creative: @creative,
+      topic_id: @original.topic_id, trigger_event_name: "comment_created", trigger_event_payload: payload)
+    reply = @creative.comments.create!(user: @agent, content: "Reply", task: replay, topic_id: @original.topic_id, skip_dispatch: true)
+    Collavre::CliProxy::InlineLogin.record!(replay, reply, Collavre::ProviderLogin::Required.new("openai"),
+      content: "", retryable: true)
+    replay.done!
+    Collavre::CliProxy::InlineLogin.new(reply.reload, @requester)
+  end
+
+  test "reauthenticating a failed replay carries its inherited claims to the new configuration" do
+    login = reauthentication_card
+    login.save_provider!(llm_model: "old", llm_api_key: "replacement")
+    assert_enqueued_jobs(1, only: Collavre::InlineAgentReplayJob) { login.resume! }
+
+    claims = Collavre::CliProxy::ReplayClaims.attach(login.replay_payload, login.task.id)
+    assert_equal [ @task.id, login.task.id ].sort, Collavre::CliProxy::ReplayClaims.ids(claims).sort
+    assert Collavre::CliProxy::ReplayWorkspace.permitted?(claims, @agent)
+    @agent.reload.update!(gateway_url: "https://other.example.com")
+    refute Collavre::CliProxy::ReplayWorkspace.permitted?(claims, @agent)
+  end
+
+  test "reauthentication never adopts an inherited claim bound to another configuration" do
+    login = reauthentication_card
+    data = @task.reload.trigger_event_payload
+    @task.update!(trigger_event_payload: data.merge("engine_login" => data["engine_login"].merge("binding" => "unrelated")))
+    login.save_provider!(llm_model: "old", llm_api_key: "replacement")
+
+    assert_equal "unrelated", @task.reload.trigger_event_payload.dig("engine_login", "binding")
+    assert_raises(Collavre::CliProxy::Client::Error) { login.resume! }
+  end
+
+  test "failed checks and unsafe endpoints leave settings intact" do
+    direct_card("openai")
+    get inline_agent_login_status_path(comment_id: @reply.id), as: :json
+    assert_equal "", response.parsed_body.dig("session", "base_url")
+    post inline_agent_login_provider_path(comment_id: @reply.id), params: { model: "bad", base_url: "http://localhost" }, as: :json
+    assert_response :unprocessable_entity
+    Collavre::AiClient.stub(:new, provider_client(false)) do
+      post inline_agent_login_provider_path(comment_id: @reply.id), params: { model: "new", auth_secret: "wrong" }, as: :json
+    end
+    assert_response :unprocessable_entity
+    assert_equal "old", @agent.reload.llm_model
+    assert_nil @agent.llm_api_key
+    post inline_agent_login_resume_path(comment_id: @reply.id), as: :json
+    assert_response :conflict
+  end
+
+  test "private endpoints follow the agent's owner so setup and background health agree" do
+    url = "http://127.0.0.1:11434/v1"
+    { @owner => :unprocessable_entity, @requester => :success, nil => :success }.each do |creator, expected|
+      direct_card("openai")
+      @requester.update!(system_admin: true)
+      @agent.update!(created_by_id: creator&.id)
+      Collavre::AiClient.stub(:new, provider_client(true)) do
+        post inline_agent_login_provider_path(comment_id: @reply.id), params: { model: "local", base_url: url }, as: :json
+      end
+      assert_response expected
+      policy = Collavre::AgentHealth::OpenaiEndpointChecker.new(agent: @agent.reload).send(:endpoint_policy)
+      assert_equal expected == :success, policy.nil?
+      assert_equal expected == :success, @agent.gateway_url == url
+    end
+  end
+
   test "a login card needs attention once until the requester signs in" do
     @task.running!
     error = Collavre::CliProxy::EngineUnauthenticatedError.new(engine: "codex", workspace: @workspace)

@@ -9,8 +9,8 @@ module Collavre
 
     private
 
-    def validate_custom_gateway_base_url!(base_url)
-      return if Current.user.system_admin?
+    def validate_custom_gateway_base_url!(base_url, allow_private: Current.user.system_admin?)
+      return if allow_private
 
       policy = Collavre::CliProxy::EndpointPolicy.new
       return policy.resolve!(base_url) if policy.safe_literal?(base_url)

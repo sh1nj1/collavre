@@ -1,6 +1,15 @@
 en:
   collavre:
     inline_agent_login:
+      provider_required: Connect %{engine} to continue.
+      model: Model
+      api_key: API key
+      connect: Test and save
+      endpoint_help: Leave blank for the default endpoint. Keyless OpenAI-compatible endpoints can use an empty API key.
+      connection_error: Connection error
+      connection_failed: Check the model, API key and endpoint, then try again.
+      connected: Connected. Send a new message to continue.
+      manager_required: Ask an agent manager to configure this connection.
       required: Sign in to %{engine} to continue.
       help: Sign in here. Your original request will resume once login completes.
       partial: Sign in here, then send a new message to continue. This turn already

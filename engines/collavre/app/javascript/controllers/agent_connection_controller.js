@@ -43,7 +43,7 @@ export default class extends AgentAuthController {
         generation = this.sessionGeneration
       }
       if (data.resumed) this.enginesTarget.replaceChildren(document.createTextNode(this.resumedValue))
-      else if (data.authorized && this.hasResumeUrlValue) await this.authorized()
+      else if (data.authorized && (this.hasResumeUrlValue || this.hasProviderUrlValue)) await this.authorized()
     } catch (error) {
       if (this.currentSession(generation)) this.showError(error.message)
     }

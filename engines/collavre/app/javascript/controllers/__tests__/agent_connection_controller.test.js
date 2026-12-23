@@ -44,6 +44,45 @@ describe("AgentConnectionController", () => {
     await new Promise((resolve) => setTimeout(resolve, 0))
   }
 
+  test("direct provider uses the shared secret form and resumes only after success", async () => {
+    const session = { engine: "openai", flow: "provider", status: "pending", model: "local", base_url: "" }
+    const replies = [{ session }, { session }, { status: "authorized" }, { resumed: true }]
+    global.fetch = jest.fn(async () => ({ ok: true, headers: new Headers(), text: async () => JSON.stringify(replies.shift()) }))
+    await mount()
+    const root = document.querySelector('[data-controller="agent-connection"]')
+    root.dataset.agentConnectionProviderUrlValue = "/provider"
+    root.dataset.agentConnectionResumeUrlValue = "/resume"
+    const controller = application.getControllerForElementAndIdentifier(root, "agent-connection")
+    await controller.refresh()
+    const secret = root.querySelector('[data-role="secret"]')
+    secret.value = "test-key"
+    expect(root.querySelector('[data-role="base-url"]').required).toBe(false)
+    root.querySelector('[data-action="agent-connection#submit"]').click()
+    await new Promise(resolve => setTimeout(resolve, 0))
+    expect(global.fetch.mock.calls[2][0]).toBe("/provider")
+    expect(JSON.parse(global.fetch.mock.calls[2][1].body)).toEqual({ model: "local", base_url: "", auth_secret: "test-key" })
+    expect(global.fetch.mock.calls[3][0]).toBe("/resume")
+    expect(secret.value).toBe("")
+  })
+
+  test("direct provider without a retryable turn confirms the connection and never resumes", async () => {
+    const session = { engine: "gemini", flow: "provider", status: "pending", model: "gemini-pro" }
+    const replies = [{ session }, { session }, { status: "authorized" }]
+    global.fetch = jest.fn(async () => ({ ok: true, headers: new Headers(), text: async () => JSON.stringify(replies.shift()) }))
+    await mount()
+    const root = document.querySelector('[data-controller="agent-connection"]')
+    root.dataset.agentConnectionProviderUrlValue = "/provider"
+    root.dataset.agentConnectionConnectedValue = "Connected"
+    const controller = application.getControllerForElementAndIdentifier(root, "agent-connection")
+    await controller.refresh()
+    root.querySelector('[data-role="secret"]').value = "test-key"
+    root.querySelector('[data-action="agent-connection#submit"]').click()
+    await new Promise(resolve => setTimeout(resolve, 0))
+    expect(global.fetch.mock.calls.map(([url]) => url)).toEqual(["/status", "/status", "/provider"])
+    expect(controller.sessionTarget.textContent).toBe("Connected")
+    expect(root.querySelector('[data-role="secret"]')).toBeNull()
+  })
+
   beforeEach(() => {
     global.fetch = async () => ({
       ok: true,

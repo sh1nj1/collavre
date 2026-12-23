@@ -14,16 +14,22 @@ module Collavre
 
           retryable &&= !task.trigger_event_payload[Orchestration::DeliveryRecord::HANDED_OFF_KEY]
           Orchestration::DeliveryRecord.mark_handoff_failed!(task) if retryable
-          task.update!(trigger_event_payload: task.trigger_event_payload.merge("engine_login" => {
-            "engine" => error.engine, "workspace_id" => error.workspace.id, "retryable" => retryable
-          }))
+          login = { "engine" => error.engine, "retryable" => retryable }
+          if error.is_a?(ProviderLogin::Required)
+            login["provider"] = true
+            login["binding"] = ProviderLogin.binding_for(task.agent)
+          else
+            login["workspace_id"] = error.workspace.id
+          end
+          task.update!(trigger_event_payload: task.trigger_event_payload.merge("engine_login" => login))
           next unless comment
 
-          text = I18n.t("collavre.inline_agent_login.required", engine: error.engine)
+          key = login["provider"] ? "provider_required" : "required"
+          text = I18n.t("collavre.inline_agent_login.#{key}", engine: error.engine)
           # The commit callback broadcasts the card once. An immediate broadcast
           # would let users start a form that the queued replacement then discards.
           comment.update!(content: [ content.presence, text ].compact.join("\n\n"))
-          LoginAttentionJob.perform_later(task.id)
+          LoginAttentionJob.perform_later(task.id) unless login["provider"]
         end
       end
 
@@ -45,11 +51,19 @@ module Collavre
 
       def engine = data["engine"]
 
+      def direct? = data["provider"] == true
+
       def accessible?
-        workspace && agent&.cli_proxy_agent? && agent.agent_gateway.active? &&
+        agent && comment.user_id == agent.id && connection_accessible? &&
+          comment.creative.has_permission?(@user, :feedback) && original_comment.present?
+      end
+
+      def connection_accessible?
+        return ProviderLogin::VENDORS.include?(engine) && agent.llm_vendor.to_s.strip.downcase == engine if direct?
+
+        workspace && agent.cli_proxy_agent? && agent.agent_gateway.active? &&
           workspace.agent_id == agent.id && workspace.agent_gateway_id == agent.agent_gateway_id &&
-          comment.user_id == agent.id && comment.creative.has_permission?(@user, :feedback) &&
-          agent.gateway_accessible_to?(@user) && original_comment.present?
+          agent.gateway_accessible_to?(@user)
       end
 
       # Settled cards expose only a generic notice to viewers of the reply.
@@ -60,10 +74,29 @@ module Collavre
       def manageable?
         return false unless accessible?
 
-        if workspace.agent_gateway.shared?
+        return @user.system_admin? if direct? && agent.system_agent?
+
+        if direct? || workspace.agent_gateway.shared?
           @user.id == agent.created_by_id || @user.system_admin?
         else
           workspace.user_id == @user.id
+        end
+      end
+
+      def save_provider!(attributes)
+        with_locked_turn do
+          check_session_mutable!
+          agent.lock!
+          fail_with!("session_superseded") unless direct? && manageable? && !data["authorized"] &&
+            data["binding"] == ProviderLogin.binding_for(agent)
+
+          previous = data["binding"]
+          install_provider!(attributes)
+          binding = ProviderLogin.binding_for(agent)
+          update_data! do |value|
+            value.merge("authorized" => true, "session_user_id" => @user.id, "binding" => binding)
+          end
+          ReplayClaims.rebind!(task, from: previous, to: binding)
         end
       end
 
@@ -189,6 +222,16 @@ module Collavre
 
       private
 
+      def install_provider!(attributes)
+        if Kollavy::Identity.agent?(agent)
+          agent.agent_conf = agent.parsed_agent_conf.merge("provider_configured" => true).to_yaml
+        end
+        agent.update!(attributes)
+        # The configuration change clears health. The successful probe is
+        # fresh evidence for replay admission, before the periodic check.
+        agent.update_columns(endpoint_health_status: :online, endpoint_health_checked_at: Time.current, endpoint_health_error: nil)
+      end
+
       def original_comment
         return unless task && comment.creative_id == task.creative_id && comment.topic_id == task.topic_id
 
@@ -226,7 +269,7 @@ module Collavre
             .except("engine_login", *stripped_keys)
         # Preserve explicit principals, including nil. Shared workspaces have no
         # user: leave the key absent so normal source-principal resolution applies.
-        payload["workspace_user_id"] = workspace.user_id unless payload.key?("workspace_user_id") || workspace.user_id.nil?
+        payload["workspace_user_id"] = workspace.user_id unless payload.key?("workspace_user_id") || workspace&.user_id.nil?
         payload
       end
 
