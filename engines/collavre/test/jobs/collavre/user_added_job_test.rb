@@ -66,6 +66,20 @@ module Collavre
       assert_equal 1, @target.comments.count
     end
 
+    test "a linked rule row with its own metadata counts as a subscription" do
+      origin = create_workflow_creative(description: "Shared instruction", user: @owner)
+      linked = Creative.create!(origin:, parent: @rules, user: @owner)
+      linked.update!(data: @rule.data)
+      @rule.destroy!
+
+      assert_difference "Workflow::Execution.count", 1 do
+        UserAddedJob.perform_now(@contact.id)
+      end
+      execution = Workflow::Execution.order(:id).last
+      assert_equal linked.id, execution.rule_id
+      assert_equal @target.id, execution.chain.creative_id
+    end
+
     test "public conversations cannot receive contact events" do
       CreativeShare.create!(creative: @target, user: nil, shared_by: @owner, permission: :read)
       assert_no_difference "Workflow::Execution.count" do

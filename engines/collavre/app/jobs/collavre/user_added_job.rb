@@ -10,10 +10,11 @@ module Collavre
       contact = Contact.find_by(id: contact_id)
       return unless contact && !contact.user.ai_user?
 
-      owned = Creative.active.where(user_id: contact.user_id, origin_id: nil)
+      owned = Creative.active.where(user_id: contact.user_id)
+      # A linked row may carry its own rule metadata, but only origins are targets.
       return unless owned.where("data -> 'workflow_rule' ->> 'on' = ?", SOURCE).exists?
 
-      owned.where("data ->> 'context_ids' IS NOT NULL").find_each do |creative|
+      owned.where(origin_id: nil).where("data ->> 'context_ids' IS NOT NULL").find_each do |creative|
         next if creative.workflow_rule? || creative.inbox? || creative.context_ids.empty?
 
         dispatch(contact, creative)
