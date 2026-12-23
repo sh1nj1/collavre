@@ -31,7 +31,7 @@
       <div data-agent-connection-target="error" class="agent-connection-notice agent-connection-notice--error" role="alert" hidden></div>
       <div data-agent-connection-target="engines"></div>
       <div data-agent-connection-target="session"></div>
-      <button type="button" class="btn btn-sm btn-secondary" data-action="agent-connection#refresh"><%= t('collavre.agent_connections.refresh') %></button>
+      <%= render "collavre/agent_connections/auth_actions", agent: @login.agent %>
     </div>
   <% else %>
     <p class="text-muted"><%= t(@login.direct? ? "collavre.inline_agent_login.manager_required" : (@login.workspace.agent_gateway.shared? ? "collavre.inline_agent_login.owner_required" : "collavre.inline_agent_login.requester_required")) %></p>

@@ -37,7 +37,7 @@
     <section class="settings-card agent-connection-section">
       <div class="agent-connection-heading">
         <h2><%= t("collavre.agent_connections.engines") %></h2>
-        <button type="button" class="btn btn-sm btn-secondary" data-action="agent-connection#refresh"><%= t("collavre.agent_connections.refresh") %></button>
+        <%= render "collavre/agent_connections/auth_actions", agent: @agent %>
       </div>
       <div data-agent-connection-target="error" class="agent-connection-notice agent-connection-notice--error" role="alert" hidden></div>
       <div data-agent-connection-target="engines"><%= t("collavre.agent_connections.loading") %></div>

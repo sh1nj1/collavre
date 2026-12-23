@@ -1,0 +1,8 @@
+<div class="agent-connection-heading">
+  <button type="button" class="btn btn-sm btn-secondary" data-action="agent-connection#refresh"><%= t("collavre.agent_connections.refresh") %></button>
+  <% if agent.ai_profile_editable_by?(Current.user) %>
+    <%= link_to t("collavre.agent_connections.advanced_settings"),
+                collavre.edit_ai_user_path(agent, anchor: "user_llm_vendor"),
+                class: "btn btn-sm btn-secondary", data: { turbo_frame: "_top" } %>
+  <% end %>
+</div>

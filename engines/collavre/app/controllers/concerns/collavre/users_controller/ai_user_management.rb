@@ -59,18 +59,9 @@ module Collavre
                                                   :reasoning_effort, :codex_fast_mode, tools: [])
       assign_ai_gateway(ai_params)
       preserve_hidden_tools(ai_params)
-      clear_llm_api_key = ActiveModel::Type::Boolean.new.cast(ai_params.delete(:clear_llm_api_key))
-      @has_stored_llm_api_key = @user.llm_api_key.present?
-      @clear_llm_api_key = clear_llm_api_key
-
-      if clear_llm_api_key
-        ai_params[:llm_api_key] = nil
-      elsif ai_params[:llm_api_key].blank?
-        ai_params.delete(:llm_api_key)
-      end
-
       updated = Collavre::User.transaction do
-        next false unless @user.update(ai_params)
+        assign_ai_settings(ai_params)
+        next false unless @user.save
 
         if @user.saved_change_to_llm_vendor? || @user.saved_change_to_llm_model?
           remember_llm_model(@user)
@@ -86,6 +77,24 @@ module Collavre
     end
 
     private
+
+    def assign_ai_settings(ai_params)
+      @has_stored_llm_api_key = @user.llm_api_key.present?
+      @clear_llm_api_key = ActiveModel::Type::Boolean.new.cast(ai_params.delete(:clear_llm_api_key))
+      key = ai_params.delete(:llm_api_key).presence
+      @user.assign_attributes(ai_params)
+
+      if @clear_llm_api_key
+        @user.llm_api_key = nil
+      elsif key || @user.will_save_change_to_llm_vendor?
+        @user.llm_api_key = key
+      end
+
+      return unless Kollavy::Identity.agent?(@user)
+      return unless @user.will_save_change_to_llm_vendor? || @user.will_save_change_to_llm_model?
+
+      @user.agent_conf = @user.parsed_agent_conf.merge("provider_configured" => true).to_yaml
+    end
 
     def load_new_ai_form
       @available_tools = load_available_tools
