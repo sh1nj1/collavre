@@ -7,7 +7,7 @@ module Collavre
     include Collavre::Comments::BatchOperations
 
     before_action :set_creative
-    before_action :set_comment, only: [ :destroy, :show, :update, :convert, :approve, :deny, :update_action, :download_images, :remove_image, :quote_destination ]
+    before_action :set_comment, only: [ :destroy, :show, :update, :convert, :approve, :deny, :cancel, :update_action, :download_images, :remove_image, :quote_destination ]
     before_action :require_adoptable_images, only: [ :create, :update ]
 
     include Collavre::Comments::ApprovalGateActions

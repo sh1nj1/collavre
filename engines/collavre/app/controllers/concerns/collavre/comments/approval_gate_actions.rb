@@ -8,6 +8,13 @@ module Collavre
       included do
         before_action :prevent_gate_action_edit, only: :update_action
       end
+
+      def cancel
+        return render_approval_status_error(:not_allowed) unless @comment.approval_gate? || @comment.claude_channel_approval_request?
+
+        decide_approval_gate("cancelled")
+      end
+
       private
 
       def prevent_gate_action_edit

@@ -23,9 +23,13 @@ write or feedback access is not required. This gate records advice to the agent
 and does not grant additional permissions to execute the proposed action.
 Invalid questions or approvers return a tool error so the agent can correct them.
 
-The designated person sees the existing approve/deny buttons and an optional
-reason field. Administrators who are not the designated approver cannot decide
-the gate and do not see these controls. Either response resumes the original call with:
+The designated person can approve, deny, or cancel with an optional reason.
+Cancellation closes the original message and clears Needs attention without
+posting a reply or resuming the agent. Native gates release the paused task.
+External approval requests keep the original turn intact and store no decision
+for replay or continuation. Relayed tool permissions remain allow/deny only.
+Administrators who are not the designated approver cannot decide
+the gate and do not see these controls. Approval or denial resumes the original call with:
 
 ```json
 {"decision":"denied","reason":"Revise the release date first","decided_by":123}

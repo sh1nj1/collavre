@@ -13,7 +13,7 @@ afterEach(() => {
   document.body.innerHTML = ''
 })
 
-test.each(['approve', 'deny'])('%s submits the reason and replaces the decided comment', async action => {
+test.each(['approve', 'deny', 'cancel'])('%s submits the reason and replaces the decided comment', async action => {
   const controller = Object.create(ListController.prototype)
   controller.creativeId = '7'
   controller.topicQueryString = () => '?topic_id=3'

@@ -47,8 +47,7 @@
       <span class="comment-status-label private-label">🔒 <%= t('collavre.comments.private') %></span>
     <% end %>
     <% if comment.action_executed_at.present? %>
-      <% denied = comment.claude_channel_permission_denied? || comment.approval_gate_denied? %>
-      <%= render "collavre/comments/approval_badge", status: denied ? "denied" : "approved" %>
+      <%= render "collavre/comments/approval_badge", status: comment.attention_decision %>
     <% elsif has_pending_action %>
       <%= render "collavre/comments/approval_badge", status: "pending" %>
     <% end %>

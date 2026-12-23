@@ -364,14 +364,11 @@ export default class extends Controller {
       this.convertComment(target)
       return
     }
-    if (target.classList.contains('approve-comment-btn')) {
-      event.preventDefault()
-      this.decideComment(target, 'approve')
-      return
-    }
-    if (target.classList.contains('deny-comment-btn')) {
-      event.preventDefault()
-      return this.decideComment(target, 'deny')
+    for (const decision of ['approve', 'deny', 'cancel']) {
+      if (target.classList.contains(`${decision}-comment-btn`)) {
+        event.preventDefault()
+        return this.decideComment(target, decision)
+      }
     }
     if (target.classList.contains('edit-comment-btn')) {
       event.preventDefault()

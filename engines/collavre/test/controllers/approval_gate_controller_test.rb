@@ -30,6 +30,7 @@ class ApprovalGateControllerTest < ActionDispatch::IntegrationTest
       assert_select ".pending-label svg", count: 1
       assert_select ".comment-approval-reason .approval-decisions .approve-comment-btn", count: 1
       assert_select ".deny-comment-btn", count: 1
+      assert_select ".cancel-comment-btn", count: 1
       assert_select "textarea[data-approval-reason]", count: 1
       assert_select ".edit-comment-action-btn", count: 0
     end
@@ -43,8 +44,56 @@ class ApprovalGateControllerTest < ActionDispatch::IntegrationTest
       assert_select ".pending-label svg", count: 1
       assert_select ".comment-approval-reason .approval-decisions .approve-comment-btn", count: 1
       assert_select ".deny-comment-btn", count: 1
+      assert_select ".cancel-comment-btn", count: 1
       assert_select "textarea[data-approval-reason]", count: 1
     end
+  end
+
+  test "cancel closes the native gate silently and cannot be reversed" do
+    assert_no_difference("Collavre::Comment.count") do
+      assert_no_enqueued_jobs only: Collavre::ApprovalGateResumeJob do
+        post cancel_creative_comment_path(@creative, @comment), params: { reason: " Already merged " }, as: :json
+      end
+    end
+    assert_response :success
+    assert_select "#comment_#{@comment.id} .cancelled-label", 1
+    assert_select ".approval-decisions, textarea[data-approval-reason]", 0
+    assert_includes response.body, "Proceed?"
+    assert_equal "Already merged", @comment.reload.approval_gate_reason
+    assert_equal @user, @comment.action_executed_by
+    assert @task.reload.cancelled?
+    assert_nil @task.pending_tool_call
+    %w[cancel approve deny].each do |action|
+      post "/creatives/#{@creative.id}/comments/#{@comment.id}/#{action}", as: :json
+      assert_response :unprocessable_entity
+    end
+  end
+
+  test "cancel never closes a superseding gate" do
+    @task.update!(pending_tool_call: { kind: "approval_gate", tool_call_id: "other" })
+    post cancel_creative_comment_path(@creative, @comment)
+    assert_response :unprocessable_entity
+    assert @task.reload.pending_approval?
+    assert_nil @comment.reload.action_executed_at
+  end
+
+  test "cancel is unavailable for relayed tool permissions" do
+    @comment.update!(action: { action: "claude_channel_permission", request_id: "tool" }.to_json)
+    post cancel_creative_comment_path(@creative, @comment)
+    assert_response :forbidden
+    assert_nil @comment.reload.action_executed_at
+  end
+
+  test "cancelled Claude request has no replayable decision" do
+    @comment.update!(action: { action: "claude_channel_permission", kind: "approval_request",
+      request_id: "claude", turn_finished: true }.to_json)
+    assert_no_enqueued_jobs only: Collavre::ClaudeApprovalResumeJob do
+      post cancel_creative_comment_path(@creative, @comment), params: { reason: "Obsolete" }
+    end
+    assert_response :success
+    assert_select ".cancelled-label", 1
+    assert_equal "Obsolete", @comment.reload.claude_channel_permission_reason
+    refute @comment.rebroadcast_claude_channel_permission_decision
   end
 
   %w[approve deny].each do |action|
@@ -94,6 +143,8 @@ class ApprovalGateControllerTest < ActionDispatch::IntegrationTest
 
   test "non-approver cannot decide and approval payload cannot be edited" do
     @comment.update!(approver: users(:two))
+    post cancel_creative_comment_path(@creative, @comment)
+    assert_response :forbidden
     post "/creatives/#{@creative.id}/comments/#{@comment.id}/approve", as: :json
     assert_response :forbidden
     post "/creatives/#{@creative.id}/comments/#{@comment.id}/deny", as: :json

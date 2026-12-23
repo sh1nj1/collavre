@@ -10,6 +10,11 @@ module Collavre
         before_update :clear_terminal_approval
       end
 
+      def release_cancelled_gate
+        Orchestration::ResourceTracker.for(agent).release!(id) if agent
+        Orchestration::AgentOrchestrator.dequeue_next_for_topic(topic_id, creative_id)
+      end
+
       private
 
       def settle_closed_gate
