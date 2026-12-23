@@ -24,8 +24,9 @@ preference column; core registers no translation-specific settings.
 Targets English and Korean from the reader's `User#locale`, or browser language for anonymous readers.
 The page's `?lang=en` or `?lang=ko` overrides the translation target without changing a saved preference;
 cache lookups, enqueue requests and polling retain this override. Unsupported targets return 422. CLD3 detects source
-language locally on first read. Hangul-only prose is recognized even in short
-comments; other short or unreliable text stays in its original language. Code, URLs, mentions, HTML tags and Markdown links are masked and
+language locally on first read. Prose whose letters are at least 30% Hangul is treated as Korean
+without CLD3, even in short comments, because CLD3 misreads Korean mixed with technical terms;
+other short or unreliable text stays in its original language. Code, URLs, mentions, HTML tags and Markdown links are masked and
 restored locally. Missing or duplicate placeholders fail closed.
 
 Translations are shared by source record, target locale and SHA-256 of the source.
