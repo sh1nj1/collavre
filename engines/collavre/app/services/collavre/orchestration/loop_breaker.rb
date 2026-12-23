@@ -177,8 +177,10 @@ module Collavre
 
         timeout_threshold = task_timeout_minutes.minutes.ago
 
+        # Long turns are normal. An active one touches its task every minute, so
+        # only the time since the last sign of life tells a stalled turn apart.
         timed_out_task = Task.where(status: "running", topic_id: topic_id)
-                              .where("created_at < ?", timeout_threshold)
+                              .where("updated_at < ?", timeout_threshold)
                               .first
 
         if timed_out_task

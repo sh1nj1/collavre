@@ -106,9 +106,7 @@ module Collavre
         @topic.destroy!
 
         Collavre::Comment.stub(:create!, ->(*) { raise "notice failed" }) do
-          assert_raises(RuntimeError) do
-            OrphanedCronNotifier.new(topic_id: deleted_id, topic_name: "Counseling").call
-          end
+          OrphanedCronNotifier.new(topic_id: deleted_id, topic_name: "Counseling").call
         end
 
         assert_empty SolidQueue::RecurringTask.where(key: crons.map(&:key))
@@ -236,6 +234,23 @@ module Collavre
           OrphanedCronNotifier.new(topic_id: deleted_id, topic_name: "Counseling").call
         end
         assert SolidQueue::RecurringTask.exists?(key: cron.key)
+      end
+
+      test "a failed notice does not cost the other crons theirs" do
+        failed = create_cron(creative_id: @creative.id, topic_id: @topic.id, message: "first")
+        noticed = create_cron(creative_id: @creative.id, topic_id: @topic.id, message: "second")
+        create = Collavre::Comment.method(:create!)
+        failing = lambda do |**attributes|
+          raise "notice failed" if attributes[:content].to_s.include?(failed.key)
+          create.call(**attributes)
+        end
+
+        Collavre::Comment.stub(:create!, failing) do
+          OrphanedCronNotifier.new(topic_id: @topic.id, topic_name: @topic.name).call
+        end
+
+        assert_empty SolidQueue::RecurringTask.where(key: [ failed.key, noticed.key ])
+        assert @creative.comments.where(user_id: nil).any? { |comment| comment.content.include?(noticed.key) }
       end
     end
   end

@@ -28,18 +28,7 @@ module Collavre
         # collects it either — the task is never promoted, so
         # cleanup_waiter_notice! never runs for it, and the drained sweep needs
         # the topic queue to empty, which any sibling waiter prevents.
-        Comment.remove_waiter_notices!(
-          creative_id: task.creative_id, topic_id: task.topic_id, task_ids: task.id
-        )
-
-        # With coalescing on this waiter had no notice of its own — the topic's
-        # shared one spoke for it, and the call above deliberately does not touch
-        # that kind. Same stranding, one row over.
-        if task.creative_id
-          Comment.remove_stranded_waiting_notices!(
-            creative_id: task.creative_id, topic_id: task.topic_id
-          )
-        end
+        remove_waiting_notices(task)
 
         release_slot_and_drain(task) if held_slot_without_worker && task.agent
 
@@ -70,6 +59,7 @@ module Collavre
 
           was_running = previous_status == "running"
           tracker.release!(task.id) if was_running
+          remove_waiting_notices(task)
           drained_topics[task.topic_id] ||= task.creative_id
         end
 
@@ -85,6 +75,21 @@ module Collavre
         drained_topics.each do |topic_id, creative_id|
           Orchestration::AgentOrchestrator.dequeue_next_for_topic(topic_id, creative_id)
         end
+      end
+
+      def remove_waiting_notices(task)
+        Comment.remove_waiter_notices!(
+          creative_id: task.creative_id, topic_id: task.topic_id, task_ids: task.id
+        )
+
+        # With coalescing on this waiter had no notice of its own — the topic's
+        # shared one spoke for it, and the call above deliberately does not touch
+        # that kind. Same stranding, one row over.
+        return unless task.creative_id
+
+        Comment.remove_stranded_waiting_notices!(
+          creative_id: task.creative_id, topic_id: task.topic_id
+        )
       end
 
       # A running task normally drains through its live worker. One whose worker

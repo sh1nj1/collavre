@@ -21,12 +21,19 @@ module Collavre
 
         tasks = matching_tasks
         tasks.each { |task, _args| task.destroy! }
-        tasks.each do |task, args|
-          notify_for(task, args)
-        end
+        tasks.each { |task, args| notify_safely(task, args) }
       end
 
       private
+
+      # One failed notice must not cost the other crons theirs.
+      def notify_safely(task, args)
+        notify_for(task, args)
+      rescue StandardError => e
+        Rails.logger.error(
+          "[OrphanedCronNotifier] No notice for deleted cron #{task.key} (schedule: #{task.schedule}): #{e.class}: #{e.message}"
+        )
+      end
 
       def matching_tasks
         Collavre::Crons::RecurringTaskRepository.dynamic.filter_map do |task|
