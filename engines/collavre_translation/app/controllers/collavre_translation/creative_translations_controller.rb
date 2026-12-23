@@ -21,9 +21,19 @@ module CollavreTranslation
       return head :forbidden unless @creative.effective_origin.has_permission?(Current.user, :read)
 
       return head :service_unavailable unless CollavreTranslation.enabled?
-      return head :forbidden unless manual_request? || ContentTranslationPolicy.enabled?(@creative.effective_origin, Current.user)
+      unless translation_allowed?
+        return head :no_content if request.get? && params[:auto] == "1"
+
+        return head :forbidden
+      end
 
       head :unprocessable_entity unless Translation::SUPPORTED_LOCALES.include?(target_locale)
+    end
+
+    def translation_allowed?
+      manual_request? || ContentTranslationPolicy.enabled?(
+        @creative.effective_origin, Current.user, automatic: params[:auto] == "1"
+      )
     end
 
     # Readers who turned automatic translation off can still ask for one explicitly.

@@ -1,12 +1,12 @@
 ko:
   collavre_translation:
     chat:
-      label: "채팅 자동 번역"
+      label: "자동 번역"
       inherit: "상위 설정 따르기 (%{state})"
       enabled: "켜기"
       disabled: "끄기"
-      help: "이 크리에이티브와 하위 채팅에 본인에게만 적용됩니다. 공개 메시지는 제외됩니다."
-      error: "채팅 번역 설정을 저장하지 못했습니다."
+      help: "이 크리에이티브와 하위 크리에이티브의 본문과 채팅에 본인에게만 적용됩니다. 공개 콘텐츠는 제외됩니다."
+      error: "자동 번역 설정을 저장하지 못했습니다."
     translate: "번역"
     loading: "번역 중…"
     original: "원문 보기"

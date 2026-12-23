@@ -690,3 +690,37 @@ test('partial translations stay pressed while the menu offers retry', () => {
   expect(controller.menuButton.getAttribute('aria-label')).toBe(controller.translatedValue)
   controller.rows.delete(blocked)
 })
+
+test('automatic setting follows the translation toggle at the bottom of the menu', () => {
+  const menu = document.createElement('div')
+  menu.id = 'creative-overflow-menu'
+  menu.innerHTML = '<label data-auto-translation-setting></label><button>Delete</button>'
+  document.getElementById(menu.id).replaceWith(menu)
+  controller.scan()
+  expect(menu.lastElementChild.matches('[data-auto-translation-setting]')).toBe(true)
+  expect(menu.lastElementChild.previousElementSibling).toBe(controller.menuButton)
+})
+
+test('scoped rows load with global off and restore originals on preference change', async () => {
+  controller.disconnect()
+  controller.autoValue = false
+  controller.scopedValue = true
+  controller.connect()
+  fetchMock.mockResolvedValueOnce(response('completed', pairs))
+  intersection([{ target: row, isIntersecting: true }])
+  await tick()
+  expect(fetchMock.mock.calls[0][0]).toBe('/translation/creatives/1/translation?auto=1')
+  expect(row.querySelector('h1').textContent).toBe('번역 제목')
+  document.dispatchEvent(new Event('chat-preference:changed'))
+  expect(row.querySelector('h1').textContent).toBe('English title')
+  fetchMock.mockResolvedValueOnce({ ok: true, status: 204 })
+  intersection([{ target: row, isIntersecting: true }])
+  await tick()
+  expect(fetchMock).toHaveBeenCalledTimes(2)
+  expect(controller.menuButton.textContent).toBe('Show translation')
+  fetchMock.mockResolvedValueOnce(response('completed', pairs))
+  controller.menuButton.click()
+  await tick()
+  expect(fetchMock.mock.calls[2][0]).toBe('/translation/creatives/1/translation?manual=1')
+  expect(row.querySelector('h1').textContent).toBe('번역 제목')
+})

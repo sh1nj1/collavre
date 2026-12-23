@@ -135,6 +135,8 @@ module CollavreTranslation
       get "/creatives.json", params: { search: "public English document", simple: true }
       assert_response :success
       assert_includes response.parsed_body.map { |row| row["id"] }, @creative.id
+      get @creative_url, params: { auto: "1" }
+      assert_response :no_content
       post @creative_url
       assert_response :success
       assert Translation.for_creative(@creative, "ko")
