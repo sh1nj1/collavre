@@ -28,6 +28,7 @@ class CatalogPreviewTest < ViewComponent::TestCase
   test "the preview layout limits theme classes to light and dark" do
     { "light" => "light", "dark" => "dark", "unknown" => "light" }.each do |theme, expected|
       render_preview(:initial, from: AvatarPreview, params: { lookbook: { display: { theme: theme } } })
+      assert_includes Nokogiri::HTML5(rendered_content).at_css("title").text, I18n.t!("app.component_preview")
       assert_equal "#{expected}-mode", Nokogiri::HTML5(rendered_content).at_css("body")["class"]
     end
   end

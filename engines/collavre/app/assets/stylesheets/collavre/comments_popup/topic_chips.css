@@ -56,9 +56,9 @@
 }
 
 .topic-tag.active {
-    background: var(--color-secondary-active);
+    background: var(--color-active-solid);
     color: var(--color-badge-text);
-    border-color: var(--color-secondary-active);
+    border-color: var(--color-active-solid);
 }
 
 .topic-unread-badge {
@@ -96,9 +96,9 @@
 
 /* Drag and drop styles for moving comments to topics */
 .topic-tag.dnd-over-into {
-    background-color: var(--color-active);
+    background-color: var(--color-active-solid);
     color: var(--color-badge-text);
-    border-color: var(--color-active);
+    border-color: var(--color-active-solid);
     transform: scale(1.05);
     transition: all 0.15s ease;
 }

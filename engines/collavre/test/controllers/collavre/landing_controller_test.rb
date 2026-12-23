@@ -6,6 +6,16 @@ module Collavre
   # Creative lookup — so these tests assert the configured URL for the active
   # locale reaches the rendered page and the other locale's URL does not.
   class LandingControllerTest < ActionDispatch::IntegrationTest
+    test "all public layouts declare the requested language" do
+      %w[en ko].each do |locale|
+        %w[/landing /features /features/slash_command].each do |path|
+          get path, params: { locale: locale }
+          assert_response :success
+          assert_select "html[lang=?]", locale
+        end
+      end
+    end
+
     def demo_video(locale)
       I18n.t("collavre.landing.demo.video", locale: locale)
     end

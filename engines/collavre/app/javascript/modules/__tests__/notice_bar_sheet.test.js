@@ -10,7 +10,7 @@ const item = { key: 'k1', kind: 'mission', icon: 'i', tag: 'Tag', title: 'Title'
 
 function makeStrip() {
   const strip = document.createElement('div')
-  strip.tabIndex = 0
+  strip.innerHTML = '<button type="button" class="notice-strip__open">Open</button>'
   strip.getBoundingClientRect = () => ({ left: 0, top: 0, width: 800, height: 40 })
   document.body.appendChild(strip)
   return strip
@@ -75,7 +75,7 @@ describe('NoticeSheet', () => {
     expect(sheet.backdrop.classList.contains('is-open')).toBe(false)
     expect(cancel).toHaveBeenCalled()
     expect(strip.style.visibility).toBe('')
-    expect(document.activeElement).toBe(strip)
+    expect(document.activeElement).toBe(strip.querySelector('.notice-strip__open'))
     // backdrop, content, ghost, sheet, strip flash
     expect(Element.prototype.animate).toHaveBeenCalledTimes(5)
   })

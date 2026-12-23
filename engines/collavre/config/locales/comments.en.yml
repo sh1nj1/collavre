@@ -211,6 +211,7 @@ en:
       add_participant: Add user
       select_all: All
       selection_count: "{count}/{total} selected"
+      send_message: "Send message"
       resend: "Resend"
       resend_confirmation: "Resend this message? Later AI replies and system messages will be deleted and related tasks may be cancelled."
       resend_description: "Delete subsequent AI messages and resend this message. User messages are kept. Private messages and slash commands cannot be resent."

@@ -70,7 +70,7 @@ describe('NoticeBarController', () => {
     zone.setAttribute('data-notice-bar-url-value', '/user_notices/__key__')
     zone.setAttribute('data-notice-bar-i18n-value', JSON.stringify(I18N))
     zone.innerHTML = `
-      <div class="notice-zone__stack" data-notice-bar-target="stack" data-action="click->notice-bar#stackClick keydown->notice-bar#stackKeydown" role="region"></div>
+      <div class="notice-zone__stack" data-notice-bar-target="stack" data-action="click->notice-bar#stackClick" role="region"></div>
       <div class="notice-zone__toasts" data-notice-bar-target="toasts" aria-live="polite">
         ${flash ? `<div class="notice-toast" data-notice-bar-target="flash"><span>${flash}</span></div>` : ''}
       </div>`
@@ -491,6 +491,7 @@ describe('NoticeBarController', () => {
       await flush()
       expect(sheetEl().hidden).toBe(true)
       expect(strip().style.visibility).toBe('')
+      expect(document.activeElement).toBe(strip().querySelector('.notice-strip__open'))
       expect(csrfFetch).not.toHaveBeenCalled()
     })
 
@@ -518,22 +519,12 @@ describe('NoticeBarController', () => {
       expect(() => document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))).not.toThrow()
     })
 
-    test('Enter or Space on the strip opens the sheet; other keys and targets are ignored', async () => {
+    test('open and dismiss are separate native buttons', async () => {
       await mount({ items: [notice('n1')], top: 'n1' })
-      strip().dispatchEvent(new KeyboardEvent('keydown', { key: 'x', bubbles: true }))
-      strip().querySelector('.notice-strip__close').dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }))
-      await flush()
-      expect(sheetEl()).toBeNull()
-
-      const event = new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true })
-      strip().dispatchEvent(event)
-      await flush()
-      expect(event.defaultPrevented).toBe(true)
-      expect(sheetEl().hidden).toBe(false)
-
-      sheetEl().querySelector('.notice-sheet__close').click()
-      await flush()
-      strip().dispatchEvent(new KeyboardEvent('keydown', { key: ' ', bubbles: true }))
+      expect(strip().hasAttribute('role')).toBe(false)
+      const open = strip().querySelector(':scope > button.notice-strip__open')
+      expect(strip().querySelector(':scope > button.notice-strip__close')).not.toBeNull()
+      open.click()
       await flush()
       expect(sheetEl().hidden).toBe(false)
     })

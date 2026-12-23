@@ -24,7 +24,7 @@ module Oauth
         flash[:notice] = I18n.t(:notice, scope: [ :doorkeeper, :flash, :applications, :create ])
         redirect_to oauth_application_url(@application)
       else
-        render :new
+        render :new, status: :unprocessable_content
       end
     end
 

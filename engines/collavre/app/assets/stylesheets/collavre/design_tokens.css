@@ -154,6 +154,9 @@
   --layer-fullscreen: 9999;
   --layer-important: 2147483647;
 
+  /* Fixed white foreground in both themes. */
+  --color-active-solid: #185abc;
+
   /* ============================================================================
    * BREAKPOINTS (reference only — use in @media queries)
    * ============================================================================ */

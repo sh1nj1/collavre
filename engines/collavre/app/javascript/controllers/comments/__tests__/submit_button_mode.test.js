@@ -5,6 +5,7 @@ describe('setSubmitMode', () => {
 
   beforeEach(() => {
     button = document.createElement('button')
+    button.dataset.sendLabel = '메시지 보내기'
     button.innerHTML = '<svg class="send-icon"></svg>'
   })
 
@@ -17,12 +18,12 @@ describe('setSubmitMode', () => {
     expect(button.querySelector('svg.send-icon')).not.toBeNull()
   })
 
-  it('clears the mode, label and tooltip when the mode is empty', () => {
+  it('restores the localized send label when the mode is empty', () => {
     setSubmitMode(button, 'edit', 'Update comment')
     setSubmitMode(button, null)
 
     expect(button.dataset.submitMode).toBeUndefined()
-    expect(button.hasAttribute('aria-label')).toBe(false)
+    expect(button.getAttribute('aria-label')).toBe('메시지 보내기')
     expect(button.hasAttribute('title')).toBe(false)
     expect(button.querySelector('svg.send-icon')).not.toBeNull()
   })

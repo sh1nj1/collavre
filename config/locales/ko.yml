@@ -70,6 +70,7 @@ ko:
     allow: "허용"
 
   app:
+    component_preview: "컴포넌트 미리보기"
     name: "콜라브"
     home: "홈"
     sign_in: "로그인"
