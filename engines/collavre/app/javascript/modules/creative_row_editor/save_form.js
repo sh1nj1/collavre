@@ -21,7 +21,7 @@ import { adoptCreatedTree } from './row_creation';
 
 function captureDirectSnapshot(session) {
   // A type change can still be canceled before the save starts.
-  if (session.typeEditor.value === 'workflow_rule') seedRuleDescription(session, session.typeEditor.input.value);
+  if (session.typeEditor.value === 'workflow_rule') seedRuleDescription(session, session.typeEditor.selectedLabel);
   if (session.markdownMode) syncMarkdownToForm(session);
 
   const persistProgress = progressValueChanged(session), progress = persistProgress ? readProgressValue(session) : progressBaselineValueFrom(session.originalProgress);

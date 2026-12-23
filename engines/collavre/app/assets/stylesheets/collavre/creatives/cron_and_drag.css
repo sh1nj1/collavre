@@ -166,8 +166,37 @@
     min-height: var(--space-7);
 }
 
-.creative-type-editor label {
-    margin: 0;
+.creative-type-editor .creative-type-trigger {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-1);
+    max-width: min(12rem, 30vw);
+}
+
+.creative-type-trigger [data-type-value] {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.creative-type-trigger:enabled::after {
+    content: "▾";
+}
+
+.creative-type-editor [hidden],
+.creative-type-editor [role="alert"]:empty {
+    display: none;
+}
+
+.creative-type-editor .common-popup {
+    width: min(18rem, 90vw);
+    padding: var(--space-2);
+    overflow-y: auto;
+}
+
+.creative-type-editor .common-popup-item {
+    white-space: normal;
+    overflow-wrap: anywhere;
 }
 
 .creative-type-editor [role="alert"]:not(:empty) {

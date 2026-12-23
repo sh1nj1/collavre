@@ -14,39 +14,67 @@ export class CreativeTypeEditor {
     // Server-rendered registry protection ("both" / "one_way") by type key.
     // Neither kind can be typed in as a custom type or left once set here.
     this.typeProtection = JSON.parse(this.root.dataset.typeProtection || '{}')
-    this.cancelButton = this.root.querySelector('button')
+    this.trigger = this.root.querySelector('.creative-type-trigger')
+    this.label = this.trigger.querySelector('[data-type-value]')
+    this.cancelButton = this.root.querySelector('[data-type-cancel]')
     this.options = JSON.parse(this.root.dataset.options)
     this.popup = new SearchCombobox(this.root.querySelector('.common-popup'), {
       input: this.input, allowCustom: true, addLabel: this.root.dataset.addLabel,
-      renderItem: item => escapeOption(item.name),
+      anchor: this.trigger,
+      closeOnOutsideClick: false,
+      onClose: () => this.trigger.setAttribute('aria-expanded', 'false'),
+      renderItem: item => (item.value === this.field.value ? '✓ ' : '') + escapeOption(item.name),
       onSelect: item => {
-        if (item.custom) this.options.push({ value: item.value, name: item.value })
-        this.error.textContent = ''
-        this.field.value = item.value
-        this.field.disabled = false
-        this.restoreLabel()
-        this.popup.hide()
-        if (item.value === 'workflow_rule') this.rulePanel.previewTemplates()
-        else this.rulePanel.hide()
+        this.select(item)
         onChange()
       }
     })
     this.cancelButton.addEventListener('click', () => {
-      this.rulePanel.hide()
-      this.field.value = this.baseline
-      this.field.disabled = !isSaving()
-      this.restoreLabel()
-      this.popup.hide()
-      this.error.textContent = ''
+      this.revert(isSaving())
       onChange()
     })
-    this.input.addEventListener('focus', () => this.show(''))
+    // Keep focus in the search field until the trigger click toggles it closed.
+    this.trigger.addEventListener('mousedown', event => event.preventDefault())
+    this.trigger.addEventListener('click', () => {
+      if (this.popup.isOpen()) return this.closeSearch()
+      this.input.value = ''
+      this.trigger.setAttribute('aria-expanded', 'true')
+      this.show('')
+      // CommonPopup reveals itself in the next frame.
+      requestAnimationFrame(() => {
+        if (this.popup.isOpen()) this.input.focus({ preventScroll: true })
+      })
+    })
     this.input.addEventListener('input', () => this.show(this.input.value))
     this.input.addEventListener('keydown', event => this.keydown(event))
-    this.input.addEventListener('blur', () => {
-      this.popup.hide()
-      this.restoreLabel()
-    })
+    this.input.addEventListener('blur', () => this.popup.hide())
+  }
+
+  select(item) {
+    if (item.custom) this.options.push({ value: item.value, name: item.value })
+    this.error.textContent = ''
+    this.field.value = item.value
+    this.field.disabled = false
+    this.restoreLabel()
+    this.closeSearch()
+    if (item.value === 'workflow_rule') this.rulePanel.previewTemplates()
+    else this.rulePanel.hide()
+  }
+
+  // A save in flight may still carry the abandoned type, so the baseline stays
+  // enabled to be sent after it.
+  revert(saving) {
+    this.rulePanel.hide()
+    this.field.value = this.baseline
+    this.field.disabled = !saving
+    this.restoreLabel()
+    this.closeSearch()
+    this.error.textContent = ''
+  }
+
+  closeSearch() {
+    this.popup.hide()
+    this.trigger.focus({ preventScroll: true })
   }
 
   show(query) {
@@ -60,18 +88,17 @@ export class CreativeTypeEditor {
   }
 
   keydown(event) {
-    if (event.isComposing) return
-    if (event.key === 'Escape' || event.key === 'Tab') {
-      this.popup.hide()
-      this.restoreLabel()
-      if (event.key === 'Tab') return
-    } else if (!this.popup.handleKey(event)) return
+    if (event.isComposing || event.keyCode === 229 || event.key === 'Tab') return
+    if (event.key === 'Escape') this.closeSearch()
+    else if (!this.popup.handleKey(event) && event.key !== 'Enter') return
     event.preventDefault()
     event.stopPropagation()
   }
 
   restoreLabel() {
-    this.input.value = this.options.find(item => item.value === this.field.value)?.name || this.protectedLabels[this.field.value] || this.field.value
+    this.label.textContent = this.options.find(item => item.value === this.field.value)?.name || this.protectedLabels[this.field.value] || this.field.value
+    this.trigger.title = this.label.textContent
+    this.cancelButton.hidden = this.field.value === this.baseline
   }
 
   load(data = {}) {
@@ -87,7 +114,7 @@ export class CreativeTypeEditor {
 
   syncSelection() {
     this.input.disabled = this.isProtected(this.field.value)
-    this.cancelButton.disabled = this.input.disabled
+    this.trigger.disabled = this.input.disabled
     if (this.field.value && !this.input.disabled && !this.options.some(item => item.value === this.field.value)) {
       this.options.push({ value: this.field.value, name: this.field.value })
     }
@@ -102,7 +129,7 @@ export class CreativeTypeEditor {
   saved(data, value) {
     if (!this.root) return
     this.baseline = data.creative_type ?? this.baseline
-    if (this.value !== undefined && this.field.value !== value) return
+    if (this.value !== undefined && this.field.value !== value) return this.restoreLabel()
     this.error.textContent = ''
     this.field.value = data.creative_type ?? value ?? this.field.value
     this.field.disabled = true
@@ -136,6 +163,10 @@ export class CreativeTypeEditor {
 
   async beforeMove(close) {
     return this.value === undefined || await close() !== 'save-failed'
+  }
+
+  get selectedLabel() {
+    return this.label.textContent
   }
 
   get selectedValue() {

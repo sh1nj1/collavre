@@ -7,8 +7,8 @@ let editor, form, onChange
 beforeEach(() => {
   window.HTMLElement.prototype.scrollIntoView = jest.fn()
   document.body.innerHTML = `<form><div data-creative-type-editor data-add-label='Add type "%{name}"' data-save-failed="Save failed">
-    <input id="type" role="combobox"><input type="hidden" name="creative[creative_type]" disabled>
-    <div class="common-popup" style="display:none"><ul></ul></div><button type="button">Cancel</button><span role="alert"></span>
+    <button type="button" class="creative-type-trigger"><span data-type-value></span></button><input type="hidden" name="creative[creative_type]" disabled>
+    <div class="common-popup" style="display:none"><input id="type" role="combobox"><ul></ul></div><button type="button" data-type-cancel>Cancel</button><span role="alert"></span>
   </div></form>`
   form = document.querySelector('form')
   form.firstChild.dataset.options = JSON.stringify([{ value: '', name: 'General' }, { value: 'milestone', name: 'Milestone' }])
@@ -20,6 +20,7 @@ beforeEach(() => {
 afterEach(() => editor.popup.hide())
 
 function search(text) {
+  if (!editor.popup.isOpen()) editor.trigger.click()
   editor.input.focus()
   editor.input.value = text
   editor.input.dispatchEvent(new Event('input'))
@@ -57,7 +58,8 @@ test('normalizes and adds a custom type explicitly without injecting HTML', () =
 test.each(['Escape', 'Tab'])('%s cancels search without saving and preserves normal Tab navigation', name => {
   search('new type')
   const event = key(name)
-  expect(editor.input.value).toBe('General')
+  if (name === 'Tab') editor.input.blur()
+  expect(editor.label.textContent).toBe('General')
   expect(editor.value).toBeUndefined()
   expect(onChange).not.toHaveBeenCalled()
   expect(event.defaultPrevented).toBe(name === 'Escape')
@@ -70,7 +72,8 @@ test('blur cancels search, IME Enter does not add, and arrows navigate options',
   expect(editor.value).toBeUndefined()
   expect(key('a').defaultPrevented).toBe(false)
   editor.input.blur()
-  expect(editor.input.value).toBe('General')
+  expect(editor.label.textContent).toBe('General')
+  if (!editor.popup.isOpen()) editor.trigger.click()
   editor.input.focus()
   key('ArrowDown')
   expect(editor.popup.activeIndex).toBe(1)
@@ -81,12 +84,12 @@ test('blur cancels search, IME Enter does not add, and arrows navigate options',
 test('protected and too-long names cannot be added; existing system type is read only', () => {
   for (const value of ['INBOX', 'workflow_rule', 'x'.repeat(65)]) {
     search(value)
-    expect(editor.popup.isOpen()).toBe(false)
+    expect(editor.popup.items).toHaveLength(0)
   }
   editor.protectedLabels = { inbox: 'Inbox' }
   editor.load({ id: 7, creative_type: 'inbox' })
   expect(editor.input.disabled).toBe(true)
-  expect(editor.input.value).toBe('Inbox')
+  expect(editor.label.textContent).toBe('Inbox')
 })
 
 test('protected types come from the server-rendered registry, not a hardcoded list', () => {
@@ -94,12 +97,12 @@ test('protected types come from the server-rendered registry, not a hardcoded li
   editor = new CreativeTypeEditor(form, onChange)
   editor.load({ id: 7, creative_type: '' })
   search('ledger')
-  expect(editor.popup.isOpen()).toBe(false)
+  expect(editor.popup.items).toHaveLength(0)
   search('inbox')
   expect(editor.popup.items).toEqual([{ name: 'Add type "inbox"', value: 'inbox', custom: true }])
   editor.load({ id: 7, creative_type: 'ledger' })
   expect(editor.input.disabled).toBe(true)
-  expect(editor.cancelButton.disabled).toBe(true)
+  expect(editor.trigger.disabled).toBe(true)
 })
 
 test('missing protection data protects nothing', () => {
@@ -115,7 +118,7 @@ test('cancel restores the saved type, while a newer selection survives an older 
   key('Enter')
   editor.saved({ id: 7, creative_type: 'other' }, 'other')
   expect(editor.value).toBe('milestone')
-  form.querySelector('button').click()
+  editor.cancelButton.click()
   expect(editor.selectedValue).toBe('other')
   expect(editor.value).toBeUndefined()
   editor.saved({}, 'other')
@@ -176,11 +179,11 @@ test('missing template tolerates loading, saving and failure handling', async ()
 test('late responses only update the session they saved', () => {
   const first = {}, second = {}
   editor.acknowledgeSave({}, { id: 7, creative_type: 'milestone' }, second, first)
-  expect(editor.input.value).toBe('General')
+  expect(editor.label.textContent).toBe('General')
   editor.acknowledgeSave({}, { id: 7, creative_type: 'milestone' }, first, first)
-  expect(editor.input.value).toBe('Milestone')
+  expect(editor.label.textContent).toBe('Milestone')
   editor.acknowledgeSave({}, { id: 7, creative_type: '' }, null, first)
-  expect(editor.input.value).toBe('General')
+  expect(editor.label.textContent).toBe('General')
 })
 
 
@@ -200,10 +203,10 @@ test('unsaved type remains flushable after an autosave failure and teardown clos
 
 test('body-only acknowledgment refreshes a type changed by another session', () => {
   editor.saved({ id: 7, creative_type: 'milestone' }, undefined)
-  expect(editor.input.value).toBe('Milestone')
+  expect(editor.label.textContent).toBe('Milestone')
   expect(editor.value).toBeUndefined()
   editor.saved({ id: 7, creative_type: 'project' }, undefined)
-  expect(editor.input.value).toBe('project')
+  expect(editor.label.textContent).toBe('project')
   search('project')
   expect(editor.popup.items).toEqual([{ name: 'project', value: 'project' }])
 })
@@ -212,10 +215,10 @@ test('body-only acknowledgment preserves a new pending selection', () => {
   search('custom')
   key('Enter')
   editor.saved({ id: 7, creative_type: 'milestone' }, undefined)
-  expect(editor.input.value).toBe('custom')
+  expect(editor.label.textContent).toBe('custom')
   expect(editor.value).toBe('custom')
-  form.querySelector('button').click()
-  expect(editor.input.value).toBe('Milestone')
+  editor.cancelButton.click()
+  expect(editor.label.textContent).toBe('Milestone')
 })
 
 test('the rule settings panel follows the loaded and saved type', () => {
@@ -229,4 +232,28 @@ test('the rule settings panel follows the loaded and saved type', () => {
   expect(sync).toHaveBeenLastCalledWith(8, 'workflow_rule')
   editor.dispose()
   expect(dispose).toHaveBeenCalled()
+})
+
+test('trigger opens a fresh search, marks the current type and restores focus on close', async () => {
+  expect(editor.cancelButton.hidden).toBe(true)
+  editor.trigger.click()
+  await new Promise(resolve => requestAnimationFrame(resolve))
+  expect(document.activeElement).toBe(editor.input)
+  expect(editor.trigger.getAttribute('aria-expanded')).toBe('true')
+  expect(editor.popup.listElement.firstChild.textContent).toBe('✓ General')
+  search('inbox')
+  expect(editor.input.hasAttribute('aria-activedescendant')).toBe(false)
+  expect(key('Enter').defaultPrevented).toBe(true)
+  expect(onChange).not.toHaveBeenCalled()
+  editor.trigger.click()
+  expect(document.activeElement).toBe(editor.trigger)
+  expect(editor.trigger.getAttribute('aria-expanded')).toBe('false')
+  editor.trigger.click()
+  expect(editor.input.value).toBe('')
+  key('ArrowDown')
+  key('Enter')
+  expect(editor.trigger.title).toBe('Milestone')
+  expect(editor.cancelButton.hidden).toBe(false)
+  editor.saved({ creative_type: 'milestone' }, 'milestone')
+  expect(editor.cancelButton.hidden).toBe(true)
 })

@@ -121,7 +121,7 @@ describe('Enter on a new creative saves it in the background', () => {
     typeRoot.dataset.creativeTypeEditor = ''
     typeRoot.dataset.options = JSON.stringify([{ name: 'General', value: '' }, { name: 'Workflow', value: 'workflow' }, { name: '⚡ 워크플로 규칙', value: 'workflow_rule' }])
     typeRoot.dataset.addLabel = 'Add %{name}'
-    typeRoot.innerHTML = '<input id="type" role="combobox"><input type="hidden" name="creative[creative_type]" disabled><div class="common-popup" style="display:none"><ul></ul></div><button type="button">Cancel</button><span role="alert"></span><a hidden>Rules</a>'
+    typeRoot.innerHTML = '<button type="button" class="creative-type-trigger"><span data-type-value></span></button><input type="hidden" name="creative[creative_type]" disabled><div class="common-popup" style="display:none"><input id="type" role="combobox"><ul></ul></div><button type="button" data-type-cancel>Cancel</button><span role="alert"></span><a hidden>Rules</a>'
     form.appendChild(typeRoot)
     initializeCreativeRowEditor()
     document.getElementById('metadata-popup').style.display = 'none'
@@ -2031,7 +2031,7 @@ describe('Enter on a new creative saves it in the background', () => {
     input.value = '워크플로 규칙'
     input.dispatchEvent(new Event('input'))
     input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }))
-    document.querySelector('[data-creative-type-editor] button').click()
+    document.querySelector('[data-type-cancel]').click()
     document.getElementById('inline-close').click()
     await flush()
     expect(saveMock).not.toHaveBeenCalled()
