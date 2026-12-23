@@ -91,7 +91,7 @@ describe('createTopic', () => {
             body: JSON.stringify({ topic: { name: 'Plan' } }),
         })
         expect(c.applySelection).toHaveBeenCalledWith(7, { pending: true })
-        expect(c.dispatch).toHaveBeenCalledWith('change', { detail: { topicId: 7, mainTopicId: '1' } })
+        expect(c.dispatch).toHaveBeenCalledWith('change', { detail: { topicId: 7, mainTopicId: '1', focusAfterCreate: true } })
         expect(c.creating).toBe(false)
     })
 
@@ -183,7 +183,7 @@ describe('createTopicAndMoveComments', () => {
         await createTopicAndMoveComments(c, [5, 6])
         expect(fetchNextTopicName).toHaveBeenCalledWith('42')
         expect(createTopicWithComments).toHaveBeenCalledWith('42', 'Topic 3', [5, 6])
-        expect(c.dispatch).toHaveBeenCalledWith('change', { detail: { topicId: 9, mainTopicId: '1' } })
+        expect(c.dispatch).toHaveBeenCalledWith('change', { detail: { topicId: 9, mainTopicId: '1', focusAfterCreate: true } })
         expect(c.application.getControllerForElementAndIdentifier).toHaveBeenCalledWith(c.element, 'comments--list')
         expect(c.listController.clearSelection).toHaveBeenCalled()
     })
@@ -220,7 +220,7 @@ describe('createTopicWithAgent', () => {
         expect(global.fetch).toHaveBeenCalledWith('/creatives/42/topics', expect.objectContaining({
             body: JSON.stringify({ topic: { name: 'Talk to Bot' }, agent_id: 4 }),
         }))
-        expect(c.dispatch).toHaveBeenCalledWith('change', { detail: { topicId: 8, mainTopicId: '1' } })
+        expect(c.dispatch).toHaveBeenCalledWith('change', { detail: { topicId: 8, mainTopicId: '1', focusAfterCreate: true } })
     })
 
     test('alerts the first server error, the error field, or the fallback', async () => {
