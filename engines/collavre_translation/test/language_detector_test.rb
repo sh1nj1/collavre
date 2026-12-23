@@ -16,6 +16,26 @@ module CollavreTranslation
       end
     end
 
+    test "Korean prose mixed with technical terms is Korean when CLD3 misreads it" do
+      # CLD3 reports Hindi for the first message and nothing reliable for the second.
+      [
+        <<~TEXT,
+          Collavre 스킬로 관련 크리에이티브와 소스 코드를 확인하겠습니다. 템플릿을 맞춰야 하는 코드가 있으면 해당 크리에이티브에 토픽을 열겠습니다.
+
+          @Someone: 소스에 PDD 기본 템플릿이 있습니다. 현재 코드는 제목과 본문을 한 크리에이티브에 저장하고, 기본 안내에는 루트 `.ppt-slide`의 `data-ppt-format` 필수 규칙과 저장 후 슬라이드 뷰 확인이 빠져 있어 수정이 필요합니다.
+        TEXT
+        "collavre_translation engine 에 추가하는 거지? 설정 UI 는 어디서 제공?"
+      ].each do |text|
+        assert_equal "ko", LanguageDetector.detect(text)
+      end
+    end
+
+    test "English prose quoting a few Korean words stays English" do
+      assert_equal "en", LanguageDetector.detect(
+        "The settings page shows the label 번역 next to the toggle, and it should follow the reader's saved language preference."
+      )
+    end
+
     test "short code URL and mention only messages stay untranslated" do
       [ "OK", "👍", "`some_long_function_name()`", "https://example.com/a_long_path @Someone:" ].each do |text|
         assert_nil LanguageDetector.detect(text)
