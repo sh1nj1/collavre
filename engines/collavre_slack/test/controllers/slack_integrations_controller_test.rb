@@ -124,6 +124,20 @@ module CollavreSlack
       assert_nil data["connected"]
     end
 
+    test "linking a second channel explains the conflict in the reader's language" do
+      sign_in_as(@user)
+      path = CollavreSlack::Engine.routes.url_helpers.creative_slack_integrations_path(@creative)
+      post path, params: { channel_id: "C01", channel_name: "general" }, as: :json
+      assert_response :created
+
+      @user.update!(locale: "ko")
+      post path, params: { channel_id: "C02", channel_name: "random" }, as: :json
+
+      assert_response :unprocessable_entity
+      assert_equal false, response.parsed_body["success"]
+      assert_includes response.parsed_body["error"], I18n.t("collavre_slack.errors.creative_already_linked", locale: :ko)
+    end
+
     test "index and badge reject users without read permission" do
       outsider = create_user(email: "outsider@example.com", name: "Outsider")
       sign_in_as(outsider)

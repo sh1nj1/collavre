@@ -119,13 +119,55 @@ module CollavreSlack
       assert_not_requested :get, "https://slack.com/api/users.info"
 
       payload[:event][:message] = message.except(:bot_id).merge(user: "UHUMAN")
+      stub_request(:get, "https://slack.com/api/users.info?user=UHUMAN")
+        .to_return(status: 200, body: { ok: true, user: { profile: { display_name: "kim" } } }.to_json)
       result = SlackEventHandler.new(payload: payload).call
-      assert_equal "Updated article", result[:content]
+      assert_equal "#{I18n.t("collavre_slack.messages.slack_user_prefix", name: "kim")} Updated article", result[:content]
 
       payload[:event][:message] = message
 
       payload[:event][:message][:bot_id] = "BSELF"
       assert_nil SlackEventHandler.new(payload: payload).call
+    end
+
+    test "an edit keeps the sender, thread marker and attachments of the import" do
+      user = create_user(email: "human-edits@example.com")
+      creative = create_creative(user)
+      account = SlackAccount.create!(user: user, team_id: "THUMAN", team_name: "Human", access_token: "token")
+      link = SlackChannelLink.create!(creative: creative, slack_account: account,
+        channel_id: "CHUMAN", channel_name: "general", created_by: user)
+      stub_request(:get, "https://slack.com/api/users.info?user=UKIM")
+        .to_return(status: 200, body: { ok: true, user: { profile: { display_name: "kim" } } }.to_json)
+      message = { user: "UKIM", text: "Hello", ts: "2.2", thread_ts: "2.1",
+                  files: [ { name: "spec.pdf", url_private: "https://example.com/spec.pdf" } ] }
+
+      imported = SlackEventHandler.new(payload: { type: "event_callback", team_id: "THUMAN",
+        event: { type: "message", channel: "CHUMAN", **message } }).call
+      comment = Collavre::Comment.create!(creative: creative, user: user, content: imported[:content])
+      SlackCommentLink.create!(comment: comment, slack_channel_link: link, message_ts: "2.2")
+      edited = SlackEventHandler.new(payload: { type: "event_callback", team_id: "THUMAN",
+        event: { type: "message", subtype: "message_changed", channel: "CHUMAN", message: message } }).call
+
+      assert_equal imported[:content], edited[:content]
+    end
+
+    test "flags whether the sender is a Collavre user" do
+      user = create_user(email: "mapped@example.com")
+      account = SlackAccount.create!(user: user, team_id: "TMAP", team_name: "Map", access_token: "token")
+      SlackChannelLink.create!(creative: create_creative(user), slack_account: account,
+        channel_id: "CMAP", channel_name: "general", created_by: user)
+      SlackUserMapping.create!(slack_account: account, collavre_user: user, slack_user_id: "UMAPPED")
+      stub_request(:get, "https://slack.com/api/users.info").with(query: hash_including({})).to_timeout
+
+      { "UMAPPED" => true, "UUNKNOWN" => false }.each do |slack_user_id, mapped|
+        client = Object.new
+        client.define_singleton_method(:get_user_info) { |user_id:| mapped ? { ok: false } : raise("Slack is down") }
+        SlackClient.stub(:new, client) do
+          result = SlackEventHandler.new(payload: { type: "event_callback", team_id: "TMAP",
+            event: { type: "message", channel: "CMAP", user: slack_user_id, text: "/topic", ts: "3.1" } }).call
+          assert_equal mapped, result[:slack_user_mapped]
+        end
+      end
     end
   end
 end

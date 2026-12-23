@@ -21,9 +21,8 @@ module CollavreSlack
       user = user_result[:user] || channel_link.created_by
       slack_display_name = user_result[:slack_display_name]
       slack_email = user_result[:slack_email]
-      slack_user_id = user_result[:slack_user_id]
 
-      normalized_content = normalize_content(formatted_content, slack_account, user_result)
+      normalized_content = normalize_content(formatted_content(event_payload), slack_account, user_result)
 
       {
         type: :message,
@@ -34,7 +33,8 @@ module CollavreSlack
         slack_message_ts: event_ts,
         slack_display_name: slack_display_name,
         slack_email: slack_email,
-        slack_user_id: slack_user_id
+        slack_user_id: user_result[:slack_user_id],
+        slack_user_mapped: user_result[:user].present?
       }
     end
 
@@ -59,9 +59,8 @@ module CollavreSlack
       )
       return unless comment_link
 
-      new_text = message[:text].to_s
-      sender = bot_message.sender if bot_message.bot?
-      normalized_content = normalize_content(new_text, slack_account, sender)
+      sender = bot_message.bot? ? bot_message.sender : find_or_map_user(slack_account, message[:user])
+      normalized_content = normalize_content(formatted_content(message), slack_account, sender)
 
       {
         type: :message_updated,
@@ -184,22 +183,18 @@ module CollavreSlack
       payload[:event] || {}
     end
 
-    def event_text
-      event_payload[:text].to_s
-    end
-
-    def formatted_content
-      content = event_text
-      content = "#{I18n.t('collavre_slack.messages.thread_reply')}\n#{content}" if thread_reply?
-      attachment_lines = attachment_summaries
+    def formatted_content(message)
+      content = message[:text].to_s
+      content = "#{I18n.t('collavre_slack.messages.thread_reply')}\n#{content}" if thread_reply?(message)
+      attachment_lines = attachment_summaries(message)
       if attachment_lines.any?
         content = [ content, "", I18n.t("collavre_slack.messages.attachments"), *attachment_lines ].join("\n")
       end
       content
     end
 
-    def attachment_summaries
-      files = Array(event_payload[:files])
+    def attachment_summaries(message)
+      files = Array(message[:files])
       files.filter_map do |file|
         next unless file.is_a?(Hash)
         name = file[:name] || file[:title] || "file"
@@ -208,8 +203,8 @@ module CollavreSlack
       end
     end
 
-    def thread_reply?
-      event_payload[:thread_ts].present? && event_payload[:thread_ts] != event_payload[:ts]
+    def thread_reply?(message)
+      message[:thread_ts].present? && message[:thread_ts] != message[:ts]
     end
 
     def event_user_id

@@ -50,6 +50,15 @@ module CollavreGithub
       end
     end
 
+    test "a poll that cannot read GitHub waits for the next sweep" do
+      service = Object.new
+      service.define_singleton_method(:call) { raise Octokit::ServerError }
+
+      MarkdownSync::PollSyncService.stub(:new, ->(**) { service }) do
+        assert_nothing_raised { MarkdownPollSyncJob.perform_now(link("owner/down").id) }
+      end
+    end
+
     test "every Markdown sync writer shares one per-link concurrency group" do
       [ MarkdownPollSyncJob, MarkdownSyncJob, InitialMarkdownSyncJob ].each do |job_class|
         assert_equal MarkdownSyncJob::CONCURRENCY_GROUP, job_class.concurrency_group

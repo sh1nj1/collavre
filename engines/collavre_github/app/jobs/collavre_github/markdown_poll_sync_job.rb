@@ -12,6 +12,9 @@ module CollavreGithub
       duration: 15.minutes,
       on_conflict: :discard
 
+    # A failed read changes nothing, and the next sweep polls again.
+    discard_on Octokit::Error, Faraday::Error
+
     def perform(repository_link_id)
       link = CollavreGithub::RepositoryLink.find_by(id: repository_link_id)
       return unless link&.markdown_sync_enabled?

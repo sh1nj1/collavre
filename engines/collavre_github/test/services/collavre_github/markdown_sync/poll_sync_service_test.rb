@@ -27,7 +27,7 @@ module CollavreGithub
           Client::TreeSnapshot.new(commit_sha: COMMIT_SHA, entries: tree(repo, branch), truncated: false)
         end
 
-        def file_content(_repo, path, ref: nil)
+        def file_content!(_repo, path, ref: nil)
           @content_calls << path
           @files[path]
         end

@@ -18,13 +18,5 @@ module CollavreOpenclaw
 
       render json: payload
     end
-
-    private
-
-    def authenticated?
-      respond_to?(:current_user, true) && current_user.present?
-    rescue StandardError
-      false
-    end
   end
 end

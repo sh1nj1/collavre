@@ -84,8 +84,9 @@ class McpClient {
           return;
         }
         this._sseRes = res;
+        res.setEncoding("utf8"); // a character can span two chunks
         res.on("data", (chunk) => {
-          this._sseBuffer += chunk.toString();
+          this._sseBuffer += chunk;
           const lines = this._sseBuffer.split("\n");
           this._sseBuffer = lines.pop() || "";
           for (const line of lines) {
@@ -171,6 +172,7 @@ class McpClient {
           resolve();
         } else {
           let data = "";
+          res.setEncoding("utf8");
           res.on("data", (chunk) => (data += chunk));
           res.on("end", () => reject(new Error(`HTTP ${res.statusCode}: ${data}`)));
         }
@@ -238,6 +240,7 @@ function postMultipartFile(baseUrl, token, creativeId, filePath) {
     });
     req.on("response", (res) => {
       let data = "";
+      res.setEncoding("utf8");
       res.on("data", (c) => (data += c));
       res.on("end", () => {
         if (res.statusCode >= 200 && res.statusCode < 300) {
@@ -279,6 +282,7 @@ function postJson(baseUrl, token, pathname, payload) {
     });
     req.on("response", (res) => {
       let data = "";
+      res.setEncoding("utf8");
       res.on("data", (c) => (data += c));
       res.on("end", () => {
         let parsed = {};

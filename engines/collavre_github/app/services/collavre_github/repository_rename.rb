@@ -158,10 +158,5 @@ module CollavreGithub
         channel.synchronize_repository_name!(new_full_name)
       end
     end
-
-    # How long a channel stays quiet after announcing a rejected delivery.
-    # GitHub retries nothing, but a busy repository produces a steady stream of
-    # events and every one of them fails the same way — without this the topic
-    # would fill with identical warnings.
   end
 end

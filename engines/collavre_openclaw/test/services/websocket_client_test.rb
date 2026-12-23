@@ -622,6 +622,61 @@ module CollavreOpenclaw
       assert_empty client.instance_variable_get(:@pending_runs)
     end
 
+    test "a normal close releases waiting requests" do
+      client = WebsocketClient.new(user: @user)
+      run_queue = Queue.new
+      with_fake_sockets do |sockets|
+        client.send(:do_connect!, Queue.new)
+        client.instance_variable_get(:@pending_runs)["run-1"] = run_queue
+        sockets.last.emit(:close, code: 1000, reason: "")
+      end
+
+      assert run_queue.pop(timeout: 0)&.key?(:error), "the waiting thread must be released"
+      assert_equal :disconnected, client.state
+    end
+
+    test "exhausted reconnects release waiting requests" do
+      client = WebsocketClient.new(user: @user)
+      run_queue = Queue.new
+      client.instance_variable_get(:@pending_runs)["run-1"] = run_queue
+      client.instance_variable_set(:@state, :reconnecting)
+      client.instance_variable_set(:@reconnect_attempts, CollavreOpenclaw.config.ws_reconnect_max)
+
+      client.send(:schedule_reconnect!)
+
+      assert run_queue.pop(timeout: 0)&.key?(:error), "the waiting thread must be released"
+      assert_equal :disconnected, client.state
+    end
+
+    test "a pending reconnect does not replace a connection made meanwhile" do
+      client = WebsocketClient.new(user: @user)
+      client.instance_variable_set(:@state, :reconnecting)
+      timers = []
+      with_fake_sockets do |sockets|
+        EM.stub(:add_timer, ->(_delay, &block) { timers << block }) do
+          client.send(:schedule_reconnect!)
+          client.instance_variable_set(:@state, :connected)
+          timers.first.call
+        end
+
+        assert_empty sockets
+      end
+    end
+
+    test "events from a replaced socket are ignored" do
+      client = WebsocketClient.new(user: @user)
+      with_fake_sockets do |sockets|
+        2.times { client.send(:do_connect!, Queue.new) }
+        client.instance_variable_set(:@state, :connected)
+
+        sockets.first.emit(:close, code: 4001, reason: "stale")
+        assert client.connected?
+
+        sockets.last.emit(:close, code: 4001, reason: "current")
+        assert_equal :disconnected, client.state
+      end
+    end
+
     test "on_fatal_close callback is invoked on fatal close" do
       client = WebsocketClient.new(user: @user)
       callback_called = false
@@ -672,6 +727,16 @@ module CollavreOpenclaw
     end
 
     private
+
+    FakeSocket = Struct.new(:handlers) do
+      def on(event, &block) = handlers[event] = block
+      def emit(event, **data) = handlers.fetch(event).call(OpenStruct.new(data))
+    end
+
+    def with_fake_sockets
+      sockets = []
+      Faye::WebSocket::Client.stub(:new, ->(_url) { FakeSocket.new({}).tap { |socket| sockets << socket } }) { yield sockets }
+    end
 
     # Exercises chat_send by stubbing send_rpc / ensure_connected! and
     # feeding events directly into the pending_runs queue.

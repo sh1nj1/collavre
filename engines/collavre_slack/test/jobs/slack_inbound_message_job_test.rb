@@ -20,6 +20,18 @@ module CollavreSlack
       )
     end
 
+    test "an unmapped sender cannot run commands as the link creator" do
+      payload = { creative_id: @creative.id, user_id: @owner.id, content: "/topic \"Injected\"",
+                  slack_channel_link_id: @channel_link.id, slack_user_id: "U404" }
+
+      SlackInboundMessageJob.perform_now(payload.merge(slack_message_ts: "1.1", slack_user_mapped: false))
+      assert_nil @creative.topics.find_by(name: "Injected")
+      assert_equal "/topic \"Injected\"", @creative.comments.order(:id).last.content
+
+      SlackInboundMessageJob.perform_now(payload.merge(slack_message_ts: "1.2", slack_user_mapped: true))
+      assert @creative.topics.find_by(name: "Injected")
+    end
+
     test "invites user when Slack user is not in Collavre" do
       payload = {
         creative_id: @creative.id,

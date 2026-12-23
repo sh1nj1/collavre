@@ -21,5 +21,16 @@ module CollavreOpenclaw
       assert_nil json["reactor"], "Reactor status should not be public"
       assert_nil json["transport"], "Transport config should not be public"
     end
+
+    test "returns WebSocket details to a signed-in user" do
+      sign_in_as(users(:one), password: "password")
+
+      get health_path
+
+      json = response.parsed_body
+      assert_equal CollavreOpenclaw.config.transport, json["transport"]
+      assert_kind_of Integer, json.dig("websocket", "total_connections")
+      assert_includes json["reactor"], "running"
+    end
   end
 end

@@ -3,6 +3,8 @@ module CollavreGithub
     class InitialImportService
       MAX_FILES = 200
 
+      class TreeUnavailableError < StandardError; end
+
       def initialize(repository_link:, user:)
         @link = repository_link
         @user = user
@@ -12,13 +14,8 @@ module CollavreGithub
 
       def call
         branch = resolve_branch
-        tree_entries = @client.tree(@repo, branch)
-        md_entries = tree_entries.select { |e| e.type == "blob" && e.path.end_with?(".md") }
-
-        if md_entries.size > MAX_FILES
-          Rails.logger.warn("[MarkdownSync] #{@repo}: #{md_entries.size} .md files found, limiting to #{MAX_FILES}")
-          md_entries = md_entries.first(MAX_FILES)
-        end
+        md_entries, contents = read_markdown_files(branch)
+        @link.update_column(:sync_branch, branch)
 
         # Archive existing root tree before reimport (pause/resume flow)
         root = @link.markdown_root_creative
@@ -39,13 +36,13 @@ module CollavreGithub
           return created
         end
 
-        md_entries.sort_by(&:path).each do |entry|
+        md_entries.each do |entry|
           parts = entry.path.split("/")
           filename = parts.pop
 
           parent = ensure_directories(parts, dir_map, root_creative, created)
 
-          content = @client.file_content(@repo, entry.path, ref: branch)
+          content = contents[entry.path]
           next if content.blank?
 
           creative = Collavre::Creative.new(
@@ -89,13 +86,25 @@ module CollavreGithub
       private
 
       def resolve_branch
-        if @link.sync_branch.present?
-          @link.sync_branch
-        else
-          branch = @client.default_branch(@repo)
-          @link.update_column(:sync_branch, branch)
-          branch
+        @link.sync_branch.presence || @client.default_branch(@repo)
+      end
+
+      # Reads everything before the import changes anything.
+      def read_markdown_files(branch)
+        snapshot = @client.tree_snapshot(@repo, branch)
+        # Raise so the job retries: a failed read must not archive the existing tree.
+        raise TreeUnavailableError, "Could not read #{@repo}@#{branch} from GitHub" unless snapshot
+
+        md_entries = snapshot.entries.select { |e| e.type == "blob" && e.path.end_with?(".md") }
+
+        if md_entries.size > MAX_FILES
+          Rails.logger.warn("[MarkdownSync] #{@repo}: #{md_entries.size} .md files found, limiting to #{MAX_FILES}")
+          md_entries = md_entries.first(MAX_FILES)
         end
+
+        md_entries.sort_by!(&:path)
+        contents = md_entries.to_h { |entry| [ entry.path, @client.file_content!(@repo, entry.path, ref: branch) ] }
+        [ md_entries, contents ]
       end
 
       def create_root_creative(parent)

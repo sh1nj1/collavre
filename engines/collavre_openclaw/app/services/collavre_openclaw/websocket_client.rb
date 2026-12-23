@@ -18,23 +18,11 @@ module CollavreOpenclaw
   # - WebSocket runs in the shared EventMachine reactor thread
   # - Rails threads call public methods which bridge via EM.next_tick + Queue
   class WebsocketClient
+    include Reconnection
+
     PROTOCOL_VERSION = 3
     COMPLETED_RUN_COOLDOWN = 5  # seconds to suppress late-arriving events for completed runs
     SEEN_EVENT_TTL = 30         # seconds to remember (runId, seq) pairs for dedup
-
-    # WebSocket close codes → reconnection policy
-    # :reconnect — schedule reconnect with exponential backoff
-    # :fatal     — permanent failure (auth, forbidden), don't retry, propagate error
-    # :normal    — clean shutdown, no reconnect, no error
-    CLOSE_POLICIES = {
-      1000 => :normal,      # Normal closure
-      1001 => :reconnect,   # Going away (server shutting down)
-      1006 => :reconnect,   # Abnormal closure (network issue)
-      1008 => :fatal,       # Policy violation (likely auth)
-      1011 => :reconnect,   # Internal server error
-      4001 => :fatal,       # Auth failure (OpenClaw)
-      4003 => :fatal       # Forbidden (OpenClaw)
-    }.freeze
 
     attr_reader :user, :state
 
@@ -357,14 +345,8 @@ module CollavreOpenclaw
       CollavreOpenclaw.config
     end
 
-    # Determine reconnection policy for a WebSocket close code.
-    # Returns :reconnect, :fatal, or :normal.
-    def close_policy(code)
-      CLOSE_POLICIES[code] || (code.to_i >= 4000 ? :fatal : :reconnect)
-    end
-
     # Drain all pending requests and streaming runs with an error message.
-    # Called on fatal close to unblock waiting Rails threads.
+    # Called when no reconnect will follow, to unblock waiting Rails threads.
     def drain_pending_with_error!(message)
       @mutex.synchronize do
         @pending_requests.each_value { |pr| pr[:queue]&.push({ error: message }) }
@@ -398,42 +380,24 @@ module CollavreOpenclaw
         return
       end
 
-      @ws = Faye::WebSocket::Client.new(url)
+      ws = @ws = Faye::WebSocket::Client.new(url)
       @handshake_queue = result_queue
       @handshake_done = false
 
-      @ws.on :open do |_event|
+      ws.on :open do |_event|
         Rails.logger.info("[CollavreOpenclaw::WS] CONNECT gateway=#{url} state=open")
       end
 
-      @ws.on :message do |event|
+      ws.on :message do |event|
+        next if replaced_socket?(ws)
+
         handle_raw_message(event.data)
       end
 
-      @ws.on :close do |event|
-        code = event.code
-        reason = event.reason
-        policy = close_policy(code)
-        Rails.logger.info("[CollavreOpenclaw::WS] DISCONNECT gateway=#{url} code=#{code} reason=#{reason} policy=#{policy}")
+      ws.on :close do |event|
+        next if replaced_socket?(ws)
 
-        unless @handshake_done
-          @handshake_done = true
-          @handshake_queue&.push({ error: "Connection closed during handshake (code=#{code})" })
-        end
-
-        case policy
-        when :reconnect
-          if @state == :connected || @state == :connecting
-            @state = :reconnecting
-            schedule_reconnect!
-          end
-        when :fatal
-          @state = :disconnected
-          drain_pending_with_error!("Connection closed with fatal code #{code}: #{reason}")
-          @on_fatal_close&.call(self)
-        when :normal
-          @state = :disconnected
-        end
+        handle_socket_close(url, event)
       end
     end
 
@@ -678,41 +642,6 @@ module CollavreOpenclaw
 
     def touch_activity!
       @last_activity_at = Process.clock_gettime(Process::CLOCK_MONOTONIC)
-    end
-
-    def schedule_reconnect!
-      max = config.ws_reconnect_max
-      return if @reconnect_attempts >= max
-
-      @reconnect_attempts += 1
-      delay = config.ws_reconnect_base_delay * (2**(@reconnect_attempts - 1))
-      delay = [ delay, 60 ].min # Cap at 60 seconds
-
-      url = gateway_ws_url
-      Rails.logger.info("[CollavreOpenclaw::WS] RECONNECT gateway=#{url} attempt=#{@reconnect_attempts}/#{max} delay=#{delay}s")
-
-      EM.add_timer(delay) do
-        next if @state == :disconnected # User explicitly disconnected
-
-        begin
-          queue = Queue.new
-          do_connect!(queue)
-
-          # Handshake result is handled by handle_response which sets @state.
-          # Add a timeout to retry if handshake doesn't complete.
-          EM.add_timer(config.ws_connect_timeout) do
-            unless @handshake_done
-              @handshake_done = true
-              Rails.logger.warn("[CollavreOpenclaw::WS] RECONNECT gateway=#{url} state=handshake_timeout")
-              @ws&.close
-              schedule_reconnect!
-            end
-          end
-        rescue StandardError => e
-          Rails.logger.error("[CollavreOpenclaw::WS] RECONNECT gateway=#{url} state=fail reason=#{e.message}")
-          schedule_reconnect!
-        end
-      end
     end
 
     def extract_event_text(event)

@@ -6,7 +6,7 @@ module CollavreGithub
       TreeEntry = Struct.new(:path, :sha, :type)
 
       class FakeClient
-        attr_accessor :files
+        attr_accessor :files, :failing_path, :tree_down
 
         def initialize(files)
           @files = files
@@ -16,7 +16,15 @@ module CollavreGithub
           @files.keys.map { |path| TreeEntry.new(path, "sha-#{@files[path].hash}", "blob") }
         end
 
-        def file_content(_repo, path, ref: nil)
+        def tree_snapshot(repo, branch)
+          return if tree_down
+
+          Client::TreeSnapshot.new(commit_sha: "a" * 40, entries: tree(repo, branch), truncated: false)
+        end
+
+        def file_content!(_repo, path, ref: nil)
+          raise Faraday::TimeoutError, "GitHub is down" if path == failing_path
+
           @files[path]
         end
 
@@ -114,6 +122,46 @@ module CollavreGithub
         push!(removed: [ "docs/guide.md" ])
 
         assert content.reload.archived_at.present?
+      end
+
+      test "a failed GitHub read keeps the imported tree and its sync state" do
+        @link.update!(sync_branch: nil)
+        import!
+        root = @link.markdown_root_creative
+        synced_at = @link.last_synced_at
+
+        @client.tree_down = true
+        assert_raises(InitialImportService::TreeUnavailableError) { import! }
+
+        @client.tree_down = false
+        @client.failing_path = "docs/guide.md"
+        assert_raises(Faraday::TimeoutError) { import! }
+
+        assert_nil root.reload.archived_at
+        assert_equal [ root.id, synced_at ], @link.reload.values_at(:markdown_root_creative_id, :last_synced_at)
+      end
+
+      test "a failed first read does not pin the fallback branch" do
+        @link.update!(sync_branch: nil)
+        @client.tree_down = true
+
+        assert_raises(InitialImportService::TreeUnavailableError) { import! }
+        assert_nil @link.reload.sync_branch
+      end
+
+      test "incremental sync applies nothing when a file cannot be read, so a retry can finish it" do
+        import!
+        @client.files["docs/new.md"] = "New body"
+        @client.failing_path = "docs/new.md"
+        change = { added: [ "docs/new.md" ], removed: [ "README.md" ] }
+
+        assert_raises(Faraday::TimeoutError) { push!(**change) }
+        assert file_creative("README.md")
+
+        @client.failing_path = nil
+        push!(**change)
+        assert_nil file_creative("README.md")
+        assert file_creative("docs/new.md")
       end
 
       test "content? ignores creatives without a hash data payload" do
