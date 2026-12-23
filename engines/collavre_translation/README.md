@@ -48,7 +48,9 @@ permissions are checked. Requests and polling stop when rows disappear or their
 source changes. Provider failures preserve the original display.
 
 For publicly readable creatives, translation availability follows the effective origin author’s
-`auto_translation_enabled` setting. Public comments also require their own author’s opt-in. Signed-in readers must enable
+`auto_translation_enabled` setting. Public human comments also require their own author’s opt-in.
+Agent replies without account opt-in use the signed-in reader’s chat preferences and remain unavailable for anonymous translation.
+If the final broadcast precedes task completion, readers retry a translation conflict up to five times with exponential backoff, then offer manual retry. Signed-in readers must enable
 automatic translation to see any chat message translated.
 Private content retains the reader preference gate; private comments remain inaccessible
 to anonymous readers. Read permissions, linked-origin permissions and explicit denials
@@ -63,7 +65,7 @@ the request-rendered `comment-translation-reader` hydrates initial, appended and
 replaced templates. Endpoint policy is checked per source, before cache reads or
 job requests, so a public page containing private content does not bypass its
 reader preference. To avoid one refused lookup per visible comment, shared markup
-omits the template for public comments whose author disabled translation and marks
+omits the template for public human comments whose author disabled translation and marks
 the rest `data-comment-translation-reader-gated`; the reader page passes its own
 preference to the reader controller. All templates stay inert for signed-in readers
 who turn automatic translation off. Anonymous readers hydrate eligible public

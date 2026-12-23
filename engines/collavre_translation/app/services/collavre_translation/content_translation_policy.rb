@@ -1,7 +1,7 @@
 module CollavreTranslation
   class ContentTranslationPolicy
     def self.enabled?(record, reader, automatic: record.is_a?(Collavre::Comment))
-      if public_content?(record)
+      if author_gated?(record)
         return false if automatic && reader && !CreativeTranslationPolicy.enabled?(reader)
 
         return CollavreTranslation.enabled_for?(record.user)
@@ -13,13 +13,16 @@ module CollavreTranslation
       ChatPreference.settings(reader, creative, default: CreativeTranslationPolicy.enabled?(reader))[:enabled]
     end
 
-    # Public content follows its author's preference, so the answer is the same
-    # for every reader and shared markup can decide it without a request.
-    def self.public_content?(record)
+    # Agents without public opt-in still participate in signed-in readers' chat
+    # preferences. Keep their shared template inert for anonymous readers.
+    def self.author_gated?(record)
       creative = record.is_a?(Collavre::Comment) ? record.creative : record.effective_origin
-      public_content = creative.has_permission?(nil, :read)
-      public_content &&= !record.private? if record.is_a?(Collavre::Comment)
-      public_content
+      if record.is_a?(Collavre::Comment)
+        return false if record.private?
+        return false if record.user&.ai_user? && !record.user.auto_translation_enabled?
+      end
+
+      creative.has_permission?(nil, :read)
     end
   end
 end

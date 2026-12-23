@@ -211,6 +211,31 @@ module CollavreTranslation
       end
     end
 
+    test "agent replies without account opt-in stay reader gated for anonymous visitors" do
+      @comment.user.update_columns(llm_vendor: "google", auto_translation_enabled: false)
+      html = Collavre::CommentsController.render(partial: "collavre/comments/comment", locals: { comment: @comment.reload })
+      assert_includes html, "data-comment-translation-template data-comment-translation-reader-gated"
+      post @comment_url
+      assert_response :forbidden
+    end
+
+    test "agent replies without account opt-in follow signed-in chat preferences" do
+      @comment.user.update_columns(llm_vendor: "google", auto_translation_enabled: false)
+      reader = users(:three)
+      reader.update!(locale: "ko", auto_translation_enabled: false)
+      sign_in_as reader, password: "password"
+      post @comment_url
+      assert_response :forbidden
+      preference = ChatPreference.create!(user: reader, creative: @creative, enabled: true)
+      post @comment_url
+      assert_response :success
+      assert Translation.for_comment(@comment, "ko")
+      reader.update!(auto_translation_enabled: true)
+      preference.update!(enabled: false)
+      get @comment_url
+      assert_response :forbidden
+    end
+
     test "public system content without an author does not enable translation" do
       comment = Collavre::Comment.new(creative: @creative, user: nil, content: "System notice")
       refute ContentTranslationPolicy.enabled?(comment, @author)

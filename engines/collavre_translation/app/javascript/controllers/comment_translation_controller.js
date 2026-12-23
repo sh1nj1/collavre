@@ -40,7 +40,7 @@ export default class extends Controller {
     if (this.original) this.original.hidden = false
   }
 
-  async load(retry = false) {
+  async load(retry = false, conflicts = 0) {
     let response
     try {
       if (!this.mutations) {
@@ -58,6 +58,12 @@ export default class extends Controller {
       response = await this.request(retry ? 'POST' : 'GET')
       if (['missing', 'pending'].includes(response.status)) response = await this.request('POST')
     } catch (error) {
+      // The final reply broadcast can arrive before its task leaves running.
+      if (error.taskActive && !this.abort.signal.aborted) {
+        if (conflicts >= 5) return this.showRetry()
+        this.timer = setTimeout(() => this.load(false, conflicts + 1), 1000 * 2 ** conflicts)
+        return
+      }
       return error.retryable ? this.showRetry() : this.restoreOriginal()
     }
     try {
@@ -78,6 +84,7 @@ export default class extends Controller {
     }
     if (!response.ok) {
       const error = new Error('Translation unavailable')
+      error.taskActive = method === 'POST' && response.status === 409
       error.retryable = response.status >= 500 && response.status !== 503
       throw error
     }
