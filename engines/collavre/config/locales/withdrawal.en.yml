@@ -11,7 +11,7 @@ en:
       cancel: Cancel deletion request
       cancelled: Account deletion request cancelled.
       queue: Account deletion requests
-      warning: Deletion ends all sessions and can remove owned Creatives and their descendants (including those owned by others), comments and AI agents created by the user. Put the request on hold if any data needs to be retained.
+      warning: Deleting the account ends all sessions and can remove the user’s Creatives and their descendants (including those owned by others), as well as any AI agents the user created. This can also remove comments, tasks and topics belonging to the user or those agents. Topics they created in other people’s Creatives are also deleted, along with other users’ comments in those topics. Put the request on hold if any data needs to be retained.
       hold: Put on hold
       approve: Confirm and delete account
       confirm_delete: "Permanently delete %{email} and associated data? This cannot be undone."
