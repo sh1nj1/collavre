@@ -178,6 +178,26 @@ module CollavreCompletionApi
           end
         end
 
+        test "adds the creative and topic named in the headers to the system prompt" do
+          creative = Collavre::Creative.create!(user: @user, description: "Launch plan")
+          topic = Collavre::Topic.create!(creative: creative, user: @user, name: "Pricing")
+          prompt = nil
+          client = Object.new
+          client.define_singleton_method(:chat) { |_contents| "done" }
+          client.define_singleton_method(:last_input_tokens) { 0 }
+          client.define_singleton_method(:last_output_tokens) { 0 }
+
+          Collavre::AiClient.stub(:new, ->(system_prompt:, **) { prompt = system_prompt; client }) do
+            post "/api/v1/chat/completions",
+                 params: { model: "collavre/#{@ai_bot.id}", messages: [ { role: "user", content: "hi" } ] }.to_json,
+                 headers: auth_headers.merge("X-Collavre-Creative" => creative.id.to_s, "X-Collavre-Topic" => topic.id.to_s)
+          end
+
+          assert_response :success
+          assert_includes prompt, "Creative: Launch plan"
+          assert_includes prompt, "Topic: Pricing"
+        end
+
         private
 
         def auth_headers
