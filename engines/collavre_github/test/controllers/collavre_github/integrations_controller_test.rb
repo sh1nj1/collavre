@@ -840,6 +840,56 @@ module CollavreGithub
       assert_not_includes data["selected_repositories"], "testuser/old-repo"
     end
 
+    test "update removes the webhook of a deselected repository" do
+      sign_in_as(@user)
+      origin = @creative.effective_origin
+      CollavreGithub::RepositoryLink.create!(creative: origin, github_account: @account,
+                                             repository_full_name: "testuser/dropped", repository_id: 501)
+      stub_github_repository("testuser/dropped", id: 501)
+      stub_github_hooks("testuser/dropped", hooks: [
+        { id: 77, config: { url: CollavreGithub::WebhookEndpoint.url } }
+      ])
+      removal = stub_request(:delete, "https://api.github.com/repos/testuser/dropped/hooks/77").to_return(status: 204)
+
+      patch "/github/creatives/#{@creative.id}/integration", params: { repositories: [] }, as: :json
+
+      assert_response :success
+      assert_empty origin.github_repository_links.reload
+      assert_requested removal
+    end
+
+    test "resync keeps the synced tree until the import has read GitHub" do
+      sign_in_as(@user)
+      root = Collavre::Creative.create!(user: @user, parent: @creative, description: "repo")
+      link = CollavreGithub::RepositoryLink.create!(creative: @creative, github_account: @account,
+                                                    repository_full_name: "testuser/repo1",
+                                                    markdown_sync_enabled: true, markdown_root_creative: root)
+
+      queued = []
+      CollavreGithub::InitialMarkdownSyncJob.stub(:perform_later, ->(link_id) { queued << link_id }) do
+        post "/github/creatives/#{@creative.id}/integration/resync", params: { repository: "testuser/repo1" }, as: :json
+      end
+
+      assert_response :success
+      assert_equal [ link.id ], queued
+      assert_nil root.reload.archived_at
+      assert_equal root.id, link.reload.markdown_root_creative_id
+    end
+
+    test "a linked creative reports the repositories stored on its origin" do
+      sign_in_as(@user)
+      CollavreGithub::RepositoryLink.create!(creative: @creative, github_account: @account,
+                                             repository_full_name: "testuser/repo1")
+      shell = Collavre::Creative.create!(user: @user, origin: @creative)
+      stub_github_user_repos([ { id: 1, name: "repo1", full_name: "testuser/repo1" } ])
+
+      get "/github/creatives/#{shell.id}/integration", as: :json
+      assert_equal [ "testuser/repo1" ], response.parsed_body["all_repositories"]
+
+      get "/github/account/repositories", params: { organization: @account.login, creative_id: shell.id }
+      assert_equal [ true ], response.parsed_body["repositories"].pluck("selected")
+    end
+
     test "new links persist identity before sharing an existing repository hook" do
       existing = CollavreGithub::RepositoryLink.create!(
         creative: create_creative(@user),

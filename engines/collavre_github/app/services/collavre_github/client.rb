@@ -179,6 +179,10 @@ module CollavreGithub
       sha = client.ref(repo_full_name, "heads/#{branch}").object.sha
       result = client.tree(repo_full_name, sha, recursive: true)
       TreeSnapshot.new(commit_sha: sha, entries: result[:tree], truncated: result[:truncated])
+    rescue Octokit::Conflict => e
+      Rails.logger.warn("GitHub tree fetch failed: #{e.message}")
+      # A repository without commits has no branch to resolve, which is not a failed read.
+      TreeSnapshot.new(commit_sha: nil, entries: [], truncated: false) if e.message.include?("empty")
     rescue Octokit::Error, Faraday::Error => e
       Rails.logger.warn("GitHub tree fetch failed: #{e.message}")
       nil
@@ -186,6 +190,16 @@ module CollavreGithub
 
     # Fetch file content (decoded) for a given path and ref
     def file_content(repo_full_name, path, ref: nil)
+      file_content!(repo_full_name, path, ref: ref)
+    rescue Octokit::Error, Faraday::Error => e
+      Rails.logger.warn("GitHub file content fetch failed for #{path}: #{e.message}")
+      nil
+    end
+
+    # The same read, with a failure raised instead of returned as nil, so a sync
+    # cannot mistake an outage for a missing file. nil means the path does not
+    # exist at ref.
+    def file_content!(repo_full_name, path, ref: nil)
       opts = ref ? { ref: ref } : {}
       content = client.contents(repo_full_name, path: path, **opts)
       if content.encoding == "base64"
@@ -193,8 +207,7 @@ module CollavreGithub
       else
         content.content
       end
-    rescue Octokit::Error, Faraday::Error => e
-      Rails.logger.warn("GitHub file content fetch failed for #{path}: #{e.message}")
+    rescue Octokit::NotFound
       nil
     end
 

@@ -39,7 +39,7 @@ module CollavreGithub
 
     def repositories
       organization = params[:organization]
-      creative = params[:creative_id].present? ? Collavre::Creative.find_by(id: params[:creative_id]) : nil
+      creative = params[:creative_id].present? ? Collavre::Creative.find_by(id: params[:creative_id])&.effective_origin : nil
       selected = if creative
         creative.github_repository_links.where(github_account: Current.user.github_account)
                 .pluck(:repository_full_name)
