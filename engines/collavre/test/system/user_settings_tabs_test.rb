@@ -37,6 +37,8 @@ class UserSettingsTabsTest < ApplicationSystemTestCase
     assert_text I18n.t("collavre.withdrawal.confirm")
     find(".modal-dialog-btn-primary").click
     assert_text I18n.t("collavre.withdrawal.pending")
+    assert_selector ".withdrawal-settings time[datetime]"
+    assert_text I18n.t("collavre.withdrawal.waiting_hint")
     click_button I18n.t("collavre.withdrawal.cancel")
     assert_button I18n.t("collavre.withdrawal.request")
     assert_nil user.reload.withdrawal_request
@@ -49,8 +51,11 @@ class UserSettingsTabsTest < ApplicationSystemTestCase
     admin.update!(password: SystemHelpers::PASSWORD, email_verified_at: Time.current)
     Capybara.using_wait_time(10) { sign_in_via_ui(admin) }
     visit collavre.users_path
+    assert_selector ".withdrawal-warning li", count: 3
+    assert_selector ".withdrawal-row", text: user.email
     click_button I18n.t("collavre.withdrawal.hold")
     assert_text I18n.t("collavre.withdrawal.held")
+    assert_selector ".withdrawal-status .is-held", text: I18n.t("collavre.withdrawal.held")
     assert_no_button I18n.t("collavre.withdrawal.hold")
     click_button I18n.t("collavre.withdrawal.approve")
     assert_text I18n.t("collavre.withdrawal.confirm_delete", email: user.email)
