@@ -54,6 +54,12 @@ test('a failed window keeps its bars and can be requested again', async () => {
   log.mockRestore()
 })
 
+test('an initialized timeline is marked ready in the DOM', () => {
+  const container = timeline()
+  window.initPlansTimeline(container)
+  expect(container.dataset.initialized).toBe('true')
+})
+
 test('a timeline that left the page stops listening for new plans', () => {
   const container = timeline()
   window.initPlansTimeline(container)
@@ -75,6 +81,7 @@ test('a copy restored from the page cache is set up afresh', () => {
   window.initPlansTimeline(restored)
   window.initPlansTimeline(restored)
   expect(listen).toHaveBeenCalledTimes(1)
+  expect(restored.dataset.initialized).toBe('true')
   expect(restored.querySelectorAll('.timeline-scroll')).toHaveLength(1)
   expect(restored.querySelectorAll('.plan-bar')).toHaveLength(1)
 })

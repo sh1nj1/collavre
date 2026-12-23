@@ -10,6 +10,7 @@ if (!plansTimelineScriptInitialized) {
   function initPlansTimeline(container) {
     if (!container || initializedTimelines.has(container)) return;
     initializedTimelines.add(container);
+    container.dataset.initialized = 'true';
     // A page restored from the Turbo cache brings the old bars back without listeners.
     container.replaceChildren();
 
