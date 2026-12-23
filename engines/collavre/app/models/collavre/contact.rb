@@ -8,6 +8,8 @@ module Collavre
     validates :user_id, uniqueness: { scope: :contact_user_id }
     validate :cannot_add_self
 
+    after_create_commit { UserAddedJob.perform_later(id) }
+
     def self.ensure(user:, contact_user:)
       return if user.nil? || contact_user.nil? || user == contact_user
 

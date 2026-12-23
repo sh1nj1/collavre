@@ -87,6 +87,7 @@ module Collavre
           "#{agents.map { |agent| "@#{agent.name}:" }.join(" ")} #{@execution.rule_snapshot.fetch("instruction")}",
           (pull_request_line if @execution.context["pr"]),
           (added_child_line if @execution.context.key?("parent")),
+          (I18n.t("collavre.workflow.runtime.user_added", id: @execution.context.dig("contact", "user_id")) if @execution.context["event_name"] == "user_added"),
           (completed_line if @execution.context["event_name"] == "creative_completed"),
           (InternalPrompt.fetch(:trigger_loop_instructions) if until_done?)
         ].compact.join("\n\n")

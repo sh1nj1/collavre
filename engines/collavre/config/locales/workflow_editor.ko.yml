@@ -108,6 +108,7 @@ ko:
           events:
             comment_created: "댓글 작성됨"
             child_added: "하위 항목 추가됨"
+            user_added: "내 연락처에 사용자 추가"
             creative_completed: "항목 진행률 100% 도달"
             workflow_step_completed: "다른 규칙 실행 완료"
             post_response: "에이전트 응답 후"
@@ -127,6 +128,7 @@ ko:
             trigger_restart: "Trigger 재시작"
             workflow: "워크플로"
             child_added: "하위 항목 추가"
+            user_added: "내 연락처에 사용자 추가"
             creative_completed: "항목 완료"
             agent_reply: "에이전트 응답"
             agent_turn: "에이전트 턴"

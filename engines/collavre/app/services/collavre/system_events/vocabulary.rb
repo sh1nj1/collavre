@@ -44,6 +44,9 @@ module Collavre
         "child_added" => Definition.new(
           name: "child_added", required_keys: %w[creative parent], sources: %w[child_added], rule_only: true
         ),
+        "user_added" => Definition.new(
+          name: "user_added", required_keys: %w[creative contact], sources: %w[user_added], rule_only: true
+        ),
         # A creative with children reached 100% rolled-up progress
         # (+creative+), e.g. the last slide of a PDD deck was approved. The
         # completed creative is where the rule runs.
