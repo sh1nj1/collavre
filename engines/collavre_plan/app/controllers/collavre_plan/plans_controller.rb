@@ -65,7 +65,7 @@ module CollavrePlan
 
     def destroy
       @plan = Collavre::Plan.find_by(id: params[:id])
-      raise ActiveRecord::RecordNotFound unless @plan && plan_editable_by_current_user?
+      raise ActiveRecord::RecordNotFound unless @plan && plan_owned_or_writable?
 
       @plan.destroy
       respond_to do |format|
@@ -138,9 +138,14 @@ module CollavrePlan
       params.require(:plan).permit(:target_date, :start_date)
     end
 
+    def plan_owned_or_writable?
+      @plan.owner_id == Current.user&.id || @plan.creative&.has_permission?(Current.user, :write)
+    end
+
+    # Anyone who can read a plan can tag it onto their own creative, so a tag
+    # only allows rescheduling, never deleting.
     def plan_editable_by_current_user?
-      return true if @plan.owner_id == Current.user&.id
-      return true if @plan.creative&.has_permission?(Current.user, :write)
+      return true if plan_owned_or_writable?
 
       tagged_creative = Collavre::Creative.find_by(id: params[:creative_id])
       return false unless tagged_creative
