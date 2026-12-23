@@ -7,3 +7,9 @@ resources :agent_gateways, path: "settings/agent-gateways", except: :show do
   post :registration_token, on: :member
   post :revoke_tunnel, on: :member
 end
+resources :withdrawal_requests, only: [ :create, :destroy ] do
+  member do
+    patch :hold
+    delete :approve
+  end
+end

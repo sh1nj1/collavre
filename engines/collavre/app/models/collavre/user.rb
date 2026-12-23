@@ -8,6 +8,7 @@ module Collavre
     has_many :user_themes, class_name: "Collavre::UserTheme", dependent: :destroy
 
     has_secure_password
+    has_one :withdrawal_request, class_name: "Collavre::WithdrawalRequest"
     has_many :sessions, class_name: "Collavre::Session", dependent: :destroy
     has_many :oauth_applications, class_name: "Doorkeeper::Application", as: :owner, dependent: :destroy
     has_many :access_grants, class_name: "Doorkeeper::AccessGrant", foreign_key: :resource_owner_id, dependent: :delete_all

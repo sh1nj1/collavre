@@ -1,0 +1,18 @@
+en:
+  collavre:
+    withdrawal:
+      title: Account deletion
+      hint: Your account and associated data will be deleted after review. You can cancel until then.
+      request: Request account deletion
+      confirm: Your account and associated data will be permanently deleted after review. Submit this request?
+      submitted: Account deletion requested.
+      pending: Awaiting review
+      held: Deletion on hold
+      cancel: Cancel deletion request
+      cancelled: Account deletion request cancelled.
+      queue: Account deletion requests
+      warning: Deletion ends all sessions and can remove owned Creatives and their descendants (including those owned by others), comments and AI agents created by the user. Put the request on hold if any data needs to be retained.
+      hold: Put on hold
+      approve: Confirm and delete account
+      confirm_delete: "Permanently delete %{email} and associated data? This cannot be undone."
+      review_required: Review the pending account deletion request first.
