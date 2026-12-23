@@ -48,8 +48,10 @@ uncertain. Linked creatives share their origin cache; both link and origin read
 permissions are checked. Requests and polling stop when rows disappear or their
 source changes. Provider failures preserve the original display.
 
-For publicly readable creatives, translation availability follows the effective origin author’s
-`auto_translation_enabled` setting. Public human comments also require their own author’s opt-in.
+For publicly readable creatives, the effective origin owner's setting on the creative takes
+precedence, followed by the nearest ancestor override and then the owner's profile.
+Signed-in readers also apply their own preferences in the same order for automatic display.
+Explicit manual requests by signed-in readers still require read access. Public human comments also require their own author’s opt-in.
 Agent replies without account opt-in use the signed-in reader’s chat preferences and remain unavailable for anonymous translation.
 If the final broadcast precedes task completion, readers retry a translation conflict up to five times with exponential backoff, then offer manual retry. Signed-in readers must enable
 automatic translation to see any chat message translated.

@@ -24,6 +24,52 @@ module CollavreTranslation
       CollavreTranslation.model = nil
     end
 
+    test "public descendants inherit the owner's opt-in for anonymous reads and requests" do
+      @author.update!(auto_translation_enabled: false)
+      child = @creative.children.create!(user: @author, description: "A public child document.")
+      url = "/translation/creatives/#{child.id}/translation"
+      ChatPreference.create!(user: @author, creative: @creative, enabled: true)
+
+      get url, params: { lang: "ko" }
+      assert_response :ok
+      post url, params: { lang: "ko" }
+      assert_response :ok
+
+      ChatPreference.create!(user: @author, creative: child, enabled: false)
+      get url, params: { lang: "ko", auto: "1" }
+      assert_response :no_content
+      post url, params: { lang: "ko" }
+      assert_response :forbidden
+    end
+
+    test "owners can enable automatic translation locally with their profile off" do
+      @author.update!(auto_translation_enabled: false)
+      ChatPreference.create!(user: @author, creative: @creative, enabled: true)
+      sign_in_as @author, password: "password"
+      get @creative_url, params: { auto: "1", lang: "ko" }
+      assert_response :ok
+    end
+
+    test "automatic public translation requires both owner and reader preferences" do
+      reader = users(:three)
+      reader.update!(auto_translation_enabled: true)
+      sign_in_as reader, password: "password"
+      preference = ChatPreference.create!(user: reader, creative: @creative, enabled: false)
+      get @creative_url, params: { auto: "1" }
+      assert_response :no_content
+
+      reader.update!(auto_translation_enabled: false)
+      preference.update!(enabled: true)
+      get @creative_url, params: { auto: "1" }
+      assert_response :ok
+
+      ChatPreference.create!(user: @author, creative: @creative, enabled: false)
+      get @creative_url, params: { auto: "1" }
+      assert_response :no_content
+      post @creative_url, params: { auto: "1" }
+      assert_response :forbidden
+    end
+
     test "anonymous readers use browser language and lang overrides for both content types" do
       [ [ @creative_url, @creative ], [ @comment_url, @comment ] ].each do |url, source|
         assert_no_difference "Translation.count" do
