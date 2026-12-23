@@ -14,6 +14,22 @@ class CreativeContextsControllerTest < ActionDispatch::IntegrationTest
     @feature_a = Collavre::Creative.create!(description: "Feature A", user: @admin, parent: @features)
   end
 
+  test "prompt lookup respects context order, disabled entries, origins and read access" do
+    prompt = Collavre::Creative.create!(user: @admin, creative_type: "prompt",
+      content_type_input: "markdown", markdown_source: "Review **this**\n코드")
+    link = Collavre::Creative.create!(user: @admin, origin: prompt)
+    own = Collavre::Creative.create!(user: @admin, creative_type: "prompt", description: "<p>Summarize</p>")
+    hidden = Collavre::Creative.create!(user: users(:two), creative_type: "prompt", description: "Secret")
+    disabled = Collavre::Creative.create!(user: @admin, creative_type: "prompt", description: "Disabled")
+    @features.update!(data: { "context_ids" => [ link.id, disabled.id ], "disabled_context_ids" => [ disabled.id ] })
+    @feature_a.update!(data: { "context_ids" => [ own.id, hidden.id, @development.id ] })
+
+    get contexts_creative_path(@feature_a, prompts: 1), as: :json
+    assert_response :success
+    assert_equal [ "Review **this**\n코드", "Summarize" ], response.parsed_body.pluck("body")
+    assert_equal prompt.creative_snippet, response.parsed_body.first["label"]
+  end
+
   test "GET contexts returns empty list when no contexts configured" do
     get contexts_creative_path(@feature_a), headers: { "ACCEPT" => "application/json" }
     assert_response :success

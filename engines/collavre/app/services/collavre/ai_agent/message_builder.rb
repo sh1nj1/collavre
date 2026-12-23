@@ -96,7 +96,7 @@ module Collavre
       def build_ancestry_chain(creative)
         ancestors = creative.self_and_ancestors.reverse.select { |node| Kollavy::AccessScope.allowed?(node, @agent) }
         Creatives::OriginChainPreloader.preload(ancestors)
-        ancestors.reject { |ancestor| workflow_context?(ancestor) }
+        ancestors.reject { |ancestor| excluded_context?(ancestor) }
                  .map { |ancestor| "#{ancestor.creative_snippet} (id: #{ancestor.id})" }.join(" > ")
       end
 
@@ -138,7 +138,7 @@ module Collavre
 
       def tree_renderer
         @tree_renderer ||= BudgetedTreeRenderer.new(
-          max_depth: 1 + @agent.creative_children_level, prune: method(:workflow_context?)
+          max_depth: 1 + @agent.creative_children_level, prune: method(:excluded_context?)
         )
       end
 
@@ -146,6 +146,7 @@ module Collavre
         (@agent.parsed_agent_conf.dig("context", key) || default).to_i
       end
 
+      # Prompt creatives are inserted manually by the composer.
       # Workflow rules are machine-readable routing configuration. Only
       # Workflow::Resolver should consume them; prompt injection would expose
       # rule titles as noise and as a prompt-injection surface. A document that
@@ -156,13 +157,13 @@ module Collavre
         Creatives::OriginChainPreloader.preload(creatives)
         containers = Workflow::RuleContainers.ids(creatives.map { |creative| creative.effective_origin(Set.new).id })
         creatives.reject do |creative|
-          workflow_context?(creative) || containers.include?(creative.effective_origin(Set.new).id) ||
+          excluded_context?(creative) || containers.include?(creative.effective_origin(Set.new).id) ||
             (Kollavy::AccessScope.restricted?(@agent) && !creative.has_permission?(@agent, :read))
         end.index_by(&:id)
       end
 
-      def workflow_context?(creative)
-        creative.effective_origin(Set.new).workflow_rule?
+      def excluded_context?(creative)
+        !CreativeTypes.prompt_context?(creative.effective_origin(Set.new).creative_type)
       end
 
       def append_referenced_creative_contexts(messages)
@@ -176,7 +177,7 @@ module Collavre
 
         renderer = ReferencedCreativeRenderer.new(
           agent: @agent, max_depth: 1 + @agent.creative_children_level,
-          prune: method(:workflow_context?), ancestry: method(:build_ancestry_chain)
+          prune: method(:excluded_context?), ancestry: method(:build_ancestry_chain)
         )
 
         # Order is priority: the trigger's own links claim the budget first,

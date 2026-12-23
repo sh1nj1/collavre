@@ -92,6 +92,59 @@ function handleDetailsKey(event, list, labels) {
   return true
 }
 
+// Cached by creative id, and cached as the *promise* rather than its result:
+// the list is fetched on every keystroke, so caching only after the response
+// lands would fire one request per character of "/task" before the first one
+// returns. In-flight callers share the request instead.
+function fetchItems(cache, creativeId, path) {
+  if (!creativeId) return Promise.resolve([])
+  if (cache.has(creativeId)) return cache.get(creativeId)
+
+  const request = fetch(`/creatives/${creativeId}/${path}`, { headers: { Accept: 'application/json' } })
+    .then((response) => (response.ok ? response.json() : []))
+    .then((data) => (Array.isArray(data) ? data : []))
+    .catch(() => {
+      // Don't leave a failed lookup cached — the next keystroke retries.
+      if (cache.get(creativeId) === request) cache.delete(creativeId)
+      return []
+    })
+
+  cache.set(creativeId, request)
+  return request
+}
+
+function insertCommand(textarea, command) {
+  const pos = textarea.selectionStart
+  const after = textarea.value.slice(pos)
+  // Since "/" is always at the start, replace from beginning
+  const replaced = `${command.label} `
+  textarea.value = replaced + after
+  textarea.setSelectionRange(replaced.length, replaced.length)
+}
+
+function showItems(popupMenu, textarea, commands, query) {
+  if (!commands || commands.length === 0) {
+    popupMenu.hide()
+    return
+  }
+
+  const lowered = query.toLowerCase()
+  const filtered = commands.filter((command) => {
+    if (!lowered) return true
+    const name = command.name?.toLowerCase?.() || ''
+    const aliases = (command.aliases || []).map((alias) => alias.toLowerCase())
+    return name.includes(lowered) || aliases.some((alias) => alias.replace('/', '').includes(lowered))
+  })
+
+  if (filtered.length === 0) {
+    popupMenu.hide()
+    return
+  }
+
+  popupMenu.setItems(filtered)
+  popupMenu.showAt(caretAnchor(textarea))
+}
+
 if (!commandMenuInitialized) {
   commandMenuInitialized = true
 
@@ -104,6 +157,7 @@ if (!commandMenuInitialized) {
     const list = menu.querySelector('[data-popup-list]')
     const labels = { more: menu.dataset.moreLabel || 'More', less: menu.dataset.lessLabel || 'Less' }
     const commandCache = new Map()
+    const promptCache = new Map()
     let skipNextMenuInput = false
 
     const argsForm = new CommandArgsForm({
@@ -182,6 +236,16 @@ if (!commandMenuInitialized) {
       listElement: list,
       renderItem: (command) => renderCommand(command, labels.more),
       onSelect: (command) => {
+        if (command.type === 'prompt') {
+          popupMenu.hide()
+          if (command.creativeId !== popup.dataset.creativeId || !textarea.value.startsWith(command.trigger)) return
+          textarea.setRangeText(command.body, 0, command.trigger.length, 'end')
+          skipNextMenuInput = true
+          textarea.dispatchEvent(new Event('input', { bubbles: true }))
+          textarea.focus()
+          return
+        }
+
         if (command.type === 'popup' && command.popup_type === 'creative_picker') {
           openCreativePicker(textarea)
           popupMenu.hide()
@@ -196,7 +260,7 @@ if (!commandMenuInitialized) {
           return
         }
 
-        insert(command)
+        insertCommand(textarea, command)
         popupMenu.hide()
         textarea.focus()
       }
@@ -232,59 +296,6 @@ if (!commandMenuInitialized) {
       textarea.setSelectionRange(cleaned.length, cleaned.length)
     }
 
-    // Cached by creative id, and cached as the *promise* rather than its result:
-    // the list is fetched on every keystroke, so caching only after the response
-    // lands would fire one request per character of "/task" before the first one
-    // returns. In-flight callers share the request instead.
-    function fetchCommands(creativeId) {
-      if (!creativeId) return Promise.resolve([])
-      if (commandCache.has(creativeId)) return commandCache.get(creativeId)
-
-      const request = fetch(`/creatives/${creativeId}/comments/commands`, { headers: { Accept: 'application/json' } })
-        .then((response) => (response.ok ? response.json() : []))
-        .then((data) => (Array.isArray(data) ? data : []))
-        .catch(() => {
-          // Don't leave a failed lookup cached — the next keystroke retries.
-          commandCache.delete(creativeId)
-          return []
-        })
-
-      commandCache.set(creativeId, request)
-      return request
-    }
-
-    function insert(command) {
-      const pos = textarea.selectionStart
-      const after = textarea.value.slice(pos)
-      // Since "/" is always at the start, replace from beginning
-      const replaced = `${command.label} `
-      textarea.value = replaced + after
-      textarea.setSelectionRange(replaced.length, replaced.length)
-    }
-
-    function show(commands, query) {
-      if (!commands || commands.length === 0) {
-        popupMenu.hide()
-        return
-      }
-
-      const lowered = query.toLowerCase()
-      const filtered = commands.filter((command) => {
-        if (!lowered) return true
-        const name = command.name?.toLowerCase?.() || ''
-        const aliases = (command.aliases || []).map((alias) => alias.toLowerCase())
-        return name.includes(lowered) || aliases.some((alias) => alias.replace('/', '').includes(lowered))
-      })
-
-      if (filtered.length === 0) {
-        popupMenu.hide()
-        return
-      }
-
-      popupMenu.setItems(filtered)
-      popupMenu.showAt(caretAnchor(textarea))
-    }
-
     function openCreativePicker(textarea) {
       openCreativeLinkPicker(textarea, {
         triggerRange: { start: 0, end: textarea.selectionStart },
@@ -292,6 +303,8 @@ if (!commandMenuInitialized) {
     }
 
     textarea.addEventListener('keydown', function (event) {
+      if (event.isComposing || event.keyCode === 229) return
+      if (event.key === 'Escape') ++queryToken
       if (popupMenu.isOpen() && handleDetailsKey(event, list, labels)) {
         popupMenu.reposition()
         return
@@ -307,6 +320,7 @@ if (!commandMenuInitialized) {
 
     textarea.addEventListener('input', function () {
       const token = ++queryToken
+      if (!textarea.value.startsWith('$') || skipNextMenuInput) promptCache.clear()
       if (skipNextMenuInput) {
         skipNextMenuInput = false
         popupMenu.hide()
@@ -318,6 +332,19 @@ if (!commandMenuInitialized) {
 
       const pos = textarea.selectionStart
       const before = textarea.value.slice(0, pos)
+      const creativeId = popup.dataset.creativeId
+      if (/^\$[^\s$]*$/.test(before)) {
+        const query = before.slice(1)
+        if (!query) promptCache.clear()
+        fetchItems(promptCache, creativeId, 'contexts?prompts=1').then((prompts) => {
+          if (token !== queryToken || creativeId !== popup.dataset.creativeId) return
+          showItems(popupMenu, textarea, prompts.map(({ label, body }) => ({
+            type: 'prompt', label, body, name: body, trigger: before, creativeId
+          })), query)
+        })
+        return
+      }
+
       // Only trigger when "/" is at the very beginning of the message
       const match = before.match(/^\/([^\s/]*)$/)
       if (!match) {
@@ -325,13 +352,12 @@ if (!commandMenuInitialized) {
         return
       }
 
-      const creativeId = popup.dataset.creativeId
       const query = match[1]
 
-      fetchCommands(creativeId)
+      fetchItems(commandCache, creativeId, 'comments/commands')
         .then((commands) => {
           if (token !== queryToken) return
-          show(commands, query)
+          showItems(popupMenu, textarea, commands, query)
         })
     })
   })

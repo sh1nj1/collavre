@@ -303,14 +303,14 @@ module Collavre
         render json: { error: t("collavre.creatives.errors.no_permission") }, status: :forbidden and return
       end
 
-      render json: Creatives::ContextList.new(@creative, Current.user)
+      list = Creatives::ContextList.new(@creative, Current.user)
+      render json: params[:prompts] == "1" ? list.prompts : list
     end
 
     def update_contexts
       creative = @creative.effective_origin(Set.new)
       unless creative.has_permission?(Current.user, :admin)
-        render json: { error: t("collavre.creatives.errors.no_permission") }, status: :forbidden
-        return
+        render json: { error: t("collavre.creatives.errors.no_permission") }, status: :forbidden and return
       end
 
       previous_ids = creative.context_ids

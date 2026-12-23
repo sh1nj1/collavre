@@ -21,6 +21,20 @@ module Collavre
         }
       end
 
+      # Fetch full bodies only on demand, with read access to both placement and origin.
+      def prompts
+        ids = @creative.ordered_context_ids - @creative.effective_disabled_context_ids
+        visible = PermissionResolver.new(@user).visible(Creative.where(id: ids)).to_a
+        OriginChainPreloader.preload(visible)
+        origins = visible.index_by(&:id).values_at(*ids).compact.map(&:effective_origin)
+        origins.uniq.filter_map do |origin|
+          next unless origin.creative_type == "prompt"
+
+          body = origin.data["markdown_source"].presence || MarkdownConverter.html_to_markdown(origin.description)
+          { label: origin.creative_snippet, body: body } if body.present?
+        end
+      end
+
       # Whether +user+ may take system contexts off +creative+ (an origin).
       def self.system_context_remover?(creative, user)
         user.present? && !user.ai_user? && creative.has_permission?(user, :write)
