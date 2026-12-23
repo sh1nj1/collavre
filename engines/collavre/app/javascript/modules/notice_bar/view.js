@@ -25,9 +25,11 @@ export function buildStrip(item, { i18n, extra = 0, interactive = true }) {
   )
   if (!interactive) return strip
 
-  strip.tabIndex = 0
-  strip.setAttribute('role', 'button')
   if (extra > 0) strip.append(h('span', 'notice-strip__count', `+${extra}`))
+  const open = h('button', 'notice-strip__open')
+  open.type = 'button'
+  open.append(...strip.childNodes)
+  strip.append(open)
   const close = h('button', 'notice-strip__close', '×')
   close.type = 'button'
   close.setAttribute('aria-label', i18n.dismiss)

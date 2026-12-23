@@ -10,6 +10,19 @@ module Oauth
       @application = Doorkeeper::Application.create!(name: "Test App", redirect_uri: "urn:ietf:wg:oauth:2.0:oob", owner: @user, confidential: true, scopes: "public write")
     end
 
+    test "invalid redirects return localized validation errors for Turbo" do
+      { "en" => "must be an absolute URI", "ko" => "절대 URI여야 합니다" }.each do |locale, message|
+        @user.update!(locale: locale)
+        post oauth_applications_url, params: {
+          locale: locale, doorkeeper_application: { name: "Invalid", redirect_uri: "not-a-valid-redirect" }
+        }, headers: { "Accept" => "text/vnd.turbo-stream.html, text/html" }
+
+        assert_response :unprocessable_content
+        assert_select "[role=alert] li", /#{Regexp.escape(message)}/
+        assert_select "textarea", text: "not-a-valid-redirect"
+      end
+    end
+
     test "should get index" do
       get oauth_applications_url
       assert_response :success

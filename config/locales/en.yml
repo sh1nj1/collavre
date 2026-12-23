@@ -35,6 +35,7 @@ en:
     activity_logs_summary: "Activity Logs"
 
   app:
+    component_preview: "Component preview"
     name: "Collavre"
     home: "Home"
     sign_in: "Sign in"

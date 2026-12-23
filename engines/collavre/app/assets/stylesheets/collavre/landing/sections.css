@@ -306,7 +306,7 @@ body.dark-mode .landing-shot-dark { display: block; }
 }
 
 .feature-guide-breadcrumb a:hover {
-  color: var(--color-active);
+  color: var(--color-link);
   text-decoration: underline;
 }
 
@@ -323,7 +323,7 @@ body.dark-mode .landing-shot-dark { display: block; }
   margin-top: var(--space-3);
   font-size: var(--text-1);
   font-weight: var(--weight-6);
-  color: var(--color-active);
+  color: var(--color-link);
 }
 
 /* A guide is read top to bottom rather than scanned, so it drops the centered

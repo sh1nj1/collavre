@@ -34,6 +34,7 @@ ko:
       color-brand-strong: "만들기·저장 버튼"
       color-brand: "트리 완료 표시"
       color-active: "선택 항목과 드래그 대상"
+      color-active-solid: "흰 글자를 쓰는 선택·주요 버튼 배경"
       color-badge-bg: "읽지 않은 알림 수"
       color-danger-text: "삭제 버튼 글자와 윤곽선"
       color-danger-fill: "마우스를 올린 삭제 버튼 배경"

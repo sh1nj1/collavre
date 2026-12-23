@@ -50,7 +50,23 @@
     outline: none;
 }
 
-.notice-strip:focus-visible { box-shadow: inset 0 0 0 var(--border-2) var(--notice-on-accent); }
+.notice-strip__open {
+    display: flex;
+    align-items: center;
+    gap: inherit;
+    flex: 1;
+    min-width: 0;
+    height: 100%;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    font: inherit;
+    color: inherit;
+    text-align: start;
+    cursor: pointer;
+}
+
+.notice-strip__open:focus-visible { box-shadow: inset 0 0 0 var(--border-2) var(--notice-on-accent); }
 .notice-strip:hover .notice-strip__title {
     text-decoration: underline;
     text-underline-offset: calc(var(--space-1) * 0.75);

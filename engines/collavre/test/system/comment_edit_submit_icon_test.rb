@@ -10,7 +10,7 @@ class CommentEditSubmitIconTest < ApplicationSystemTestCase
     visit collavre.creatives_path(id: creative.id, comment_id: comment.id)
 
     submit = '#comments-popup [data-comments--form-target="submit"]'
-    assert_selector "#{submit} .submit-send-icon"
+    assert_selector "#{submit}[aria-label='Send message'] .submit-send-icon"
     assert_no_selector "#{submit} .submit-edit-icon"
 
     assert_selector "#comment_#{comment.id} .edit-comment-btn", visible: :all
@@ -19,7 +19,7 @@ class CommentEditSubmitIconTest < ApplicationSystemTestCase
     assert_no_selector "#{submit} .submit-send-icon"
 
     find("#cancel-edit-btn").click
-    assert_selector "#{submit}:not([data-submit-mode]) .submit-send-icon"
+    assert_selector "#{submit}:not([data-submit-mode])[aria-label='Send message'] .submit-send-icon"
     assert_no_selector "#{submit} .submit-edit-icon"
   end
 end

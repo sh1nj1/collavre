@@ -10,7 +10,8 @@
 export function setSubmitMode(button, mode, label) {
   if (!mode) {
     delete button.dataset.submitMode
-    button.removeAttribute('aria-label')
+    if (button.dataset.sendLabel) button.setAttribute('aria-label', button.dataset.sendLabel)
+    else button.removeAttribute('aria-label')
     button.removeAttribute('title')
     return
   }

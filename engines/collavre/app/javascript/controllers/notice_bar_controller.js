@@ -155,12 +155,6 @@ export default class extends Controller {
     }
   }
 
-  stackKeydown(event) {
-    if (!['Enter', ' '].includes(event.key) || !event.target.matches('.notice-strip')) return
-    event.preventDefault()
-    this.act(() => this.openDetail())
-  }
-
   escape(event) {
     if (event.key !== 'Escape') return
     if (this.sheetView?.isOpen) this.act(() => this.closeDetail())

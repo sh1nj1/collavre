@@ -34,6 +34,7 @@ en:
       color-brand-strong: "Create and save buttons"
       color-brand: "Tree completion marks"
       color-active: "Selected items and drag targets"
+      color-active-solid: "Selected or primary background with white text"
       color-badge-bg: "Unread inbox counts"
       color-danger-text: "Delete label and outline"
       color-danger-fill: "Delete background on hover"

@@ -38,7 +38,7 @@
 
 .landing-return-link {
   font-size: var(--text-2);
-  color: var(--color-active);
+  color: var(--color-link);
   text-decoration: none;
 }
 
@@ -70,7 +70,7 @@
   font-size: var(--text-2);             /* L4 */
   text-decoration: none;
   transition: all 0.2s var(--ease-2);
-  background: var(--color-active);
+  background: var(--color-active-solid);
   color: white;
   border: none;
   cursor: pointer;
@@ -147,7 +147,7 @@
   font-size: var(--text-7);
   font-weight: var(--weight-8);
   letter-spacing: 0.02em;
-  color: var(--color-active);
+  color: var(--color-link);
   margin: 0 auto var(--space-7);
   text-align: center;
   position: relative;

@@ -96,7 +96,7 @@ export default class NoticeSheet {
     if (strip) {
       strip.style.visibility = ''
       animate(strip, [{ filter: 'brightness(1.35)' }, { filter: 'none' }], { duration: 450 }, [{ opacity: 1 }, { opacity: 1 }])
-      strip.focus?.({ preventScroll: true })
+      strip.querySelector('.notice-strip__open')?.focus({ preventScroll: true })
     }
   }
 }
