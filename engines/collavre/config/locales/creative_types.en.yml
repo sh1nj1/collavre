@@ -7,6 +7,7 @@ en:
         general: General
         inbox: Inbox
         workflow_rule: Workflow rule
+        prompt: Prompt
         deck: Deck
         slide: Slide
         pdd_template: PDD template

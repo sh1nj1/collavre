@@ -95,6 +95,7 @@ module Collavre
       end
     end
 
+    register :prompt, icon: "💬", prompt_context: false
     register :inbox, protection: :both
     register :workflow_rule, icon: "⚡", protection: :one_way, counts_toward_progress: false,
                              prompt_context: false, editor: :workflow_rule

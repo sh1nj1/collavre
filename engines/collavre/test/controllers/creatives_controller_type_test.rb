@@ -118,7 +118,7 @@ class CreativesControllerTypeTest < ActionDispatch::IntegrationTest
     assert_equal({ "inbox" => "both", "workflow_rule" => "one_way", "pdd_template" => "both" },
                  JSON.parse(editor["data-type-protection"]))
     assert_equal Collavre::CreativeTypes.protected_labels, JSON.parse(editor["data-protected-labels"])
-    assert_equal [ "", "workflow_rule", "deck", "slide" ], JSON.parse(editor["data-options"]).map { |option| option["value"] }
+    assert_equal [ "", "workflow_rule", "prompt", "deck", "slide" ], JSON.parse(editor["data-options"]).map { |option| option["value"] }
   end
 
   test "changing the type to deck links the PDD template, and children become slides" do

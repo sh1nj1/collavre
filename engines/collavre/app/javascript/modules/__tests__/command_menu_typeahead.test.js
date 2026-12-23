@@ -51,6 +51,73 @@ describe('command menu typeahead', () => {
     jest.clearAllMocks()
   })
 
+  test('searches full prompts and inserts editable Markdown without submitting or losing the suffix', async () => {
+    const body = 'Review **this**\n코드'
+    global.fetch = jest.fn().mockResolvedValue({ ok: true, json: () => [
+      { label: 'Other', body: 'Other' }, { label: '<Review>', body }
+    ] })
+    const { textarea, menu } = setup()
+    const submit = jest.fn()
+    textarea.form.addEventListener('submit', submit)
+    type(textarea, '$')
+    await settle()
+    expect(menu.querySelectorAll('.common-popup-item')).toHaveLength(2)
+    textarea.value = '$코드 suffix'
+    textarea.setSelectionRange(3, 3)
+    textarea.dispatchEvent(new Event('input'))
+    await settle()
+    expect(global.fetch).toHaveBeenCalledTimes(1)
+    expect(global.fetch.mock.calls[0][0]).toBe('/creatives/7/contexts?prompts=1')
+    expect(menu.textContent).toContain('<Review>')
+    expect(menu.textContent).not.toContain('Other')
+    const key = (key, isComposing = false) => textarea.dispatchEvent(new KeyboardEvent('keydown', { key, isComposing }))
+    key('Enter', true)
+    expect(textarea.value).toBe('$코드 suffix')
+    key('ArrowDown')
+    key('Enter')
+    expect(textarea.value).toBe(body + ' suffix')
+    expect(textarea.selectionStart).toBe(body.length)
+    expect(submit).not.toHaveBeenCalled()
+    expect(menu.style.display).toBe('none')
+  })
+
+  test('hides the prompt menu when the query stops matching and reopens it on backspace', async () => {
+    global.fetch = jest.fn().mockResolvedValue({ ok: true, json: () => [
+      { label: 'Review', body: '코드 리뷰' }
+    ] })
+    const { textarea, menu } = setup()
+
+    type(textarea, '$코드')
+    await settle()
+    expect(menu.style.display).not.toBe('none')
+
+    type(textarea, '$코드X')
+    await settle()
+    expect(menu.style.display).toBe('none')
+
+    type(textarea, '$코드')
+    await settle()
+    expect(menu.style.display).not.toBe('none')
+    expect(menu.textContent).toContain('Review')
+    expect(global.fetch).toHaveBeenCalledTimes(1)
+  })
+
+  test('ignores inline dollars and drops a pending prompt lookup on escape or creative change', async () => {
+    let resolve
+    global.fetch = jest.fn(() => new Promise((done) => { resolve = done }))
+    const { textarea, menu } = setup()
+    type(textarea, 'Price $')
+    expect(global.fetch).not.toHaveBeenCalled()
+    for (const escape of [true, false]) {
+      type(textarea, '$')
+      if (escape) textarea.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))
+      else document.getElementById('comments-popup').dataset.creativeId = '8'
+      resolve({ ok: true, json: () => [{ label: 'Old', body: 'Old' }] })
+      await settle()
+      expect(menu.style.display).toBe('none')
+    }
+  })
+
   test('shares one request across the keystrokes typed before it resolves', async () => {
     let resolveFetch
     global.fetch = jest.fn(() => new Promise((resolve) => { resolveFetch = resolve }))

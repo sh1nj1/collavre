@@ -2,9 +2,11 @@
 
 module Collavre
   module Workflow
-    # Documents whose active subtree holds nothing but workflow rules. Such a
-    # document only exists to hold rules, so it is configuration, not content.
+    # Documents whose active subtree holds nothing but workflow rules or
+    # reusable prompts. Such a document only exists to hold them, so it is
+    # configuration, not content.
     module RuleContainers
+      KINDS = [ Resolver::RULE_KIND, "prompt" ].freeze
       DESCENDANTS = <<~SQL.squish
         SELECT 1 FROM creative_hierarchies
         INNER JOIN creatives descendants ON descendants.id = creative_hierarchies.descendant_id
@@ -13,15 +15,15 @@ module Collavre
           AND descendants.archived_at IS NULL
       SQL
 
-      # The subset of +ids+ that are rule-only containers, in one query.
+      # The subset of +ids+ that are such containers, in one query.
       def self.ids(ids)
         ids = ids.compact.uniq
         return Set.new if ids.empty?
 
         Creative.where(id: ids)
-          .where("COALESCE(creatives.data ->> 'kind', '') <> ?", Resolver::RULE_KIND)
+          .where("COALESCE(creatives.data ->> 'kind', '') NOT IN (?)", KINDS)
           .where("EXISTS (#{DESCENDANTS})")
-          .where("NOT EXISTS (#{DESCENDANTS} AND COALESCE(descendants.data ->> 'kind', '') <> ?)", Resolver::RULE_KIND)
+          .where("NOT EXISTS (#{DESCENDANTS} AND COALESCE(descendants.data ->> 'kind', '') NOT IN (?))", KINDS)
           .pluck(:id).to_set
       end
     end

@@ -31,6 +31,7 @@ module Collavre
       contexts = (parent_creative.context_creatives.to_a + child_creative.context_creatives.to_a).uniq(&:id)
       contexts.each do |ctx|
         next unless Creatives::PermissionChecker.current_allowed?(ctx.id, verifier, :read)
+        next if ctx.creative_type == "prompt"
 
         desc = ctx.description.to_s.strip
         parts << desc if desc.present?

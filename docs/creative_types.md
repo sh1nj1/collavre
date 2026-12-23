@@ -14,6 +14,17 @@ retain both inputs for correction and retry.
 Once a type change to Workflow rule is saved, the rule settings panel appears
 below the rich text (see [Workflow rules](workflow_rule_editor.md)).
 
+## Reusable prompts
+
+Choose Prompt in the type selector and link the creative as a chat context, or
+link a document to offer every prompt below it, at any depth and through links;
+archived branches are skipped. The context bar marks such contexts with 💬.
+Type `$` at the start of the draft to browse active, readable prompts in context
+order, including inherited ones. Keep typing to search the full body. Select
+with the arrow keys and Enter or click to insert editable text without sending.
+Prompt creatives are excluded from automatic AI context, and so are documents
+that hold nothing but prompts or workflow rules.
+
 ## Storage and authorization
 
 `creative[creative_type]` is a dedicated virtual attribute on create/update;

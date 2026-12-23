@@ -1,4 +1,4 @@
-import { contextBadge, contextRemoval, hasRules, removeLabel } from '../../lib/context_chip'
+import { contextBadge, contextIconKey, contextRemoval, removeLabel } from '../../lib/context_chip'
 
 export const SELF_CONTEXT_ID = 'self'
 
@@ -23,7 +23,7 @@ export function contextListItems(context) {
 			creativeId: ctx.id,
 			openCreativeLabel: context.element.dataset.contextOpenCreativeText,
 			label: ctx.description,
-			iconKey: hasRules(ctx) ? 'rule' : 'context',
+			iconKey: contextIconKey(ctx),
 			muted: Boolean(ctx.disabled),
 			selected: !ctx.disabled,
 			actionable: context.canManage,

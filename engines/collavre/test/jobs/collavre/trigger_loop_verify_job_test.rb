@@ -292,7 +292,9 @@ module Collavre
     test "keep without a goal inherits the parent context instructions in both evaluators" do
       instruction = Creative.create!(description: "Stage acceptance instructions", user: @human)
       CreativeShare.create!(creative: instruction, user: @ai_bot, permission: :read)
-      @parent.update!(data: @parent.data.merge("context_ids" => [ instruction.id ]))
+      prompt = Creative.create!(description: "Insert manually", user: @human, creative_type: "prompt")
+      CreativeShare.create!(creative: prompt, user: @ai_bot, permission: :read)
+      @parent.update!(data: @parent.data.merge("context_ids" => [ instruction.id, prompt.id ]))
       update_loop { |config| config.merge!("source" => "keep", "generation" => 1, "current_comment_id" => 999, "goal" => "") }
       assert_equal @child, @child.trigger_loop_context(topic: @topic)
       verifier = TriggerLoopVerifyJob.new
@@ -305,6 +307,7 @@ module Collavre
       assert_equal "completed", loop_config(@child, topic: @topic)["state"]
       instructions = TriggerLoopCheckJob.new.send(:collect_loop_instructions, @child, @child.trigger_loop_context(topic: @topic), @ai_bot)
       assert_includes instructions, instruction.description
+      assert_not_includes instructions, prompt.description
     end
 
     test "drop verification failure without an agent does not post a comment" do

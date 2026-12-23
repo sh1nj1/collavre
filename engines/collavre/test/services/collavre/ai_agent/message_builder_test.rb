@@ -293,6 +293,17 @@ module Collavre
         assert_empty referenced_msgs, "Should not include current creative as referenced"
       end
 
+      test "prompt bodies stay out of automatic context even through links and subtrees" do
+        prompt = Creative.create!(user: @user, parent: @creative, description: "ManualOnly", creative_type: "prompt")
+        link = Creative.create!(user: @user, origin: prompt)
+        @creative.update!(data: { "context_ids" => [ link.id, prompt.id ] })
+        context = { "comment" => { "id" => @comment.id, "content" => "Hello" }, "creative" => { "id" => @creative.id } }
+        messages = MessageBuilder.new(agent: @agent, context: context, original_comment: @comment).build[:messages]
+
+        assert_not_includes messages.to_json, "ManualOnly"
+        assert_not messages.any? { |message| message[:kind] == :context_creative }
+      end
+
       test "appends context creatives from effective_context_ids" do
         dev_rules = Creative.create!(
           description: "<p>Dev Rules</p>",

@@ -5,8 +5,8 @@ module Collavre
     # The chat context bar of a creative: its linked contexts in order, with
     # whether each is a system context, inherited, order-locked, disabled,
     # removable by this user (system contexts only: a person with write access,
-    # on the creative that registered it), and how many workflow rules it holds
-    # (the bar marks those with ⚡).
+    # on the creative that registered it), and how many workflow rules and
+    # insertable prompts it holds (the bar marks those with ⚡ and 💬).
     class ContextList
       def initialize(creative, user)
         @creative = creative.effective_origin(Set.new)
@@ -19,6 +19,16 @@ module Collavre
           can_manage: @creative.has_permission?(@user, :admin),
           disabled_self_context: Hash(@creative.data)["disabled_self_context"] == true
         }
+      end
+
+      # Prompts of the active contexts with their full bodies, fetched on demand.
+      def prompts
+        ids = @creative.ordered_context_ids - @creative.effective_disabled_context_ids
+        prompt_ids = PromptIndex.new(@user).by_context(ids).values.flatten.uniq
+        Creative.where(id: prompt_ids).index_by(&:id).values_at(*prompt_ids).compact.filter_map do |prompt|
+          body = prompt.data["markdown_source"].presence || MarkdownConverter.html_to_markdown(prompt.description)
+          { label: prompt.creative_snippet, body: body } if body.present?
+        end
       end
 
       # Whether +user+ may take system contexts off +creative+ (an origin).
@@ -36,13 +46,15 @@ module Collavre
         locked_ids = @creative.inherited_ordered_context_ids
         disabled_ids = @creative.effective_disabled_context_ids
         rule_counts = AutomationIndex.context_rule_counts(ids)
+        prompts = PromptIndex.new(@user).by_context(ids)
         by_id = Creative.where(id: ids).index_by(&:id)
 
         by_id.values_at(*ids).compact.map do |context|
           id = context.id
           { id: id, description: context.creative_snippet, inherited: !own_ids.include?(id),
             system: system_ids.include?(id), order_locked: locked_ids.include?(id),
-            removable: removable_ids.include?(id), disabled: disabled_ids.include?(id), rule_count: rule_counts.fetch(id, 0) }
+            removable: removable_ids.include?(id), disabled: disabled_ids.include?(id), rule_count: rule_counts.fetch(id, 0),
+            prompt_count: prompts.fetch(id).size }
         end
       end
     end

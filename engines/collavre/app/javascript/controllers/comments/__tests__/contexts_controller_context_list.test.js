@@ -317,6 +317,18 @@ describe('CommentsContextsController — pinned add/list buttons', () => {
         expect(controller.contextListItems().map(item => item.iconKey)).toEqual(['pin', 'rule', 'rule', 'context'])
     })
 
+    test('marks contexts that hold prompts with 💬 in the bar and the list', () => {
+        controller.listTarget.dataset.promptContextLabel = '프롬프트'
+        controller.contexts = [{ id: 1, description: 'Prompt library', prompt_count: 3 }]
+        controller.renderContexts()
+
+        const chip = controller.listTarget.querySelector('.context-chip[data-context-id="1"]')
+        expect(chip.querySelector('.context-prompt-icon').textContent).toBe('💬')
+        expect(chip.querySelector('svg')).toBeNull()
+        expect(chip.title).toBe('프롬프트')
+        expect(controller.contextListItems().map(item => item.iconKey)).toEqual(['pin', 'prompt'])
+    })
+
     test('preserves quotes and ampersands in context tooltips', () => {
         const label = 'Use "Review & Reply"'
         controller.listTarget.dataset.ruleContextLabel = label
