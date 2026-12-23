@@ -1,4 +1,2 @@
-<p>
-  You can reset your password within the next 15 minutes on
-  <%= link_to "this password reset page", collavre.edit_password_url(@user.password_reset_token) %>.
-</p>
+<p><%= t("collavre.passwords.mailer.intro", duration: @valid_for) %></p>
+<p><%= link_to t("collavre.passwords.mailer.action"), collavre.edit_password_url(@user.password_reset_token) %></p>

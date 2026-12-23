@@ -36,17 +36,7 @@ module Collavre
           end
         end
         if @user.save
-          if invitation
-            invitation.update(accepted_at: Time.current)
-            Collavre::CreativeShare.create!(
-              creative: invitation.creative,
-              user: @user,
-              permission: invitation.permission,
-              shared_by: invitation.inviter
-            )
-            Collavre::Contact.ensure(user: invitation.inviter, contact_user: @user)
-            invitation.creative.create_linked_creative_for_user(@user)
-          end
+          invitation&.accept_by!(@user)
           # Deployments with no outbound mail (e.g. the local desktop app, which
           # has no SMTP/SES) would otherwise leave the first user unable to verify
           # and permanently locked out of login. Such envs opt into auto-verify.

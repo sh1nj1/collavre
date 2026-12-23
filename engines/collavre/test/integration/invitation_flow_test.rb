@@ -184,4 +184,17 @@ class InvitationFlowTest < ActionDispatch::IntegrationTest
     follow_redirect!
     assert_select ".flash-alert", text: I18n.t("collavre.invites.invalid")
   end
+
+  test "signing in through an invitation to an already shared creative works" do
+    inviter = User.create!(email: "again-inviter@example.com", password: TEST_PASSWORD, name: "Inviter")
+    invitee = User.create!(email: "again@example.com", password: TEST_PASSWORD, name: "Again", email_verified_at: Time.current)
+    creative = Creative.create!(user: inviter, description: "Shared before")
+    CreativeShare.create!(creative: creative, user: invitee, permission: :read)
+    token = Invitation.create!(inviter: inviter, creative: creative, permission: :read).generate_token_for(:invite)
+
+    post collavre.session_path, params: { email: invitee.email, password: TEST_PASSWORD, invite_token: token }
+
+    assert_response :redirect
+    assert cookies[:session_id].present?
+  end
 end

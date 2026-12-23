@@ -39,11 +39,19 @@ module Collavre
         Rails.logger.error("Post-login calendar setup failed: #{e.message}")
       end
 
-      tz = request.env["omniauth.params"] && request.env["omniauth.params"]["timezone"]
-      user.update(timezone: tz) if tz.present? && user.timezone != tz
+      apply_sign_in_params(user, request.env["omniauth.params"] || {})
 
       rotate_session_for(user)
       redirect_to after_authentication_url
+    end
+
+    private
+
+    # What the sign-in button sent along to Google and back.
+    def apply_sign_in_params(user, sign_in_params)
+      timezone, invite_token = sign_in_params.values_at("timezone", "invite_token")
+      user.update(timezone: timezone) if timezone.present? && user.timezone != timezone
+      handle_invitation_for(user, invite_token) if invite_token.present?
     end
   end
 end

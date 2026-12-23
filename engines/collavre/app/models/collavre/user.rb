@@ -111,8 +111,9 @@ module Collavre
       return defaults if agent_conf.blank?
 
       user_conf = YAML.safe_load(agent_conf, permitted_classes: [ Symbol ]) || {}
-      defaults.deep_merge(user_conf)
-    rescue Psych::SyntaxError => e
+      # agent_conf is free text, so it can parse to a bare string or a list.
+      user_conf.is_a?(Hash) ? defaults.deep_merge(user_conf) : defaults
+    rescue Psych::Exception => e
       Rails.logger.warn("[User#parsed_agent_conf] Invalid YAML for user #{id}: #{e.message}")
       AGENT_CONF_DEFAULTS.deep_dup
     end
@@ -333,11 +334,10 @@ module Collavre
     end
 
     def record_failed_login!
-      new_count = (failed_login_attempts || 0) + 1
-      if new_count >= Collavre::SystemSetting.max_login_attempts
-        update_columns(failed_login_attempts: new_count, locked_at: Time.current)
-      else
-        update_column(:failed_login_attempts, new_count)
+      with_lock do
+        attempts = failed_login_attempts.to_i + 1
+        lock_time = attempts >= Collavre::SystemSetting.max_login_attempts ? Time.current : locked_at
+        update_columns(failed_login_attempts: attempts, locked_at: lock_time)
       end
     end
 

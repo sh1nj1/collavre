@@ -36,4 +36,24 @@ class GoogleAuthTest < ActionDispatch::IntegrationTest
     assert_equal image_url, user.avatar_url
     refute user.avatar.attached?
   end
+
+  test "signing in with Google accepts the invitation" do
+    OmniAuth.config.mock_auth[:google_oauth2] = OmniAuth::AuthHash.new(
+      provider: "google_oauth2", uid: "777",
+      info: { email: "invited-google@example.com", name: "Invited" },
+      credentials: { token: "t", refresh_token: "r", expires_at: 1.hour.from_now.to_i }
+    )
+    creative = Creative.create!(user: users(:one), description: "Invited by link")
+    token = Invitation.create!(inviter: users(:one), creative: creative, permission: :read).generate_token_for(:invite)
+
+    get collavre.new_user_path(invite_token: token)
+    assert_select "form[action='/auth/google_oauth2'] input[name=invite_token][value=?]", token
+    get collavre.new_session_path(invite_token: token)
+    assert_select "form[action='/auth/google_oauth2'] input[name=invite_token][value=?]", token
+
+    post "/auth/google_oauth2", params: { invite_token: token }
+    follow_redirect!
+
+    assert creative.has_permission?(User.find_by!(email: "invited-google@example.com"), :read)
+  end
 end
