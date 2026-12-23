@@ -17,6 +17,15 @@ class Collavre::InternalPromptTest < ActiveSupport::TestCase
     end
   end
 
+  test "loop prompts distinguish a reported result, a human dependency and pending work" do
+    { status: %w[DONE BLOCKED CONTINUE], verify: %w[VERIFIED AWAITING_USER INCOMPLETE] }.each do |name, choices|
+      prompt = Collavre::InternalPrompt.fetch(name)
+      assert_equal choices, prompt.scan(/^- (\w+):/).flatten
+      assert_includes prompt, "status tag alone is insufficient"
+      assert_includes prompt, "running automated check"
+    end
+  end
+
   test "Kollavy uses administrator changes without reseeding or modifying other agents" do
     agent = Collavre::Kollavy.seed!
     Collavre::InternalPrompt::TEMPLATES.fetch("prompt.kollavy").save!("New guide")
