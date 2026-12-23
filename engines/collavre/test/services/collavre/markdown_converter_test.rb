@@ -409,5 +409,30 @@ module Collavre
       assert_includes creative.reload.description, "deep"
       assert_equal source, creative.data["markdown_source"]
     end
+
+    test "html_to_markdown keeps links and images nested in other markup" do
+      assert_equal "**[Doc](https://x.y/a)**",
+        MarkdownConverter.html_to_markdown('<strong><a href="https://x.y/a">Doc</a></strong>')
+      assert_equal "[![pic](data:image/png;base64,AA==)](/z)",
+        MarkdownConverter.html_to_markdown('<a href="/z"><img src="data:image/png;base64,AA==" alt="pic"></a>')
+    end
+
+    test "html_to_markdown keeps code literal" do
+      html = %(<p>Use <code>a*b &lt;i&gt;</code></p><pre><code class="language-ruby">puts "&lt;b&gt;" # *x*\n</code></pre>)
+
+      markdown = MarkdownConverter.html_to_markdown(html)
+
+      assert_includes markdown, "Use `a*b <i>`"
+      assert_includes markdown, %(\n```ruby\nputs "<b>" # *x*\n```\n)
+    end
+
+    test "html_to_markdown picks a fence longer than the backticks in the code" do
+      assert_equal "`` `x` ``", MarkdownConverter.html_to_markdown("<code>`x`</code>")
+      assert_equal "\n````\n```\n````\n", MarkdownConverter.html_to_markdown("<pre><code>```</code></pre>")
+    end
+
+    test "html_to_markdown keeps code inside links and bold text" do
+      assert_equal "**[`x`](/a)**", MarkdownConverter.html_to_markdown('<b><a href="/a"><code>x</code></a></b>')
+    end
   end
 end

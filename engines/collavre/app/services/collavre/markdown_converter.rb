@@ -58,6 +58,10 @@ module Collavre
         placeholders = {}
         index = 0
 
+        # Code is literal text, so keep it away from every other rule, including
+        # the final tag strip. Tables convert their own.
+        code = HtmlCodeExtractor.extract!(markdown)
+
         # Tables → Markdown tables
         markdown.gsub!(%r{<table\b[^>]*>.*?</table>}im) do |match|
           token = "__TABLE#{index}__"; index += 1
@@ -132,11 +136,15 @@ module Collavre
         # Escape markdown special chars in remaining text
         markdown.gsub!(/([\\*\[\]()!#~+\-])/) { "\\#{$1}" }
 
-        # Restore placeholders
-        placeholders.each { |k, v| markdown.gsub!(k) { v } }
+        restore_placeholders(markdown, placeholders, code)
+      end
 
-        # Strip remaining HTML tags
+      # Newest first, because later tokens wrap earlier ones. Code goes last: it
+      # may contain text that looks like the tags being stripped.
+      def restore_placeholders(markdown, placeholders, code)
+        placeholders.reverse_each { |k, v| markdown.gsub!(k) { v } }
         markdown.gsub!(/<[^>]+>/, "")
+        code.each { |k, v| markdown.gsub!(k) { v } }
         markdown
       end
 
