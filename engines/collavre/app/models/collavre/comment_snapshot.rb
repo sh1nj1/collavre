@@ -6,7 +6,8 @@ module Collavre
 
     belongs_to :creative, class_name: "Collavre::Creative"
     belongs_to :topic, class_name: "Collavre::Topic", optional: true
-    belongs_to :user, class_name: Collavre.configuration.user_class_name
+    # A snapshot outlives the user who made it: it is what restores the messages.
+    belongs_to :user, class_name: Collavre.configuration.user_class_name, optional: true
     belongs_to :result_comment, class_name: "Collavre::Comment", optional: true
 
     validates :operation, presence: true, inclusion: { in: %w[compress merge] }

@@ -11,6 +11,7 @@ import { offerContextAgentAccess } from '../../lib/context_agent_access'
 import { CONTEXT_LINK_ICON, contextChip, removeButton } from '../../lib/context_chip'
 import { removeContext } from '../../lib/context_removal'
 import { contextListItems, SELF_CONTEXT_ID } from './context_list_items'
+import { saveContextToggle } from './context_toggle'
 
 const CONTEXT_LIST_MODAL_ID = 'context-list-modal'
 
@@ -323,7 +324,7 @@ export default class extends Controller {
     }
 
     async _saveSelfContextState() {
-        await this._patchContexts({ disabled_self_context: this._selfContextDisabled })
+        await saveContextToggle(this, { disabled_self_context: this._selfContextDisabled })
     }
 
     navigateToContext(event) {
@@ -441,8 +442,7 @@ export default class extends Controller {
     }
 
     async _saveDisabledState() {
-        const disabledIds = this.contexts.filter(c => c.disabled).map(c => c.id)
-        await this._patchContexts({ disabled_context_ids: disabledIds })
+        await saveContextToggle(this, { disabled_context_ids: this.contexts.filter(c => c.disabled).map(c => c.id) })
     }
 
     _patchContexts(params) {

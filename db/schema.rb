@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_23_083000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_23_140000) do
   create_table "active_storage_attachments", force: :cascade do |t|
     t.bigint "blob_id", null: false
     t.datetime "created_at", null: false
@@ -327,7 +327,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_23_083000) do
     t.integer "result_comment_id"
     t.integer "topic_id"
     t.datetime "updated_at", null: false
-    t.integer "user_id", null: false
+    t.integer "user_id"
     t.index ["creative_id", "operation"], name: "index_comment_snapshots_on_creative_id_and_operation"
     t.index ["creative_id"], name: "index_comment_snapshots_on_creative_id"
     t.index ["restored_at"], name: "index_comment_snapshots_on_restored_at"
@@ -1405,6 +1405,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_23_083000) do
     t.boolean "system_agent", default: false, null: false
     t.boolean "auto_translation_enabled", default: false, null: false
     t.datetime "quota_rechecked_at"
+    t.datetime "admin_locked_at"
     t.index ["agent_gateway_id"], name: "index_users_on_agent_gateway_id"
     t.index ["created_at", "id"], name: "index_users_on_created_at_and_id"
     t.index ["desktop_preset_adapter"], name: "index_users_on_desktop_preset_adapter", unique: true, where: "desktop_preset_adapter IS NOT NULL"
@@ -1538,7 +1539,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_23_083000) do
   add_foreign_key "comment_snapshots", "comments", column: "result_comment_id", on_delete: :nullify
   add_foreign_key "comment_snapshots", "creatives"
   add_foreign_key "comment_snapshots", "topics"
-  add_foreign_key "comment_snapshots", "users"
+  add_foreign_key "comment_snapshots", "users", on_delete: :nullify
   add_foreign_key "comment_versions", "comments"
   add_foreign_key "comment_versions", "comments", column: "review_comment_id"
   add_foreign_key "comments", "comment_versions", column: "selected_version_id"

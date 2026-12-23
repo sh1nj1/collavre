@@ -115,6 +115,8 @@ export default class extends Controller {
     return this.ensureLoaded(row, childrenDiv).then((hasChildren) => {
       this.finishManualExpansion(row, intent, creativeId, hasChildren && !!childrenDiv)
       if (this.rowIntents.get(row) !== intent) return
+      // Nothing is known about a branch that failed to load: leave it to retry.
+      if (hasChildren === null) return this.collapseRow(row)
       if (!hasChildren || !childrenDiv) {
         row.hasChildren = false
         this.collapseRow(row)
@@ -146,6 +148,7 @@ export default class extends Controller {
     if (persist) this.saveExpansionState(creativeId, false)
   }
 
+  // Resolves to whether the branch has children, or null when it failed to load.
   ensureLoaded(row, childrenDiv) {
     if (!childrenDiv) {
       row.hasChildren = false
@@ -172,6 +175,7 @@ export default class extends Controller {
     // A read that started later (a move that landed in the branch) draws it;
     // this answer may be from before that move.
     const superseded = () => latestBranchRead(childrenDiv).then((has) => {
+      if (!has && childrenDiv.dataset.loaded !== 'true') return null
       row.hasChildren = has
       return has
     })
@@ -195,9 +199,7 @@ export default class extends Controller {
       .catch((error) => {
         console.error(error)
         if (!isLatest()) return superseded()
-        row.hasChildren = false
-        childrenDiv.dataset.loaded = 'true'
-        return false
+        return null
       })
       .finally(() => {
         row.loadingChildren = false

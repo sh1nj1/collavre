@@ -3,7 +3,7 @@ module Collavre
     self.table_name = "users"
 
     include HasInboxCreative
-    include AgentLiveness, AgentRunOptions, SystemAgentIdentity, AiCapabilities, Withdrawable
+    include AgentLiveness, AgentRunOptions, SystemAgentIdentity, AiCapabilities, Withdrawable, AccountLockout
 
     has_many :user_themes, class_name: "Collavre::UserTheme", dependent: :destroy
 
@@ -111,8 +111,9 @@ module Collavre
       return defaults if agent_conf.blank?
 
       user_conf = YAML.safe_load(agent_conf, permitted_classes: [ Symbol ]) || {}
-      defaults.deep_merge(user_conf)
-    rescue Psych::SyntaxError => e
+      # agent_conf is free text, so it can parse to a bare string or a list.
+      user_conf.is_a?(Hash) ? defaults.deep_merge(user_conf) : defaults
+    rescue Psych::Exception => e
       Rails.logger.warn("[User#parsed_agent_conf] Invalid YAML for user #{id}: #{e.message}")
       AGENT_CONF_DEFAULTS.deep_dup
     end
@@ -317,37 +318,6 @@ module Collavre
 
     def display_name
       name.presence || email
-    end
-
-    # Account lockout methods
-    def locked?
-      locked_at.present? && locked_at > Collavre::SystemSetting.lockout_duration.ago
-    end
-
-    def lock_account!
-      update_columns(locked_at: Time.current)
-    end
-
-    def unlock_account!
-      update_columns(locked_at: nil, failed_login_attempts: 0)
-    end
-
-    def record_failed_login!
-      new_count = (failed_login_attempts || 0) + 1
-      if new_count >= Collavre::SystemSetting.max_login_attempts
-        update_columns(failed_login_attempts: new_count, locked_at: Time.current)
-      else
-        update_column(:failed_login_attempts, new_count)
-      end
-    end
-
-    def reset_failed_login_attempts!
-      update_column(:failed_login_attempts, 0) if failed_login_attempts.to_i > 0
-    end
-
-    def remaining_lockout_time
-      return 0 unless locked?
-      ((locked_at + Collavre::SystemSetting.lockout_duration) - Time.current).to_i
     end
 
     def password_meets_minimum_length

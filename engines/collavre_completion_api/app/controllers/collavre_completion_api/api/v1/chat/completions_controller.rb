@@ -78,11 +78,9 @@ module CollavreCompletionApi
           def build_creative_context
             context_parts = []
             context_parts << "## Collavre Context"
-            context_parts << "Creative: #{collavre_creative.title}" if collavre_creative.title.present?
+            context_parts << "Creative: #{collavre_creative.creative_snippet}" if collavre_creative.creative_snippet.present?
 
-            if collavre_topic
-              context_parts << "Topic: #{collavre_topic.title}" if collavre_topic.title.present?
-            end
+            context_parts << "Topic: #{collavre_topic.name}" if collavre_topic
 
             scope = collavre_creative.comments
                                      .public_only

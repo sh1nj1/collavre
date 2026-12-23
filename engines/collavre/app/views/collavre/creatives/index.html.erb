@@ -126,7 +126,7 @@
       <%= render_extension_slot(:creative_toolbar) %>
       <input type="checkbox" id="select-all-creatives" style="display:none;vertical-align:middle;" data-action="change->creatives--select-mode#toggleSelectAll" data-creatives--select-mode-target="selectAll" />
       <% if (@parent_creative || @creative)&.has_permission?(Current.user, :admin) %>
-        <button id="delete-selection-btn" class="danger-link" style="display:none;" data-confirm="<%= t('collavre.creatives.index.are_you_sure_delete_selection') %>" data-action="click->creatives--select-mode#deleteSelected" data-creatives--select-mode-target="deleteButton"><%= t('collavre.creatives.index.delete_selection') %></button>
+        <button id="delete-selection-btn" class="danger-link" style="display:none;" data-confirm="<%= t('collavre.creatives.index.are_you_sure_delete_selection') %>" data-failure-message="<%= t('collavre.creatives.index.delete_selection_failed') %>" data-action="click->creatives--select-mode#deleteSelected" data-creatives--select-mode-target="deleteButton"><%= t('collavre.creatives.index.delete_selection') %></button>
       <% end %>
 
       <%# Overflow menu ⋯ (GNB style) %>
@@ -137,7 +137,7 @@
             button_classes: 'creative-header-outline-btn',
             button_attributes: { aria: { controls: 'creative-overflow-menu', expanded: false } }
           ) do %>
-        <% if (@parent_creative || @creative) && (@parent_creative || @creative).has_permission?(Current.user, :write) %>
+        <% if (@parent_creative || @creative) && (@parent_creative || @creative).has_permission?(Current.user, :admin) %>
           <button type="button" id="share-creative-btn" class="popup-menu-item" data-action="click->share-modal#open" data-share-modal-url-param="<%= collavre.creative_creative_shares_path(current_creative) %>">
             <span aria-hidden="true"><%= svg_tag 'share.svg', width: 16, height: 16 %></span> <%= t('collavre.creatives.index.share') %>
           </button>
@@ -196,7 +196,7 @@
     </div>
   </div>
 
-  <% if (@parent_creative || @creative) && (@parent_creative || @creative).has_permission?(Current.user, :write) %>
+  <% if (@parent_creative || @creative) && (@parent_creative || @creative).has_permission?(Current.user, :admin) %>
     <div data-share-modal-target="container"></div>
   <% end %>
 
@@ -299,7 +299,7 @@
         "creative-tree-row",
         content_tag(:template, data: { part: "description" }) do
           if params[:tags].present?
-            render_tags(Label.where(id: params[:tags]), "unstyled-link")
+            render_tags(Label.where(id: params[:tags]).includes(:creative).select { |label| label.readable_by?(Current.user) }, "unstyled-link")
           else
             t('.creatives')
           end

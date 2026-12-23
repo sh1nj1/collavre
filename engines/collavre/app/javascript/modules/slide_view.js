@@ -61,6 +61,18 @@ function showPosition(counterEl, linkEl, ids, index) {
   }
 }
 
+function parseSlide(response) {
+  if (!response.ok) throw new Error('Failed to load slide: ' + response.status);
+  return response.json();
+}
+
+function formatElapsed(milliseconds) {
+  var elapsedSeconds = Math.floor(milliseconds / 1000);
+  var minutes = Math.floor(elapsedSeconds / 60).toString().padStart(2, '0');
+  var seconds = (elapsedSeconds % 60).toString().padStart(2, '0');
+  return minutes + ':' + seconds;
+}
+
 // Refetches the slide view's slides into its data attributes (read by
 // modules/slide_chat and slide_reveal too). Resolves to the new slide ids, or
 // null when they could not be loaded or a newer refetch was started since.
@@ -159,7 +171,7 @@ document.addEventListener('DOMContentLoaded', function() {
       url += '?root_id=' + rootId;
     }
     fetch(url)
-      .then(function(r) { return r.json(); })
+      .then(parseSlide)
       .then(function(data) {
         // Paged on before this slide arrived: the newer request fills the slide.
         // Matched by id, since a refetched slide list can move it (refetchSlides).
@@ -176,6 +188,12 @@ document.addEventListener('DOMContentLoaded', function() {
           container.scrollTop = 0;
           lastScrollLeft = 0;
         });
+      })
+      .catch(function(error) {
+        console.error(error);
+        // Stay on the slide still on screen, so paging again retries this one.
+        if (ids[index] === slideId && ids.includes(shownId)) index = ids.indexOf(shownId);
+        showPosition(counterEl, linkEl, ids, index);
       });
     if (broadcast && slideSubscription) {
       slideSubscription.perform('change', { index: index, sender: windowId });
@@ -184,12 +202,7 @@ document.addEventListener('DOMContentLoaded', function() {
 
   function updateTimer() {
     if (!timerEl || timerStart === null) return;
-    var elapsedSeconds = Math.floor((Date.now() - timerStart) / 1000);
-    var minutes = Math.floor(elapsedSeconds / 60);
-    var seconds = elapsedSeconds % 60;
-    var formattedMinutes = minutes.toString().padStart(2, '0');
-    var formattedSeconds = seconds.toString().padStart(2, '0');
-    timerEl.textContent = formattedMinutes + ':' + formattedSeconds;
+    timerEl.textContent = formatElapsed(Date.now() - timerStart);
   }
 
   function startTimer() {

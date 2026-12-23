@@ -10,13 +10,12 @@ class PushNotificationJob < ApplicationJob
   # preview anyway; no shade renders more than a few lines.
   MAX_REQUEST_BYTES = 2048
   ELLIPSIS = "…".freeze
-  TITLE = "새 알림".freeze
 
   queue_as :default
   self.log_arguments = false
 
-  def perform(user_id, message:, link: nil, title: TITLE)
-    @title = title
+  def perform(user_id, message:, link: nil, title: nil)
+    @title = title || default_title(user_id)
     tokens = Device.where(user_id: user_id).pluck(:fcm_token)
     return if tokens.empty?
 
@@ -30,7 +29,7 @@ class PushNotificationJob < ApplicationJob
     elsif (client = Rails.application.config.x.fcm_client)
       client.send(tokens, {
         notification: {
-          title: @title || TITLE,
+          title: @title,
           body: message,
           click_action: link
         }
@@ -39,6 +38,10 @@ class PushNotificationJob < ApplicationJob
   end
 
   private
+
+  def default_title(user_id)
+    I18n.t("collavre.inbox_attention.push_title", locale: User.find_by(id: user_id)&.locale.presence || I18n.default_locale)
+  end
 
   def send_v1(service, project_id, token, message, link)
     body = fit_body(token, message, link)
@@ -70,7 +73,7 @@ class PushNotificationJob < ApplicationJob
   def build_message(token, body, link)
     Google::Apis::FcmV1::Message.new(
       token: token,
-      notification: Google::Apis::FcmV1::Notification.new(title: @title || TITLE, body: body),
+      notification: Google::Apis::FcmV1::Notification.new(title: @title, body: body),
       webpush: Google::Apis::FcmV1::WebpushConfig.new(
         fcm_options: Google::Apis::FcmV1::WebpushFcmOptions.new(link: link)
       ),

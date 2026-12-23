@@ -91,6 +91,12 @@ export default class ReviewQuotesStore {
     return removed
   }
 
+  // Return a removed quote. It takes over the textarea unless another quote has it.
+  putBack(quote) {
+    this._quotes.push(quote)
+    if (!this._activeId) this._activeId = quote.id
+  }
+
   saveActiveFeedback(textareaValue) {
     if (!this._activeId) return
     const quote = this._quotes.find(q => q.id === this._activeId)
@@ -143,6 +149,14 @@ export default class ReviewQuotesStore {
     this._activeId = null
     this._summary = ''
     return true
+  }
+
+  // Add a quote to the set-aside ones, to come back with them.
+  putAside(quote) {
+    this.suspend()
+    this._suspended ||= { quotes: [], activeId: null, summary: '' }
+    this._suspended.quotes.push(quote)
+    this._suspended.activeId ||= quote.id
   }
 
   // Drop a set-aside review for good: the form is being reset for another

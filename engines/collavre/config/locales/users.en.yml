@@ -20,6 +20,7 @@ en:
           verify.
       add_ai_user: Add AI User
       new_ai:
+        copy_name: "%{name} (copy)"
         title: Add AI User
         id_label: ID
         name_label: Name
@@ -99,6 +100,7 @@ en:
           try_again_later: Try again later.
           try_another_email_or_password: Try another email address or password.
           email_not_verified: You must verify your email before signing in.
+          account_locked_by_admin: This account has been locked by an administrator.
           account_locked: Account is locked due to too many failed login attempts.
             Please try again in %{minutes} minute(s).
           account_locked_now: Account has been locked due to too many failed login
@@ -172,7 +174,6 @@ en:
       search_button: Search
       reset_filters: Reset
       index_title: Users
-      push_token_present: Push token present
       push_token_absent: No push token
       theme: Theme
       calendar_id: Calendar ID

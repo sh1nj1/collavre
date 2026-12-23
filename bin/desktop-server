@@ -135,8 +135,8 @@ fi
 "$RUBY_BIN" "$APP_ROOT/bin/rails" db:migrate
 
 # Re-seed when the bundled seed sources change, not only on first run. The seeds are
-# idempotent and also carry updatable records (channel bot, GitHub analyzer prompt/
-# routing/tools), so an upgraded bundle must re-apply them; a lifetime marker would
+# idempotent and also carry updatable records (such as the channel bot), so an
+# upgraded bundle must re-apply them; a lifetime marker would
 # pin existing installs to their first-run seeds forever. The marker stores a
 # fingerprint of the seed files: seeding re-runs once after a bundle changes them and
 # is otherwise skipped (no redundant Rails boot per launch). Writing the marker only

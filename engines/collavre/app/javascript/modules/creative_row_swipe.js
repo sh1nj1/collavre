@@ -1,3 +1,6 @@
+import { createClaim } from '../lib/claim_element';
+
+const claimToggle = createClaim();
 let initialized = false;
 let startX = null;
 let activeRow = null;
@@ -12,9 +15,8 @@ function toggleAllEdits() {
 
 document.addEventListener('turbo:load', function() {
   const toggleBtn = document.getElementById('toggle-edit-btn');
-  if (toggleBtn && !toggleBtn.dataset.editToggleBound) {
+  if (toggleBtn && claimToggle(toggleBtn)) {
     toggleBtn.addEventListener('click', toggleAllEdits);
-    toggleBtn.dataset.editToggleBound = 'true';
   }
 
   if (initialized) return;

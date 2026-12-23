@@ -48,4 +48,18 @@ describe('comment version run metadata', () => {
     expect(controller.selectedVersionId).toBe(1)
     expect(document.querySelector('.agent-run-options-label').textContent).toBe('sonnet · low')
   })
+
+  test('quick clicks share one request and stop at the first version', async () => {
+    await Promise.all([controller.prev(), controller.prev()])
+    expect(fetch).toHaveBeenCalledTimes(1)
+    expect(controller.currentIndex).toBe(1)
+    expect(document.querySelector('.comment-content').textContent).toContain('Old answer')
+  })
+  test('a failed load changes nothing and the next click tries again', async () => {
+    fetch.mockResolvedValueOnce({ ok: false, status: 500, json: async () => ({ error: 'boom' }) })
+    await expect(controller.prev()).rejects.toThrow('Failed to load comment versions: 500')
+    expect(controller.currentIndex).toBe(2)
+    await controller.prev()
+    expect(controller.currentIndex).toBe(1)
+  })
 })

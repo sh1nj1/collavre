@@ -165,7 +165,7 @@ Chat presence answers "who has this creative open", and it alone drives read
 receipts and unread suppression. Agent liveness answers "can this agent be
 dispatched to", which is true whether or not anyone is watching. The two are
 merged only where the avatar strip paints its dot
-(`presence_controller#isParticipantOnline`); `presentIds` reaches
+(`healthStateFor` in `comments/user_menu.js`); `presentIds` reaches
 `updateReadReceiptPresence` and the `comments--presence:changed` event
 untouched.
 

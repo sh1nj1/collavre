@@ -103,6 +103,23 @@
       });
   }
 
+  // Saving replaces the creative's whole selection, so start from what is linked
+  // now. If that cannot be read, stop here rather than drop links on save.
+  function loadCurrentSelection() {
+    return fetch('/github/creatives/' + creativeId + '/integration', { headers: { Accept: 'application/json' } })
+      .then(function(r) {
+        if (!r.ok) throw new Error('HTTP ' + r.status);
+        return r.json();
+      })
+      .then(function(data) {
+        var markdownSync = data.markdown_sync || {};
+        (data.selected_repositories || []).forEach(function(fullName) {
+          selectedRepos.add(fullName);
+          if (markdownSync[fullName] && markdownSync[fullName].enabled) markdownSyncRepos.add(fullName);
+        });
+      });
+  }
+
   function loadRepositories() {
     var repoList = document.getElementById('repo-list');
     repoList.innerHTML = '<div class="loading">Loading...</div>';
@@ -126,8 +143,7 @@
           var input = document.createElement('input');
           input.type = 'checkbox';
           input.value = repo.full_name;
-          input.checked = selectedRepos.has(repo.full_name) || repo.selected;
-          if (input.checked) selectedRepos.add(repo.full_name);
+          input.checked = selectedRepos.has(repo.full_name);
           input.addEventListener('change', function() {
             if (input.checked) {
               selectedRepos.add(repo.full_name);
@@ -292,5 +308,8 @@
   });
 
   // Initial load
-  loadOrganizations();
+  loadCurrentSelection().then(loadOrganizations).catch(function() {
+    document.getElementById('org-list').innerHTML = '';
+    showError(loadReposError);
+  });
 })();

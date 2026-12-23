@@ -97,7 +97,7 @@ that is `running` or `pending_verification`. Keep loops use their own creative's
 (inherited) context for verification and status evaluation; rule loops use the
 parent the child was added to. Evaluators require current read access to the loop creative
 before receiving its goal, description, or agent response, even when selected
-through a parent container or a stale permission cache.
+through a parent container.
 
 Replacement loops create a fresh trigger comment and scope retries to that
 generation. Pausing invalidates evaluations already in flight, including when
@@ -216,9 +216,8 @@ including its previous iteration and retry counters. The evaluator can retry
 that turn; recovery never overwrites a newer Pause or replacement loop.
 
 Status evaluators and completion verifiers include a configured context creative
-only when the selected verifier currently has read permission. These checks use
-authoritative shares, so revocation and explicit denial take effect even before
-the asynchronous permission cache refreshes. Readable contexts remain deduplicated.
+only when the selected verifier currently has read permission. These checks read
+the shares directly, so revocation and explicit denial take effect immediately. Readable contexts remain deduplicated.
 
 UI Resume and Restart commit their state transition together with continuation
 creation and dispatch. A creation or dispatch error rolls back the prior state,

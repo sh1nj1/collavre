@@ -114,6 +114,7 @@ en:
         this message.
       convert_button: Convert
       convert_to_creative: Convert to Creative
+      convert_error: "Unable to convert the message."
       convert_confirm: This will add the comment content as a child creative of the
         current creative. Continue?
       copy_link_button: Copy link
@@ -414,6 +415,12 @@ en:
         reconnect: Google Calendar authorization has expired. Please reconnect your Google account.
         network: Unable to reach Google Calendar. Please try again later.
     inbox:
+      comment_added: "%{user} added \"%{comment}\" to \"%{creative}\"."
+      creative_shared: "%{user} shared \"%{short_title}\"."
+      user_mentioned: "%{user} mentioned you in \"%{creative}\": \"%{comment}\""
+      permission_requested: "%{user} requested access to \"%{short_title}\"."
+      comment_deleted_by_admin: "%{admin_name} deleted your comment in \"%{creative_snippet}\": %{comment_content}"
+      approval_requested: '%{user} requested approval to execute tool "%{tool_name}" in "%{creative}".'
       write_permission_requested: '%{user} requested write access to "%{short_title}".'
       tool_approval_needed: Tool '%{tool_name}' has been detected/updated. Please approve
         it to activate.

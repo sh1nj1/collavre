@@ -25,12 +25,16 @@ export default class extends Controller {
     }
 
     disconnect() {
+        clearTimeout(this.timeout)
         this.popup?.hide()
         this.popup = null
     }
 
     async input() {
         const query = this.inputTarget.value.trim()
+        // Any answer still on its way is for an older query.
+        clearTimeout(this.timeout)
+        const token = this.searchToken = (this.searchToken || 0) + 1
         // Allow empty query if scope is present (contacts), otherwise require 1 char
         if (!this.scopeValue && query.length < 1) {
             this.popup?.hide()
@@ -38,8 +42,7 @@ export default class extends Controller {
         }
 
         // Basic debounce
-        clearTimeout(this.timeout)
-        this.timeout = setTimeout(() => this.search(query), 300)
+        this.timeout = setTimeout(() => this.search(query, token), 300)
     }
 
     focus() {
@@ -47,7 +50,7 @@ export default class extends Controller {
         this.input()
     }
 
-    async search(query) {
+    async search(query, token) {
         try {
             let url = `/users/search?q=${encodeURIComponent(query)}&limit=20`
             if (this.creativeIdValue) {
@@ -66,6 +69,7 @@ export default class extends Controller {
             if (!response.ok) return
 
             const users = await response.json()
+            if (token !== this.searchToken) return
             const items = users.map(user => ({
                 value: user.email,
                 label: user.name || user.email, // fallback

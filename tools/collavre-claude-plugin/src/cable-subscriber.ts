@@ -171,7 +171,6 @@ export class CableSubscriber {
 
     this.ws.on("open", () => {
       process.stderr.write(`[collavre-cable] WebSocket OPEN\n`);
-      this.reconnectAttempts = 0;
       this.lastMessageAt = Date.now();
       this.startStaleCheck();
     });
@@ -261,6 +260,8 @@ export class CableSubscriber {
     }
 
     if (msg.type === "welcome") {
+      // Not on open: a rejected token also gets an open socket, and must back off.
+      this.reconnectAttempts = 0;
       const resolve = this.welcomeResolve;
       this.clearWelcomeWaiters();
       if (resolve) resolve();

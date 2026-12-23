@@ -21,10 +21,9 @@ Puma, Solid Queue (in-Puma) and PostgreSQL share one box, so **4 GB RAM / 2 vCPU
 is the practical floor**; 2 GB works only for a light pilot. The script adds a
 2 GB swap file either way. Blueprint: **Ubuntu 24.04 LTS**.
 
-> **Check the CPU architecture.** `config/deploy.yml` sets `builder.arch: arm64`
-> for the current Graviton host. Lightsail's standard Linux plans are x86-64, so
-> run `uname -m` on the new instance: if it prints `x86_64`, set
-> `builder: arch: amd64`. Building an amd64 image on an Apple Silicon Mac runs
+> **Check the CPU architecture.** `config/deploy.yml` sets `builder.arch: amd64`,
+> which matches Lightsail's standard x86-64 Linux plans. Run `uname -m` on the
+> new instance: if it prints `aarch64`, set `builder: arch: arm64`. Building an amd64 image on an Apple Silicon Mac runs
 > under emulation and is slow — either accept it once per deploy, or build on
 > the instance itself:
 >

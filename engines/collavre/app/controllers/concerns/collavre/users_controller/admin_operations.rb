@@ -15,7 +15,7 @@ module Collavre
       @total_user_pages = [ (users.count.to_f / USERS_PER_PAGE).ceil, 1 ].max
       @user_page = [ [ params[:page].to_i, 1 ].max, @total_user_pages ].min
       @users = users
-        .includes(:sessions, :devices)
+        .includes(:sessions, :devices, avatar_attachment: :blob)
         .order(created_at: :desc, id: :desc)
         .offset((@user_page - 1) * USERS_PER_PAGE)
         .limit(USERS_PER_PAGE)
@@ -120,9 +120,11 @@ module Collavre
       return users unless %w[0 1].include?(filters[:locked])
 
       cutoff = Collavre::SystemSetting.lockout_duration.ago
-      return users.where("locked_at > ?", cutoff) if filters[:locked] == "1"
+      if filters[:locked] == "1"
+        return users.where("locked_at > ?", cutoff).or(users.where.not(admin_locked_at: nil))
+      end
 
-      users.where(locked_at: nil).or(users.where(locked_at: ..cutoff))
+      users.where(admin_locked_at: nil).merge(users.where(locked_at: nil).or(users.where(locked_at: ..cutoff)))
     end
 
     def users_index_redirect_path

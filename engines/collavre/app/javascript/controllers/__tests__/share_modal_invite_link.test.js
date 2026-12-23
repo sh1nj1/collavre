@@ -23,7 +23,7 @@ describe('share modal invite link', () => {
         <input id="share-user-email" value=" user@example.com ">
       </div>`
     button = document.querySelector('button')
-    global.fetch = jest.fn().mockResolvedValue({ json: async () => ({ url: '/invite/abc' }) })
+    global.fetch = jest.fn().mockResolvedValue({ ok: true, json: async () => ({ url: '/invite/abc' }) })
     window.Plan42 = { copyTextToClipboard: jest.fn().mockResolvedValue() }
     initializeInviteLink(refresh)
   })
@@ -63,5 +63,19 @@ describe('share modal invite link', () => {
     expect(log).toHaveBeenCalledWith('Failed to create invite link', error)
     expect(refresh).not.toHaveBeenCalled()
     expect(window.Plan42.copyTextToClipboard).not.toHaveBeenCalled()
+  })
+
+  test.each([
+    ['a refusal', { ok: false, status: 403, json: async () => ({ error: 'forbidden' }) }],
+    ['an answer without a link', { ok: true, json: async () => ({}) }],
+  ])('%s shows the error and copies nothing', async (_label, response) => {
+    jest.spyOn(console, 'error').mockImplementation(() => {})
+    document.getElementById('share-creative-modal').dataset.errorMessage = 'Try again'
+    fetch.mockResolvedValueOnce(response)
+    button.click()
+    await new Promise(resolve => setTimeout(resolve, 0))
+    expect(document.querySelector('.share-modal-message-error').textContent).toBe('Try again')
+    expect(window.Plan42.copyTextToClipboard).not.toHaveBeenCalled()
+    expect(refresh).not.toHaveBeenCalled()
   })
 })

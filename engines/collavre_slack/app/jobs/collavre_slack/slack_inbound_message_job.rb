@@ -76,7 +76,7 @@ module CollavreSlack
       comment.instance_variable_set(:@from_slack, true)
 
       # Non-idempotent side effects: run once, outside the retryable write below.
-      response = Collavre::Comments::CommandProcessor.new(comment: comment, user: user).call
+      response = run_commands(comment, user, data)
       if response.present?
         comment.content = "#{comment.content}\n\n#{response}"
         comment.skip_dispatch = true  # slash command responses should not trigger AI
@@ -86,6 +86,13 @@ module CollavreSlack
     end
 
     private
+
+    # An unmapped sender is attributed to the link creator, whose commands it must not run.
+    def run_commands(comment, user, data)
+      return if data[:slack_user_mapped] == false
+
+      Collavre::Comments::CommandProcessor.new(comment: comment, user: user).call
+    end
 
     # Persist comment + Slack link atomically, retrying only this write (not the whole
     # job) so CommandProcessor isn't re-applied. `comment` is a fresh unsaved record,

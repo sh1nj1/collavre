@@ -1,6 +1,7 @@
 ko:
   collavre:
     inbox_attention:
+      push_title: 새 알림
       read_only: 확인 필요 토픽은 읽기 전용입니다.
       title: 확인 필요
       filters_label: 확인 필요 필터

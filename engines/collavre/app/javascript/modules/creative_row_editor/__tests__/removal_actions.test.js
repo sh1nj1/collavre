@@ -75,7 +75,7 @@ function makeSession(currentTree, overrides = {}) {
 }
 
 function destroyResponse(ids = '') {
-  return { headers: { get: () => ids } }
+  return { ok: true, headers: { get: () => ids } }
 }
 
 let destroyedEvents
@@ -160,6 +160,25 @@ describe('deleteCurrent', () => {
     expect(session.closeEditor).not.toHaveBeenCalled()
     expect(row.isConnected).toBe(false)
     expect(reloadCreativeTree).not.toHaveBeenCalled()
+  })
+
+  test.each([
+    ['is refused', () => Promise.resolve({ ...destroyResponse(), ok: false })],
+    ['is redirected', () => Promise.resolve({ ...destroyResponse(), redirected: true })],
+    ['cannot be sent', () => Promise.reject(new Error('offline'))],
+  ])('a delete that %s keeps the row, says so and accepts its saves again', async (_label, answer) => {
+    const { tree, row } = buildRow(1)
+    creativesApi.destroy.mockImplementation(answer)
+    const session = makeSession(tree, { isDirty: false, deleteBtn: button({ failureMessage: 'Not deleted' }) })
+    deleteCurrent(session, false)
+    await flushPromises()
+
+    expect(row.isConnected).toBe(true)
+    expect(destroyedEvents).toEqual([])
+    expect(session.destroyedCreativeIds.has('1')).toBe(false)
+    // Its queued save was dropped, so the open form still has to be saved.
+    expect(session.isDirty).toBe(true)
+    expect(alertDialog).toHaveBeenCalledWith('Not deleted')
   })
 
   test('closes the editor when the deleted row was the last one', async () => {

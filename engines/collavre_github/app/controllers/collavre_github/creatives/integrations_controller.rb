@@ -17,7 +17,7 @@ module CollavreGithub
           connected: account.present? && !account.reconnect_required?,
           account: account&.slice(:login, :name, :avatar_url, :agent_access_enabled),
           selected_repositories: links.map(&:repository_full_name),
-          all_repositories: @creative.github_repository_links.distinct.pluck(:repository_full_name),
+          all_repositories: @origin.github_repository_links.distinct.pluck(:repository_full_name),
           owner_delegation: links.pluck(:repository_full_name, :owner_delegation_enabled).to_h,
           webhooks: serialize_webhooks(links),
           markdown_sync: links.each_with_object({}) { |l, h|
@@ -254,17 +254,10 @@ module CollavreGithub
         end
 
         links = nil
+        removed_links = []
         sync_job_link_ids = []
         CollavreGithub::RepositoryLink.transaction do
-          selected_names = repositories.map(&:downcase)
-          current_links = linked_repository_links(account)
-          if selected_names.empty?
-            current_links.delete_all
-          else
-            current_links
-              .where.not("LOWER(repository_full_name) IN (?)", selected_names)
-              .delete_all
-          end
+          removed_links = delete_deselected_links(account, repositories)
 
           links = linked_repository_links(account).to_a
 
@@ -283,6 +276,8 @@ module CollavreGithub
             end
           end
         end
+
+        remove_webhooks(account, removed_links)
 
         sync_job_link_ids.each { |link_id| CollavreGithub::InitialMarkdownSyncJob.perform_later(link_id) }
 
@@ -323,12 +318,7 @@ module CollavreGithub
           return
         end
 
-        # Archive existing synced tree and re-import
-        if link.markdown_root_creative
-          link.markdown_root_creative.archive! if link.markdown_root_creative.respond_to?(:archive!)
-          link.update!(markdown_root_creative_id: nil)
-        end
-
+        # The import archives the existing synced tree once GitHub has been read.
         CollavreGithub::InitialMarkdownSyncJob.perform_later(link.id)
         render json: { success: true, message: I18n.t("collavre_github.markdown_sync.resync_started") }
       end
@@ -378,11 +368,7 @@ module CollavreGithub
         end
 
         if removed_links.present?
-          CollavreGithub::WebhookProvisioner.remove_for_links(
-            account: account,
-            links: removed_links,
-            webhook_url: github_webhook_url
-          )
+          remove_webhooks(account, removed_links)
         end
 
         links = linked_repository_links(account)
@@ -404,6 +390,23 @@ module CollavreGithub
         return CollavreGithub::RepositoryLink.none unless account
 
         @origin.github_repository_links.where(github_account: account)
+      end
+
+      # Returns the deleted links, so their webhooks can go once this is committed.
+      def delete_deselected_links(account, repositories)
+        selected_names = repositories.map(&:downcase)
+        current_links = linked_repository_links(account)
+        removed_links = current_links.reject { |link| selected_names.include?(link.repository_full_name.downcase) }
+        current_links.where(id: removed_links.map(&:id)).delete_all
+        removed_links
+      end
+
+      def remove_webhooks(account, links)
+        CollavreGithub::WebhookProvisioner.remove_for_links(
+          account: account,
+          links: links,
+          webhook_url: github_webhook_url
+        )
       end
 
       def integration_params

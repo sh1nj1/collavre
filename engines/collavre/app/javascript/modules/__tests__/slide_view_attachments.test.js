@@ -41,7 +41,7 @@ test('decorates all document formats on a nonzero initial slide and after naviga
   globalThis.requestAnimationFrame = callback => callback()
   const formats = ['pptx', 'md', 'html', 'pdf']
   const description = formats.map(format => `<a download="file.${format}" href="/rails/active_storage/blobs/redirect/blob-${format}/file.${format}">file.${format}</a>`).join('')
-  const fetchMock = jest.spyOn(globalThis, 'fetch').mockResolvedValue({json: async () => ({description})})
+  const fetchMock = jest.spyOn(globalThis, 'fetch').mockResolvedValue({ok: true, json: async () => ({description})})
   const settle = () => new Promise(resolve => setTimeout(resolve, 0))
   const expectPreviews = () => {
     const frames = [...document.querySelectorAll('#slide-content iframe')]
@@ -76,7 +76,7 @@ test('announces each slide for the slide chat and reloads it on request', async 
   globalThis.history = window.history
   const animationFrame = globalThis.requestAnimationFrame
   globalThis.requestAnimationFrame = callback => callback()
-  const fetchMock = jest.spyOn(globalThis, 'fetch').mockResolvedValue({json: async () => ({description: 'Second', depth: 4})})
+  const fetchMock = jest.spyOn(globalThis, 'fetch').mockResolvedValue({ok: true, json: async () => ({description: 'Second', depth: 4})})
   const settle = () => new Promise(resolve => setTimeout(resolve, 0))
   const announced = []
   const record = event => announced.push(event.detail)
@@ -121,7 +121,7 @@ test('ignores a slide that arrives after the viewer paged past it', async () => 
   globalThis.requestAnimationFrame = callback => callback()
   const pending = {}
   const fetchMock = jest.spyOn(globalThis, 'fetch').mockImplementation(url => new Promise(resolve => {
-    pending[url] = description => resolve({json: async () => ({description})})
+    pending[url] = description => resolve({ok: true, json: async () => ({description})})
   }))
   const settle = () => new Promise(resolve => setTimeout(resolve, 0))
   const announced = []
@@ -151,7 +151,7 @@ test('ignores a slide that arrives after the viewer paged past it', async () => 
 test('leaves the slide alone when a focused control already handled the arrow key', async () => {
   document.body.innerHTML = '<div id="slide-view" data-slide-ids="1,2"><div id="slide-content">First</div></div>'
   globalThis.history = window.history
-  const fetchMock = jest.spyOn(globalThis, 'fetch').mockResolvedValue({json: async () => ({description: 'Second'})})
+  const fetchMock = jest.spyOn(globalThis, 'fetch').mockResolvedValue({ok: true, json: async () => ({description: 'Second'})})
   const handled = event => event.preventDefault()
   window.addEventListener('keydown', handled, {capture: true})
   try {

@@ -48,7 +48,7 @@ function getClientId() {
 }
 
 function registerDevice(token) {
-  fetch('/devices', {
+  return fetch('/devices', {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
@@ -92,24 +92,27 @@ async function initMessaging(registration) {
   getToken(messaging, { vapidKey: config.vapidKey, serviceWorkerRegistration: registration })
     .then((currentToken) => {
       if (currentToken) {
+        // The server keeps one owner per token, so another account signing in on
+        // this browser has to register the same token again.
+        const registration = `${document.body.dataset.currentUserId}:${currentToken}`
         let shouldRegister = true
 
         if (storage) {
-          const storedToken = storage.getItem('fcm_token')
+          const storedRegistration = storage.getItem('fcm_token')
           const storedClientId = storage.getItem('device_client_id')
 
-          shouldRegister = storedToken !== currentToken || !storedClientId
+          shouldRegister = storedRegistration !== registration || !storedClientId
         }
 
         if (shouldRegister) {
-          registerDevice(currentToken)
-          if (storage) {
-            storage.setItem('fcm_token', currentToken)
-          }
+          return registerDevice(currentToken).then((response) => {
+            // Left unmarked, a failed registration is retried on the next page load.
+            if (response.ok && !response.redirected && storage) storage.setItem('fcm_token', registration)
+          })
         }
       }
     })
-    .catch((err) => console.error('Failed to get FCM token', err))
+    .catch((err) => console.error('Failed to register for push notifications', err))
 }
 
 function showPermissionPrompt(registration) {
@@ -161,7 +164,6 @@ if ('serviceWorker' in navigator) {
         const pref = meta.content
 
         if (pref === 'false') {
-          console.log('Notifications disabled')
           return
         }
 

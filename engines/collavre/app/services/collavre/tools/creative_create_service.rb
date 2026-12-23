@@ -200,8 +200,7 @@ module Tools
     def handle_ordering(creative, before_id:, after_id:)
       return unless before_id.present? || after_id.present?
 
-      siblings = creative.parent ? creative.parent.children.order(:sequence).to_a : Creative.roots.order(:sequence).to_a
-      siblings.reject! { |s| s.id == creative.id }
+      siblings = siblings_of(creative)
 
       if before_id.present?
         before_creative = Creative.find_by(id: before_id)
@@ -218,6 +217,12 @@ module Tools
       end
 
       resequence(siblings)
+    end
+
+    # Every user has their own top level.
+    def siblings_of(creative)
+      scope = creative.parent ? creative.parent.children : Creative.roots.where(user_id: creative[:user_id])
+      scope.where.not(id: creative.id).order(:sequence).to_a
     end
 
     def resequence(siblings)

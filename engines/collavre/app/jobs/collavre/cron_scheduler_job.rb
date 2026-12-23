@@ -155,10 +155,7 @@ module Collavre
       scope = scope.where.not(id: provider_job_id) if provider_job_id.present?
 
       # Exclude failed jobs — they won't run again without manual retry
-      failed_job_ids = SolidQueue::FailedExecution.pluck(:job_id)
-      scope = scope.where.not(id: failed_job_ids) if failed_job_ids.any?
-
-      scope.exists?
+      scope.where.missing(:failed_execution).exists?
     end
   end
 end

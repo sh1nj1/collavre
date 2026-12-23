@@ -25,7 +25,6 @@ bin/rails db:migrate
 
 ### Environment Variables
 
-- `OPENCLAW_READ_TIMEOUT` - Read timeout for streaming responses (default: 180 seconds)
 - `OPENCLAW_OPEN_TIMEOUT` - Connection timeout (default: 10 seconds)
 - `OPENCLAW_MAX_RETRIES` - Max retries for transient failures (default: 2)
 
@@ -92,7 +91,7 @@ OpenClaw wants to send proactive message
     ↓
 Extracts nonce from user context
     ↓
-POST /openclaw/callback/:account_id
+POST /openclaw/callback/:user_id
     { "nonce": "...", "type": "proactive", "content": "..." }
     ↓
 Collavre verifies nonce (one-time use)
@@ -102,7 +101,7 @@ Creates comment on the creative
 
 ## API Endpoints
 
-### `POST /openclaw/callback/:account_id`
+### `POST /openclaw/callback/:user_id`
 
 Webhook endpoint for receiving messages from OpenClaw.
 

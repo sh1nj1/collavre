@@ -753,4 +753,25 @@ describe('CommentsContextsController — pinned add/list buttons', () => {
         expect(changed).toHaveBeenCalledTimes(1)
         expect(changed).toHaveBeenCalledWith({ creativeId: '42' })
     })
+
+    test.each([
+        ['this creative', () => controller._saveSelfContextState()],
+        ['a context', () => controller._saveDisabledState()],
+    ])('a refused toggle of %s is reported and reloads the saved state', async (_label, save) => {
+        jest.spyOn(console, 'error').mockImplementation(() => {})
+        controller.canManage = true
+        controller.contexts = [{ id: 5, disabled: true }]
+        controller.element.dataset.contextUpdateErrorText = 'Not saved'
+        const loadContexts = jest.spyOn(controller, 'loadContexts').mockResolvedValue()
+        global.fetch.mockResolvedValueOnce({ ok: false })
+
+        await save()
+
+        expect(document.querySelector('.confirm-dialog-message')).not.toBeNull()
+        expect(loadContexts).toHaveBeenCalledTimes(1)
+
+        global.fetch.mockResolvedValueOnce({ ok: true })
+        await save()
+        expect(loadContexts).toHaveBeenCalledTimes(1)
+    })
 })

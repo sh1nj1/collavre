@@ -40,24 +40,7 @@ module CollavreGithub
         commits = @payload["commits"] || []
         return if commits.empty?
 
-        added_paths = []
-        modified_paths = []
-        removed_paths = []
-
-        commits.each do |commit|
-          added_paths.concat(Array(commit["added"]))
-          modified_paths.concat(Array(commit["modified"]))
-          removed_paths.concat(Array(commit["removed"]))
-        end
-
-        # Only care about .md files
-        added_paths = added_paths.uniq.select { |p| p.end_with?(".md") }
-        modified_paths = modified_paths.uniq.select { |p| p.end_with?(".md") }
-        removed_paths = removed_paths.uniq.select { |p| p.end_with?(".md") }
-
-        # Remove from modified if also in added (new file)
-        modified_paths -= added_paths
-
+        added_paths, modified_paths, removed_paths = changed_markdown_paths(commits)
         return if added_paths.empty? && modified_paths.empty? && removed_paths.empty?
 
         content_ref = sync_content_ref
@@ -66,6 +49,8 @@ module CollavreGithub
         @tree_cache = blob_shas(content_ref)
 
         @synced_creatives = load_synced_creatives
+        contents = read_contents(added_paths, modified_paths, removed_paths, content_ref)
+
         processor = ContentProcessor.new(
           client: @client, repo: @repo, branch: content_ref,
           path_to_creative_map: @synced_creatives
@@ -84,7 +69,7 @@ module CollavreGithub
           creative = @synced_creatives[path]
           next unless creative
 
-          content = @client.file_content(@repo, path, ref: content_ref)
+          content = contents[path]
           next if content.blank?
 
           source = creative.data["source"].merge(
@@ -108,7 +93,7 @@ module CollavreGithub
 
           parent, new_dirs = ensure_parent_directories(parts, root)
           created.concat(new_dirs)
-          content = @client.file_content(@repo, path, ref: content_ref)
+          content = contents[path]
           next if content.blank?
 
           filename = path.split("/").last
@@ -142,6 +127,35 @@ module CollavreGithub
       end
 
       private
+
+      def changed_markdown_paths(commits)
+        added_paths = []
+        modified_paths = []
+        removed_paths = []
+
+        commits.each do |commit|
+          added_paths.concat(Array(commit["added"]))
+          modified_paths.concat(Array(commit["modified"]))
+          removed_paths.concat(Array(commit["removed"]))
+        end
+
+        # Only care about .md files
+        added_paths = added_paths.uniq.select { |p| p.end_with?(".md") }
+        modified_paths = modified_paths.uniq.select { |p| p.end_with?(".md") }
+        removed_paths = removed_paths.uniq.select { |p| p.end_with?(".md") }
+
+        # Remove from modified if also in added (new file)
+        modified_paths -= added_paths
+
+        [ added_paths, modified_paths, removed_paths ]
+      end
+
+      # Read everything first: a failed read raises here, before anything changes.
+      def read_contents(added_paths, modified_paths, removed_paths, content_ref)
+        readable_paths = modified_paths.select { |path| @synced_creatives[path] } +
+          added_paths.select { |path| !@synced_creatives[path] || removed_paths.include?(path) }
+        readable_paths.to_h { |path| [ path, @client.file_content!(@repo, path, ref: content_ref) ] }
+      end
 
       def target_branch_push?
         ref = @payload["ref"]

@@ -283,4 +283,16 @@ class CreativesControllerSlideViewTest < ActionDispatch::IntegrationTest
     end
     ids
   end
+
+  test "archived slides are left out" do
+    @a1.update!(archived_at: Time.current)
+    linked = Creative.create!(user: @owner, origin: @a, parent: @b)
+
+    get collavre.slide_view_creative_path(@root, format: :json)
+
+    ids = response.parsed_body["slide_ids"]
+    assert_not_includes ids, @a1.id
+    assert_includes ids, @a2.id
+    assert_includes ids, linked.id
+  end
 end

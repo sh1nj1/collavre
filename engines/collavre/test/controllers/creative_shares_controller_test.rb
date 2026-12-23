@@ -364,4 +364,30 @@ class CreativeSharesControllerTest < ActionDispatch::IntegrationTest
     assert flash[:alert].present?
     assert_equal "read", share.reload.permission
   end
+
+  test "blocking a user reports success without linking or adding contacts" do
+    sign_in_as(@owner, password: "password")
+
+    assert_no_difference([ "Contact.count", "Creative.count" ]) do
+      post collavre.creative_creative_shares_path(@creative),
+           params: { user_email: @target_user.email, permission: :no_access }, as: :json
+    end
+
+    assert_response :created
+    assert_equal I18n.t("collavre.creatives.share.access_blocked"), response.parsed_body["notice"]
+    assert_equal "no_access", CreativeShare.find_by(creative: @creative, user: @target_user).permission
+  end
+
+  test "the share button is offered only to those who can open the dialog" do
+    creative = Creative.create!(user: @owner, description: "Share button")
+    share = CreativeShare.create!(creative: creative, user: @target_user, permission: :write)
+    sign_in_as(@target_user, password: "password")
+
+    get collavre.creatives_path(id: creative.id)
+    assert_select "#share-creative-btn", count: 0
+
+    share.update!(permission: :admin)
+    get collavre.creatives_path(id: creative.id)
+    assert_select "#share-creative-btn", count: 1
+  end
 end

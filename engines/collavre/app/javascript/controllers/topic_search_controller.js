@@ -9,6 +9,8 @@ export default class extends CommonPopupController {
     connect() {
         super.connect()
         this._debounceTimer = null
+        this._loadToken = 0
+        this._creating = false
         this._allTopics = []
         this._defaultCreateItem = null
         this._creativeId = null
@@ -90,6 +92,7 @@ export default class extends CommonPopupController {
     }
 
     async _loadTopics(creativeId, mainLabel) {
+        const token = ++this._loadToken
         if (!creativeId) return
         try {
             const [topicsResponse, nextName] = await Promise.all([
@@ -97,7 +100,10 @@ export default class extends CommonPopupController {
                 fetchNextTopicName(creativeId)
             ])
 
+            if (!topicsResponse.ok) throw new Error(`Topics request failed: ${topicsResponse.status}`)
             const data = await topicsResponse.json()
+            // Reopened for another creative while this list was loading.
+            if (token !== this._loadToken) return
             const topics = data.topics || []
 
             this._allTopics = [
@@ -116,21 +122,20 @@ export default class extends CommonPopupController {
                 }
             }
 
-            const items = [...this._allTopics]
-            if (this._defaultCreateItem) {
-                items.push(this._defaultCreateItem)
-            }
-            this.setItems(items)
+            this._onInput()
         } catch (error) {
             console.error('Error loading topics:', error)
-            this.setItems([])
+            if (token === this._loadToken) this.setItems([])
         }
     }
 
     async select(item) {
         if (item.isCreate && this._commentIds && this._commentIds.length > 0) {
             // Create new topic + move comments
+            if (this._creating) return
+            this._creating = true
             await this._createTopicAndMove(item.createName, this._commentIds)
+            this._creating = false
             this.close()
             return
         }

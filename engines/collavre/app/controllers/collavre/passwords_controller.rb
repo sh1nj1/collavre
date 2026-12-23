@@ -12,7 +12,7 @@ module Collavre
         PasswordsMailer.reset(user).deliver_later
       end
 
-      redirect_to new_session_path, notice: "Password reset instructions sent (if user with that email address exists)."
+      redirect_to new_session_path, notice: t("collavre.passwords.instructions_sent")
     end
 
     def edit
@@ -21,9 +21,9 @@ module Collavre
     def update
       if @user.update(params.permit(:password, :password_confirmation))
         @user.update_column(:email_verified_at, Time.current) unless @user.email_verified?
-        redirect_to new_session_path, notice: "Password has been reset."
+        redirect_to new_session_path, notice: t("collavre.passwords.reset")
       else
-        redirect_to edit_password_path(params[:token]), alert: "Passwords did not match."
+        redirect_to edit_password_path(params[:token]), alert: @user.errors.full_messages.to_sentence
       end
     end
 
@@ -32,7 +32,7 @@ module Collavre
     def set_user_by_token
       @user = Collavre::User.find_by_password_reset_token!(params[:token])
     rescue ActiveSupport::MessageVerifier::InvalidSignature
-      redirect_to new_password_path, alert: "Password reset link is invalid or has expired."
+      redirect_to new_password_path, alert: t("collavre.passwords.invalid_link")
     end
   end
 end

@@ -2155,6 +2155,7 @@ describe('Enter on a new creative saves it in the background', () => {
 
     clickRow(first)
     await flush()
+    creativesApi.get.mockResolvedValueOnce({ id: 9, data: {} })
     document.getElementById('inline-metadata-btn').click()
     firstPost.resolve(created(77))
     await flush()
@@ -2172,8 +2173,10 @@ describe('Enter on a new creative saves it in the background', () => {
     clickRow(existing)
     await flush()
     document.getElementById('inline-metadata-btn').click()
+    creativesApi.get.mockImplementation((id) => (id === '10' ? Promise.resolve({ id: 10, data: {} }) : new Promise(() => {})))
     clickRow(other)
     await flush()
+    creativesApi.get.mockImplementation(() => new Promise(() => {}))
     document.getElementById('metadata-save-btn').click()
     await flush()
 

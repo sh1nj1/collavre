@@ -1645,5 +1645,73 @@ describe('FormController - Review Quote Chips', () => {
         meta.remove()
       }
     })
+
+    describe('that fails', () => {
+      const originalFetch = global.fetch
+      let fail
+      let meta
+
+      beforeEach(() => {
+        meta = document.createElement('meta')
+        meta.name = 'csrf-token'
+        meta.content = 'token'
+        document.head.appendChild(meta)
+        global.fetch = jest.fn(() => new Promise((_resolve, reject) => { fail = () => reject(new Error('offline')) }))
+        jest.spyOn(controller, 'clearImageAttachments').mockImplementation(() => {})
+        controller.creativeId = '123'
+        controller.appendReviewQuote(42, 'Why?', { type: 'question' })
+        controller.textareaTarget.value = 'Explain'
+        controller.handleSend({ preventDefault: jest.fn() })
+        expect(fetch).toHaveBeenCalledTimes(1)
+        expect(getQuotes(controller)).toHaveLength(0)
+      })
+
+      afterEach(() => {
+        global.fetch = originalFetch
+        meta.remove()
+        document.querySelectorAll('.modal-dialog-overlay, dialog').forEach(el => el.remove())
+      })
+
+      const settle = async () => { for (let i = 0; i < 3; i++) await new Promise(resolve => setTimeout(resolve, 0)) }
+
+      test('returns the quote and its text, ready to send again', async () => {
+        fail()
+        await settle()
+        expect(getQuotes(controller).map(q => [q.commentId, q.type, q.feedback])).toEqual([[42, 'question', 'Explain']])
+        expect(controller.textareaTarget.value).toBe('Explain')
+        expect(controller.quotedCommentIdTarget.value).toBe('42')
+        expect(controller.submitTarget.dataset.submitMode).toBe('send-question')
+        expect(container.querySelectorAll('.review-quote-chip')).toHaveLength(1)
+      })
+
+      test('leaves a quote written meanwhile active and only adds the chip', async () => {
+        controller.appendReviewQuote(43, 'Other')
+        controller.textareaTarget.value = 'Newer feedback'
+        fail()
+        await settle()
+        expect(controller.textareaTarget.value).toBe('Newer feedback')
+        expect(getQuotes(controller).map(q => [q.commentId, q.feedback])).toEqual([[43, 'Newer feedback'], [42, 'Explain']])
+      })
+
+      test('waits for the end of a message edit begun meanwhile', async () => {
+        controller.startEditing({ id: 7, content: 'Old message' })
+        fail()
+        await settle()
+        expect(controller.textareaTarget.value).toBe('Old message')
+        expect(controller.submitTarget.dataset.submitMode).toBe('edit')
+        expect(getQuotes(controller)).toHaveLength(0)
+
+        controller.handleCancel({ preventDefault: jest.fn() })
+        expect(getQuotes(controller).map(q => q.commentId)).toEqual([42])
+        expect(controller.textareaTarget.value).toBe('Explain')
+      })
+
+      test('stays out of another chat', async () => {
+        controller.creativeId = '124'
+        fail()
+        await settle()
+        expect(getQuotes(controller)).toHaveLength(0)
+      })
+    })
   })
 })

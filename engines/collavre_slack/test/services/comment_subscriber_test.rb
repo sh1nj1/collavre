@@ -41,5 +41,16 @@ module CollavreSlack
         assert_equal [ { slack_channel_link_id: @channel_link.id, message_ts: "123.42" } ], deletes
       end
     end
+
+    test "never sends private comments to the channel" do
+      dispatcher = Object.new
+      dispatcher.define_singleton_method(:enqueue) { |**| raise "private comment dispatched" }
+      logged = []
+      SlackMessageDispatcher.stub(:new, ->(**) { logged << :built; dispatcher }) do
+        @creative.comments.create!(user: @owner, content: "secret", private: true)
+      end
+
+      assert_empty logged
+    end
   end
 end

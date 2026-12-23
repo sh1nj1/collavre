@@ -181,7 +181,8 @@ module Collavre
           status: "running",
           agent: @agent1,
           topic_id: topic.id,
-          created_at: 2.minutes.ago
+          created_at: 2.minutes.ago,
+          updated_at: 2.minutes.ago
         )
 
         result = breaker.check
@@ -189,6 +190,16 @@ module Collavre
         assert result.should_break?
         assert_equal :task_timeout, result.reason
         assert_equal task.id, result.details[:task_id]
+      end
+
+      test "allows a long turn that is still active" do
+        topic = Collavre::Topic.create!(user: @human, name: "Long Topic", creative: @creative)
+        context = @context.merge("topic" => { "id" => topic.id })
+        create_policy(@enabled_config.merge("task_timeout_minutes" => 60))
+        Task.create!(name: "Long", status: "running", agent: @agent1, topic_id: topic.id,
+                     created_at: 5.hours.ago, updated_at: Time.current)
+
+        assert LoopBreaker.new(context, policy_resolver: PolicyResolver.new(context)).check.safe?
       end
 
       test "allows tasks within timeout" do

@@ -4,6 +4,7 @@ module Collavre
 
     allow_unauthenticated_access only: :callback
     before_action -> { enforce_auth_provider!(:google) }, only: :callback
+    before_action :refuse_admin_locked_account, only: :callback
 
     def callback
       auth = request.env["omniauth.auth"]
@@ -39,11 +40,25 @@ module Collavre
         Rails.logger.error("Post-login calendar setup failed: #{e.message}")
       end
 
-      tz = request.env["omniauth.params"] && request.env["omniauth.params"]["timezone"]
-      user.update(timezone: tz) if tz.present? && user.timezone != tz
+      apply_sign_in_params(user, request.env["omniauth.params"] || {})
 
       rotate_session_for(user)
       redirect_to after_authentication_url
+    end
+
+    private
+
+    def refuse_admin_locked_account
+      return unless Collavre::User.find_by(email: request.env["omniauth.auth"].info.email)&.admin_locked?
+
+      redirect_to new_session_path, alert: I18n.t("collavre.users.sessions.new.account_locked_by_admin")
+    end
+
+    # What the sign-in button sent along to Google and back.
+    def apply_sign_in_params(user, sign_in_params)
+      timezone, invite_token = sign_in_params.values_at("timezone", "invite_token")
+      user.update(timezone: timezone) if timezone.present? && user.timezone != timezone
+      handle_invitation_for(user, invite_token) if invite_token.present?
     end
   end
 end

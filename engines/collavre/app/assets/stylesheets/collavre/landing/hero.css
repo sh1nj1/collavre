@@ -221,13 +221,13 @@
 
 .landing-demo-frame:hover .landing-demo-toggle {
   opacity: 1;
-  background: color-mix(in srgb, var(--bg-primary) 40%, transparent);
+  background: color-mix(in srgb, var(--surface-bg) 40%, transparent);
 }
 
 .landing-demo-toggle-icon {
   font-size: var(--text-5);             /* L2 */
   color: var(--text-primary);
-  background: color-mix(in srgb, var(--bg-primary) 80%, transparent);
+  background: color-mix(in srgb, var(--surface-bg) 80%, transparent);
   width: 56px;
   height: 56px;
   border-radius: 50%;

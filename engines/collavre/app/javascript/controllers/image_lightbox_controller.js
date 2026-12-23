@@ -5,6 +5,7 @@ import csrfFetch from "../lib/api/csrf_fetch"
 import { setupImagePan } from "../lib/image_lightbox_pan"
 import imageLightboxValues from "./image_lightbox_values"
 import { confirmDialog } from "../lib/utils/dialog"
+import { isDialogOpen } from "../lib/utils/dialog_state"
 
 // Connects to data-controller="image-lightbox"
 // Provides a fullscreen image carousel with navigation, download, and zoom
@@ -297,18 +298,17 @@ export default class extends Controller {
 
   async _deleteCurrentImage() {
     if (!this.hasDownloadAllUrlValue) return
+    const index = this._currentIndex
     if (!(await confirmDialog(this.i18nDeleteConfirmValue, { danger: true }))) return
 
-    const url = `${this.downloadAllUrlValue.replace("download_images", "remove_image")}?index=${this._currentIndex}`
-
     try {
-      const resp = await csrfFetch(url, {
+      const resp = await csrfFetch(`${this.downloadAllUrlValue.replace("download_images", "remove_image")}?index=${index}`, {
         method: "DELETE",
         credentials: "same-origin"
       })
       if (!resp.ok) return
 
-      this._images.splice(this._currentIndex, 1)
+      this._images.splice(index, 1)
       if (this._images.length === 0) {
         this._close()
         this.element.closest("[data-controller]")?.dispatchEvent(
@@ -317,9 +317,7 @@ export default class extends Controller {
         location.reload()
         return
       }
-      if (this._currentIndex >= this._images.length) {
-        this._currentIndex = this._images.length - 1
-      }
+      if (index < this._currentIndex || this._currentIndex >= this._images.length) this._currentIndex--
       this._showImage()
 
       const downloadAllBtn = this._dialog.querySelector(".image-lightbox-download-all")
@@ -359,6 +357,7 @@ export default class extends Controller {
   }
 
   _handleKeydown(e) {
+    if (isDialogOpen()) return
     switch (e.key) {
       case "ArrowLeft":
         e.preventDefault()

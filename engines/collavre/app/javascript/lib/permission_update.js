@@ -14,8 +14,11 @@ export function updatePermission(select, { classes = [], onFailure }) {
     body: JSON.stringify({ permission })
   }).then(response => {
     if (!response.ok) throw new Error("Failed")
+    select.dataset.savedPermission = permission
   }).catch(() => {
     select.className = originalClass
+    select.value = select.dataset.savedPermission ??
+      (Array.from(select.options).find(option => option.defaultSelected) || select.options[0]).value
     onFailure()
   })
 }

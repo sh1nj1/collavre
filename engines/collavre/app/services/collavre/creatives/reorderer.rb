@@ -175,7 +175,7 @@ module Creatives
           user: new_parent&.user || user
         )
 
-        siblings = sibling_scope(new_parent).reject { |s| s.id == new_creative.id }
+        siblings = sibling_scope(new_parent, target).reject { |s| s.id == new_creative.id }
         resequence!(place_relative_to(siblings, new_creative, target, direction))
 
         new_creative
@@ -205,7 +205,7 @@ module Creatives
         dragged.update!(parent: target.parent)
       end
 
-      siblings = sibling_scope(dragged.parent)
+      siblings = sibling_scope(dragged.parent, target)
       siblings.reject! { |s| s.id == dragged.id }
       target_index = siblings.index { |s| s.id == target.id }
       new_index = direction == "up" ? target_index : target_index.to_i + 1
@@ -231,7 +231,7 @@ module Creatives
     def reorder_multiple_as_sibling(dragged_creatives, target, direction)
       Creative.transaction do
         parent = target.parent
-        siblings = sibling_scope(parent)
+        siblings = sibling_scope(parent, target)
         dragged_ids = dragged_creatives.map(&:id)
         siblings.reject! { |s| dragged_ids.include?(s.id) }
 
@@ -250,8 +250,11 @@ module Creatives
       end
     end
 
-    def sibling_scope(parent)
-      parent ? parent.children.order(:sequence).to_a : Creative.roots.order(:sequence).to_a
+    # Every user has their own top level, so only the target owner's roots are
+    # siblings there.
+    def sibling_scope(parent, target)
+      siblings = parent ? parent.children : Creative.roots.where(user_id: target[:user_id])
+      siblings.order(:sequence).to_a
     end
 
     def resequence!(creatives)

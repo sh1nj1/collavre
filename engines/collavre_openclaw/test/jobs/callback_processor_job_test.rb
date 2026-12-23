@@ -331,5 +331,43 @@ module CollavreOpenclaw
       })
       assert_equal before_count + 2, @creative.comments.reload.count
     end
+
+    test "response completes the agent's own comment in place" do
+      comment = @creative.comments.create!(user: @user, content: "partial")
+
+      respond_to_comment(comment)
+
+      assert_equal "final", comment.reload.content
+      assert_equal 1, @creative.comments.count
+    end
+
+    test "response replies instead of overwriting someone else's comment" do
+      question = @creative.comments.create!(user: @owner, content: "question")
+
+      respond_to_comment(question)
+
+      assert_equal "question", question.reload.content
+      assert_equal "final", @creative.comments.where(user: @user).sole.content
+    end
+
+    test "a topic of another creative is not used" do
+      other = Collavre::Creative.create!(description: "Other", user: @owner)
+      topic = Collavre::Topic.create!(creative: other, user: @owner, name: "Elsewhere")
+
+      CallbackProcessorJob.perform_now(@user.id, {
+        "type" => "proactive", "creative_id" => @creative.id, "thread_id" => topic.id, "content" => "hello"
+      })
+
+      assert_not_equal topic.id, @creative.comments.sole.topic_id
+    ensure
+      other&.destroy
+    end
+
+    def respond_to_comment(comment)
+      CallbackProcessorJob.perform_now(@user.id, {
+        "type" => "response", "content" => "final",
+        "context" => { "creative_id" => @creative.id, "comment_id" => comment.id }
+      })
+    end
   end
 end

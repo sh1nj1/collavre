@@ -133,7 +133,7 @@ describe('reads of one branch', () => {
     expect(drawnIds(container)).toEqual(['2', '3'])
   })
 
-  test('a lone expansion still draws its answer and a lone failure still empties the branch', async () => {
+  test('a lone expansion still draws its answer and a lone failure leaves the branch to be retried', async () => {
     const opening = controller.ensureLoaded(row, container)
     pending[0].resolve(answer([2]))
     await expect(opening).resolves.toBe(true)
@@ -142,8 +142,19 @@ describe('reads of one branch', () => {
     container.dataset.loaded = 'false'
     const failing = controller.ensureLoaded(row, container)
     pending[1].reject(new Error('offline'))
-    await expect(failing).resolves.toBe(false)
-    expect(row.hasChildren).toBe(false)
-    expect(container.dataset.loaded).toBe('true')
+    await expect(failing).resolves.toBeNull()
+    expect(row.hasChildren).toBe(true)
+    expect(container.dataset.loaded).toBe('false')
+  })
+
+  test('a read superseded by one that failed leaves the branch to be retried', async () => {
+    const first = controller.ensureLoaded(row, container)
+    const second = controller.ensureLoaded(row, container)
+    pending[1].reject(new Error('offline'))
+    await expect(second).resolves.toBeNull()
+    pending[0].resolve(answer([2]))
+    await expect(first).resolves.toBeNull()
+    expect(row.hasChildren).not.toBe(false)
+    expect(container.dataset.loaded).toBe('false')
   })
 })

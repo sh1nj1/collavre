@@ -1,8 +1,10 @@
+import { createClaim } from '../lib/claim_element';
+
+const claimButton = createClaim();
+
 document.addEventListener('turbo:load', function() {
   const btn = document.getElementById('apply-tags');
-  if (!btn) return;
-  if (btn.dataset.listenerAttached === 'true') return;
-  btn.dataset.listenerAttached = 'true';
+  if (!btn || !claimButton(btn)) return;
 
   btn.addEventListener('click', function() {
     const checked = Array.from(document.querySelectorAll('.tag-checkbox:checked')).map((cb) => cb.value);

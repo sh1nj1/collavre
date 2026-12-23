@@ -22,27 +22,27 @@ module Creatives
     end
 
     def call
-      raise Error, "File required" if file.blank?
+      raise Error, I18n.t("collavre.creatives.import.errors.file_required") if file.blank?
 
       case extension
       when ".md"
-        raise UnsupportedFile, "Invalid file type" unless MARKDOWN_MIME_TYPES.include?(mime_type)
+        raise UnsupportedFile, I18n.t("collavre.creatives.import.errors.invalid_file_type") unless MARKDOWN_MIME_TYPES.include?(mime_type)
 
         content = read_file_content
-        raise UnsupportedFile, "Invalid encoding" unless content.valid_encoding?
+        raise UnsupportedFile, I18n.t("collavre.creatives.import.errors.invalid_encoding") unless content.valid_encoding?
 
         Creative.transaction(requires_new: true) do
           MarkdownImporter.import(content, parent: parent, user: user, create_root: true, strict: @strict)
         end
       when ".pptx"
-        raise UnsupportedFile, "Invalid file type" unless PPTX_MIME_TYPES.include?(mime_type)
+        raise UnsupportedFile, I18n.t("collavre.creatives.import.errors.invalid_file_type") unless PPTX_MIME_TYPES.include?(mime_type)
 
         PptImporter.import(file.tempfile, parent: parent, user: user, create_root: true, filename: file.original_filename)
       else
-        raise UnsupportedFile, "Invalid file type"
+        raise UnsupportedFile, I18n.t("collavre.creatives.import.errors.invalid_file_type")
       end
     rescue Zip::Error, Nokogiri::XML::SyntaxError, PptImporter::InvalidArchive
-      raise UnsupportedFile, "Invalid file type"
+      raise UnsupportedFile, I18n.t("collavre.creatives.import.errors.invalid_file_type")
     end
 
     private

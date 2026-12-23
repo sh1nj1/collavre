@@ -22,13 +22,20 @@ export default class extends Controller {
     this.updateButtons()
   }
 
+  // Quick clicks share one request: a second answer would move the index back.
   async fetchVersions() {
     if (this.versions) return this.versions
 
+    this.versionsRequest ||= this.loadVersions().finally(() => { this.versionsRequest = null })
+    return this.versionsRequest
+  }
+
+  async loadVersions() {
     const response = await fetch(
       this.versionsUrlValue,
       { headers: { "Accept": "application/json" } }
     )
+    if (!response.ok) throw new Error(`Failed to load comment versions: ${response.status}`)
     const data = await response.json()
     this.versions = data.versions
     this.selectedVersionId = data.selected_version_id
@@ -48,6 +55,7 @@ export default class extends Controller {
   async prev() {
     if (this.currentIndex <= 1) return
     await this.fetchVersions()
+    if (this.currentIndex <= 1) return
     this.currentIndex--
     this.render()
   }
@@ -55,6 +63,7 @@ export default class extends Controller {
   async next() {
     if (this.currentIndex >= this.totalValue) return
     await this.fetchVersions()
+    if (this.currentIndex >= this.totalValue) return
     this.currentIndex++
     this.render()
   }

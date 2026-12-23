@@ -134,4 +134,15 @@ class CreativeImportsControllerTest < ActionDispatch::IntegrationTest
 
     assert_response :unauthorized
   end
+
+  test "import errors follow the user's language" do
+    @user.update!(locale: "ko")
+    empty = Rack::Test::UploadedFile.new(StringIO.new("\xFF".b), "text/markdown", original_filename: "bad.md")
+
+    { nil => "file_required", empty => "invalid_encoding" }.each do |file, key|
+      post collavre.creative_imports_path, params: { markdown: file }
+      assert_response :unprocessable_entity
+      assert_equal I18n.t("collavre.creatives.import.errors.#{key}", locale: :ko), response.parsed_body["error"]
+    end
+  end
 end

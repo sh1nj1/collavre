@@ -220,5 +220,31 @@ module CollavreOpenclaw
       creative&.destroy
       owner&.destroy
     end
+
+    test "nonce callback ignores targets named by the caller" do
+      owner = User.create!(email: "bound-owner@example.com", password: "password123", name: "Owner")
+      bound = Collavre::Creative.create!(description: "Bound", user: owner)
+      other = Collavre::Creative.create!(description: "Other", user: owner)
+      victim = other.comments.create!(user: owner, content: "original")
+
+      %w[proactive response].each do |type|
+        pending = PendingCallback.create_for_request(user: @user, creative_id: bound.id)
+        perform_enqueued_jobs do
+          post callback_path(user_id: @user.id), params: {
+            type: type, nonce: pending.nonce, content: "via #{type}",
+            creative_id: other.id, thread_id: 1,
+            context: { creative_id: other.id, comment_id: victim.id }
+          }.to_json, headers: { "Content-Type" => "application/json" }
+        end
+        assert_response :ok
+      end
+
+      assert_equal "original", victim.reload.content
+      assert_equal [ victim.id ], other.comments.pluck(:id)
+      assert_equal [ "via proactive", "via response" ], bound.comments.order(:id).pluck(:content)
+    ensure
+      [ bound, other ].compact.each { |creative| creative.comments.destroy_all; creative.destroy }
+      owner&.destroy
+    end
   end
 end

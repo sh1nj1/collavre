@@ -1900,3 +1900,20 @@ describe('CreativesTreeController requestReload', () => {
     application.stop()
   })
 })
+
+test('leaving while the tree loads stops the loading animation', async () => {
+  const originalFetch = global.fetch
+  global.fetch = jest.fn(() => new Promise(() => {}))
+  const started = jest.spyOn(global, 'setInterval')
+  const stopped = jest.spyOn(global, 'clearInterval')
+  const { container, application } = installController()
+  await flush()
+  expect(started).toHaveBeenCalledTimes(1)
+  container.remove()
+  await flush()
+  expect(stopped).toHaveBeenCalledWith(started.mock.results[0].value)
+  application.stop()
+  started.mockRestore()
+  stopped.mockRestore()
+  global.fetch = originalFetch
+})

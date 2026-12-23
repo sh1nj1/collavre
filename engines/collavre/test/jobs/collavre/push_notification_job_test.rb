@@ -209,5 +209,13 @@ module Collavre
     def request_bytes(request)
       request.to_json.bytesize
     end
+
+    test "the default title follows the recipient's language" do
+      { "en" => "New notification", "ko" => "새 알림" }.each do |locale, title|
+        @user.update_columns(locale: locale)
+        PushNotificationJob.new.perform(@user.id, message: "body")
+        assert_equal title, @service.requests.last.last.message.notification.title
+      end
+    end
   end
 end

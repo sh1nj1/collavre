@@ -90,15 +90,6 @@ creative-tree-row[archived] .creative-row {
     vertical-align: middle;
 }
 
-/* --- Editing Conflict Indicator --- */
-creative-tree-row.is-being-edited {
-    position: relative;
-}
-
-creative-tree-row.is-being-edited .creative-tree {
-    border-left: 3px solid var(--color-warning, var(--creative-conflict));
-}
-
 /* Editing presence avatars */
 .creative-editing-avatars {
     display: inline-flex;

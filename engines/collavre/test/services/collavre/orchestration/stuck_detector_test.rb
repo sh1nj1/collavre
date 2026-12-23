@@ -799,6 +799,19 @@ module Collavre
         sched&.destroy
         policy&.destroy
       end
+
+      test "detects a stuck task that has nobody to escalate to" do
+        policy = create_policy_with_stuck_detection(enabled: true, task_threshold: 30)
+        task = Collavre::Task.create!(name: "Unowned", agent: @ai_agent, status: "running", trigger_event_payload: {})
+        task.update_columns(updated_at: 1.hour.ago)
+
+        item = StuckDetector.new.detect.find { |stuck| stuck.item == task }
+
+        assert item
+        assert_empty item.escalation_targets
+      ensure
+        policy&.destroy
+      end
     end
   end
 end

@@ -154,7 +154,7 @@ To point an agent at it over MCP, see [docs/mcp-configuration.md](docs/mcp-confi
 - An **MCP server** and an **OpenAI-compatible completion API**
 - **Two-way sync** with GitHub and Slack
 - **Real-time chat** on every block (ActionCable), organized into topics
-- **Hierarchical permissions** backed by a materialized permission cache
+- **Hierarchical permissions** resolved from shares along the tree
 - **WebAuthn** and **OAuth** authentication
 - Self-hosted via Docker. **AGPL-3.0.**
 

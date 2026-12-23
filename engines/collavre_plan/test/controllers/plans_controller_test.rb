@@ -248,6 +248,28 @@ class PlansControllerTest < ActionDispatch::IntegrationTest
     assert_response :not_found
   end
 
+  test "tagging a readable plan onto an own creative does not allow deleting it" do
+    plan = Plan.create!(target_date: Date.current, creative: creatives(:tshirt), owner: @owner)
+    own = Creative.create!(user: @collaborator, description: "Own creative")
+    plan.tags.create!(creative_id: own.id)
+
+    login_as(@collaborator)
+    assert_no_difference("Plan.count") do
+      delete collavre_plan_engine.plan_path(plan, format: :json), params: { creative_id: own.id }
+    end
+
+    assert_response :not_found
+  end
+
+  test "write permission on the plan's creative allows deleting it" do
+    plan = Plan.create!(target_date: Date.current, creative: @creative, owner: @owner)
+    perform_enqueued_jobs { CreativeShare.create!(creative: @creative, user: @collaborator, permission: :write) }
+
+    login_as(@collaborator)
+    assert_difference("Plan.count", -1) { delete collavre_plan_engine.plan_path(plan, format: :json) }
+    assert_response :no_content
+  end
+
   test "registration markers are excluded by default" do
     creative = Creative.create!(user: @owner, description: "Registered creative")
 

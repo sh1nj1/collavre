@@ -8,7 +8,7 @@
     background-color: var(--color-section-bg);
     border-color: var(--color-border);
     /* Keep the browser selection visible when the row becomes draggable. */
-    -webkit-user-select: text;
+    -webkit-user-select: text; /* stylelint-disable-line property-no-vendor-prefix -- Safari has no unprefixed form */
     user-select: text;
 }
 

@@ -36,16 +36,16 @@ local:
 
   s3_region =
     if defined?(Collavre::IntegrationSettings)
-      CollavreCompat.call(Collavre::IntegrationSettings, :fetch, :aws_region, default: ENV.fetch("AWS_REGION", "ap-northeast-2"), boot_safe: true)
+      CollavreCompat.call(Collavre::IntegrationSettings, :fetch, :aws_region, default: (ENV["AWS_REGION"].presence || "ap-northeast-2"), boot_safe: true)
     else
-      ENV.fetch("AWS_REGION", "ap-northeast-2")
+      (ENV["AWS_REGION"].presence || "ap-northeast-2")
     end
 
   s3_bucket =
     if defined?(Collavre::IntegrationSettings)
-      CollavreCompat.call(Collavre::IntegrationSettings, :fetch, :aws_s3_bucket, default: ENV.fetch("AWS_S3_BUCKET", "collavre-uploads-#{Rails.env}"), boot_safe: true)
+      CollavreCompat.call(Collavre::IntegrationSettings, :fetch, :aws_s3_bucket, default: (ENV["AWS_S3_BUCKET"].presence || "collavre-uploads-#{Rails.env}"), boot_safe: true)
     else
-      ENV.fetch("AWS_S3_BUCKET", "collavre-uploads-#{Rails.env}")
+      (ENV["AWS_S3_BUCKET"].presence || "collavre-uploads-#{Rails.env}")
     end
 %>
 amazon:

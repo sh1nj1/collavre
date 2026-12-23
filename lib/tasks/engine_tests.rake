@@ -18,9 +18,3 @@ namespace :test do
     end
   end
 end
-
-if Rake::Task.task_defined?("test")
-  Rake::Task["test"].enhance do
-    Rake::Task["test:engines"].invoke
-  end
-end

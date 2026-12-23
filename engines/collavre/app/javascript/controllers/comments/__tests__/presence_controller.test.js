@@ -1046,4 +1046,24 @@ describe('CommentsPresenceController typing-row horizontal scroll', () => {
       expect(controller.streamingHeartbeatTimers).toEqual({})
     })
   })
+
+  test('leaving the page while typing on a phone releases the viewport and the typing timers', () => {
+    const viewport = Object.assign(new EventTarget(), { height: 400, offsetTop: 0 })
+    const original = Object.getOwnPropertyDescriptor(window, 'visualViewport')
+    Object.defineProperty(window, 'visualViewport', { value: viewport, configurable: true })
+    try {
+      jest.spyOn(controller, 'isMobile').mockReturnValue(true)
+      const adjust = jest.spyOn(controller, 'adjustForKeyboard').mockImplementation(() => {})
+      controller.handleFocus()
+      controller.typingTimers = { 3: setTimeout(() => {}, 10000) }
+      controller.disconnect()
+      adjust.mockClear()
+      viewport.dispatchEvent(new Event('resize'))
+      expect(adjust).not.toHaveBeenCalled()
+      expect(controller.typingTimers).toEqual({})
+    } finally {
+      if (original) Object.defineProperty(window, 'visualViewport', original)
+      else delete window.visualViewport
+    }
+  })
 })

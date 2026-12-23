@@ -115,8 +115,7 @@
     flex-wrap: wrap;
 }
 
-.creative-progress-complete,
-.creative-progress-incomplete {
+.creative-progress-complete {
     color: var(--color-brand);
 }
 

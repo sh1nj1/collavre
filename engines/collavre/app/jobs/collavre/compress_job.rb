@@ -10,11 +10,7 @@ module Collavre
       topic = Topic.find(topic_id)
       user = User.find(user_id)
 
-      # Collect all comments in topic (chronological), excluding /compress command
-      all_comments = creative.comments
-        .where(topic_id: topic_id)
-        .order(created_at: :asc)
-        .includes(:user, images_attachments: :blob)
+      all_comments = compressible_comments(creative, topic_id)
 
       # Separate: comments to summarize vs the compress command itself
       compress_pattern = /\A\/compress\b/i
@@ -54,6 +50,15 @@ module Collavre
     end
 
     private
+
+    # The topic's comments in order. Private ones stay out: the summary is public
+    # and the summarized originals are deleted.
+    def compressible_comments(creative, topic_id)
+      creative.comments.public_only
+        .where(topic_id: topic_id)
+        .order(created_at: :asc)
+        .includes(:user, images_attachments: :blob)
+    end
 
     def compression_prompt(extra_prompt)
       prompt = InternalPrompt.fetch(:compress)

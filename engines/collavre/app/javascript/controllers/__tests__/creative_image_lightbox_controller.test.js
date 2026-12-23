@@ -612,3 +612,41 @@ test('opens and replaces the attachment lightbox and downloads all images', asyn
   downloadAll.click()
   expect(download).toHaveBeenCalledWith('/attachments/download_images')
 })
+
+describe('deleting a chat image', () => {
+  const source = () => dialog().querySelector('img').src
+  const confirmButton = () => document.querySelector('.modal-dialog-overlay .modal-dialog-btn:last-child, .modal-dialog-compact .modal-dialog-btn:last-child')
+
+  async function openGallery(index) {
+    document.body.innerHTML = `<div id="gallery" data-controller="image-lightbox" data-image-lightbox-download-all-url-value="/comments/1/download_images">
+      ${[0, 1, 2].map(i => `<a data-full-src="/${i}.png" data-image-lightbox-index-param="${i}" data-action="click->image-lightbox#open"></a>`).join('')}</div>`
+    await settle()
+    document.querySelectorAll('#gallery a')[index].click()
+  }
+
+  test('deletes the image it was asked for, whatever key is pressed at the confirmation', async () => {
+    await openGallery(0)
+    globalThis.fetch = jest.fn().mockResolvedValue({ ok: true, headers: new Headers() })
+    click('.image-lightbox-delete')
+    document.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'ArrowRight' }))
+    expect(source()).toBe('http://localhost/0.png')
+    confirmButton().click()
+    await settle()
+    expect(fetch.mock.calls[0][0]).toBe('/comments/1/remove_image?index=0')
+    expect(source()).toBe('http://localhost/1.png')
+  })
+
+  test('paging while the delete is under way stays on the image paged to', async () => {
+    await openGallery(0)
+    let answer
+    globalThis.fetch = jest.fn(() => new Promise(resolve => { answer = resolve }))
+    click('.image-lightbox-delete')
+    confirmButton().click()
+    await settle()
+    click('.image-lightbox-next')
+    answer({ ok: true, headers: new Headers() })
+    await settle()
+    expect(source()).toBe('http://localhost/1.png')
+    expect(dialog().querySelector('.image-lightbox-counter').textContent).toBe('1 / 2')
+  })
+})

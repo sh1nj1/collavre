@@ -75,7 +75,6 @@ if (!slackIntegrationInitialized) {
       fetchWithCsrf(`/slack/creatives/${creativeId}/slack_integrations`)
         .then(response => response.json())
         .then(data => {
-          console.log('Slack integration status:', data);
           statusEl.textContent = '';
 
           if (data.connected) {
@@ -108,7 +107,7 @@ if (!slackIntegrationInitialized) {
       existingList.replaceChildren()
       links.forEach(function (link) {
         const li = document.createElement('li');
-        li.style.cssText = 'display:flex;align-items:center;justify-content:space-between;padding:0.5em 0.75em;margin-bottom:0.5em;background:var(--color-bg-alt);border-radius:4px;';
+        li.style.cssText = 'display:flex;align-items:center;justify-content:space-between;padding:0.5em 0.75em;margin-bottom:0.5em;background:var(--surface-bg);border-radius:4px;';
 
         const channelInfo = document.createElement('div');
         const channelStrong = document.createElement('strong');
@@ -118,7 +117,7 @@ if (!slackIntegrationInitialized) {
         if (link.last_synced_at) {
           const syncInfo = document.createElement('span');
           syncInfo.textContent = ` (synced ${new Date(link.last_synced_at).toLocaleDateString()})`;
-          syncInfo.style.cssText = 'color:var(--color-text-secondary);font-size:0.85em;margin-left:0.5em;';
+          syncInfo.style.cssText = 'color:var(--text-muted);font-size:0.85em;margin-left:0.5em;';
           channelInfo.appendChild(syncInfo);
         }
 
@@ -205,7 +204,7 @@ if (!slackIntegrationInitialized) {
       channelListEl.replaceChildren()
 
       if (availableChannels.length === 0) {
-        channelListEl.innerHTML = safeHtml`<p style="padding:0.5em;color:var(--color-text-secondary);">${modal.dataset.noChannelsAvailable || 'No channels available'}</p>`;
+        channelListEl.innerHTML = safeHtml`<p style="padding:0.5em;color:var(--text-muted);">${modal.dataset.noChannelsAvailable || 'No channels available'}</p>`;
         return;
       }
 
@@ -216,7 +215,7 @@ if (!slackIntegrationInitialized) {
       nextBtn.disabled = !selectedChannel;
 
       if (filtered.length === 0) {
-        channelListEl.innerHTML = safeHtml`<p style="padding:0.5em;color:var(--color-text-secondary);">${modal.dataset.noMatchingChannels || 'No matching channels'}</p>`;
+        channelListEl.innerHTML = safeHtml`<p style="padding:0.5em;color:var(--text-muted);">${modal.dataset.noMatchingChannels || 'No matching channels'}</p>`;
         return;
       }
 
@@ -313,13 +312,11 @@ if (!slackIntegrationInitialized) {
 
     loginBtn.addEventListener('click', function (e) {
       e.preventDefault();
-      console.log('Slack login button clicked');
       openOAuthPopup('slack-auth-window', {
         width: parseInt(this.dataset.windowWidth) || 600,
         height: parseInt(this.dataset.windowHeight) || 700,
         url: this.href,
         onClose: function () {
-          console.log('Auth window closed, reloading integration status');
           loadIntegrationStatus();
         }
       });

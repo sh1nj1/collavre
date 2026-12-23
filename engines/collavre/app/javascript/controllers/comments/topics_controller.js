@@ -234,7 +234,7 @@ export default class extends Controller {
         if (this.element.dataset.creativeId) return this.element.dataset.creativeId
 
         // Fallback: URL/DOM checks
-        const treeUrl = document.getElementById("creatives")?.dataset?.creativesTreeUrlValue
+        const treeUrl = document.getElementById("creatives")?.getAttribute("data-creatives--tree-url-value")
         if (treeUrl) {
             const urlParams = new URLSearchParams(treeUrl.split('?')[1]);
             return urlParams.get('parent_id') || urlParams.get('id');

@@ -139,7 +139,6 @@ export function loadCreative(session, tree) {
   // If either is missing, inlinePayloadFromTree defaults it (e.g. progress=0),
   // which would overwrite the real value on the server if we saved it.
   if (inlineData && inlineData.id && hasDescription && hasProgress && !needsCreativeReconciliation(apiQueue, id, row)) {
-    console.log('✅ Using cached data for creative', id, '- NO API CALL');
     return;
   }
 
@@ -149,7 +148,7 @@ export function loadCreative(session, tree) {
   fetchReconciledCreative(apiQueue, id, row, {
     fetch: id => creativesApi.get(id),
     apply: data => applyFetchedCreative(session, data, tree, revision),
-  });
+  }).catch(error => console.error('CreativeRowEditor: Failed to load the creative', error));
 }
 
 // A row whose background create failed reopens as a new creative holding

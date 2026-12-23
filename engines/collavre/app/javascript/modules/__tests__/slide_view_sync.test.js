@@ -25,7 +25,7 @@ test('follows another window but not the echo of its own page turns', async () =
   globalThis.requestAnimationFrame = callback => callback()
   const counter = document.getElementById('slide-counter')
   const fetchMock = jest.spyOn(globalThis, 'fetch')
-    .mockImplementation(() => Promise.resolve({ json: async () => ({ description: 'Slide' }) }))
+    .mockImplementation(() => Promise.resolve({ ok: true, json: async () => ({ description: 'Slide' }) }))
   document.dispatchEvent(new window.Event('DOMContentLoaded'))
 
   // Each page turn says which window made it.

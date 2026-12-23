@@ -179,15 +179,12 @@ module Collavre
         stuck_tasks.filter_map do |task|
           next if recently_escalated?(task)
 
-          escalation_targets = find_escalation_targets(task)
-          next if escalation_targets.empty?
-
           StuckItem.new(
             type: :task,
             item: task,
             reason: :no_progress,
             stuck_since: task.updated_at,
-            escalation_targets: escalation_targets
+            escalation_targets: find_escalation_targets(task)
           )
         end
       end

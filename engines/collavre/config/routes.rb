@@ -15,7 +15,7 @@ Collavre::Engine.routes.draw do
   post "desktop/setup/validate-registration-grant", to: "desktop_gateway_registrations#validate_registration_grant", as: :desktop_setup_validate_registration_grant
   post "desktop/setup/gateway-registered", to: "desktop_gateway_registrations#registered", as: :desktop_setup_gateway_registered
   post "desktop/setup/register-gateway", to: "desktop_gateway_registrations#create", as: :desktop_setup_register_gateway
-  resources :users, only: [ :index, :new, :create, :show, :edit, :update, :destroy ] do
+  resources :users, only: [ :index, :new, :create, :show, :update, :destroy ] do
     collection do
       get :new_ai
       post :create_ai

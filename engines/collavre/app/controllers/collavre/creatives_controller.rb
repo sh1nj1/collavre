@@ -8,7 +8,7 @@ module Collavre
     include Collavre::Concerns::Exportable
     include Collavre::Concerns::TreeManageable
     include Collavre::Concerns::Shareable
-    include Collavre::CreativePermissionGuard
+    include Collavre::CreativePermissionGuard, Collavre::CreativePlacementGuard
     include Collavre::CreativeDestroyable
     include Collavre::PublicCreativeRedirectable, Collavre::PublicCreativePage
     include Collavre::WorkflowEditable, Collavre::TreeSnapshot
@@ -248,9 +248,7 @@ module Collavre
         previous_progress = base.progress
         requested_progress = permitted["progress"] || permitted[:progress]
 
-        # Require write permission for origin content changes (description, progress, sequence)
-        origin_changes = permitted.except("parent_id")
-        if origin_changes.any? && !@creative.has_permission?(Current.user, :write)
+        unless creative_update_permitted?(permitted)
           format.html { redirect_to @creative, alert: t("collavre.creatives.errors.no_permission") }
           format.json { render json: { error: t("collavre.creatives.errors.no_permission") }, status: :forbidden }
           next
@@ -329,7 +327,7 @@ module Collavre
       end
 
       new_data = begin
-        JSON.parse(params[:data])
+        JSON.parse(params[:data].to_s)
       rescue JSON::ParserError => e
         render json: { error: "Invalid JSON: #{e.message}" }, status: :unprocessable_entity
         return

@@ -48,7 +48,7 @@ module Collavre
 
         # The /compress command comment may not be saved yet, so count existing non-compress comments
         compress_pattern = /\A\/compress\b/i
-        existing_count = creative.comments.where(topic_id: comment.topic_id)
+        existing_count = creative.comments.public_only.where(topic_id: comment.topic_id)
           .reject { |c| c.content.to_s.strip.match?(compress_pattern) }.size
         if existing_count < 2
           raise I18n.t("collavre.comments.compress_command.nothing_to_compress")

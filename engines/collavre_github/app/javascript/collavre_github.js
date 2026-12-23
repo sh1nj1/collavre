@@ -13,12 +13,26 @@ document.addEventListener('turbo:before-cache', () => {
   document.getElementById('github-memberships-dialog')?.close();
 });
 
+// The status loader of the integration modal on the current page. Its OAuth
+// popup reports back to the window, which outlives every page.
+let refreshStatus = null;
+window.addEventListener('message', function (event) {
+  if (event.origin !== window.location.origin) return;
+  if (event.data && event.data.type === 'githubConnected') refreshStatus?.();
+});
+
+function parseJson(response) {
+  if (!response.ok) throw new Error(`Github request failed: ${response.status}`);
+  return response.json();
+}
+
 let githubIntegrationInitialized = false;
 
 if (!githubIntegrationInitialized) {
   githubIntegrationInitialized = true;
 
   document.addEventListener('turbo:load', function () {
+    refreshStatus = null;
     const openBtn = document.getElementById('github-integration-btn');
     const modal = document.getElementById('github-integration-modal');
     if (!openBtn || !modal) return;
@@ -158,7 +172,7 @@ if (!githubIntegrationInitialized) {
       }
       clearError(errorEl);
       fetch(`/github/creatives/${creativeId}/integration`, { headers: { Accept: 'application/json' } })
-        .then(function (response) { return response.json(); })
+        .then(parseJson)
         .then(function (data) {
           var connectState = deriveConnectState(data);
           userConnected = connectState.userConnected;
@@ -232,6 +246,7 @@ if (!githubIntegrationInitialized) {
           deleteBtn.style.display = 'none';
           updateDeleteButtonState();
         }
+        if (resyncBtn) resyncBtn.style.display = 'none';
         return;
       }
 
@@ -298,7 +313,7 @@ if (!githubIntegrationInitialized) {
 
     function loadOrganizations() {
       fetch('/github/account/organizations', { headers: { Accept: 'application/json' } })
-        .then(function (response) { return response.json(); })
+        .then(parseJson)
         .then(function (data) {
           organizations = data.organizations || [];
           renderOrganizations();
@@ -344,7 +359,7 @@ if (!githubIntegrationInitialized) {
       const params = new URLSearchParams({ organization: selectedOrg });
       if (creativeId) params.append('creative_id', creativeId);
       fetch(`/github/account/repositories?${params.toString()}`, { headers: { Accept: 'application/json' } })
-        .then(function (response) { return response.json(); })
+        .then(parseJson)
         .then(function (data) {
           renderRepositories(data.repositories || []);
         })
@@ -367,7 +382,7 @@ if (!githubIntegrationInitialized) {
         const input = document.createElement('input');
         input.type = 'checkbox';
         input.value = repo.full_name;
-        input.checked = selectedRepos.has(repo.full_name) || repo.selected;
+        input.checked = selectedRepos.has(repo.full_name);
         input.addEventListener('change', function () {
           if (input.checked) {
             selectedRepos.add(repo.full_name);
@@ -623,11 +638,6 @@ if (!githubIntegrationInitialized) {
       });
     });
 
-    window.addEventListener('message', function (event) {
-      if (event.origin !== window.location.origin) return;
-      if (event.data && event.data.type === 'githubConnected') {
-        fetchStatus();
-      }
-    });
+    refreshStatus = fetchStatus;
   });
 }

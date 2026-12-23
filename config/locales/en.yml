@@ -89,21 +89,6 @@ en:
     new_placeholder: "New Topic"
     no_permission: "You don't have permission to perform this action."
 
-  inbox:
-    mark_read: "Read"
-    mark_unread: "Unread"
-    delete: "Delete"
-    show_read: "Show read"
-    no_messages: "No messages"
-    comment_added: "%{user} added \"%{comment}\" to \"%{creative}\"."
-    creative_shared: "%{user} shared \"%{short_title}\"."
-    user_mentioned: "%{user} mentioned you in \"%{creative}\": \"%{comment}\""
-    permission_requested: "%{user} requested access to \"%{short_title}\"."
-    comment_deleted_by_admin: "%{admin_name} deleted your comment in \"%{creative_snippet}\": %{comment_content}"
-    approval_requested: '%{user} requested approval to execute tool "%{tool_name}" in "%{creative}".'
-    comment_content_unavailable: "(comment unavailable)"
-    tool_approval_needed: "Tool '%{tool_name}' has been detected/updated. Please approve it to activate."
-
   users:
     sessions:
       new:

@@ -91,4 +91,12 @@ describe('creatives API workspace invalidation', () => {
     expect(listener).not.toHaveBeenCalled()
     document.removeEventListener('workspace-tree:invalidate', listener)
   })
+
+  test.each([
+    ['get', 42], ['loadChildren', '/creatives/42/children'], ['browse', 42], ['search', 'x'],
+  ])('%s rejects a failed request instead of returning its JSON error body', async (read, argument) => {
+    csrfFetch.mockResolvedValue({ ok: false, status: 500, json: async () => ({ error: 'boom' }) })
+
+    await expect(creativesApi[read](argument)).rejects.toThrow('Creative request failed: 500')
+  })
 })

@@ -1,6 +1,7 @@
 import { appendMentionAvatar } from './mention_avatar'
 import CommonPopup from '../lib/common_popup'
 import { caretAnchor } from '../utils/caret_position'
+import { createClaim } from '../lib/claim_element'
 
 function renderMention(user) {
   const item = document.createElement('div')
@@ -11,6 +12,7 @@ function renderMention(user) {
 }
 
 let mentionMenuInitialized = false
+const claimTextarea = createClaim()
 
 if (!mentionMenuInitialized) {
   mentionMenuInitialized = true
@@ -19,7 +21,7 @@ if (!mentionMenuInitialized) {
     const textarea = document.querySelector('#new-comment-form textarea')
     const menu = document.getElementById('mention-menu')
     const popup = document.getElementById('comments-popup')
-    if (!textarea || !menu) return
+    if (!textarea || !menu || !claimTextarea(textarea)) return
 
     const list = menu.querySelector('.mention-results')
     let fetchTimer, requestId = 0

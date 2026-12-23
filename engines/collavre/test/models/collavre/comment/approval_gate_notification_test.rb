@@ -50,7 +50,7 @@ module Collavre
           comment = create_request(action: "execute_tool", tool_name: "creative_update")
           delivery = approval_delivery(comment)
 
-          expected = I18n.t("inbox.approval_requested", locale: locale,
+          expected = I18n.t("collavre.inbox.approval_requested", locale: locale,
                             user: @agent.display_name, tool_name: "creative_update",
                             creative: comment.send(:creative_markdown_link))
           assert_equal expected, delivery.message

@@ -20,6 +20,9 @@ class CreativeDeleteMenuTest < ActionDispatch::IntegrationTest
         assert_select "#inline-delete[data-remove-link-label=?][data-remove-link-confirm=?]",
           I18n.t("collavre.creatives.index.remove_link", locale: locale),
           I18n.t("collavre.creatives.index.are_you_sure_remove_link", locale: locale)
+        assert_select "#inline-delete[data-failure-message=?]", I18n.t("collavre.creatives.index.delete_failed", locale: locale)
+        assert_select "#delete-selection-btn[data-failure-message=?]", I18n.t("collavre.creatives.index.delete_selection_failed", locale: locale)
+        assert_select "#comments-popup[data-convert-error-text=?]", I18n.t("collavre.comments.convert_error", locale: locale) if headers.empty?
         # Deleting renders the parent into the center frame, so the sidebar tree
         # is not reloaded and only drops the deleted node.
         assert_select "#creative-overflow-menu form[action=?][data-turbo-frame='creative-workspace-content']" \

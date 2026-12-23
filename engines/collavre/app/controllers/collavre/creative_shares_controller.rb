@@ -75,7 +75,6 @@ module Collavre
       closest_parent_share = CreativeShare.closest_parent_share(ancestor_ids, ancestor_shares)
 
       is_param_no_access = permission == :no_access.to_s
-      Rails.logger.debug "### closest_parent_share = #{closest_parent_share.inspect}, is_param_no_access: #{is_param_no_access}"
       if closest_parent_share.present?
         if closest_parent_share.permission == :no_access.to_s
           respond_to do |format|
@@ -97,15 +96,11 @@ module Collavre
       share = CreativeShare.find_or_initialize_by(creative: @creative, user: user)
       share.shared_by ||= Current.user
       share.permission = permission
-      if share.save and not is_param_no_access
-        if user
-          @creative.create_linked_creative_for_user(user)
-          Contact.ensure(user: Current.user, contact_user: user)
-          Contact.ensure(user: @creative.user, contact_user: user)
-        end
+      if share.save
+        notice = finish_share(share)
         respond_to do |format|
-          format.html { redirect_back fallback_location: creatives_path, notice: t("collavre.creatives.share.shared") }
-          format.json { render json: { notice: t("collavre.creatives.share.shared") }, status: :created }
+          format.html { redirect_back fallback_location: creatives_path, notice: notice }
+          format.json { render json: { notice: notice }, status: :created }
         end
       else
         respond_to do |format|
@@ -135,6 +130,18 @@ module Collavre
     end
 
     private
+
+    # Sets up what comes with access and returns the message to show.
+    def finish_share(share)
+      return t("collavre.creatives.share.access_blocked") if share.no_access?
+
+      if (user = share.user)
+        @creative.create_linked_creative_for_user(user)
+        Contact.ensure(user: Current.user, contact_user: user)
+        Contact.ensure(user: @creative.user, contact_user: user)
+      end
+      t("collavre.creatives.share.shared")
+    end
 
       # Scoped lookup: only returns the share if Current.user has admin permission
       # on its creative. Raises ActiveRecord::RecordNotFound otherwise so that

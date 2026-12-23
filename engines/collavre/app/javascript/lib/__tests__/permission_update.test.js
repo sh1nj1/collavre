@@ -35,4 +35,18 @@ describe('permission update transaction', () => {
     await updatePermission(select, { onFailure })
     expect(fetch.mock.calls[0][1].headers['X-CSRF-Token']).toBeUndefined()
   })
+
+  test('a refused change puts the last saved permission back in the select', async () => {
+    select.innerHTML = '<option value="read" selected>Read</option><option value="write">Write</option><option value="admin">Admin</option>'
+    select.value = 'write'
+    fetch.mockResolvedValueOnce({ ok: false })
+    await updatePermission(select, { onFailure })
+    expect(select.value).toBe('read')
+    select.value = 'write'
+    await updatePermission(select, { onFailure })
+    select.value = 'admin'
+    fetch.mockRejectedValueOnce(new Error('offline'))
+    await updatePermission(select, { onFailure })
+    expect(select.value).toBe('write')
+  })
 })

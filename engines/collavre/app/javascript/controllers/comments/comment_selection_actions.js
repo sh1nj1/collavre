@@ -306,5 +306,6 @@ export function moveSelectedComments(owner, targetId) {
       owner.clearSelection()
       owner.loadInitialComments()
     })
+    .catch(() => alertDialog(owner.element.dataset.moveErrorText))
     .finally(() => { owner.movingComments = false })
 }

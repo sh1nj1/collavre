@@ -57,7 +57,6 @@ function handleQueueRequestFailed(session, event) {
   const failedTree = document.getElementById(`creative-${failedCreativeId}`);
   if (failedTree) failedTree.dataset.saveState = 'error';
   if (form.dataset.creativeId && failedCreativeId === form.dataset.creativeId) {
-    console.log('Restoring dirty state for current creative');
     session.isDirty = true;
     session.pendingSave = true;
     setSaveStatus('error');

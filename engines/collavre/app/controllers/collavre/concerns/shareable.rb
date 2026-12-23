@@ -31,7 +31,7 @@ module Collavre
         owner = creative.user
         inbox_creative = Creative.inbox_for(owner)
         msg = I18n.t(
-          upgrade ? "collavre.inbox.write_permission_requested" : "inbox.permission_requested",
+          upgrade ? "collavre.inbox.write_permission_requested" : "collavre.inbox.permission_requested",
           user: Current.user.display_name,
           short_title: creative_link,
           locale: owner.locale || "en"
