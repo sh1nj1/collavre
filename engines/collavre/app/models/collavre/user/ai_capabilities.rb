@@ -9,6 +9,10 @@ module Collavre
         after_update :release_non_chat_primary_pins, if: :saved_change_to_llm_vendor?
       end
 
+      def ai_profile_editable_by?(user)
+        user.system_admin? || created_by_id == user.id
+      end
+
       def supports?(capability)
         ai_user? && AiClient.supports?(llm_vendor, capability, model: llm_model.to_s)
       end

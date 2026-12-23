@@ -212,6 +212,7 @@ en:
         notice: You can manage the gateway later from Agent Gateway settings. Removing it does not alter your Claude Code or Codex installation.
         open: Open Collavre
     agent_connections:
+      advanced_settings: Advanced settings
       title: "%{agent} connection"
       card_title: Engine connection and provisioning
       card_help: Provider login is scoped according to the selected gateway's workspace mode. The Collavre skill and workspace config are provisioned together.

@@ -212,6 +212,7 @@ ko:
         notice: 이후 Agent Gateway 설정에서 관리할 수 있습니다. 제거해도 Claude Code나 Codex 설치에는 영향을 주지 않습니다.
         open: Collavre 열기
     agent_connections:
+      advanced_settings: 상세 설정
       title: "%{agent} 연결"
       card_title: 엔진 연결 및 프로비저닝
       card_help: provider 로그인은 선택한 게이트웨이의 워크스페이스 모드에 따라 분리됩니다. Collavre 스킬과 워크스페이스 설정은 함께 프로비저닝됩니다.

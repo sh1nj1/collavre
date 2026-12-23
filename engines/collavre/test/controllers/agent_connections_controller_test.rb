@@ -31,11 +31,19 @@ class AgentConnectionsControllerTest < ActionDispatch::IntegrationTest
     get collavre.agent_connection_user_path(@agent)
 
     assert_response :success
+    assert_select "a[href^=?]", collavre.edit_ai_user_path(@agent), count: 0
     workspace = Collavre::AgentWorkspace.find_by!(agent: @agent, user: @other)
     assert_includes response.body, workspace.proxy_credential_id
     assert_includes response.body, workspace.proxy_workspace_id
     assert_equal "user-#{@other.id}", workspace.proxy_credential_id
     assert_equal "agent-#{@agent.id}", workspace.proxy_workspace_id
+  end
+
+  test "the owner can open provider settings from the connection page" do
+    sign_in_as(@owner, password: "password")
+    get collavre.agent_connection_user_path(@agent)
+    assert_select "a[href=?]", collavre.edit_ai_user_path(@agent, anchor: "user_llm_vendor"),
+      text: I18n.t("collavre.agent_connections.advanced_settings")
   end
 
   test "shared mode only lets the agent owner manage login" do

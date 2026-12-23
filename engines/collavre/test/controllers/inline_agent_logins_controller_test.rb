@@ -42,6 +42,17 @@ class InlineAgentLoginsControllerTest < ActionDispatch::IntegrationTest
     Object.new.tap { |client| client.define_singleton_method(:provider_connected?) { |**| connected } }
   end
 
+  test "a system administrator can open the ownerless agent provider selector from chat" do
+    direct_card
+    @requester.update!(system_admin: true)
+    @agent.update!(created_by_id: nil)
+    get inline_agent_login_path(comment_id: @reply.id)
+    assert_select "a[href=?][data-turbo-frame='_top']", edit_ai_user_path(@agent, anchor: "user_llm_vendor"),
+      text: I18n.t("collavre.agent_connections.advanced_settings")
+    get edit_ai_user_path(@agent)
+    assert_select "fieldset:not([disabled]) select#user_llm_vendor option[value=openai]"
+  end
+
   test "direct setup keeps secrets out of the card and replays once" do
     direct_card
     get inline_agent_login_path(comment_id: @reply.id)
@@ -343,6 +354,7 @@ class InlineAgentLoginsControllerTest < ActionDispatch::IntegrationTest
 
   test "inline card labels the custom provider base URL field" do
     get inline_agent_login_path(comment_id: @reply.id)
+    assert_select "a[href^=?]", edit_ai_user_path(@agent), count: 0
     assert_select "[data-agent-connection-base-url-label-value=?]", I18n.t("collavre.agent_connections.base_url.label")
     assert_select "[data-agent-connection-base-url-help-value=?]", I18n.t("collavre.agent_connections.base_url.help")
   end
@@ -398,6 +410,7 @@ class InlineAgentLoginsControllerTest < ActionDispatch::IntegrationTest
     sign_in_as(@owner, password: "password")
     get inline_agent_login_path(comment_id: @reply.id)
     assert_select "[data-controller=agent-connection]"
+    assert_select "a[href=?]", edit_ai_user_path(@agent, anchor: "user_llm_vendor")
     set_data("authorized" => true, "session_user_id" => @owner.id)
     expected = @task.reload.trigger_event_payload.except("engine_login").merge(
       "comment" => @original.dispatch_payload[:comment].deep_stringify_keys, "chat" => { "content" => @original.content }

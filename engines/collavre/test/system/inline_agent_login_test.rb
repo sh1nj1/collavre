@@ -24,6 +24,23 @@ class InlineAgentLoginTest < ApplicationSystemTestCase
     sign_in_via_ui(@user)
   end
 
+  test "advanced settings opens the full editor and saves a different provider from chat" do
+    @agent.update!(llm_vendor: "gemini", llm_model: "gemini-3.5-flash-lite", agent_gateway: nil)
+    @task.running!
+    Collavre::CliProxy::InlineLogin.record!(@task, @reply, Collavre::ProviderLogin::Required.new("gemini"),
+      content: "", retryable: true)
+    @task.done!
+
+    visit collavre.creative_path(@creative, open_comments: true)
+    within("#inline_agent_login_#{@reply.id}") { click_link "Advanced settings" }
+    select "OpenAI", from: "user_llm_vendor"
+    find('input[name="user[llm_model]"]').set("gpt-5")
+    click_button "Save"
+    assert_text @original.content
+    assert_equal "openai", @agent.reload.llm_vendor
+    assert_equal "gpt-5", @agent.llm_model
+  end
+
   test "connection page and chat login fit mobile and use theme tokens" do
     proxy = Object.new
     proxy.define_singleton_method(:engines) do

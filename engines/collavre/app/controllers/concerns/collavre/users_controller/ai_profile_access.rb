@@ -5,7 +5,7 @@ module Collavre
     private
 
     def ai_profile_editable?
-      Current.user.system_admin? || @user.created_by_id == Current.user.id
+      @user.ai_profile_editable_by?(Current.user)
     end
 
     def verify_ai_profile_access
