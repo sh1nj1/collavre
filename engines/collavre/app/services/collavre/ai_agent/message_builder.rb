@@ -45,7 +45,7 @@ module Collavre
         messages << WorkflowContext.message(@workflow_contexts) if @workflow_contexts.any?
         append_trigger_message(messages)
         append_task_identity(messages)
-        PromptBudget.enforce!(messages, @agent, history_notice: @history_notice)
+        PromptBudget.enforce!(messages, @agent, history_notice: @history_notice, context_list: @context_list)
 
         {
           messages: messages,
@@ -114,26 +114,13 @@ module Collavre
         active_ids = context_ids - disabled_ids - [ creative_id, effective_origin.id ]
         return if active_ids.empty?
 
-        creatives_by_id = load_prompt_context_creatives(active_ids)
-        # One budget shared by all Context Creatives, claimed in display order.
-        remaining = context_size("context_creatives_total_size", DEFAULT_CONTEXT_CREATIVES_TOTAL_SIZE)
-
-        active_ids.each do |ctx_id|
-          next if @injected_creative_ids.include?(ctx_id)
-
-          ctx = creatives_by_id[ctx_id]
-          next unless ctx
-
-          @injected_creative_ids << ctx_id
-          markdown = tree_renderer.render(ctx, remaining)
-          remaining -= markdown.length
-
-          messages << {
-            role: "user",
-            kind: :context_creative,
-            parts: [ { text: "Context Creative (id: #{ctx.id}):\n#{markdown}" } ]
-          }
-        end
+        creatives = load_prompt_context_creatives(active_ids).values_at(*active_ids.uniq).compact
+        @injected_creative_ids.merge(creatives.map(&:id))
+        @context_list = ContextCreativeList.new(
+          creatives, levels: @agent.creative_children_level, prune: method(:workflow_context?),
+          budget: context_size("context_creatives_total_size", DEFAULT_CONTEXT_CREATIVES_TOTAL_SIZE)
+        )
+        messages << @context_list.message if @context_list.message
       end
 
       def tree_renderer

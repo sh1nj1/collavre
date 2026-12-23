@@ -493,7 +493,7 @@ module CollavreOpenclaw
       messages_data = {
         messages: [
           { role: "user", kind: :creative_context, parts: [ { text: "Creative (id: 42):\n# My Project" } ] },
-          { role: "user", kind: :context_creative, parts: [ { text: "Context Creative (id: 41):\n# Dev Environment" } ] },
+          { role: "user", kind: :context_creative, parts: [ { text: "Context Creatives:\n[41] Dev Environment" } ] },
           { role: "user", kind: :trigger, parts: [ { text: "[Alice]: Follow-up question" } ] }
         ],
         first_message: true,
@@ -505,7 +505,7 @@ module CollavreOpenclaw
 
       assert_includes result, "You are a helpful agent"
       assert_includes result, "Creative (id: 42):"
-      assert_includes result, "Context Creative (id: 41):"
+      assert_includes result, "[41] Dev Environment"
       assert_includes result, "[Alice]: Follow-up question"
     end
 

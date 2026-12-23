@@ -233,6 +233,29 @@ module Collavre
                      notices.last.content
       end
 
+      test "suspend! tells the user a provider that stayed at capacity, not a generic interruption" do
+        task = task_for(status: "running", resume_count: TaskResumer::MAX_RESUMES)
+
+        assert_equal :escalated, TaskResumer.suspend!(task, reason: :provider_capacity)
+
+        assert_equal I18n.t("collavre.orchestration.suspension.escalated",
+                            agent: @agent.display_name,
+                            cause: I18n.t("collavre.orchestration.suspension.escalation_causes.provider_capacity")),
+                     notices.last.content
+      end
+
+      test "a provider capacity suspension resumes without waiting for the agent to reconnect" do
+        task = task_for(status: "running")
+        TaskResumer.suspend!(task, reason: :provider_capacity, resume_not_before: 1.minute.from_now)
+
+        assert_equal I18n.t("collavre.orchestration.suspension.suspended.provider_capacity", agent: @agent.display_name),
+                     notices.last.content
+        assert_equal :not_due, TaskResumer.resume!(task.reload)
+        travel 2.minutes do
+          assert_equal :resumed, TaskResumer.resume!(task.reload)
+        end
+      end
+
       test "only a suspended quota notice offers a recheck" do
         task = task_for(status: "running")
         TaskResumer.suspend!(task, reason: :quota, resume_not_before: 1.hour.from_now)

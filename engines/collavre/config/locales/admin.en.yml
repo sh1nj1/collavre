@@ -91,6 +91,7 @@ en:
       reference: "Read a reference"
       read_full: "Read the full document"
       read_tree: "Read deeper levels"
+      context_list: "Read omitted context sub-items"
       shared: "Shared"
       en: "English"
       ko: "Korean"

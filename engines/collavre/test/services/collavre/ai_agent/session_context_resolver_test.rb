@@ -9,7 +9,7 @@ module Collavre
         @system_prompt = "You are a helpful assistant"
         @full_messages = [
           { role: "user", kind: :creative_context, parts: [ { text: "Creative Path: Test (id: 1)\n# Hello" } ] },
-          { role: "user", kind: :context_creative, parts: [ { text: "Context Creative (id: 2):\n# Config" } ] },
+          { role: "user", kind: :context_creative, parts: [ { text: "Context Creatives:\n[2] Config" } ] },
           { role: "user", kind: :chat_history, parts: [ { text: "[Alice]: hi" } ] },
           { role: "model", kind: :chat_history, parts: [ { text: "Hello!" } ] },
           { role: "user", kind: :trigger, parts: [ { text: "[Alice]: Follow-up" } ] }

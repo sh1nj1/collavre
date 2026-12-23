@@ -78,6 +78,7 @@ module Collavre
       end
       private_class_method :session_cap_in
 
+      # The OpenAI-shaped `error` object of a provider body, when there is one.
       def self.error_detail(body)
         body = JSON.parse(body) if body.is_a?(String)
         detail = body["error"] if body.is_a?(Hash)
@@ -85,7 +86,6 @@ module Collavre
       rescue JSON::ParserError
         nil
       end
-      private_class_method :error_detail
 
       # Body message, RubyLLM's provider_message (kept even when messages are
       # redacted) and the exception message, in that order.

@@ -6,6 +6,7 @@ module Collavre
     DEFAULTS = {
       read_tree: -> { "Use creative_retrieval_service(id: %{id}, level: N) to read deeper levels." },
       read_full: -> { "Use creative_retrieval_service(id: %{id}) to read it in full." },
+      context_list: -> { "(+N) = N sub-items omitted. If relevant to the task, read first with creative_retrieval_service(id)." },
       reference: -> { "Use creative_retrieval_service(id: %{id}) to read its content when needed." },
       overflow: -> { AiAgent::ReferencedCreativeRenderer::OVERFLOW_FOOTER },
       workflow_context: -> { AiAgent::WorkflowContext::HEADER },

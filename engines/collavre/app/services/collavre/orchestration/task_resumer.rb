@@ -61,7 +61,7 @@ module Collavre
             transition_to_suspended(task, reason, resume_not_before, execution_generation)
           return if outcome.nil?
 
-          suspension = { outcome: outcome, from: previous_status, announce: announce, resume_count: task.resume_count }
+          suspension = { outcome: outcome, from: previous_status, announce: announce, resume_count: task.resume_count, reason: reason }
           ActiveRecord.after_all_transactions_commit { after_suspend(task, suspension) }
           outcome
         end
@@ -243,7 +243,10 @@ module Collavre
 
           detach_partial_reply(task) if suspension[:from] == "running"
           if suspension[:outcome] == :escalated
-            post_notice(task, "escalated", cause: I18n.t("#{NOTICE_SCOPE}.escalation_causes.too_many_resumes"))
+            # Waiting longer will not help a provider that stayed at capacity; the
+            # user is told the model was unavailable, not that Collavre failed.
+            cause = suspension[:reason] == "provider_capacity" ? "provider_capacity" : "too_many_resumes"
+            post_notice(task, "escalated", cause: I18n.t("#{NOTICE_SCOPE}.escalation_causes.#{cause}"))
           elsif !rerouted?(task)
             post_suspended_notice(task) if suspension[:announce]
             schedule_resume(task) if task.resume_not_before

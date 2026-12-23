@@ -162,12 +162,27 @@ module Collavre
 
         Current.set(user: @user) do
           messages = MessageBuilder.new(agent: @agent, context: context, original_comment: @comment).build[:messages]
-          texts = messages.select { |m| m[:kind] == :context_creative }.map { |m| m.dig(:parts, 0, :text) }
+          text = messages.select { |m| m[:kind] == :context_creative }.sole.dig(:parts, 0, :text)
 
-          assert_includes texts.first, "a" * 300
-          assert_includes texts.second, "Content truncated to fit the context budget"
-          refute_includes texts.second, "b" * 300
-          assert_operator texts.sum { |t| t.split(":\n", 2).last.length }, :<=, 500
+          assert_includes text, "[#{first.id}] First context #{"a" * 300}\n"
+          assert_match(/^\[#{second.id}\] Second context b+… \(truncated\)$/, text)
+          refute_includes text, "b" * 300
+        end
+      end
+
+      test "a prompt over max_prompt_chars drops context creatives one at a time from the back" do
+        first = Creative.create!(description: "First context", user: @user)
+        second = Creative.create!(description: "Second context", user: @user)
+        @creative.update!(data: { "context_ids" => [ first.id, second.id ] })
+        context = { "creative" => { "id" => @creative.id }, "comment" => { "id" => @comment.id, "content" => @comment.content } }
+        builder = -> { MessageBuilder.new(agent: @agent, context: context, original_comment: @comment).build[:messages] }
+
+        Current.set(user: @user) do
+          total = builder.call.sum { |m| m[:parts].sum { |p| p[:text].to_s.length } }
+          @agent.update!(agent_conf: { "context" => { "max_prompt_chars" => total - 1 } }.to_json)
+          text = builder.call.find { |m| m[:kind] == :context_creative }.dig(:parts, 0, :text)
+
+          assert_equal "Context Creatives:\n[#{first.id}] First context", text
         end
       end
 
@@ -329,8 +344,8 @@ module Collavre
         }
 
         messages = MessageBuilder.new(agent: @agent, context: context, original_comment: @comment).build[:messages]
-        injected = messages.select { |m| m[:kind] == :context_creative }
-          .map { |m| m[:parts].first[:text][/Context Creative \(id: (\d+)\)/, 1].to_i }
+        injected = messages.select { |m| m[:kind] == :context_creative }.sole
+          .dig(:parts, 0, :text).scan(/^\[(\d+)\]/).flatten.map(&:to_i)
 
         assert_equal [ own_b.id, parent_rules.id, own_a.id ], injected
       end
@@ -410,7 +425,8 @@ module Collavre
         messages = Current.set(user: @user) do
           MessageBuilder.new(agent: @agent, context: { "creative" => { "id" => @creative.id } }).build[:messages]
         end
-        contexts = messages.select { |message| message[:kind] == :context_creative }.map { |message| message.dig(:parts, 0, :text) }
+        contexts = messages.select { |message| message[:kind] == :context_creative }.sole
+          .dig(:parts, 0, :text).split(/^(?=\[\d+\])/).drop(1)
 
         assert_equal 3, contexts.size
         assert_includes contexts[0], "Mixed note"
@@ -434,7 +450,7 @@ module Collavre
 
         assert_equal 1, contexts.size
         assert_includes contexts.first.dig(:parts, 0, :text), "Shared note content"
-        assert_includes contexts.first.dig(:parts, 0, :text), "Context Creative (id: #{links.last.id}):"
+        assert_includes contexts.first.dig(:parts, 0, :text), "[#{links.last.id}] "
         refute_includes messages.to_s, "Shared rule_container"
         refute_includes messages.to_s, "Shared workflow_rule"
       end
@@ -507,11 +523,8 @@ module Collavre
         ).build[:messages]
         contexts = messages.select { |message| message[:kind] == :context_creative }
 
-        assert_equal pinned.size, contexts.size
-        pinned.zip(contexts).each do |creative, message|
-          assert_includes message.dig(:parts, 0, :text), creative.description
-          assert_includes message.dig(:parts, 0, :text), "Context Creative (id: #{creative.id}):"
-        end
+        lines = contexts.sole.dig(:parts, 0, :text).lines(chomp: true)
+        assert_equal pinned.map { |creative| "[#{creative.id}] #{creative.description}" }, lines.drop(1)
       end
 
       test "includes ancestry breadcrumb in full subtree context" do
