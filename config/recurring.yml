@@ -73,6 +73,10 @@ production: &production
     class: CollavreOpenclaw::PendingCallbackPruneJob
     queue: default
     schedule: at 4:45am every day
+  search_index_sweep:
+    class: Collavre::SearchIndexSweepJob
+    queue: default
+    schedule: every hour at minute 20
   # `command` entries default to a queue no worker in config/queue.yml serves.
   finished_job_prune:
     command: "SolidQueue::Job.clear_finished_in_batches(sleep_between_batches: 0.3)"
@@ -154,6 +158,10 @@ desktop:
     class: CollavreOpenclaw::PendingCallbackPruneJob
     queue: default
     schedule: at 4:45am every day
+  search_index_sweep:
+    class: Collavre::SearchIndexSweepJob
+    queue: default
+    schedule: every hour at minute 20
   # `command` entries default to a queue no worker in config/queue.yml serves.
   finished_job_prune:
     command: "SolidQueue::Job.clear_finished_in_batches(sleep_between_batches: 0.3)"
@@ -235,6 +243,10 @@ development:
     class: CollavreOpenclaw::PendingCallbackPruneJob
     queue: default
     schedule: at 4:45am every day
+  search_index_sweep:
+    class: Collavre::SearchIndexSweepJob
+    queue: default
+    schedule: every hour at minute 20
   # `command` entries default to a queue no worker in config/queue.yml serves.
   finished_job_prune:
     command: "SolidQueue::Job.clear_finished_in_batches(sleep_between_batches: 0.3)"

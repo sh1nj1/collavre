@@ -1,0 +1,119 @@
+# frozen_string_literal: true
+
+require "test_helper"
+
+module Collavre
+  module Search
+    class SourceIndexerTest < ActiveSupport::TestCase
+      setup do
+        @previous_adapter = ActiveJob::Base.queue_adapter
+        ActiveJob::Base.queue_adapter = :test
+        @user = users(:one)
+        Current.user = @user
+        @root = Creative.create!(description: "<h1>Root title</h1>", user: @user)
+        @middle = Creative.create!(description: "Middle title", user: @user, parent: @root)
+        @leaf = Creative.create!(description: "Leaf title", user: @user, parent: @middle)
+        @topic = @leaf.topics.create!(name: "Planning", user: @user)
+      end
+
+      teardown { ActiveJob::Base.queue_adapter = @previous_adapter }
+
+      def comment(content, **attributes)
+        @leaf.comments.create!(content: content, user: @user, topic: @topic, skip_dispatch: true, **attributes)
+      end
+
+      def entries(source)
+        key = source.is_a?(Creative) ? :creative_id : :comment_id
+        SearchEntry.where(key => source.id).order(:chunk_index)
+      end
+
+      test "stores creative text with its two nearest ancestors as context" do
+        child = Creative.create!(description: "<p>first</p><p>se<b>cond</b> A&amp;B</p>", user: @user, parent: @leaf)
+        SourceIndexer.creative(child.id)
+
+        entry = entries(child).sole
+        assert_equal "first second A&B", entry.body
+        assert_equal "Middle title > Leaf title", entry.context
+        assert_equal child.reload.updated_at, entry.source_updated_at
+      end
+
+      test "stores comment text with its creative and topic as context" do
+        row = comment("use <b>Array<String></b>\n\nnow", private: true)
+        SourceIndexer.comment(row.id)
+
+        entry = entries(row).sole
+        assert_equal "use Array<String> now", entry.body
+        assert_equal "Leaf title > Planning", entry.context
+      end
+
+      test "repeating the index keeps the same rows" do
+        row = comment("a" * 3000)
+        SourceIndexer.comment(row.id)
+        before = entries(row).pluck(:id, :digest)
+        SourceIndexer.comment(row.id)
+
+        assert_equal 3, before.size
+        assert_equal before, entries(row).pluck(:id, :digest)
+      end
+
+      test "an edit replaces text and removes chunks that are gone" do
+        row = comment("a" * 3000)
+        SourceIndexer.comment(row.id)
+        row.update!(content: "short")
+        SourceIndexer.comment(row.id)
+
+        assert_equal [ "short" ], entries(row).pluck(:body)
+      end
+
+      test "a word on a chunk boundary stays whole in one chunk" do
+        text = "#{'가' * 1295}identifier_x#{'나' * 1000}"
+
+        assert(SourceText.chunks(text).any? { |chunk| chunk.include?("identifier_x") })
+      end
+
+      test "text up to one chunk length is not split" do
+        assert_equal 1, SourceText.chunks("a" * 1400).size
+        assert_equal 2, SourceText.chunks("a" * 1401).size
+      end
+
+      test "deleting a source removes its entries even without callbacks" do
+        first = comment("one")
+        second = comment("two")
+        [ first, second ].each { |row| SourceIndexer.comment(row.id) }
+        SourceIndexer.creative(@leaf.id)
+        first.destroy!
+        Comment.where(id: second.id).delete_all
+
+        assert_empty SearchEntry.where(comment_id: [ first.id, second.id ])
+        @leaf.destroy!
+        assert_empty SearchEntry.where(creative_id: @leaf.id)
+      end
+
+      test "skips missing sources, linked shells and streaming placeholders" do
+        shell = Creative.create!(origin: @leaf, parent: @root, user: @user)
+        placeholder = comment(Comment::STREAMING_PLACEHOLDER_CONTENT)
+
+        assert_no_difference -> { SearchEntry.count } do
+          SourceIndexer.creative(-1)
+          SourceIndexer.comment(-1)
+          SourceIndexer.creative(shell.id)
+          SourceIndexer.comment(placeholder.id)
+        end
+      end
+
+      test "a waiting notice is recorded without searchable text" do
+        notice = @leaf.comments.create!(content: "⏳ waiting", topic: @topic, skip_default_user: true)
+        SourceIndexer.comment(notice.id)
+
+        assert_equal [ "" ], entries(notice).pluck(:body)
+      end
+
+      test "reports a changed title but not a changed body" do
+        assert_not SourceIndexer.creative(@leaf.id)
+        @leaf.update!(description: "Renamed")
+        assert SourceIndexer.creative(@leaf.id)
+        assert_not SourceIndexer.creative(@leaf.id)
+      end
+    end
+  end
+end

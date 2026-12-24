@@ -19,6 +19,7 @@ module Collavre
         Collavre::CommentBadgesBroadcastJob
         Collavre::CommentNotificationJob
         Collavre::CommentLinkPreviewJob
+        Collavre::SearchIndexJob
       ].freeze
 
       def committed!(...)
