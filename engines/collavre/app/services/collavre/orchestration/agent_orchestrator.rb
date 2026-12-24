@@ -346,6 +346,10 @@ module Collavre
       # comments in the same conversation. Same trigger_event_name for the same
       # reason TaskCoalescer folds only within one — a different event over the
       # same comment is a different question.
+      #
+      # The task will not answer these comments, so an answer awaited to one of
+      # them is linked to the turn that has it (ResponseAwait) before the task
+      # is cancelled or re-anchored.
       def self.delivered_comment_ids(task, context)
         others = Task.where(
           agent_id: task.agent_id,
@@ -355,38 +359,38 @@ module Collavre
           status: DELIVERED_STATUSES
         ).where.not(id: task.id).select(:id, :trigger_event_payload).to_a
 
+        delivered = others.index_with { |other| delivered_ids_in(other) }
+        ResponseAwait.record_deliveries!(context, delivered)
+        delivered.values.flatten.uniq
+      end
+      private_class_method :delivered_comment_ids
+
+      # The comments `other` was given without having been created for them.
+      def self.delivered_ids_in(other)
+        payload = other.trigger_event_payload
         # A resumed turn can carry both records legitimately: an earlier
         # attempt handed off, then a later attempt failed before handoff. The
         # failure invalidates inferred turn-wide delivery, but not the comment
         # ids the earlier successful attempt recorded explicitly.
-        handed_off = others.flat_map { |other|
-          DeliveryRecord.handed_off_ids_in(other.trigger_event_payload)
-        }
-        delivered_turns = others.reject { |other|
-          # `done` is in DELIVERED_STATUSES because a finished turn delivered
-          # what it read — except when the request never reached the provider,
-          # which AiClient#chat swallows and AiAgentJob still finishes as
-          # `done`. Such a turn silences nothing, for the same reason `failed`
-          # is left out of the list; it just cannot be recognised by status.
-          DeliveryRecord.handoff_failed?(other.trigger_event_payload)
-        }
+        handed_off = DeliveryRecord.handed_off_ids_in(payload)
+        # `done` is in DELIVERED_STATUSES because a finished turn delivered
+        # what it read — except when the request never reached the provider,
+        # which AiClient#chat swallows and AiAgentJob still finishes as
+        # `done`. Such a turn silences nothing, for the same reason `failed`
+        # is left out of the list; it just cannot be recognised by status.
+        return handed_off if DeliveryRecord.handoff_failed?(payload)
 
-        acquired_anchors = delivered_turns.filter_map { |other| acquired_anchor_id_in(other) }
-        merged = delivered_turns.flat_map { |other|
-          Array(other.trigger_event_payload&.dig(TaskCoalescer::PAYLOAD_KEY)).compact.map(&:to_i)
-        }
+        merged = Array(payload&.dig(TaskCoalescer::PAYLOAD_KEY)).compact.map(&:to_i)
         # The third shape, and the one the dispatch doors cannot catch: a
         # non-session turn re-reads the topic when it assembles its payload, so
         # a comment that landed after that turn was dispatched can be swept into
         # its history window without ever being merged or re-anchored. A waiter
         # parked before the covering turn assembled is only discoverable here.
-        swallowed = delivered_turns.flat_map { |other|
-          DeliveryRecord.ids_in(other.trigger_event_payload)
-        }
+        swallowed = DeliveryRecord.ids_in(payload)
 
-        (acquired_anchors + merged + swallowed + handed_off).uniq
+        [ acquired_anchor_id_in(other), *merged, *swallowed, *handed_off ].compact
       end
-      private_class_method :delivered_comment_ids
+      private_class_method :delivered_ids_in
 
       # The anchor of `other`, but only when `other` acquired it rather than
       # being created for it. The recorded id is compared against the anchor as
@@ -411,7 +415,7 @@ module Collavre
       # this turn's creative/topic.
       def self.fixed_reply_anchor?(task, context)
         KeepLoop.fenced_turn?(context) ||
-          task.trigger_event_name.in?(%w[claude_channel_approval async_approval]) || review_anchor?(context)
+          task.trigger_event_name.in?(KeepLoop::CONTINUATION_EVENTS) || review_anchor?(context)
       end
       private_class_method :fixed_reply_anchor?
 

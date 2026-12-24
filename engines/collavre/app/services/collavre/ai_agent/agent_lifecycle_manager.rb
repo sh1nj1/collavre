@@ -149,7 +149,9 @@ module Collavre
               partial: "collavre/comments/comment",
               locals: { comment: reply_comment, streaming: false }
             )
-            log_action("reply_created", { comment_id: reply_comment.id, content: response_content, partial: true })
+            log_action("reply_created", Orchestration::ExecutionFence.tag(
+              @task, comment_id: reply_comment.id, content: response_content, partial: true
+            ))
           else
             reply_comment.destroy!
           end

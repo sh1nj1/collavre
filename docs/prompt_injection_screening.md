@@ -34,13 +34,16 @@ agent's owner. It checks both the turn's principal
 chains) and the authors of the comments the turn carries: the anchor, the
 merged comments and a workflow source message. The principal alone is not
 enough: a cron or A2A comment can arrive with the owner as fallback principal
-while another person's agent wrote it.
+while another person's agent wrote it. An awaited answer
+(`Orchestration::ResponseContext`) is checked by the agent that gave it, because
+the anchor of that turn is a notice written by the waiting agent.
 
 | Case | Result |
 |---|---|
 | Principal is another person | Screened |
 | Carried but unverifiable principal (`workspace_user_id: nil`) | Screened |
 | An author other than the owner, the agent, or the owner's other agents | Screened |
+| An awaited answer from such an author, or from an unknown one | Screened |
 | Owner principal and trusted authors, or a system turn with neither | Skipped unless owner request screening is enabled |
 
 ## Who screens

@@ -147,6 +147,22 @@ module Collavre
         assert_not_equal digest, edited.content_digest, "editing an absorbed comment invalidates an approval"
       end
 
+      test "an awaited answer is judged and digested with the trigger in the agent's language" do
+        block = rule("block", { "reason" => "Secret" })
+        save(block, block.data["workflow_rule"].merge("when" => { "body_contains" => [ "sk-live" ] }))
+        resumed = lambda do |answer|
+          context = trigger.merge(Orchestration::ResponseContext::KEY => { "content" => answer, "instruction" => "Research" })
+          PreDispatchHooks.new(task: @task, agent: @agent, context: context, creative: @target)
+        end
+        answered = resumed.call("token sk-live-123")
+
+        assert answered.call.block?, "a secret in the awaited answer blocks the turn"
+        expected = AiAgent::ClaudeChannelAdapter.trigger_content(answered.instance_variable_get(:@trigger), @agent)
+        assert_equal expected, answered.trigger_content
+        assert_not_equal answered.content_digest, resumed.call("Another answer").content_digest
+        assert_equal answered.content_digest, I18n.with_locale(:ko) { resumed.call("token sk-live-123").content_digest }
+      end
+
       test "a routed workflow's source message is judged with the instruction" do
         block = rule("block", { "reason" => "Secret" })
         save(block, block.data["workflow_rule"].merge("when" => { "body_contains" => [ "sk-live" ] }))

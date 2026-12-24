@@ -315,6 +315,23 @@ work.
 | `content` | String | **Yes** | Message body or initial instruction; Markdown is supported |
 | `quoted_comment_id` | Integer | No | Message in the same Creative this one is about; required with `review_type` |
 | `review_type` | String | No | `question` or `review`: asks the @mentioned person to answer |
+| `await_response` | Boolean | No | `true`: resume the calling agent turn with the answer to this message |
+| `task_id` | Integer | No | The calling turn's own task id; required with `await_response` outside a native agent turn |
+
+With `await_response: true` the call returns
+`await_response: { status: "pending", instruction }`. End the turn after posting:
+it gives back its slot, and when the instructed agent finishes, a new turn starts
+in the caller's original topic with that agent's final answer. The answer is the
+agent's own text (cut at 20,000 characters), not a summary. A finished turn is
+not proof that the goal was met; judge the answer. There is no need to poll.
+
+- One turn can await one response; a second call is rejected.
+- The message must go to a different topic, and an agent must be available to
+  answer it. Workflow steps and `review_type` requests cannot await.
+- If the instructed agent awaits another agent in turn, its own final answer is
+  delivered after it has been resumed.
+- A turn that ends as `failed`, `cancelled` or `escalated` does not resume the
+  caller. Use `task_status` to inspect it.
 
 The caller remains the visible author. Human-authored messages follow ordinary
 comment dispatch. Agent-authored messages dispatch as A2A work, so a coordinator

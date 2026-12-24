@@ -30,6 +30,11 @@ module Collavre
       # candidate and cancelled.
       ACQUIRED_ANCHOR_KEY = "acquired_comment_id"
 
+      # The agent a continuation resumes (TurnContinuation). Its notice names
+      # nobody, so rebuilding the chat block from the notice needs this to keep
+      # the turn addressed to that agent.
+      CONTINUED_AGENT_KEY = "continued_agent_id"
+
       # The statuses a survivor may still be in when a fold runs: both enqueue
       # doors hand over a `queued` row and both start-of-turn doors a `pending`
       # one. Anything else means it lost its turn between the caller reading it
@@ -89,8 +94,12 @@ module Collavre
           KeepDispatchAdmission.reanchor_comment(payload, comment),
           "chat" => SystemEvents::ContextBuilder.reanchor_chat(comment.content)
         )
+        if previous_id.to_i == comment.id && (agent_id = payload[CONTINUED_AGENT_KEY])
+          moved["chat"].merge!(SystemEvents::ContextBuilder.target_chat(agent_id))
+        end
         if previous_id && previous_id.to_i != comment.id
           moved[ACQUIRED_ANCHOR_KEY] = comment.id
+          moved.delete(CONTINUED_AGENT_KEY)
 
           # The per-user CLI Proxy workspace is part of the anchor's security
           # context. A waiter initially carried for one person can be promoted
@@ -260,7 +269,7 @@ module Collavre
       # generation), so folding or moving its anchor would remove the evidence
       # admission and completion require.
       def independent_trigger?(task)
-        KeepLoop.fenced_turn?(task.trigger_event_payload) || task.workflow? || task.trigger_event_name.in?(%w[claude_channel_approval async_approval]) || review_trigger?(task)
+        KeepLoop.fenced_turn?(task.trigger_event_payload) || task.workflow? || task.trigger_event_name.in?(KeepLoop::CONTINUATION_EVENTS) || review_trigger?(task)
       end
 
       def foldable_survivor?(task)
@@ -317,7 +326,7 @@ module Collavre
       # One query for the whole burst rather than review_trigger? per sibling.
       def reject_independent_triggers(siblings)
         siblings = siblings.reject do |task|
-          KeepLoop.fenced_turn?(task.trigger_event_payload) || task.trigger_event_name.in?(%w[claude_channel_approval async_approval])
+          KeepLoop.fenced_turn?(task.trigger_event_payload) || task.trigger_event_name.in?(KeepLoop::CONTINUATION_EVENTS)
         end
         anchors = siblings.filter_map { |t| (t.trigger_event_payload || {}).dig("comment", "id") }
         review_ids = Comment.own_turn_message_ids(anchors).to_set

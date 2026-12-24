@@ -29,6 +29,7 @@ en:
       continue: "🔄 Trigger Loop — iteration %{iteration}/%{max}. Previous work is incomplete. Please continue where you left off and report [STATUS: DONE/CONTINUE/BLOCKED]."
       retry: "🔄 Trigger Loop — iteration %{iteration}/%{max}. The previous attempt failed due to an infrastructure error (timeout/connection). Please try again from the beginning and report [STATUS: DONE/CONTINUE/BLOCKED]."
       awaiting_user: "⏸️ Trigger Loop paused — Awaiting user input at iteration %{iteration}. The agent has requested your approval or action. Reply in this topic to resume automatically."
+      awaiting_response: "⏸️ Trigger Loop paused — Waiting for the answer to delegated work. The loop resumes when it arrives. Reply in this topic to resume sooner."
       user_resumed: "🔄 Trigger Loop — iteration %{iteration}/%{max}. User has responded. Please continue where you left off, incorporating the user's input, and report [STATUS: DONE/CONTINUE/BLOCKED]."
       max_reached: "⚠️ Trigger Loop stopped — Reached maximum iterations (%{max}). Review progress and restart if needed."
       infra_stuck: "⚠️ Trigger Loop paused — %{count} consecutive infrastructure errors (timeout/connection). The service may be unavailable. User intervention needed."

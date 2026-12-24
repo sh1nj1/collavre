@@ -12,7 +12,8 @@ module Collavre
       # Tools a CLI agent calls with its task id, and the prompt line telling it so.
       TASK_TOOL_HINTS = {
         "approval_request" => :approval_gate_task_context,
-        "question_card" => :question_card_task_context
+        "question_card" => :question_card_task_context,
+        "topic_message_create" => :response_await_task_context
       }.freeze
 
       # merged_trigger: the coalesced comments to render, when the caller
@@ -302,6 +303,7 @@ module Collavre
         anchor_size = payload_text.length
         merged_blocks = merged_trigger.blocks
         payload_text = (merged_blocks.map(&:text) + [ payload_text ]).join("\n\n") if merged_blocks.any?
+        payload_text = Orchestration::ResponseContext.prepend_to(payload_text, @context)
         # A resumed turn is told what its interrupted attempt already did, in the
         # trigger for the same reason as the merged blocks above.
         payload_text = TopicReferenceHint.prepend_to(Orchestration::ResumeContext.prepend_to(payload_text, @context), @agent)

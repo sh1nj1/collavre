@@ -225,6 +225,8 @@ commands or bypass owner approval.
   dispatch as A2A work, so one coordinating agent can start independent work in
   several topics without impersonating a human. Do not call it on the topic the
   caller is currently handling; continue that work in the current turn instead.
+  To continue when the work is answered, pass `await_response: true` and end the
+  turn: Collavre resumes the caller with the final answer, so do not poll.
 - **Moving topics**: `topic_move` keeps the thread and its messages together,
   but Creative permissions stay with each Creative. Verify that participants
   can access the destination after moving. Wait for or cancel active agent work

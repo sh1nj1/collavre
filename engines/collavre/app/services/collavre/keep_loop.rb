@@ -10,7 +10,10 @@ module Collavre
     CONTINUATION_KEY = "loop_continuation"
     # Marks the asking turn whose completion the continuation now owns.
     CONTINUED_KEY = "loop_continued"
-    TURN_EVENTS = %w[comment_created async_approval claude_channel_approval].freeze
+    # Turns that carry on a finished one. Each answers exactly what it was
+    # created for, so it is neither folded nor re-anchored.
+    CONTINUATION_EVENTS = %w[async_approval claude_channel_approval a2a_response].freeze
+    TURN_EVENTS = [ "comment_created", *CONTINUATION_EVENTS ].freeze
     # Events whose task opens a loop turn on its own: a comment, or the first
     # turn of a rule's `run: until_done` loop (child_added, creative_completed,
     # workflow_step_completed).

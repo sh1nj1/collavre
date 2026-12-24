@@ -416,6 +416,19 @@ module Collavre
         assert_equal other_user.id, moved["workspace_user_id"]
       end
 
+      test "a continuation stays addressed to its agent only on its own notice" do
+        notice, other = %w[Resuming Later].map do |content|
+          @creative.comments.create!(content: content, user: @other_agent, topic: @topic, skip_dispatch: true)
+        end
+        payload = notice.dispatch_payload.deep_stringify_keys.merge(TaskCoalescer::CONTINUED_AGENT_KEY => @other_agent.id)
+        targets = ->(context) { SystemEvents::ContextBuilder.mentioned_ids_in(context) }
+
+        assert_equal [ @other_agent.id ], targets.call(TaskCoalescer.reanchor_payload(payload, notice))
+        moved = TaskCoalescer.reanchor_payload(payload, other)
+        assert_empty targets.call(moved)
+        assert_empty targets.call(TaskCoalescer.reanchor_payload(moved, other))
+      end
+
       test "re-anchoring an ordinary dispatch does not add a workspace principal" do
         other_user = users(:two)
         original = @creative.comments.create!(

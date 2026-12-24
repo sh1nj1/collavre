@@ -59,6 +59,7 @@ module Collavre
       approval_summary_prompt: "collavre.ai_agent.approval.summary_prompt",
       approval_gate_task_context: "collavre.approval_gate.task_context",
       question_card_task_context: "collavre.question_card.task_context",
+      response_await_task_context: "collavre.response_await.task_context",
       a2a_request_description: "collavre.ai_agent.a2a.request_description",
       a2a_focus_instruction: "collavre.ai_agent.a2a.focus_instruction",
       a2a_completion_instruction: "collavre.ai_agent.a2a.completion_instruction",

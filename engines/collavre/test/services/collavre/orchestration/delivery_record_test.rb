@@ -511,6 +511,10 @@ module Collavre
         turn.update!(trigger_event_payload: turn.reload.trigger_event_payload.merge(
           ResumeContext::KEY => ResumeContext.capture(turn, reason: :server_restart)
         ))
+        # ResponseCallbackJob's, on the continuation it creates.
+        turn.update!(trigger_event_payload: turn.reload.trigger_event_payload.merge(
+          ResponseContext::KEY => { "content" => "Answer" }, ResponseAwait::ORIGIN_KEY => 1
+        ))
         # Workflow::TaskAdmission.start!'s execution stamp.
         turn.update!(trigger_event_payload: ExecutionFence.stamp(turn.reload.trigger_event_payload, job_id: "job"))
         # AiAgentJob's running -> delegated handoff marker.

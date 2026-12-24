@@ -69,6 +69,12 @@ module Collavre
         chat.merge("mentioned_users" => mentions, "mentioned_user" => mentions.first)
       end
 
+      # Addresses a turn to one agent that its content does not mention.
+      def self.target_chat(agent_id)
+        target = { "id" => agent_id }
+        { "mentioned_users" => [ target ], "mentioned_user" => target }
+      end
+
       # Every mentioned user, in mention order. Plural because a comment that
       # names two agents has to reach both: routing that keeps only the first
       # silently drops the rest, and "@someone: report / @agent: your turn" —

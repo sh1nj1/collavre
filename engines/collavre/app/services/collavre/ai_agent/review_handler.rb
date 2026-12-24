@@ -55,11 +55,9 @@ module Collavre
 
         task.task_actions.create!(
           action_type: "review_updated",
-          payload: {
-            quoted_comment_id: quoted_comment.id,
-            original_comment_id: @original_comment.id,
-            content: response_content
-          },
+          payload: Orchestration::ExecutionFence.tag(
+            task, quoted_comment_id: quoted_comment.id, original_comment_id: @original_comment.id, content: response_content
+          ),
           status: "done"
         )
 

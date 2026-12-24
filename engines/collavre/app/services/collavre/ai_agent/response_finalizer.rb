@@ -75,7 +75,7 @@ module Collavre
           locals: { comment: @reply_comment, streaming: false }
         )
 
-        log_action("reply_created", { comment_id: @reply_comment.id, content: @response_content })
+        log_action("reply_created", Orchestration::ExecutionFence.tag(@task, comment_id: @reply_comment.id, content: @response_content))
         @reply_comment.notify_ai_completion
       end
 
@@ -99,7 +99,7 @@ module Collavre
           task: @task
         )
 
-        log_action("reply_created", { comment_id: reply_comment.id, content: @response_content })
+        log_action("reply_created", Orchestration::ExecutionFence.tag(@task, comment_id: reply_comment.id, content: @response_content))
         reassociate_activity_logs(@original_comment, reply_comment)
         reply_comment
       end

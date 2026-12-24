@@ -80,6 +80,12 @@ module Collavre
         task.trigger_event_payload.is_a?(Hash) ? task.trigger_event_payload[GENERATION_KEY] : nil
       end
 
+      # A task_action payload marked with the execution that wrote it, so a
+      # later attempt's record is told from an interrupted one's (FinalAnswer).
+      def tag(task, **payload)
+        payload.stringify_keys.merge(GENERATION_KEY => generation(task))
+      end
+
       # Whether the attempt that started under this generation has been set
       # aside since: the task was resumed (generation cleared) or started again
       # (a new one). The in-process worker's counterpart of current?.

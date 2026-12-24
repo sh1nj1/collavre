@@ -5,6 +5,10 @@ module Collavre
     # Persists only the identity of the failed turn and a proxy session id.
     # Login URLs, one-time codes and credentials never enter comments or tasks.
     class InlineLogin
+      REPLAYED_KEYS = [
+        Orchestration::TaskCoalescer::PAYLOAD_KEY, Orchestration::ResponseContext::KEY, Orchestration::ResponseAwait::ORIGIN_KEY
+      ].freeze
+
       attr_reader :comment, :task, :workspace, :agent
 
       def self.record!(task, comment, error, content:, retryable:)
@@ -263,8 +267,8 @@ module Collavre
 
       def retry_payload(source)
         # Rebuild content and mentions after login, before matching current routing.
-        # Merged comments are part of the original request, not delivery state.
-        stripped_keys = (Orchestration::DeliveryRecord::TURN_SCOPED_KEYS + Orchestration::DeliveryRecord::DISPATCH_SCOPED_KEYS) - [ Orchestration::TaskCoalescer::PAYLOAD_KEY ]
+        # Merged comments and an awaited answer are part of the original request, not delivery state.
+        stripped_keys = (Orchestration::DeliveryRecord::TURN_SCOPED_KEYS + Orchestration::DeliveryRecord::DISPATCH_SCOPED_KEYS) - REPLAYED_KEYS
         payload = Orchestration::TaskCoalescer.reanchor_payload(task.trigger_event_payload, source)
             .except("engine_login", *stripped_keys)
         # Preserve explicit principals, including nil. Shared workspaces have no

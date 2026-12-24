@@ -45,6 +45,7 @@ ko:
       approval_summary_prompt: "승인 요청 요약"
       approval_gate_task_context: "승인 도구"
       question_card_task_context: "질문 카드"
+      response_await_task_context: "응답 대기"
       a2a_request_description: "에이전트 요청"
       a2a_focus_instruction: "요청 집중"
       a2a_completion_instruction: "에이전트 완료 보고"

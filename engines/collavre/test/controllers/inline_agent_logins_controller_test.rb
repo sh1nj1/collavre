@@ -818,6 +818,38 @@ class InlineAgentLoginsControllerTest < ActionDispatch::IntegrationTest
     end
   end
 
+  [ nil, :self ].each do |primary|
+    test "replaying a resumed parent keeps the awaited answer with #{primary || 'no'} primary agent" do
+      @original.topic.update!(primary_agent: (@agent if primary))
+      notice = @creative.comments.create!(user: @agent, content: "Child finished", topic_id: @original.topic_id, skip_dispatch: true)
+      answer = { "status" => "done", "agent" => "Child", "task_id" => 1, "topic_id" => 1, "content" => "Option B is best" }
+      @task.update!(trigger_event_name: "a2a_response", trigger_event_payload: @task.trigger_event_payload.merge(
+        "comment" => { "id" => notice.id }, "response_callback" => answer, "response_await_id" => 42
+      ))
+      queue_delayed_replay
+
+      payload = execute_replay_payloads.sole
+      assert_equal answer, payload["response_callback"]
+      assert_equal 42, payload["response_await_id"]
+    end
+  end
+
+  %w[a2a_response async_approval].each do |event|
+    test "replaying #{event} still reaches its agent in a topic pinned to another agent" do
+      @original.topic.update!(primary_agent: users(:ai_bot))
+      notice = @creative.comments.create!(user: @agent, content: "Resuming", topic_id: @original.topic_id, skip_dispatch: true)
+      resumed = Object.new.extend(Collavre::TurnContinuation).send(:create_continuation!, notice, @task, event, {})
+      login = @task.trigger_event_payload.slice("engine_login")
+      @task.update!(trigger_event_name: event, trigger_event_payload: resumed.trigger_event_payload.merge(login))
+      resumed.destroy!
+      queue_delayed_replay
+
+      payload = execute_replay_payloads.sole
+      assert_equal [ @agent.id ], Collavre::SystemEvents::ContextBuilder.mentioned_ids_in(payload)
+      assert_equal notice.id, payload.dig("comment", "id")
+    end
+  end
+
   [ nil, :other ].each do |primary|
     test "coalesced replay retains its merged mention with #{primary || 'no'} primary agent" do
       mention = prepare_merged_replay
@@ -827,7 +859,7 @@ class InlineAgentLoginsControllerTest < ActionDispatch::IntegrationTest
       assert_equal 1, payloads.size
       payload = payloads.first
       assert_includes payload["merged_comment_ids"], mention.id
-      (Collavre::Orchestration::DeliveryRecord::TURN_SCOPED_KEYS - [ "merged_comment_ids" ]).each do |key|
+      (Collavre::Orchestration::DeliveryRecord::TURN_SCOPED_KEYS - %w[merged_comment_ids response_callback response_await_id]).each do |key|
         assert_not payload.key?(key), "Replay must strip #{key}"
       end
       messages = Collavre::AiAgent::MessageBuilder.new(agent: @agent, context: payload, original_comment: @original).build[:messages]

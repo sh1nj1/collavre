@@ -45,6 +45,7 @@ en:
       approval_summary_prompt: "Approval summary"
       approval_gate_task_context: "Approval tool"
       question_card_task_context: "Question card"
+      response_await_task_context: "Response wait"
       a2a_request_description: "Agent request"
       a2a_focus_instruction: "Request focus"
       a2a_completion_instruction: "Agent completion report"

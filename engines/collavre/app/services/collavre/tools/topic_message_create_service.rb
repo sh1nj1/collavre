@@ -30,6 +30,13 @@ module Tools
       use task_status(comment_id:) to check execution and read reply summaries.
       A done task means a turn ended, not that the requested outcome was verified.
 
+      To delegate work and continue when it is answered, set await_response:
+      end your turn after posting, and Collavre starts a new turn for you in
+      your current topic with the other agent's final answer. No polling is
+      needed. One turn can await one response. A turn that fails or is
+      cancelled sends no answer; check it with task_status. Outside a native
+      agent turn, also pass task_id from the prompt.
+
       To put a request in front of a person, quote the message it is about with
       quoted_comment_id, set review_type ("question" to ask, "review" to request
       a review) and @mention that person. Such a request appears in the person's
@@ -48,17 +55,22 @@ module Tools
       description: "A message in the same creative that this message is about. Required with review_type."
     tool_param :review_type, required: false,
       description: "question or review: asks the mentioned person to answer. Requires quoted_comment_id."
+    tool_param :await_response, required: false,
+      description: "true: resume you in your current topic with the answer to this message. End your turn after posting."
+    tool_param :task_id, required: false,
+      description: "Your current task ID supplied by Collavre in the prompt. Only used with await_response."
 
     sig do
       params(topic_id: Integer, content: String, quoted_comment_id: T.nilable(Integer),
-        review_type: T.nilable(String)).returns(T::Hash[Symbol, T.untyped])
+        review_type: T.nilable(String), await_response: T.nilable(T::Boolean), task_id: T.nilable(Integer)).returns(T::Hash[Symbol, T.untyped])
     end
-    def call(topic_id:, content:, quoted_comment_id: nil, review_type: nil)
+    def call(topic_id:, content:, quoted_comment_id: nil, review_type: nil, await_response: nil, task_id: nil)
       user = Current.user || raise(I18n.t("collavre.tools.topic_message_create.errors.current_user_required"))
       topic = Topic.find(topic_id)
       TopicAuthorizer.authorize_feedback!(topic, user: user)
       principal = workspace_user(user)
       @request = TopicMessageRequest.new(topic, quoted_comment_id, review_type)
+      @await = ResponseAwaitRequest.build(await_response, task_id, topic: topic, person_request: @request.present?)
       envelope = agent_envelope if user.ai_user?
 
       judgments = {}
@@ -71,7 +83,7 @@ module Tools
         dispatch_agent_message(comment, user, principal, selection, envelope)
       end
 
-      serialize(comment)
+      serialize(comment).merge(@await&.result.to_h)
     end
 
     private
@@ -92,12 +104,26 @@ module Tools
         )
         prepare_comment!(comment)
         comment.save!
-        # Only a principal-less self-route needs to roll back the comment.
-        if user.ai_user? && principal.nil? && !@request.present?
-          reject_selected_self_route!(yield(comment).agents, user, principal)
-        end
+        @await&.register!(comment)
+        verify_responders!(comment, user, principal) { yield(comment).agents } unless @request.present?
 
         comment
+      end
+    end
+
+    # Only a principal-less self-route or an awaited message nobody would
+    # answer needs to roll back the comment.
+    def verify_responders!(comment, user, principal)
+      if user.ai_user?
+        return unless principal.nil? || @await
+
+        agents = yield
+        reject_selected_self_route!(agents, user, principal)
+        @await&.reject_unanswerable!(agents)
+      elsif @await
+        # Posted with the creator's token: Comment dispatches it after commit,
+        # as a person's message, so ask with that payload.
+        @await.reject_unanswerable!(Orchestration::AgentOrchestrator.prepare_selection("comment_created", comment.dispatch_payload).agents)
       end
     end
 
@@ -190,7 +216,8 @@ module Tools
     end
 
     def agent_envelope
-      parent = SystemEvents::Envelope.in(Current.agent_turn&.dig(:task)&.trigger_event_payload)
+      task = @await&.task || Current.agent_turn&.dig(:task)
+      parent = SystemEvents::Envelope.in(task&.trigger_event_payload)
       SystemEvents::Envelope.child("comment_created", parent: parent, source: "a2a")
     end
 
