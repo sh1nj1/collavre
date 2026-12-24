@@ -54,6 +54,10 @@ module Collavre
 
     config.app_version = Collavre::VERSION
 
+    # Finished jobs are kept this long for troubleshooting, then deleted by
+    # finished_job_prune in config/recurring.yml. Failed jobs are never pruned.
+    config.solid_queue.clear_finished_jobs_after = 7.days
+
     # Configuration for the application, engines, and railties goes here.
     #
     # These settings can be overridden in specific environments using the files
