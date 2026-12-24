@@ -239,6 +239,8 @@ export default class extends Controller {
     this.resetAgentActivity()
     this.renderParticipants([])
     this.renderTypingIndicator()
+    this.element.style.removeProperty('--chat-visible-height')
+    this.element.style.removeProperty('--chat-visible-top')
     this.element.style.bottom = ''
   }
 
@@ -575,11 +577,14 @@ export default class extends Controller {
     if (window.visualViewport) {
       this.visualViewportHandler = () => this.adjustForKeyboard()
       window.visualViewport.addEventListener('resize', this.visualViewportHandler)
+      window.visualViewport.addEventListener('scroll', this.visualViewportHandler)
     }
   }
 
   handleBlur() {
     this.stoppedTyping()
+    this.element.style.removeProperty('--chat-visible-height')
+    this.element.style.removeProperty('--chat-visible-top')
     this.element.style.bottom = ''
     this.element.style.maxHeight = ''
     this.releaseVisualViewport()
@@ -587,6 +592,7 @@ export default class extends Controller {
 
   releaseVisualViewport() {
     window.visualViewport?.removeEventListener('resize', this.visualViewportHandler)
+    window.visualViewport?.removeEventListener('scroll', this.visualViewportHandler)
     this.visualViewportHandler = null
   }
 
@@ -600,6 +606,8 @@ export default class extends Controller {
     let inset = 0
     if (window.visualViewport) {
       const vv = window.visualViewport
+      this.element.style.setProperty('--chat-visible-height', `${vv.height}px`)
+      this.element.style.setProperty('--chat-visible-top', `${vv.offsetTop}px`)
       inset = window.innerHeight - (vv.height + vv.offsetTop)
       if (inset < 0) inset = 0
     }
@@ -610,7 +618,7 @@ export default class extends Controller {
   }
 
   isMobile() {
-    return window.innerWidth <= 600
+    return window.innerWidth <= 600 || (window.innerWidth <= 960 && window.innerHeight <= 500)
   }
 
   updateReadReceiptPresence(presentIds = []) {

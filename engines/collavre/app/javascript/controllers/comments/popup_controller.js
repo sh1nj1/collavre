@@ -96,7 +96,7 @@ export default class extends Controller {
     this.mobileHistory.connect()
     document.addEventListener('keydown', this.handleChatNavKeydown)
     this.dockedMediaQuery = typeof window.matchMedia === 'function'
-      ? window.matchMedia('(min-width: 768px)')
+      ? window.matchMedia('(min-width: 768px) and (height > 500px), (width > 960px)')
       : {
           matches: window.innerWidth >= 768,
           addEventListener() {},
@@ -405,8 +405,13 @@ export default class extends Controller {
     if (this.fullscreen) this.fullscreen.previousUrl = value
   }
 
+  toggleBar({ currentTarget }) {
+    const expanded = currentTarget.getAttribute('aria-expanded') === 'true'
+    currentTarget.setAttribute('aria-expanded', String(!expanded))
+  }
+
   isMobile() {
-    return window.innerWidth <= 600
+    return window.innerWidth <= 600 || (window.innerWidth <= 960 && window.innerHeight <= 500)
   }
 
   isDocked() {

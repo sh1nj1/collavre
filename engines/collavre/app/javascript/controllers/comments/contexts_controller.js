@@ -148,7 +148,7 @@ export default class extends Controller {
             const activeLinked = this.contexts.filter(c => !c.disabled).length
             const selfActive = this.selfContextDisabled ? 0 : 1
             const total = activeLinked + selfActive
-            this.toggleButtonTarget.innerHTML = `${CONTEXT_LINK_ICON} ${total}`
+	    this.toggleButtonTarget.innerHTML = `${CONTEXT_LINK_ICON} <span class="context-toggle-count">${total}</span>`
         } else {
             this.toggleButtonTarget.innerHTML = CONTEXT_LINK_ICON
         }
