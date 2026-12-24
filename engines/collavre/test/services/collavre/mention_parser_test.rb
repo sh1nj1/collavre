@@ -238,7 +238,11 @@ module Collavre
         "unclosed fence" => "```\n@SampleBot: go",
         "fence inside a list item" => "- ```\n  @SampleBot: go\n  ```",
         "inline code" => "write `ask @SampleBot: go` to call",
-        "double backtick code" => "write ``a ` @SampleBot: go`` to call"
+        "double backtick code" => "write ``a ` @SampleBot: go`` to call",
+        "code ending in a backslash" => "write `a\\` and `ask @SampleBot: go`",
+        "code spanning lines" => "write `ask\n@SampleBot: go` to call",
+        "code with a longer delimiter" => "write ```` ``` @SampleBot: go ```` to call",
+        "code after wide characters" => "한글 `예시 @SampleBot: go` 입니다"
       }.each do |label, text|
         assert_empty MentionParser.routing_users(text), label
       end
@@ -258,7 +262,11 @@ module Collavre
         "after a fence with CRLF line endings" => "```\r\n@Other: x\r\n```\r\n@SampleBot: go",
         "after one-line triple backticks" => "```x``` then\n@SampleBot: go",
         "between inline code" => "`a` @SampleBot: run `b`",
-        "with an unmatched backtick" => "it's ` odd, @SampleBot: go"
+        "with an unmatched backtick" => "it's ` odd, @SampleBot: go",
+        "between escaped backticks" => "Use \\` literally, @SampleBot: please check \\` handling",
+        "after an escaped backtick and code" => "a \\` b `c` @SampleBot: go",
+        "between code spans on one line" => "한글 `예시` @SampleBot: go `@Other: x`",
+        "after code spanning lines" => "`a\nb` @SampleBot: go"
       }.each do |label, text|
         assert_equal [ user ], MentionParser.routing_users(text), label
       end

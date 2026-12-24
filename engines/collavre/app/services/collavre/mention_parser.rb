@@ -38,11 +38,7 @@ module Collavre
 
     QUOTED_LINE = /^[ \t]*>[^\n]*/
 
-    FENCE_MARKER = /`{3}|~{3}/
-
-    # Only one- and two-backtick spans: matching any run length needs a
-    # backreference, which goes quadratic on a message made of backticks.
-    INLINE_CODE = /(?<!`)(?:``(?!`)[^\n]*?(?<!`)``|`[^`\n]+`)(?!`)/
+    CODE_MARKER = /`|~{3}/
 
     # Any "@" that could start a mention, however it is decorated ("**@Name").
     BARE_MENTION = /(?<![A-Za-z0-9_@])@(?=([^\n\r]{1,50}))/
@@ -147,29 +143,49 @@ module Collavre
     end
 
     def self.routing_text(text)
-      # Inline code leaves a backtick behind so the text around it is not joined
-      # into, or newly separated as, a mention.
-      without_fenced_code(text.to_s.gsub(QUOTED_LINE, "")).gsub(INLINE_CODE, "`")
+      without_code(text.to_s.gsub(QUOTED_LINE, ""))
     end
     private_class_method :routing_text
 
-    # Where a fence ends depends on the list item holding it, so ask the Markdown
-    # parser: guessing too late would silently drop every call after the fence.
-    def self.without_fenced_code(text)
-      return text unless text.match?(FENCE_MARKER)
+    # Escapes, delimiter lengths and list nesting all decide where code ends, so
+    # ask the Markdown parser: a wrong guess silently drops a real call.
+    def self.without_code(text)
+      return text unless text.match?(CODE_MARKER)
 
-      lines = text.gsub(/\r\n?/, "\n").split("\n", -1)
-      Commonmarker.parse(text).walk do |node|
-        next unless node.type == :code_block && node.fenced?
-
-        position = node.source_position
-        (position[:start_line]..position[:end_line]).each { |number| lines[number - 1] = "" }
+      source = text.gsub(/\r\n?/, "\n")
+      kept = +""
+      cursor = 0
+      code_ranges(source).each do |range, replacement|
+        kept << source.byteslice(cursor...range.begin) << replacement
+        cursor = range.end
       end
-      lines.join("\n")
+      kept << source.byteslice(cursor..)
     rescue Commonmarker::NestingDepthExceededError
       text
     end
-    private_class_method :without_fenced_code
+    private_class_method :without_code
+
+    # Byte ranges, because that is how the parser counts columns.
+    def self.code_ranges(source)
+      line_starts = [ 0 ]
+      source.each_line { |line| line_starts << line_starts.last + line.bytesize }
+
+      ranges = []
+      Commonmarker.parse(source).walk do |node|
+        position = node.source_position
+        if node.type == :code
+          first = line_starts[position[:start_line] - 1] + position[:start_column] - 1
+          last = line_starts[position[:end_line] - 1] + position[:end_column]
+          # Inline code leaves a backtick behind so the text around it is not
+          # joined into, or newly separated as, a mention.
+          ranges << [ first...last, "`" ]
+        elsif node.type == :code_block && node.fenced?
+          ranges << [ line_starts[position[:start_line] - 1]...line_starts[position[:end_line]], "\n" ]
+        end
+      end
+      ranges
+    end
+    private_class_method :code_ranges
 
     # Without a colon nothing marks where a name ends (Korean particles attach
     # directly to it), so every prefix is a candidate, longest first.
