@@ -16,6 +16,18 @@ class SharedControlsPreviewTest < ViewComponent::TestCase
     end
   end
 
+  test "chat and inbox show localized approval actions in decision order" do
+    %i[en ko].each do |locale|
+      preview = render_preview(:approval_actions, from: SharedControlsPreview, params: { locale: locale })
+      %w[approval-decisions attention-actions].each do |group|
+        buttons = preview.css(".#{group} button[type=button]")
+        assert_equal %w[cancel-comment-btn deny-comment-btn approve-comment-btn], buttons.map { |button| button["class"] }
+        assert_equal %w[cancel deny approve].map { |action| I18n.t!("collavre.comments.#{action}_button", locale: locale) },
+          buttons.map(&:text)
+      end
+    end
+  end
+
   test "translation examples distinguish original, translated and retry states" do
     %i[en ko].each do |locale|
       source = locale == :ko ? :en : :ko

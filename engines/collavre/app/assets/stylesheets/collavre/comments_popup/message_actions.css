@@ -338,8 +338,7 @@
     border-radius: 999px;
 }
 
-.approval-badge.cancelled-label,
-.cancel-comment-btn {
+.approval-badge.cancelled-label {
     background: var(--surface-btn);
     color: var(--text-secondary);
     border: 1px solid var(--border-color);
@@ -363,6 +362,16 @@
     font-size: 0.875rem;
     font-weight: 600;
     border-radius: var(--radius-2);
+}
+
+:is(.approval-decisions, .attention-actions) .cancel-comment-btn {
+    background: transparent;
+    color: var(--text-primary);
+    border: 1px solid var(--border-color);
+}
+
+:is(.approval-decisions, .attention-actions) .cancel-comment-btn:hover {
+    background: var(--surface-hover);
 }
 
 :is(.approval-decisions, .attention-actions) .approve-comment-btn {

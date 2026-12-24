@@ -12,6 +12,11 @@ class SharedControlsPreview < ViewComponent::Preview
     render_with_template
   end
 
+  # Compare the chat and inbox decision buttons in both themes.
+  def approval_actions
+    render_with_template
+  end
+
   # Tab between the round add action and the expanded topic list.
   def chat_actions
     render_with_template
