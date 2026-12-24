@@ -251,6 +251,11 @@ module Collavre
         "after a quote" => "> @Other: old\n\n@SampleBot: go",
         "after a fence" => "```\n@Other: x\n```\n@SampleBot: go",
         "after a list fence" => "- ```\n  x\n  ```\n\n@SampleBot: go",
+        "after a list item ends its unclosed fence" => "- ```\n  @Other: x\n\n@SampleBot: go",
+        "after an unclosed fence on a list continuation line" => "- item\n  ```\n  @Other: x\n\n@SampleBot: go",
+        "in the item after an unclosed list fence" => "- ```\n  @Other: x\n- @SampleBot: go",
+        "after a nested unclosed list fence" => "- a\n  - ```\n    @Other: x\n\n@SampleBot: go",
+        "after a fence with CRLF line endings" => "```\r\n@Other: x\r\n```\r\n@SampleBot: go",
         "after one-line triple backticks" => "```x``` then\n@SampleBot: go",
         "between inline code" => "`a` @SampleBot: run `b`",
         "with an unmatched backtick" => "it's ` odd, @SampleBot: go"
@@ -262,6 +267,15 @@ module Collavre
     test "routing handles blank text" do
       assert_empty MentionParser.routing_users(nil)
       assert_empty MentionParser.routing_users("")
+    end
+
+    test "routing keeps calls when the message nests too deeply to parse" do
+      user = create_user("SampleBot", llm_vendor: "openai")
+      too_deep = ->(*) { raise Commonmarker::NestingDepthExceededError }
+
+      Commonmarker.stub(:parse, too_deep) do
+        assert_equal [ user ], MentionParser.routing_users("```\nx\n```\n@SampleBot: go")
+      end
     end
 
     test "routing stays fast on a message made of backtick runs" do

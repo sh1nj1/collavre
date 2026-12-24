@@ -1,3 +1,5 @@
+require "commonmarker"
+
 module Collavre
   # Centralized mention parsing and resolution.
   # All @mention logic should go through this module so changes
@@ -36,14 +38,7 @@ module Collavre
 
     QUOTED_LINE = /^[ \t]*>[^\n]*/
 
-    # An unclosed fence runs to the end of the text, as it does when rendered.
-    # List markers may precede the opening fence; missing one would make its
-    # closing fence look like an opening and hide every call after it.
-    FENCED_CODE = /
-      ^[ \t]*(?:(?:[-*+]|\d+[.)])[ \t]+)*
-      (?:(?<fence>`{3,})[^`\n]*|(?<fence>(?>~{3,}))[^\n]*)
-      (?:\n.*?(?:^[ \t]*\k<fence>[`~]*[ \t]*\r?$|\z)|\z)
-    /mx
+    FENCE_MARKER = /`{3}|~{3}/
 
     # Only one- and two-backtick spans: matching any run length needs a
     # backreference, which goes quadratic on a message made of backticks.
@@ -154,9 +149,27 @@ module Collavre
     def self.routing_text(text)
       # Inline code leaves a backtick behind so the text around it is not joined
       # into, or newly separated as, a mention.
-      text.to_s.gsub(QUOTED_LINE, "").gsub(FENCED_CODE, "").gsub(INLINE_CODE, "`")
+      without_fenced_code(text.to_s.gsub(QUOTED_LINE, "")).gsub(INLINE_CODE, "`")
     end
     private_class_method :routing_text
+
+    # Where a fence ends depends on the list item holding it, so ask the Markdown
+    # parser: guessing too late would silently drop every call after the fence.
+    def self.without_fenced_code(text)
+      return text unless text.match?(FENCE_MARKER)
+
+      lines = text.gsub(/\r\n?/, "\n").split("\n", -1)
+      Commonmarker.parse(text).walk do |node|
+        next unless node.type == :code_block && node.fenced?
+
+        position = node.source_position
+        (position[:start_line]..position[:end_line]).each { |number| lines[number - 1] = "" }
+      end
+      lines.join("\n")
+    rescue Commonmarker::NestingDepthExceededError
+      text
+    end
+    private_class_method :without_fenced_code
 
     # Without a colon nothing marks where a name ends (Korean particles attach
     # directly to it), so every prefix is a candidate, longest first.
