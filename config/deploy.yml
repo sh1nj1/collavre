@@ -45,6 +45,7 @@ env:
     - SECRET_KEY_BASE
     - COLLAVRE_LOCAL_DOCKER
     - DATABASE_URL
+    - COMMENT_ACTIONS_READ_ENABLED
     - PORT
     - COLLAVRE_DEFAULT_LLM_VENDOR
     - COLLAVRE_DEFAULT_LLM_MODEL
@@ -106,11 +107,6 @@ env:
     # least 96 active gateways within the three-minute health TTL even if every
     # probe takes the 22-second legacy-fallback worst case.
     GATEWAY_HEALTH_THREADS: "<%= ENV.fetch('GATEWAY_HEALTH_THREADS', '12') %>"
-
-    # Read comment action state from comment_actions instead of comments. Turn
-    # on only after collavre:comment_actions:verify passes; turning it off is
-    # the rollback. See docs/comment_actions.md.
-    COMMENT_ACTIONS_READ_ENABLED: "<%= ENV.fetch('COMMENT_ACTIONS_READ_ENABLED', 'false') %>"
 
     # Override the Active Record pool size formula in config/database.yml
     # (RAILS_MAX_THREADS + AI_AGENT_THREADS + GATEWAY_HEALTH_THREADS + 10).
