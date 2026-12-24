@@ -27,9 +27,14 @@ class MobileLandscapeChatTest < ApplicationSystemTestCase
 
   test "the topic picker for selected messages opens above the chat" do
     assert_selector "#comments-popup #comment_#{@comment.id}"
-    assert_equal [ 0, 750 ], page.evaluate_script(<<~JS)
-      (({ left, width }) => [left, width])(document.getElementById('comments-popup').getBoundingClientRect())
+    # Reserve scrollbar space on macOS too, matching the Linux CI viewport.
+    page.execute_script(<<~JS)
+      const style = document.createElement('style')
+      style.textContent = 'html { overflow-y: scroll; } ::-webkit-scrollbar { width: 15px; }'
+      document.head.append(style)
     JS
+    popup = page.evaluate_script("document.getElementById('comments-popup').getBoundingClientRect().toJSON()")
+    assert_equal [ 0, page.evaluate_script("document.documentElement.clientWidth") ], popup.values_at("left", "width")
 
     find("#comment_#{@comment.id} .comment-select-checkbox", visible: :all).execute_script("this.click()")
     find(".selection-action-topic").click
