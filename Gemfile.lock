@@ -225,7 +225,7 @@ GEM
       base64
       ssrf_filter (~> 1.5)
     date (3.6.0)
-    debug (1.13.1)
+    debug (1.13.2)
       irb (~> 1.17)
       reline (>= 0.3.8)
     declarative (0.0.20)
