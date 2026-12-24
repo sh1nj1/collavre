@@ -262,6 +262,26 @@ module Collavre
       assert_equal "Covers both", continuation.trigger_event_payload.dig("response_callback", "content")
     end
 
+    test "a waiter cancelled at promotion leaves the answer to the turn that read its instruction" do
+      child, waiter = turn_that_read_a_waiting_instruction
+      Orchestration::AgentOrchestrator.dequeue_next_for_topic(@work.id, @creative.id)
+      assert_equal "cancelled", waiter.reload.status
+      ResponseAwaitSweepJob.perform_now
+      assert_equal [ child.id, "Covers both" ], continuation.trigger_event_payload["response_callback"].values_at("task_id", "content")
+    end
+
+    test "a waiter promoted onto a newer comment does not answer for the instruction it lost" do
+      newer = nil
+      child, waiter = turn_that_read_a_waiting_instruction do
+        newer = @work.comments.create!(creative: @creative, user: @owner, content: "Newer", skip_dispatch: true)
+      end
+      Orchestration::AgentOrchestrator.dequeue_next_for_topic(@work.id, @creative.id)
+      assert_equal newer.id, waiter.reload.trigger_event_payload.dig("comment", "id")
+      finish(waiter, "About the newer comment")
+      run_callbacks_now
+      assert_equal [ child.id, "Covers both" ], continuation.trigger_event_payload["response_callback"].values_at("task_id", "content")
+    end
+
     test "the sweep dispatches a claimed continuation again until it starts" do
       child = await_task(@child_agent, @work, delegate)
       finish(@parent)
@@ -354,6 +374,21 @@ module Collavre
 
     test "open awaits have a supporting index" do
       assert ActiveRecord::Base.connection.index_exists?(:task_actions, :task_id, name: "index_task_actions_on_open_response_awaits")
+    end
+
+    private
+
+    # The instruction was parked first, then read as history by the running turn.
+    def turn_that_read_a_waiting_instruction
+      earlier = @work.comments.create!(creative: @creative, user: @owner, content: "Earlier", skip_dispatch: true)
+      child = await_task(@child_agent, @work, earlier)
+      instruction = delegate
+      waiter = Task.find_by!(trigger_comment_id: instruction.id, status: "queued")
+      child.update!(trigger_event_payload: child.trigger_event_payload.merge(Orchestration::DeliveryRecord::KEY => [ instruction.id ]))
+      yield if block_given?
+      finish(@parent)
+      finish(child, "Covers both")
+      [ child, waiter ]
     end
   end
 end

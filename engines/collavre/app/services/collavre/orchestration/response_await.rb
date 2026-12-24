@@ -5,8 +5,8 @@ module Collavre
     # One turn waiting for the answer to one instruction it posted.
     #
     # The record is a task_action of the waiting turn:
-    #   payload  comment_id (the instruction), absorbed_by_task_ids (running
-    #            turns that read it, so its own dispatch was dropped), then
+    #   payload  comment_id (the instruction), absorbed_by_task_ids (turns
+    #            that read it, so its own dispatch or waiter was dropped), then
     #            resume_task_id
     #   result   the answer as it was when the child finished (ResponseContext)
     #   status   pending -> done, once the continuation has started
@@ -67,15 +67,28 @@ module Collavre
         end
       end
 
+      # Called when a waiter is promoted (AgentOrchestrator): the instructions it
+      # carries that an earlier turn was already given are answered by that turn,
+      # not by whatever the waiter does next. That turn has usually ended, so
+      # ResponseAwaitSweepJob picks up its answer.
+      def record_deliveries!(context, delivered)
+        waiting = [ context.dig("comment", "id"), *context[TaskCoalescer::PAYLOAD_KEY] ].compact.map(&:to_i)
+        delivered.each do |turn, comment_ids|
+          (waiting & comment_ids).each { |comment_id| record_absorption!(comment_id, turn) }
+        end
+      end
+
       # If such a turn never reached its provider, the dropped dispatch is
       # restored and the restored task answers instead.
       def absorbed_by(await)
         Task.where(id: await.payload[ABSORBED_KEY]).order(:id).reject(&:ended_undelivered?)
       end
 
-      # The answer to store, or nil while there is none to wait out.
+      # The answer to store, or nil while there is none to wait out. A turn that
+      # read the instruction comes first: the task created for it may have been
+      # moved on to another comment.
       def capture(await)
-        candidates = Tools::TaskLineage.for_comment(await.payload["comment_id"]).order(:id) + absorbed_by(await)
+        candidates = absorbed_by(await) + Tools::TaskLineage.for_comment(await.payload["comment_id"]).order(:id)
         task = candidates.lazy.filter_map { |candidate| concluding_task(candidate) }.first
         task && snapshot(await, task)
       end
