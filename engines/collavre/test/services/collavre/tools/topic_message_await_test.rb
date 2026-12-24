@@ -98,6 +98,20 @@ module Collavre
         end
       end
 
+      test "a creator's token is held to the same rule, so the turn keeps its await" do
+        Current.agent_turn = nil
+        Current.user = @owner
+        @work.update!(primary_agent: nil)
+        User.where.not(llm_vendor: nil).update_all(routing_expression: nil)
+        assert_no_difference([ "Comment.count", "TaskAction.count" ]) do
+          assert_error("no_responder") { post_message(await_response: true, task_id: @parent.id) }
+        end
+
+        @work.update!(primary_agent: @child_agent)
+        assert_enqueued_jobs(1, only: AiAgentJob) { delegate(task_id: @parent.id) }
+        assert the_await
+      end
+
       test "messages exist in both languages" do
         %w[pending notice context answer no_answer truncated instruction_label task_context
            errors.invalid_task errors.already_awaiting errors.same_topic errors.workflow

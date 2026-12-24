@@ -105,15 +105,25 @@ module Tools
         prepare_comment!(comment)
         comment.save!
         @await&.register!(comment)
-        # Only a principal-less self-route or an awaited message nobody would
-        # answer needs to roll back the comment.
-        if user.ai_user? && (principal.nil? || @await) && !@request.present?
-          agents = yield(comment).agents
-          reject_selected_self_route!(agents, user, principal)
-          @await&.reject_unanswerable!(agents)
-        end
+        verify_responders!(comment, user, principal) { yield(comment).agents } unless @request.present?
 
         comment
+      end
+    end
+
+    # Only a principal-less self-route or an awaited message nobody would
+    # answer needs to roll back the comment.
+    def verify_responders!(comment, user, principal)
+      if user.ai_user?
+        return unless principal.nil? || @await
+
+        agents = yield
+        reject_selected_self_route!(agents, user, principal)
+        @await&.reject_unanswerable!(agents)
+      elsif @await
+        # Posted with the creator's token: Comment dispatches it after commit,
+        # as a person's message, so ask with that payload.
+        @await.reject_unanswerable!(Orchestration::AgentOrchestrator.prepare_selection("comment_created", comment.dispatch_payload).agents)
       end
     end
 
