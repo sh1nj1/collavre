@@ -19,7 +19,8 @@ module Collavre
     # @param notice [Comment] the message in the topic that announces the turn
     def create_continuation!(notice, origin, event_name, extra)
       context = notice.dispatch_payload.deep_stringify_keys
-      context["chat"]["mentioned_users"] = [ { "id" => origin.agent_id } ]
+      context["chat"].merge!(SystemEvents::ContextBuilder.target_chat(origin.agent_id))
+      context[Orchestration::TaskCoalescer::CONTINUED_AGENT_KEY] = origin.agent_id
       context["workspace_user_id"] = AiAgent::TaskWorkspaceUser.resolve(origin)&.id
       context.merge!(extra)
       continue_trigger_loop(notice.creative, origin, context)

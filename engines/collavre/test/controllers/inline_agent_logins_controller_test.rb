@@ -834,6 +834,22 @@ class InlineAgentLoginsControllerTest < ActionDispatch::IntegrationTest
     end
   end
 
+  %w[a2a_response async_approval].each do |event|
+    test "replaying #{event} still reaches its agent in a topic pinned to another agent" do
+      @original.topic.update!(primary_agent: users(:ai_bot))
+      notice = @creative.comments.create!(user: @agent, content: "Resuming", topic_id: @original.topic_id, skip_dispatch: true)
+      resumed = Object.new.extend(Collavre::TurnContinuation).send(:create_continuation!, notice, @task, event, {})
+      login = @task.trigger_event_payload.slice("engine_login")
+      @task.update!(trigger_event_name: event, trigger_event_payload: resumed.trigger_event_payload.merge(login))
+      resumed.destroy!
+      queue_delayed_replay
+
+      payload = execute_replay_payloads.sole
+      assert_equal [ @agent.id ], Collavre::SystemEvents::ContextBuilder.mentioned_ids_in(payload)
+      assert_equal notice.id, payload.dig("comment", "id")
+    end
+  end
+
   [ nil, :other ].each do |primary|
     test "coalesced replay retains its merged mention with #{primary || 'no'} primary agent" do
       mention = prepare_merged_replay

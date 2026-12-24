@@ -30,6 +30,11 @@ module Collavre
       # candidate and cancelled.
       ACQUIRED_ANCHOR_KEY = "acquired_comment_id"
 
+      # The agent a continuation resumes (TurnContinuation). Its notice names
+      # nobody, so rebuilding the chat block from the notice needs this to keep
+      # the turn addressed to that agent.
+      CONTINUED_AGENT_KEY = "continued_agent_id"
+
       # The statuses a survivor may still be in when a fold runs: both enqueue
       # doors hand over a `queued` row and both start-of-turn doors a `pending`
       # one. Anything else means it lost its turn between the caller reading it
@@ -89,8 +94,12 @@ module Collavre
           KeepDispatchAdmission.reanchor_comment(payload, comment),
           "chat" => SystemEvents::ContextBuilder.reanchor_chat(comment.content)
         )
+        if previous_id.to_i == comment.id && (agent_id = payload[CONTINUED_AGENT_KEY])
+          moved["chat"].merge!(SystemEvents::ContextBuilder.target_chat(agent_id))
+        end
         if previous_id && previous_id.to_i != comment.id
           moved[ACQUIRED_ANCHOR_KEY] = comment.id
+          moved.delete(CONTINUED_AGENT_KEY)
 
           # The per-user CLI Proxy workspace is part of the anchor's security
           # context. A waiter initially carried for one person can be promoted
