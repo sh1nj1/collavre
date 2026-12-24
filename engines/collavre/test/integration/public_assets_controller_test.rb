@@ -45,12 +45,31 @@ module Collavre
 
       assert_response :success
       assert_equal "hello world", response.body
+      assert_equal "noindex", response.headers["X-Robots-Tag"]
       assert_equal "text/plain", response.media_type
       cache_control = response.headers["Cache-Control"].to_s
       assert_match(/public/, cache_control)
       assert_match(/s-maxage=86400/, cache_control)
       assert_no_match(/immutable/, cache_control)
       assert CdnInvalidation.publicly_cached?(@blob.reload)
+    end
+
+    test "rejects misleading filenames and extra path segments before caching" do
+      publish(@creative)
+
+      %w[other.txt hello.pdf extra/hello.txt].each do |filename|
+        get "/public-assets/blobs/#{@blob.signed_id}/#{filename}"
+
+        assert_response :not_found
+        assert_equal "noindex", response.headers["X-Robots-Tag"]
+      end
+      assert_not CdnInvalidation.publicly_cached?(@blob.reload)
+    end
+
+    test "does not redirect a mismatched private filename" do
+      get "/public-assets/blobs/#{@blob.signed_id}/other.txt"
+
+      assert_response :not_found
     end
 
     test "serves public HTML attachments as binary downloads without executing HTML" do
@@ -92,6 +111,7 @@ module Collavre
       get "/public-assets/blobs/#{@blob.signed_id}/hello.txt"
 
       assert_response :found
+      assert_equal "noindex", response.headers["X-Robots-Tag"]
       assert_equal Rails.application.routes.url_helpers.rails_storage_proxy_path(@blob, only_path: true),
                    URI(response.location).path
       assert_equal "private, no-store", response.headers["Cache-Control"]
@@ -144,6 +164,7 @@ module Collavre
       with_integration_setting(:origin_shared_secret, "secret123") do
         get "/public-assets/blobs/#{@blob.signed_id}/hello.txt"
         assert_response :forbidden
+        assert_equal "noindex", response.headers["X-Robots-Tag"]
 
         get "/public-assets/blobs/#{@blob.signed_id}/hello.txt", headers: { "X-Origin-Secret" => "secret123" }
         assert_response :success

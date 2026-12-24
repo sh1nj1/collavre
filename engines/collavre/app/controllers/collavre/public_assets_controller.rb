@@ -23,10 +23,12 @@ module Collavre
     # (Collavre::CdnInvalidation), and s-maxage bounds anything that slips past.
     PUBLIC_CACHE_CONTROL = "public, max-age=3600, s-maxage=86400"
 
+    before_action { response.headers["X-Robots-Tag"] = "noindex" }
     before_action :verify_cloudfront_origin!
 
     def show
       blob = ActiveStorage::Blob.find_signed!(params[:signed_id])
+      return head :not_found unless params[:filename] == blob.filename.sanitized
       return redirect_to_authorized_path(blob) unless blob_readable?(blob, user: nil)
 
       # Re-check after marking so an unpublish or share revoke that landed since
