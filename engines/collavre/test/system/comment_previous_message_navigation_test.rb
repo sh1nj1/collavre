@@ -17,6 +17,21 @@ class CommentPreviousMessageNavigationTest < ApplicationSystemTestCase
     sign_in_via_ui(@user)
   end
 
+  test "first message button covers the messages behind it even when disabled" do
+    visit collavre.creatives_path(id: @creative.id, open_comments: true)
+    popup = find("#comments-popup")
+    background = popup.evaluate_script("getComputedStyle(this).backgroundColor")
+    previous = find("#scroll-prev-msg-btn")
+    assert_equal background, previous.evaluate_script("getComputedStyle(this).backgroundColor")
+
+    button = find("#scroll-first-msg-btn")
+    [ true, false ].each do |disabled|
+      button.execute_script("this.disabled = #{disabled}")
+      assert_equal background, button.evaluate_script("getComputedStyle(this).backgroundColor")
+      assert_equal "1", button.evaluate_script("getComputedStyle(this).opacity")
+    end
+  end
+
   test "previous message button loads and highlights the next message across a page boundary" do
     topic = @creative.main_topic(fallback_user: @user)
     previous_message = Comment.create!(
