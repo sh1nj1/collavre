@@ -144,10 +144,8 @@ module Collavre
         assert_equal [ @human_user.id ], mentions.pluck("id")
       end
 
-      test "quoted human mentions leave agent mentions unchanged" do
-        mentions = ContextBuilder.mentioned_users_for("> @John: @dev-agent: prior\n\nPlease check")
-
-        assert_equal [ @ai_agent.id ], mentions.pluck("id")
+      test "quoted mentions address neither people nor agents" do
+        assert_empty ContextBuilder.mentioned_users_for("> @John: @dev-agent: prior\n\nPlease check")
       end
 
       test "builds mentioned_users for every mentioned user in order" do

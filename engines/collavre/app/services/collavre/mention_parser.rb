@@ -1,3 +1,5 @@
+require "commonmarker"
+
 module Collavre
   # Centralized mention parsing and resolution.
   # All @mention logic should go through this module so changes
@@ -30,6 +32,22 @@ module Collavre
     # otherwise also match and truncate the name at its first space.
     MENTION_CANONICAL_AT_START = /\A@#{MENTION_NAME}:/
 
+    # Where a second mention starts inside one canonical match: "@A says, @B:"
+    # refers to A but calls B.
+    NESTED_MENTION = /(?<=#{MENTION_PREFIX_CHARS})@/
+
+    QUOTED_LINE = /^[ \t]*>[^\n]*/
+
+    CODE_MARKER = /`|~{3}/
+
+    # Any "@" that could start a mention, however it is decorated ("**@Name").
+    BARE_MENTION = /(?<![A-Za-z0-9_@])@(?=([^\n\r]{1,50}))/
+
+    # Bounds the names one comment can add to the lookup in `unrouted`.
+    MAX_BARE_MENTIONS = 10
+
+    Unrouted = Data.define(:agent_ids, :unresolved_count)
+
     # Extract the first mentioned name from text (returns nil if no mention found)
     def self.extract_name(text)
       extract_all_names(text).first
@@ -37,6 +55,13 @@ module Collavre
 
     # Extract all mentioned names from text, in the order they appear.
     def self.extract_all_names(text)
+      name_candidates(text).map(&:last).uniq
+    end
+
+    # The names each mention may stand for, most complete first. The whole match
+    # is kept beside the innermost name because a user name may itself contain
+    # " @"; only the user table can tell the two apart.
+    def self.name_candidates(text)
       return [] if text.blank?
 
       names = text.scan(MENTION_SCAN_PATTERN).flatten
@@ -49,8 +74,10 @@ module Collavre
         names.unshift(loose[1]) if loose
       end
 
-      names.map(&:strip).reject(&:blank?).uniq
+      names.map { |name| [ name, name.split(NESTED_MENTION).last.to_s ].map(&:strip).reject(&:blank?).uniq }
+           .reject(&:empty?)
     end
+    private_class_method :name_candidates
 
     # Find a User by case-insensitive name match
     def self.find_user_by_name(name)
@@ -73,27 +100,103 @@ module Collavre
     # rather than from the rows, which arrive in whatever order the database
     # picked.
     def self.resolve_all_users(text)
-      keys = extract_all_names(text).map { |name| name.strip.downcase }.uniq
-      return [] if keys.empty?
+      candidates = name_candidates(text)
+      users = users_by_name(candidates.flatten)
 
-      # Ordered by id, and first-wins, so two names differing only in case
-      # resolve to the same row find_user_by_name would have returned.
-      by_key = User.where("LOWER(name) IN (?)", keys).order(:id)
-                   .each_with_object({}) { |user, acc| acc[user.name.to_s.downcase] ||= user }
-
-      keys.filter_map { |key| by_key[key] }
+      candidates.filter_map { |names| first_match(names, users) }.uniq
     end
 
-    # Quoted people are context, not recipients who should silence agents.
-    # Keep explicit agent routing and the original message intact.
+    # Ordered by id, and first-wins, so two names differing only in case
+    # resolve to the same row find_user_by_name would have returned.
+    def self.users_by_name(names)
+      keys = names.map(&:downcase).uniq
+      return {} if keys.empty?
+
+      User.where("LOWER(name) IN (?)", keys).order(:id)
+          .each_with_object({}) { |user, acc| acc[user.name.to_s.downcase] ||= user }
+    end
+    private_class_method :users_by_name
+
+    def self.first_match(names, users)
+      names.lazy.filter_map { |name| users[name.downcase] }.first
+    end
+    private_class_method :first_match
+
+    # The users a message is addressed to. Names inside quotes and code are
+    # context or samples, not recipients.
     def self.routing_users(text)
-      users = resolve_all_users(text)
-      return users unless text&.match?(/^[ \t]*>/)
-
-      body = text.gsub(/^[ \t]*>[^\n]*/, "")
-      direct_names = extract_all_names(body).map(&:downcase).to_set
-      users.select { |user| user.ai_user? || direct_names.include?(user.name.downcase) }
+      resolve_all_users(routing_text(text))
     end
+
+    # Mentions that read like a call but reach nobody: agents named without the
+    # canonical "@name:" form, and called names that match no user.
+    def self.unrouted(text)
+      body = routing_text(text)
+      calls = name_candidates(body)
+      bare = bare_name_candidates(body)
+      users = users_by_name((calls + bare).flatten)
+
+      routed = calls.map { |names| first_match(names, users) }
+      named = bare.filter_map { |names| first_match(names, users) }.uniq
+
+      Unrouted.new(agent_ids: (named - routed).select(&:ai_user?).map(&:id), unresolved_count: routed.count(nil))
+    end
+
+    def self.routing_text(text)
+      without_code(text.to_s.gsub(QUOTED_LINE, ""))
+    end
+    private_class_method :routing_text
+
+    # Escapes, delimiter lengths and list nesting all decide where code ends, so
+    # ask the Markdown parser: a wrong guess silently drops a real call.
+    def self.without_code(text)
+      return text unless text.match?(CODE_MARKER)
+
+      source = text.gsub(/\r\n?/, "\n")
+      kept = +""
+      cursor = 0
+      code_ranges(source).each do |range, replacement|
+        kept << source.byteslice(cursor...range.begin) << replacement
+        cursor = range.end
+      end
+      kept << source.byteslice(cursor..)
+    rescue Commonmarker::NestingDepthExceededError
+      text
+    end
+    private_class_method :without_code
+
+    # Byte ranges, because that is how the parser counts columns.
+    def self.code_ranges(source)
+      line_starts = [ 0 ]
+      source.each_line { |line| line_starts << line_starts.last + line.bytesize }
+
+      ranges = []
+      Commonmarker.parse(source).walk do |node|
+        position = node.source_position
+        if node.type == :code
+          first = line_starts[position[:start_line] - 1] + position[:start_column] - 1
+          last = line_starts[position[:end_line] - 1] + position[:end_column]
+          # Inline code leaves a backtick behind so the text around it is not
+          # joined into, or newly separated as, a mention.
+          ranges << [ first...last, "`" ]
+        elsif node.type == :code_block && node.fenced?
+          ranges << [ line_starts[position[:start_line] - 1]...line_starts[position[:end_line]], "\n" ]
+        end
+      end
+      ranges
+    end
+    private_class_method :code_ranges
+
+    # Without a colon nothing marks where a name ends (Korean particles attach
+    # directly to it), so every prefix is a candidate, longest first.
+    def self.bare_name_candidates(text)
+      text.scan(BARE_MENTION).flatten.first(MAX_BARE_MENTIONS).map do |rest|
+        rest.length.downto(1)
+            .reject { |length| rest[length - 1, 2].match?(/\A[A-Za-z0-9_]{2}\z/) }
+            .map { |length| rest[0, length].strip }.reject(&:blank?).uniq
+      end
+    end
+    private_class_method :bare_name_candidates
 
     # Strip self-mention prefix from text (both @name: and @name formats)
     def self.strip_self_mention(text, agent_name)

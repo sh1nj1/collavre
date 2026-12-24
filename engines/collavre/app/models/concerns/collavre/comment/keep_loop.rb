@@ -78,6 +78,7 @@ module Collavre
       end
 
       def dispatch_loop_comment
+        UnroutedMentionLog.record(content, comment_id: id, author_id: user_id) unless loop_continuation
         agents = SystemEvents::Dispatcher.dispatch("comment_created", dispatch_payload,
           source: "comment_callback", records: Orchestration::DispatchRecords.for_comment(self), require_enqueue_ack: creative.keep_loop?(topic: topic_id))
         reconcile_loop_dispatch(agents)

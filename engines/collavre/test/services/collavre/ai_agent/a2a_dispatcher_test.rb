@@ -85,7 +85,34 @@ module Collavre
         assert_equal [ @first.id ], Array(Rails.cache.read(ping_pong_key)).map { |i| i[:to] }
       end
 
+      test "a quoted or sample mention does not hand off" do
+        dispatch("> @Dispatch First: earlier request\n\n```\n@Dispatch Second: example\n```\nDone")
+
+        assert_empty routed_agent_ids
+      end
+
+      test "an agent named without a colon is logged instead of silently ignored" do
+        logged = capture_info { dispatch("I will ask @Dispatch First to review. As @Dispatch Speaker noted, done") }
+
+        assert_empty routed_agent_ids
+        assert_equal [ "[UnroutedMention] comment_id=#{@reply.id} agent_ids=#{@first.id} unresolved=0" ],
+          logged.grep(/UnroutedMention/)
+      end
+
+      test "a handoff that also leaves a mention unrouted logs it once" do
+        logged = capture_info { dispatch("@Dispatch First: go, then @Dispatch Second reviews") }
+
+        assert_equal [ @first.id ], routed_agent_ids
+        assert_equal 1, logged.grep(/UnroutedMention/).size
+      end
+
       private
+
+      def capture_info(&block)
+        messages = []
+        Rails.logger.stub(:info, ->(message = nil, &text) { messages << (message || text&.call).to_s }, &block)
+        messages
+      end
 
       def ping_pong_key
         "#{Orchestration::LoopBreaker::CACHE_PREFIX}:ping_pong_history:#{@creative.id}"

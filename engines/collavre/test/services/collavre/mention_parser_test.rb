@@ -202,7 +202,136 @@ module Collavre
       assert_equal [ user.id ], MentionParser.resolve_all_users("@#{user.name}: investigate").map(&:id)
     end
 
+    # --- References mixed with calls ---
+
+    test "a reference before a call on the same line does not swallow the call" do
+      assert_equal [ "Vrex" ], MentionParser.extract_all_names("@Astra 의견대로 @Vrex: 구현해 주세요")
+      assert_equal [ "Vrex" ], MentionParser.extract_all_names("Per @GitHub PR Analyzer, @Vrex: fix it")
+    end
+
+    test "only the called user is resolved when a reference shares the line" do
+      create_user("MixedReference")
+      called = create_user("Mixed Called")
+
+      assert_equal [ called ], MentionParser.resolve_all_users("@MixedReference said so, @Mixed Called: go")
+    end
+
+    test "a name that itself contains a spaced at sign still resolves whole" do
+      create_user("Acme")
+      user = create_user("John @Acme")
+
+      assert_equal [ user ], MentionParser.resolve_all_users("@John @Acme: hello")
+    end
+
+    # --- Routing ignores quotes and code ---
+
+    test "routing ignores mentions inside quotes and code" do
+      create_user("SampleBot", llm_vendor: "openai")
+
+      {
+        "quote" => "> @SampleBot: go\n\nthoughts?",
+        "nested quote" => "  > > @SampleBot: go",
+        "backtick fence" => "```\n@SampleBot: go\n```\ndone",
+        "fence with info string" => "```text\r\n@SampleBot: go\r\n```\r\ndone",
+        "tilde fence" => "~~~\n@SampleBot: go\n~~~",
+        "longer fence holding a shorter one" => "````\n```\n@SampleBot: a\n```\n@SampleBot: b\n````",
+        "unclosed fence" => "```\n@SampleBot: go",
+        "fence inside a list item" => "- ```\n  @SampleBot: go\n  ```",
+        "inline code" => "write `ask @SampleBot: go` to call",
+        "double backtick code" => "write ``a ` @SampleBot: go`` to call",
+        "code ending in a backslash" => "write `a\\` and `ask @SampleBot: go`",
+        "code spanning lines" => "write `ask\n@SampleBot: go` to call",
+        "code with a longer delimiter" => "write ```` ``` @SampleBot: go ```` to call",
+        "code after wide characters" => "한글 `예시 @SampleBot: go` 입니다"
+      }.each do |label, text|
+        assert_empty MentionParser.routing_users(text), label
+      end
+    end
+
+    test "routing keeps calls placed around quotes and code" do
+      user = create_user("SampleBot", llm_vendor: "openai")
+
+      {
+        "after a quote" => "> @Other: old\n\n@SampleBot: go",
+        "after a fence" => "```\n@Other: x\n```\n@SampleBot: go",
+        "after a list fence" => "- ```\n  x\n  ```\n\n@SampleBot: go",
+        "after a list item ends its unclosed fence" => "- ```\n  @Other: x\n\n@SampleBot: go",
+        "after an unclosed fence on a list continuation line" => "- item\n  ```\n  @Other: x\n\n@SampleBot: go",
+        "in the item after an unclosed list fence" => "- ```\n  @Other: x\n- @SampleBot: go",
+        "after a nested unclosed list fence" => "- a\n  - ```\n    @Other: x\n\n@SampleBot: go",
+        "after a fence with CRLF line endings" => "```\r\n@Other: x\r\n```\r\n@SampleBot: go",
+        "after one-line triple backticks" => "```x``` then\n@SampleBot: go",
+        "between inline code" => "`a` @SampleBot: run `b`",
+        "with an unmatched backtick" => "it's ` odd, @SampleBot: go",
+        "between escaped backticks" => "Use \\` literally, @SampleBot: please check \\` handling",
+        "after an escaped backtick and code" => "a \\` b `c` @SampleBot: go",
+        "between code spans on one line" => "한글 `예시` @SampleBot: go `@Other: x`",
+        "after code spanning lines" => "`a\nb` @SampleBot: go"
+      }.each do |label, text|
+        assert_equal [ user ], MentionParser.routing_users(text), label
+      end
+    end
+
+    test "routing handles blank text" do
+      assert_empty MentionParser.routing_users(nil)
+      assert_empty MentionParser.routing_users("")
+    end
+
+    test "routing keeps calls when the message nests too deeply to parse" do
+      user = create_user("SampleBot", llm_vendor: "openai")
+      too_deep = ->(*) { raise Commonmarker::NestingDepthExceededError }
+
+      Commonmarker.stub(:parse, too_deep) do
+        assert_equal [ user ], MentionParser.routing_users("```\nx\n```\n@SampleBot: go")
+      end
+    end
+
+    test "routing stays fast on a message made of backtick runs" do
+      text = (1..600).map { |length| "`" * length }.join(" ")
+
+      Timeout.timeout(5) { assert_empty MentionParser.routing_users(text) }
+    end
+
+    # --- Unrouted mentions ---
+
+    test "unrouted reports agents named without a colon" do
+      agent = create_user("Quiet Bot", llm_vendor: "openai")
+
+      [ "please ask @Quiet Bot to check", "@Quiet Bot가 했던 작업", "**@Quiet Bot:** go" ].each do |text|
+        assert_equal [ agent.id ], MentionParser.unrouted(text).agent_ids, text
+      end
+    end
+
+    test "unrouted prefers the longest agent name" do
+      create_user("Quiet", llm_vendor: "openai")
+      agent = create_user("Quiet Bot", llm_vendor: "openai")
+
+      assert_equal [ agent.id ], MentionParser.unrouted("ask @Quiet Bot please").agent_ids
+    end
+
+    test "unrouted counts called names that match nobody" do
+      assert_equal 1, MentionParser.unrouted("hello @Nobody Here: go").unresolved_count
+    end
+
+    test "unrouted ignores routed agents, people, longer words, emails, quotes and code" do
+      create_user("Quiet", llm_vendor: "openai")
+      create_user("Person")
+
+      [
+        nil, "no mention", "@Quiet: go", "hi @Person there", "ask @Quietly",
+        "mail me@Quiet please", "> ask @Quiet please", "`ask @Quiet please`"
+      ].each do |text|
+        result = MentionParser.unrouted(text)
+        assert_empty result.agent_ids, text.inspect
+        assert_equal 0, result.unresolved_count, text.inspect
+      end
+    end
+
     private
+
+    def create_user(name, **attributes)
+      User.create!(name: name, email: "#{name.parameterize}-mention@example.com", password: "password", **attributes)
+    end
 
     def capture_user_selects
       queries = []

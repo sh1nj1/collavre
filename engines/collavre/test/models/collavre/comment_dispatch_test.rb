@@ -79,12 +79,52 @@ module Collavre
       refute dispatched, "Nil user comments should not dispatch"
     end
 
+    test "a person naming an agent without a colon is logged" do
+      agent = User.create!(name: "Quiet Bot", email: "quiet-bot@example.com", password: "password123", llm_vendor: "openai")
+      comment = nil
+
+      logged = capture_log(:info) do
+        comment = @creative.comments.create!(content: "please ask @Quiet Bot to check", user: @user)
+      end
+
+      assert_equal [ "[UnroutedMention] comment_id=#{comment.id} agent_ids=#{agent.id} unresolved=0" ],
+        logged.grep(/UnroutedMention/)
+    end
+
+    test "a message without missed calls logs nothing" do
+      logged = capture_log(:info) { @creative.comments.create!(content: "plain message", user: @user) }
+
+      assert_empty logged.grep(/UnroutedMention/)
+    end
+
+    test "a failing mention check does not stop the dispatch" do
+      dispatched = false
+      logged = capture_log(:warn) do
+        MentionParser.stub(:unrouted, ->(_) { raise "lookup failed" }) do
+          SystemEvents::Dispatcher.stub(:dispatch, ->(*_args, **) { dispatched = true; [] }) do
+            @creative.comments.create!(content: "hello", user: @user)
+          end
+        end
+      end
+
+      assert dispatched
+      assert_equal 1, logged.grep(/UnroutedMention.*RuntimeError/).size
+    end
+
     test "dispatch failure is re-raised for job retry" do
       assert_raises(RuntimeError, "dispatch error") do
         SystemEvents::Dispatcher.stub(:dispatch, ->(*_args) { raise "dispatch error" }) do
           @creative.comments.create!(content: "triggers error", user: @user)
         end
       end
+    end
+
+    private
+
+    def capture_log(level, &block)
+      messages = []
+      Rails.logger.stub(level, ->(message = nil, &text) { messages << (message || text&.call).to_s }, &block)
+      messages
     end
   end
 end

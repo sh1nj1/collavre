@@ -21,6 +21,7 @@ module Collavre
         # another agent's reply. Same invariant as Comment#dispatch_to_orchestration.
         return if @reply_comment.approval_action?
 
+        UnroutedMentionLog.record(@reply_comment.content, comment_id: @reply_comment.id, author_id: @agent.id)
         mentioned_agents = find_mentioned_agents
         return if mentioned_agents.empty?
 
@@ -42,7 +43,7 @@ module Collavre
       # would otherwise be handed its own reply as a fresh trigger, and unlike a
       # real handoff nothing else in the chain can tell that apart from work.
       def find_mentioned_agents
-        MentionParser.resolve_all_users(@reply_comment.content)
+        MentionParser.routing_users(@reply_comment.content)
                      .select(&:ai_user?)
                      .reject { |user| user.id == @agent.id }
       end
