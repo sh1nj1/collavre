@@ -154,7 +154,7 @@
   --layer-fullscreen: 9999;
   --layer-important: 2147483647;
 
-  /* Fixed white foreground in both themes. */
+  /* Fallback for browsers without relative color syntax. */
   --color-active-solid: #185abc;
 
   /* ============================================================================
@@ -353,6 +353,19 @@ body.dark-mode {
     --color-border: var(--border-color);
     --color-drag-over: var(--border-drag-over);
     --color-drag-over-edge: var(--border-drag-edge);
+  }
+}
+
+/* XYZ Y is relative luminance. Scale all channels equally to preserve hue.
+   Cap Y at 0.14 to keep white text above 4.5:1 even at 110% hover brightness.
+   Recompute on body where dark mode and custom themes set --color-active. */
+@supports (color: color(from red xyz-d65 calc(x * 0.14 / max(y, 0.14)) y z / 1)) {
+  :root,
+  body {
+    --color-active-solid: color(from var(--color-active) xyz-d65
+      calc(x * 0.14 / max(y, 0.14))
+      min(y, 0.14)
+      calc(z * 0.14 / max(y, 0.14)) / 1);
   }
 }
 
