@@ -1,9 +1,27 @@
 # Search Index
 
 `search_entries` holds the search text of every creative and comment in one
-table, so the screen and agents can search both the same way. No search reads
-it yet: this is the index that the combined keyword and embedding search builds
-on.
+table. Flat text searches and creative retrieval can use it together with a
+local EmbeddingGemma model.
+
+## Enable hybrid search
+
+On PostgreSQL, finish the text backfill, install the vector extension, and
+provide embeddinggemma through Ollama on loopback port 11434. Run
+`bin/rails collavre:embed_search` to create the optional
+`collavre_search.gemma` cache and fill it. Rerun after edits to refresh
+missing or changed vectors. The cache is rebuildable and outside schema.rb.
+The table's presence enables hybrid search even during a partial backfill.
+SQLite, installations without this table, tree mode and combined UI filters
+retain the existing search.
+
+Both candidate lists apply live access and comment visibility. Keywords
+must all match one source, possibly across chunks. Stale sources wait for
+reindexing. Merge creative IDs with reciprocal rank fusion (k=60), giving
+the first matching creative priority for short queries. Return at most 50
+creatives, with up to 20 semantic candidates above a provisional cosine
+similarity floor of 0.4. A failed local query embedding leaves keyword
+search available.
 
 ## What an entry holds
 

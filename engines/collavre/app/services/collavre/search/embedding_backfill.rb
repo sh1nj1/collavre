@@ -1,0 +1,37 @@
+# frozen_string_literal: true
+
+module Collavre
+  module Search
+    # Explicit opt-in. Keep the rebuildable pgvector cache outside schema.rb.
+    class EmbeddingBackfill
+      def self.run(entries = SearchEntry.all)
+        SearchEntry.with_connection do |db|
+          raise ArgumentError unless db.adapter_name == "PostgreSQL"
+
+          db.execute("CREATE SCHEMA IF NOT EXISTS collavre_search")
+          db.execute(<<~SQL)
+            CREATE TABLE IF NOT EXISTS collavre_search.gemma (
+              entry_id bigint PRIMARY KEY REFERENCES search_entries(id) ON DELETE CASCADE,
+              digest text NOT NULL, embedding vector(768) NOT NULL
+            )
+          SQL
+          pending = entries.where.not(body: "").where.not(source_updated_at: nil)
+            .where("NOT EXISTS (SELECT 1 FROM collavre_search.gemma g WHERE g.entry_id = search_entries.id AND g.digest = search_entries.digest)")
+          pending.find_in_batches(batch_size: 16) { |batch| store(db, batch) }
+        end
+      end
+
+      def self.store(db, batch)
+        vectors = EmbeddingGemma.embed(batch.map { |e| "title: #{e.context.presence || 'none'} | text: #{e.body}" })
+        batch.zip(vectors).each do |entry, vector|
+          db.execute(SearchEntry.sanitize_sql_array([ <<~SQL, vector.to_json, entry.id, entry.digest ]))
+            INSERT INTO collavre_search.gemma (entry_id, digest, embedding)
+            SELECT id, digest, ?::vector FROM search_entries WHERE id = ? AND digest = ?
+            ON CONFLICT (entry_id) DO UPDATE SET digest = excluded.digest, embedding = excluded.embedding
+          SQL
+        end
+      end
+      private_class_method :store
+    end
+  end
+end

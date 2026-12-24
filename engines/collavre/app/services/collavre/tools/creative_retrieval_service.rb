@@ -75,6 +75,11 @@ module Tools
     end
 
     def search_creatives(query)
+      if Search::Hybrid.enabled?
+        scope = Creative.where(id: accessible_creative_ids)
+        return Search::Hybrid.new(user: Current.user, scope: scope, query: query).call
+      end
+
       sanitized = Creative.sanitize_sql_like(query)
       pattern = "%#{sanitized.downcase}%"
 
