@@ -96,7 +96,7 @@
 .chat-empty-restore-btn {
     border: 1px solid var(--border-color);
     background: var(--surface-btn);
-    color: var(--text-muted);
+    color: var(--text-on-btn);
     border-radius: var(--radius-round);
     width: 20px;
     height: 20px;
