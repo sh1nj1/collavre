@@ -5,26 +5,28 @@ module Collavre
     # Finds sources whose entries are missing, marked stale, or older than the row.
     class StaleSources
       KINDS = %w[creative comment].freeze
-      STALE_SQL = "search_entries.source_updated_at IS NULL OR search_entries.source_updated_at < %s.updated_at"
 
       def self.ids(kind, limit:, before_id: nil)
-        source = scope(kind)
-        table = source.table_name
+        source = stale(kind)
         source = source.where(id: ...before_id) if before_id
-        # Every indexed source has a chunk 0, even when it has no text.
-        source.joins("LEFT JOIN search_entries ON search_entries.#{kind}_id = #{table}.id AND search_entries.chunk_index = 0")
-              .where(format(STALE_SQL, table))
-              .reorder(id: :desc).limit(limit).pluck(:id)
+        source.reorder(id: :desc).limit(limit).pluck(:id)
       end
 
-      def self.scope(kind)
+      # Every indexed source has a chunk 0, even when it has no text.
+      def self.stale(kind)
         case kind
-        when "creative" then Creative.where(origin_id: nil)
-        when "comment" then Comment.where.not(content: Comment::STREAMING_PLACEHOLDER_CONTENT)
+        when "creative"
+          Creative.where(origin_id: nil)
+                  .joins("LEFT JOIN search_entries e ON e.creative_id = creatives.id AND e.chunk_index = 0")
+                  .where("e.source_updated_at IS NULL OR e.source_updated_at < creatives.updated_at")
+        when "comment"
+          Comment.where.not(content: Comment::STREAMING_PLACEHOLDER_CONTENT)
+                 .joins("LEFT JOIN search_entries e ON e.comment_id = comments.id AND e.chunk_index = 0")
+                 .where("e.source_updated_at IS NULL OR e.source_updated_at < comments.updated_at")
         else raise ArgumentError, "unknown search source: #{kind}"
         end
       end
-      private_class_method :scope
+      private_class_method :stale
     end
   end
 end

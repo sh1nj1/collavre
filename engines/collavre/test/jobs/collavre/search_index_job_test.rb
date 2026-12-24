@@ -78,6 +78,16 @@ module Collavre
       assert_equal "Renamed", SearchEntry.find_by(creative_id: child.id).context
     end
 
+    test "a rename the sweep indexes before its own job still refreshes context" do
+      index_jobs
+      @creative.update!(description: "Renamed")
+      drain
+      index_jobs
+      drain
+
+      assert_equal "Renamed > Plan", context_of(@comment)
+    end
+
     test "moving a topic refreshes its comments" do
       index_jobs
       target = Creative.create!(description: "Target", user: @user)

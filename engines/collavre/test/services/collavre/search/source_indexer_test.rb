@@ -108,11 +108,34 @@ module Collavre
         assert_equal [ "" ], entries(notice).pluck(:body)
       end
 
-      test "reports a changed title but not a changed body" do
-        assert_not SourceIndexer.creative(@leaf.id)
+      test "a changed title marks its comments stale, a changed body does not" do
+        row = comment("hello")
+        title = "T" * SourceText::TITLE_LENGTH
+        @leaf.update!(description: title)
+        [ @leaf, row ].each { |source| index(source) }
+
+        @leaf.update!(description: "#{title} more")
+        index(@leaf)
+        assert entries(row).sole.source_updated_at
+
         @leaf.update!(description: "Renamed")
-        assert SourceIndexer.creative(@leaf.id)
-        assert_not SourceIndexer.creative(@leaf.id)
+        index(@leaf)
+        assert_nil entries(row).sole.source_updated_at
+      end
+
+      test "a first title on a creative without text marks its comments stale" do
+        row = comment("hello")
+        @leaf.update!(description: '<img src="/a.png">')
+        [ @leaf, row ].each { |source| index(source) }
+        assert_equal "", entries(@leaf).sole.body
+
+        @leaf.update!(description: "Now titled")
+        index(@leaf)
+        assert_nil entries(row).sole.source_updated_at
+      end
+
+      def index(source)
+        source.is_a?(Creative) ? SourceIndexer.creative(source.id) : SourceIndexer.comment(source.id)
       end
     end
   end

@@ -5,16 +5,17 @@ module Collavre
     # Makes one source's entries match its current row. Safe to repeat, and
     # locks the source so a slower, older run cannot overwrite a newer one.
     class SourceIndexer
-      # Returns whether the title other entries use as context changed.
+      # A changed title marks the entries that use it as context in the same
+      # transaction: once the new text is stored, no later run sees the change.
       def self.creative(id)
         with_source(Creative, id) do |creative|
-          next false if creative.origin_id
+          next if creative.origin_id
 
           entries = SearchEntry.where(creative_id: id)
           previous = entries.lock.find_by(chunk_index: 0)&.body
           text = SourceText.creative(creative)
           write(entries, text, SourceText.creative_context(creative), creative.updated_at)
-          previous.present? && previous.first(SourceText::TITLE_LENGTH) != text.first(SourceText::TITLE_LENGTH)
+          StaleContext.creative(id) if previous && previous.first(SourceText::TITLE_LENGTH) != text.first(SourceText::TITLE_LENGTH)
         end
       end
 

@@ -8,9 +8,7 @@ module Collavre
 
     def perform(kind, id)
       case kind
-      when "creative"
-        retitled = Search::SourceIndexer.creative(id)
-        Search::StaleContext.creative(id) if retitled
+      when "creative" then Search::SourceIndexer.creative(id)
       when "comment" then Search::SourceIndexer.comment(id)
       when "topic" then Search::StaleContext.topic(id)
       else raise ArgumentError, "unknown search source: #{kind}"
