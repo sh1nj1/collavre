@@ -132,4 +132,4 @@ end
 # em-websocket internals; they are harmless. https://github.com/igrigorik/em-websocket/issues
 gem "em-websocket", "~> 0.5.3", groups: [ :development, :test ]
 
-gem "commonmarker", "~> 3.0"
+gem "commonmarker", "~> 3.1"
