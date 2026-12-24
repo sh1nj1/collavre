@@ -93,7 +93,11 @@ creative-tree-row:not([expanded]) .creative-toggle-btn {
     .creative-toggle-btn {
         visibility: visible !important;
     }
+}
 
+/* On a narrow touch screen the edit button stays collapsed until swiped. A
+   mouse cannot swipe, so a narrow desktop window keeps the hover reveal. */
+@media (max-width: 768px) and (hover: none), (max-width: 768px) and (any-pointer: coarse) {
     .edit-inline-btn {
         max-width: 0;
         opacity: 0;
@@ -102,7 +106,10 @@ creative-tree-row:not([expanded]) .creative-toggle-btn {
         transform: translateX(10px);
         transition: max-width 0.3s ease, opacity 0.3s ease, transform 0.3s ease;
     }
+}
 
+/* Set by the swipe, or for every row by the menu's edit switch. */
+@media (max-width: 768px) {
     .creative-row.show-edit .edit-inline-btn {
         max-width: 40px;
         opacity: 1;
