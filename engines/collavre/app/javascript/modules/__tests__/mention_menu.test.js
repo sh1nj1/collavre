@@ -195,3 +195,15 @@ test('navigation that keeps the chat open does not repeat the search', () => {
   input('@')
   expect(fetch).toHaveBeenCalledTimes(1)
 })
+
+test('a virtual keyboard selects the second mention and cancels pending searches', async () => {
+  fetch.mockResolvedValueOnce(response([...users, { id: 2, name: 'Bob' }]))
+  input('Hi @')
+  await flush()
+  expect([...document.querySelectorAll('kbd')].map(el => el.textContent)).toEqual(['1', '2'])
+  input('Hi @B')
+  textarea.dispatchEvent(new InputEvent('beforeinput', { inputType: 'insertText', data: '2', cancelable: true }))
+  expect(textarea.value).toBe('Hi @Bob: ')
+  await jest.advanceTimersByTimeAsync(250)
+  expect(fetch).toHaveBeenCalledTimes(1)
+})

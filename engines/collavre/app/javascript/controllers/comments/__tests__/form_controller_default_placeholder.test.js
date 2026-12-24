@@ -7,7 +7,7 @@ import { Application } from '@hotwired/stimulus'
 import FormController from '../form_controller'
 
 // Regression harness for: the chat textarea's default-state placeholder was
-// always empty (''), wasting a UI slot. It should now show a slash-command
+// always empty (''), wasting a UI slot. It should now show a chat input
 // hint whenever the form is in its normal (non-review, non-quote) state.
 describe('FormController - default placeholder hint', () => {
   let application
@@ -17,7 +17,7 @@ describe('FormController - default placeholder hint', () => {
   const FIXTURE = `
     <div id="comments-popup"
          data-controller="comments--form"
-         data-chat-input-hint="Type a message, or use / for commands"
+         data-chat-input-hint="Type a message · @ Mention · $ Prompt · / Command"
          data-review-feedback-placeholder="Write feedback for this quote..."
          data-review-summary-placeholder="Overall comment (optional)...">
       <form data-comments--form-target="form">
@@ -59,25 +59,25 @@ describe('FormController - default placeholder hint', () => {
     document.body.removeChild(container)
   })
 
-  test('resetForm() shows the slash-command hint instead of an empty placeholder', () => {
+  test('resetForm() shows the chat input hint instead of an empty placeholder', () => {
     // jsdom's FileList is not constructible; clearImageAttachments() is
     // unrelated to placeholder behavior, so stub it out (same workaround as
     // form_controller_double_submit.test.js's SCENARIO C).
     jest.spyOn(controller, 'clearImageAttachments').mockImplementation(() => {})
     controller.resetForm()
-    expect(controller.textareaTarget.placeholder).toBe('Type a message, or use / for commands')
+    expect(controller.textareaTarget.placeholder).toBe('Type a message · @ Mention · $ Prompt · / Command')
   })
 
-  test('cancelQuote() restores the slash-command hint', () => {
+  test('cancelQuote() restores the chat input hint', () => {
     controller.textareaTarget.placeholder = 'Write feedback for this quote...'
     controller.cancelQuote()
-    expect(controller.textareaTarget.placeholder).toBe('Type a message, or use / for commands')
+    expect(controller.textareaTarget.placeholder).toBe('Type a message · @ Mention · $ Prompt · / Command')
   })
 
   test('falls back to the English default when no data-chat-input-hint is present', () => {
     jest.spyOn(controller, 'clearImageAttachments').mockImplementation(() => {})
     container.querySelector('#comments-popup').removeAttribute('data-chat-input-hint')
     controller.resetForm()
-    expect(controller.textareaTarget.placeholder).toBe('Type a message, or use / for commands')
+    expect(controller.textareaTarget.placeholder).toBe('Type a message · @ Mention · $ Prompt · / Command')
   })
 })

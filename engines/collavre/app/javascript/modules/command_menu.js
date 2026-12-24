@@ -150,6 +150,12 @@ function showItems(popupMenu, textarea, commands, query) {
 if (!commandMenuInitialized) {
   commandMenuInitialized = true
 
+  function openCreativePicker(textarea) {
+    openCreativeLinkPicker(textarea, {
+      triggerRange: { start: 0, end: textarea.selectionStart },
+    })
+  }
+
   document.addEventListener('turbo:load', function () {
     const textarea = document.querySelector('#new-comment-form textarea')
     const menu = document.getElementById('command-menu')
@@ -236,8 +242,10 @@ if (!commandMenuInitialized) {
 
     const popupMenu = new CommonPopup(menu, {
       listElement: list,
+      numberShortcuts: textarea,
       renderItem: (command) => renderCommand(command, labels.more),
       onSelect: (command) => {
+        ++queryToken
         if (command.type === 'prompt') {
           popupMenu.hide()
           if (command.creativeId !== popup.dataset.creativeId || !textarea.value.startsWith(command.trigger)) return
@@ -296,12 +304,6 @@ if (!commandMenuInitialized) {
       const cleaned = before.replace(/^\/\S*\s*/, '')
       textarea.value = cleaned + after
       textarea.setSelectionRange(cleaned.length, cleaned.length)
-    }
-
-    function openCreativePicker(textarea) {
-      openCreativeLinkPicker(textarea, {
-        triggerRange: { start: 0, end: textarea.selectionStart },
-      })
     }
 
     textarea.addEventListener('keydown', function (event) {

@@ -1,4 +1,5 @@
 import { escapeHtmlText } from './html_escape'
+import { bindNumberShortcuts } from './number_shortcuts'
 import { isDialogOpen } from './utils/dialog_state'
 import visualViewportRect from './viewport_region'
 
@@ -28,12 +29,16 @@ export function elementAnchor(element) {
   return () => (element?.isConnected ? element.getBoundingClientRect() : null)
 }
 
+// `numberShortcuts` takes the textarea whose typed digits 1-9 pick a row, and
+// numbers the first nine rows to match.
 export default class CommonPopup {
-  constructor(element, { listElement, onSelect, renderItem, onClose, closeOnOutsideClick = true } = {}) {
+  constructor(element, { listElement, onSelect, renderItem, onClose, numberShortcuts, closeOnOutsideClick = true } = {}) {
     this.element = element
     this.listElement = listElement || element?.querySelector('[data-popup-list]') || element?.querySelector('ul')
     this.onSelect = onSelect || (() => { })
     this.renderItem = renderItem || ((item) => escapeHtmlText(String(item?.label || '')))
+    this.numberShortcuts = numberShortcuts
+    if (numberShortcuts) bindNumberShortcuts(this, numberShortcuts)
     this.onClose = onClose
     this.closeOnOutsideClick = closeOnOutsideClick
     this.items = []
@@ -241,6 +246,12 @@ export default class CommonPopup {
       li.className = 'common-popup-item'
       li.dataset.index = String(index)
       li.innerHTML = this.renderItem(item, index)
+      if (this.numberShortcuts && index < 9) {
+        const badge = document.createElement('kbd')
+        badge.className = 'common-popup-shortcut'
+        badge.textContent = String(index + 1)
+        li.prepend(badge)
+      }
       li.addEventListener('mouseenter', () => this.setActiveIndex(index))
       li.addEventListener('mousedown', (event) => {
         if (!event.target.closest(ROW_CONTROL_SELECTOR)) event.preventDefault()

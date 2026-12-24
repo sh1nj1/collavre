@@ -92,3 +92,21 @@
   color: var(--text-muted);
   white-space: pre-line;
 }
+
+.common-popup-item:has(> .common-popup-shortcut) {
+  position: relative;
+  padding-inline-start: 2.25em;
+}
+
+.common-popup-shortcut {
+  position: absolute;
+  inset-inline-start: 0.5em;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 1.5em;
+  text-align: center;
+  font-size: 0.85em;
+  color: var(--text-muted);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-1);
+}

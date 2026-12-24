@@ -95,7 +95,7 @@ export function _getI18nText(owner, key, fallback) {
 }
 
 export function _defaultPlaceholder(owner) {
-  return owner._getI18nText('chatInputHint', 'Type a message, or use / for commands')
+  return owner._getI18nText('chatInputHint', 'Type a message · @ Mention · $ Prompt · / Command')
 }
 
 export function cancelQuote(owner, options) {

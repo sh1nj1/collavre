@@ -28,8 +28,11 @@ if (!mentionMenuInitialized) {
 
     const popupMenu = new CommonPopup(menu, {
       listElement: list,
+      numberShortcuts: textarea,
       renderItem: renderMention,
       onSelect: (user) => {
+        clearTimeout(fetchTimer)
+        ++requestId
         insert(user)
         popupMenu.hide()
         textarea.focus()
@@ -48,10 +51,7 @@ if (!mentionMenuInitialized) {
     }
 
     function show(users) {
-      if (!users || users.length === 0) {
-        hide()
-        return
-      }
+      if (!users?.length) return hide()
       popupMenu.setItems(users)
       popupMenu.showAt(caretAnchor(textarea))
     }
