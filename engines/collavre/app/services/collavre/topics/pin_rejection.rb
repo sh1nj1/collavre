@@ -24,6 +24,14 @@ module Collavre
           .fetch(rejection, "primary_agent_released")
       end
 
+      # One notice for every agent a move released, as returned by TopicMove.
+      def release_message(releases, target_creative)
+        releases.map do |agent, rejection|
+          I18n.t("collavre.topics.move.#{release_locale_key(rejection)}",
+            agent: agent.display_name, creative: target_creative.creative_snippet)
+        end.join(" ")
+      end
+
       def message(agent, rejection)
         if rejection == :chat_not_supported
           I18n.t("collavre.topics.agent_chat_not_supported", name: agent.display_name)

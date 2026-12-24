@@ -716,6 +716,24 @@ class TopicsControllerTest < ActionDispatch::IntegrationTest
     assert_equal target_creative.id, comment.creative_id, "Comment should move with topic"
   end
 
+  test "should move sub-topics with their parent and explain every released agent" do
+    target_creative = Collavre::Creative.create!(description: "Move target", user: @user)
+    anchor = Collavre::Comment.create!(creative: @creative, topic: @topic, user: @user, content: "Anchor")
+    child = @creative.topics.create!(name: "Child", user: @user, parent_topic: @topic, anchor_comment: anchor)
+    agents = [ @topic, child ].each_with_index.map do |topic, index|
+      Collavre::User.create!(name: "Pinned #{index}", email: "pinned-#{index}@example.com", password: "password123",
+        llm_vendor: "openai", llm_model: "gpt-4o").tap { |agent| topic.set_primary_agent!(agent) }
+    end
+
+    patch move_creative_topic_url(@creative, @topic), params: { target_creative_id: target_creative.id }, as: :json
+
+    assert_response :success
+    assert_equal [ target_creative.id, @topic.id ], [ child.reload.creative_id, child.parent_topic_id ]
+    released = response.parsed_body.fetch("released_primary_agent")
+    assert_equal agents.first.id, released["id"]
+    agents.each { |agent| assert_includes released["message"], "@#{agent.display_name}" }
+  end
+
   test "should reject moving a topic with active agent work" do
     target_creative = creatives(:root_parent)
     Collavre::Task.create!(
