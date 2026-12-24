@@ -120,6 +120,21 @@ module Collavre
         assert_nil result[:released_primary_agent]
       end
 
+      test "explains a primary agent released from a sub-topic" do
+        agent = create_agent("sub")
+        anchor = @source.comments.create!(content: "Anchor", user: @owner, topic: @topic, skip_dispatch: true)
+        child = Topics::SubTopicStarter.new(creative: @source, user: @owner, comment: anchor).call.first
+        child.set_primary_agent!(agent)
+
+        result = TopicMoveService.new.call(topic_id: @topic.id, creative_id: @target.id)
+
+        assert_equal [ @target.id, @topic.id, nil ],
+                     child.reload.attributes.values_at("creative_id", "parent_topic_id", "primary_agent_id")
+        assert_equal agent.id, result.dig(:released_primary_agent, :id)
+        assert_equal I18n.t("collavre.topics.move.primary_agent_released",
+          agent: agent.display_name, creative: @target.creative_snippet), result.dig(:released_primary_agent, :message)
+      end
+
       test "releases and explains a primary agent that cannot respond on the destination" do
         agent = create_agent("released")
         share!(@source, agent, :feedback)

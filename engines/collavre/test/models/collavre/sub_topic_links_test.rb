@@ -64,21 +64,15 @@ module Collavre
       assert Comment.exists?(reply.id)
     end
 
-    test "moving a topic to another creative detaches its sub-topics and its own parent" do
-      parent = @creative.topics.create!(name: "Parent", user: @user)
-      anchor = @creative.comments.create!(content: "Anchor", user: @user, topic: parent, skip_dispatch: true)
-      child = Topics::SubTopicStarter.new(creative: @creative, user: @user, comment: anchor).call.first
+    test "moving a sub-topic on its own to another creative detaches it from its parent" do
       destination = Creative.create!(description: "Destination", user: @user)
 
-      Topics::TopicMove.new(topic: parent, target_creative: destination).call
-      assert_nil child.reload.parent_topic_id
-      assert_nil child.anchor_comment_id
-      assert_equal @creative.id, child.creative_id
-
       Topics::TopicMove.new(topic: @sub_topic, target_creative: destination).call
+
       assert_nil @sub_topic.reload.parent_topic_id
       assert_nil @sub_topic.anchor_comment_id
       assert_equal destination.id, @sub_topic.creative_id
+      assert_equal @creative.id, @main.reload.creative_id
     end
 
     test "moving a topic to another creative removes the badges it leaves behind" do
