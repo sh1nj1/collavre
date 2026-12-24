@@ -28,6 +28,41 @@ module Collavre
         assert_not comment.private?
       end
 
+      test "a message sent with a person's MCP token records the agent the token identifies" do
+        agent = create_agent("Token Agent", creator: @owner)
+        { Struct.new(:agent).new(agent) => agent.id, nil => nil }.each do |workspace, author_id|
+          result = Current.set(user: @owner, mcp_request: true, mcp_agent_workspace: workspace) do
+            service.call(topic_id: @topic.id, content: "Posted by an agent")
+          end
+          assert_equal [ "mcp_user_token", author_id, nil ], authorship_values(Comment.find(result[:id]))
+        end
+      end
+
+      test "a person's MCP token records only a named task it may act for" do
+        agent = create_agent("Token Agent", creator: @owner)
+        share!(agent, :write)
+        own = running_task(agent, @topic)
+        foreign = running_task(create_agent("Foreign", creator: @reader), @topic)
+        { own => own.id, foreign => nil }.each do |task, recorded|
+          result = Current.set(user: @owner, mcp_request: true, mcp_task_id: task.id.to_s) do
+            service.call(topic_id: @topic.id, content: "Posted during a turn")
+          end
+          assert_equal [ "mcp_user_token", nil, recorded ], authorship_values(Comment.find(result[:id]))
+        end
+      end
+
+      test "messages in the caller's own name have no authorship record" do
+        human = Comment.find(service.call(topic_id: @topic.id, content: "Mine")[:id])
+        assert_nil human.authorship
+
+        agent = create_agent("Own Name", creator: @owner)
+        share!(agent, :write)
+        result = SystemEvents::Dispatcher.stub(:dispatch, ->(*, **) { [] }) do
+          Current.set(user: agent, mcp_request: true) { service.call(topic_id: @topic.id, content: "Mine too") }
+        end
+        assert_nil Comment.find(result[:id]).authorship
+      end
+
       test "an agent asks a person a question in its own topic without dispatching work" do
         agent = create_agent("Asker", creator: @owner)
         share!(agent, :write)

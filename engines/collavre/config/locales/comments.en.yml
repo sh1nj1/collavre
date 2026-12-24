@@ -78,6 +78,24 @@ en:
         save: "Save agent settings"
         saved: "Agent settings saved."
         error: "Could not save agent settings. Please try again."
+      authorship:
+        kinds:
+          delegated: Delegated
+          automatic: Automatic
+          scheduled: Scheduled
+        titles:
+          delegated: An agent wrote this message in this user's name.
+          automatic: Collavre generated this message.
+          scheduled: This message was posted by a schedule.
+        sources:
+          workflow_start: Workflow
+          loop_continue: Loop continued
+          loop_retry: Loop retried
+          loop_verification_failed: Verification failed
+          loop_auto_resume: Loop resumed after a reply
+          loop_manual_resume: Loop resumed
+          loop_manual_restart: Loop restarted
+          pdd_start: PDD started
       agent_run_options:
         help_summary: "Scope and priority"
         usage:

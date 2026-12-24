@@ -46,6 +46,38 @@ module Collavre
         assert_equal "new message", args[:message] || args["message"]
       end
 
+      test "a changed message records its writer" do
+        CronUpdateService.new.call(key: @task.key, message: "new message")
+        assert_equal @user.id, cron_arguments["message_author_id"]
+
+        Current.user = users(:ai_bot)
+        CreativeShare.create!(creative: @creative.effective_origin, user: users(:ai_bot), permission: :write)
+        CronUpdateService.new.call(key: @task.key, message: "agent message")
+        assert_equal users(:ai_bot).id, cron_arguments["message_author_id"]
+      end
+
+      test "edits that leave the message alone keep its writer" do
+        @task.update!(arguments: [ @task.arguments.first.merge(message_author_id: 42) ])
+
+        CronUpdateService.new.call(key: @task.key, schedule: "0 10 * * *", paused: true)
+        CronUpdateService.new.call(key: @task.key, message: "original message")
+
+        assert_equal 42, cron_arguments["message_author_id"]
+      end
+
+      test "a message written with a person's MCP token is not credited to that person" do
+        Current.set(user: @user, mcp_request: true) do
+          CronUpdateService.new.call(key: @task.key, message: "from some agent")
+        end
+
+        assert cron_arguments.key?("message_author_id")
+        assert_nil cron_arguments["message_author_id"]
+      end
+
+      def cron_arguments
+        SolidQueue::RecurringTask.find_by(key: @task.key).arguments.first.stringify_keys
+      end
+
       test "updates description" do
         result = CronUpdateService.new.call(key: @task.key, description: "Updated desc")
         assert result[:success]

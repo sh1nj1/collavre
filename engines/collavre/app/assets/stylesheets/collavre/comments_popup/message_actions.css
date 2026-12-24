@@ -292,6 +292,7 @@
     color: var(--color-link);
 }
 
+.comment-status-label.authorship-label,
 .comment-status-label.agent-run-options-label {
     background-color: color-mix(in srgb, var(--color-muted) 15%, transparent);
     color: var(--color-muted);

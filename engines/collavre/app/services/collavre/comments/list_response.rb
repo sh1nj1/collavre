@@ -82,7 +82,7 @@ module Collavre
       end
 
       def filtered_scope(visible_scope, topic_id)
-        scope = visible_scope.with_attached_images.includes(:topic, { user: { avatar_attachment: :blob } }, :anchored_topics, :comment_reactions, :comment_versions, :snapshot_as_result, :task)
+        scope = visible_scope.with_attached_images.includes(:topic, { user: { avatar_attachment: :blob } }, :anchored_topics, :comment_reactions, :comment_versions, :snapshot_as_result, :task, authorship: :authored_by)
         scope = scope.preload(:quoted_comment, :inbox_reply) if creative.inbox?
         scope = search_scope(scope)
         return [ scope.where(topic_id: topic_id).order(id: :desc), false ] if topic_id.present?

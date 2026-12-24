@@ -143,7 +143,7 @@ module Collavre
           iteration: LoopState.iteration(@transitioned_loop_data),
           max: LoopState.max_iterations(@transitioned_loop_data)
         )}"
-        comment = create_trigger_comment(topic, content, skip_dispatch: true)
+        comment = create_trigger_comment(topic, content, source: "loop_manual_resume", skip_dispatch: true)
         scheduled = SystemEvents::Dispatcher.dispatch("comment_created", comment.dispatch_payload,
           source: "comment_callback", records: Orchestration::DispatchRecords.for_comment(comment),
           require_enqueue_ack: creative.keep_loop?(topic: loop_topic_id))
@@ -160,7 +160,7 @@ module Collavre
         return log_missing_context("restart", topic) unless parent && topic && (agent || @transitioned_loop_data["source"] == "keep")
 
         content = "#{"@#{agent.name}: " if agent}#{restart_message(parent)}"
-        comment = create_trigger_comment(topic, content, skip_dispatch: true)
+        comment = create_trigger_comment(topic, content, source: "loop_manual_restart", skip_dispatch: true)
         scheduled = SystemEvents::Dispatcher.dispatch("comment_created", comment.dispatch_payload,
           source: "trigger_restart", require_enqueue_ack: creative.keep_loop?(topic: loop_topic_id))
         comment.send(:reconcile_loop_dispatch, scheduled)
@@ -194,12 +194,13 @@ module Collavre
         end
       end
 
-      def create_trigger_comment(topic, content, skip_dispatch:)
+      def create_trigger_comment(topic, content, source:, skip_dispatch:)
         creative.comments.create!(
           content: content,
           topic_id: topic.id,
           private: false,
           user: user,
+          authorship: CommentAuthorship.new(source: source),
           loop_continuation: true, skip_dispatch: skip_dispatch
         )
       end

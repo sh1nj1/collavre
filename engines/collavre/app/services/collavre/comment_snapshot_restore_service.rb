@@ -86,6 +86,7 @@ module Collavre
         quote_anchors: data["quote_anchors"],
         review_type: data["review_type"],
         agent_run_options: data["agent_run_options"],
+        authorship: data["authorship"] && CommentAuthorship.from_stored(data["authorship"]),
         skip_default_user: true
       )
     end

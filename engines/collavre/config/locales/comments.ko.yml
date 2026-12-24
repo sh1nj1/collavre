@@ -78,6 +78,24 @@ ko:
         save: "에이전트 설정 저장"
         saved: "에이전트 설정을 저장했습니다."
         error: "에이전트 설정을 저장하지 못했습니다. 다시 시도해 주세요."
+      authorship:
+        kinds:
+          delegated: 위임
+          automatic: 자동
+          scheduled: 예약
+        titles:
+          delegated: 에이전트가 이 사용자의 이름으로 작성한 메시지입니다.
+          automatic: Collavre가 자동으로 만든 메시지입니다.
+          scheduled: 예약에 따라 게시된 메시지입니다.
+        sources:
+          workflow_start: 워크플로
+          loop_continue: 루프 계속
+          loop_retry: 루프 재시도
+          loop_verification_failed: 검증 실패
+          loop_auto_resume: 답변 후 루프 재개
+          loop_manual_resume: 루프 재개
+          loop_manual_restart: 루프 재시작
+          pdd_start: PDD 시작
       agent_run_options:
         help_summary: "적용 범위 및 우선순위"
         usage:

@@ -213,7 +213,8 @@ module Collavre
         content: content,
         topic_id: topic.id,
         private: false,
-        user: child_creative.user
+        user: child_creative.user,
+        authorship: CommentAuthorship.new(source: "loop_continue", source_task_id: @loop_task_id)
       )
     end
 
@@ -230,7 +231,8 @@ module Collavre
         content: content,
         topic_id: topic.id,
         private: false,
-        user: child_creative.user
+        user: child_creative.user,
+        authorship: CommentAuthorship.new(source: "loop_retry", source_task_id: @loop_task_id)
       )
     end
 

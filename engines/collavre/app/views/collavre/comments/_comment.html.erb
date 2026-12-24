@@ -37,6 +37,10 @@
       <%= render Collavre::AvatarComponent.new(user: nil, size: 20, classes: 'avatar comment-avatar') %>
     <% end %>
     <%= render "collavre/comments/author_time", author: comment.user, timestamp: comment.created_at.in_time_zone %>
+    <%# Skipped while streaming: that render repeats for every chunk of an agent's own reply. %>
+    <% if !local_assigns.fetch(:streaming, false) && comment.authorship %>
+      <%= render "collavre/comments/authorship_badge", authorship: comment.authorship %>
+    <% end %>
     <span id="read_receipts_comment_<%= comment.id %>" class="read-receipt-wrapper">
       <% users_read = defined?(read_by_users) ? read_by_users : (defined?(read_receipts) ? read_receipts[comment.id] : nil) %>
       <% present_user_ids = defined?(present_user_ids) ? present_user_ids : nil %>

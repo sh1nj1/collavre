@@ -1,0 +1,5 @@
+<% detail = case authorship.kind
+            when "automatic" then t("collavre.comments.authorship.sources.#{authorship.source}")
+            when "delegated" then authorship.authored_by&.display_name
+            end %>
+<span class="comment-status-label authorship-label" title="<%= t("collavre.comments.authorship.titles.#{authorship.kind}") %>">↪ <%= [ t("collavre.comments.authorship.kinds.#{authorship.kind}"), detail ].compact.join(" · ") %></span>

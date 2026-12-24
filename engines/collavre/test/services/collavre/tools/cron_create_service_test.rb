@@ -76,6 +76,19 @@ module Collavre
         assert_equal @main_topic.id, args[:topic_id]
       end
 
+      test "stores who wrote the message, or nobody for an unidentified agent on a person's token" do
+        workspace = Struct.new(:agent).new(users(:ai_bot))
+        [ [ {}, Current.user.id ], [ { mcp_request: true }, nil ],
+          [ { mcp_request: true, mcp_agent_workspace: workspace }, users(:ai_bot).id ] ].each do |context, author_id|
+          result = Current.set(context) do
+            CronCreateService.new.call(creative_id: @creative.id, topic_name: "Main", schedule: "0 9 * * *", message: "hi")
+          end
+          arguments = SolidQueue::RecurringTask.find_by(key: result[:key]).arguments.first.stringify_keys
+          assert arguments.key?("message_author_id")
+          author_id ? assert_equal(author_id, arguments["message_author_id"]) : assert_nil(arguments["message_author_id"])
+        end
+      end
+
       test "stores arguments for CronActionJob" do
         result = CronCreateService.new.call(
           creative_id: @creative.id,
