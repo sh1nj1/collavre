@@ -73,6 +73,11 @@ production: &production
     class: CollavreOpenclaw::PendingCallbackPruneJob
     queue: default
     schedule: at 4:45am every day
+  # `command` entries default to a queue no worker in config/queue.yml serves.
+  finished_job_prune:
+    command: "SolidQueue::Job.clear_finished_in_batches(sleep_between_batches: 0.3)"
+    queue: default
+    schedule: at 5am every day
 
 desktop:
   interrupted_task_recovery:
@@ -149,6 +154,11 @@ desktop:
     class: CollavreOpenclaw::PendingCallbackPruneJob
     queue: default
     schedule: at 4:45am every day
+  # `command` entries default to a queue no worker in config/queue.yml serves.
+  finished_job_prune:
+    command: "SolidQueue::Job.clear_finished_in_batches(sleep_between_batches: 0.3)"
+    queue: default
+    schedule: at 5am every day
 
 development:
   interrupted_task_recovery:
@@ -225,3 +235,8 @@ development:
     class: CollavreOpenclaw::PendingCallbackPruneJob
     queue: default
     schedule: at 4:45am every day
+  # `command` entries default to a queue no worker in config/queue.yml serves.
+  finished_job_prune:
+    command: "SolidQueue::Job.clear_finished_in_batches(sleep_between_batches: 0.3)"
+    queue: default
+    schedule: at 5am every day
