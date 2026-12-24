@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_23_140000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_24_090000) do
   create_table "active_storage_attachments", force: :cascade do |t|
     t.bigint "blob_id", null: false
     t.datetime "created_at", null: false
@@ -1191,6 +1191,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_23_140000) do
     t.string "status", default: "pending"
     t.integer "task_id", null: false
     t.datetime "updated_at", null: false
+    t.index ["task_id"], name: "index_task_actions_on_open_response_awaits", where: "action_type = 'response_awaited' AND status = 'pending'"
     t.index ["task_id"], name: "index_task_actions_on_task_id"
   end
 

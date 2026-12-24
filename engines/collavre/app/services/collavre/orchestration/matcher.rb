@@ -36,7 +36,7 @@ module Collavre
       def self.prepare_waiting_task!(task)
         return false unless task.agent.supports?(:chat)
 
-        if task.trigger_event_name.in?(%w[claude_channel_approval async_approval])
+        if task.trigger_event_name.in?(KeepLoop::CONTINUATION_EVENTS)
           return false unless task.creative&.has_permission?(task.agent, :feedback)
         end
 

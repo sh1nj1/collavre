@@ -411,7 +411,7 @@ module Collavre
       # this turn's creative/topic.
       def self.fixed_reply_anchor?(task, context)
         KeepLoop.fenced_turn?(context) ||
-          task.trigger_event_name.in?(%w[claude_channel_approval async_approval]) || review_anchor?(context)
+          task.trigger_event_name.in?(KeepLoop::CONTINUATION_EVENTS) || review_anchor?(context)
       end
       private_class_method :fixed_reply_anchor?
 

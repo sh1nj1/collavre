@@ -7,6 +7,7 @@ module Collavre
     include WorkflowCompletion
     include ApprovalGateCleanup
     include AsyncApproval
+    include ResponseCallback
 
     # Pauses decided through an approval-gate comment (approve/deny + reason).
     APPROVAL_GATE_KINDS = [ "approval_gate", Screening::PENDING_KIND, AiAgent::PreDispatchApproval::PENDING_KIND ].freeze
@@ -159,6 +160,7 @@ module Collavre
     # broadcast) once the related reply_comment has been persisted.
     def fire_completion_callbacks_after_external_claim
       settle_workflow
+      settle_response_awaits if done?
       recheck_abandoned_replays
       check_trigger_loop_completion if trigger_loop_completion_eligible?
       return unless terminal_status?

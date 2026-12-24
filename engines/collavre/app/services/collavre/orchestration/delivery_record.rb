@@ -154,7 +154,8 @@ module Collavre
       TURN_SCOPED_KEYS = [
         KEY, DROPPED_KEY, HANDOFF_FAILED_KEY, HANDED_OFF_KEY, HANDED_OFF_IDS_KEY,
         RESTORED_KEY, RESTORE_REJECTED_KEY, KeepDispatchRestoration::KEY, WORKER_SETTLING_KEY, TaskCoalescer::PAYLOAD_KEY,
-        TaskCoalescer::ACQUIRED_ANCHOR_KEY, ResumeContext::KEY, *ExecutionFence::KEYS
+        TaskCoalescer::ACQUIRED_ANCHOR_KEY, ResumeContext::KEY,
+        ResponseContext::KEY, ResponseAwait::ORIGIN_KEY, *ExecutionFence::KEYS
       ].freeze
 
       # Statuses in which a turn is still the thing that will answer.

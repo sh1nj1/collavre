@@ -1106,6 +1106,10 @@ module Collavre
         assert_equal [ question ], texts.call & [ approval, question ]
         @agent.update!(tools: %w[approval_request question_card])
         assert_equal [ approval, question ], texts.call.first(2)
+        await = I18n.t("collavre.response_await.task_context", task_id: task.id)
+        assert_not_includes texts.call, await
+        @agent.update!(tools: %w[topic_message_create])
+        assert_equal await, texts.call.first
       end
 
       test "prompt text follows the agent's locale, not the locale of whoever resumed the turn" do
