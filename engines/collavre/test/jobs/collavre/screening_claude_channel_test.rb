@@ -90,6 +90,25 @@ module Collavre
                    @creative.comments.where(user: @agent).last.content
     end
 
+    test "an awaited answer from someone else's agent is screened on an owner turn" do
+      foreign = create_agent(@sender, name: "Sender Claude")
+      own = create_agent(@owner, name: "Owner Helper")
+      notice = @creative.comments.create!(topic: @topic, user: @agent, content: "Answer arrived", skip_dispatch: true)
+      deliver = lambda do |answering_id|
+        @context.merge!("comment" => { "id" => notice.id, "content" => notice.content, "user_id" => @agent.id },
+          "workspace_user_id" => @owner.id,
+          Orchestration::ResponseContext::KEY => { "agent_id" => answering_id, "content" => "Awaited words" })
+        screener = fake_screener(0.1)
+        with_screeners([ screener ]) { capture_broadcasts { dispatch } }
+        Task.where(agent: @agent).last.update!(status: "done")
+        screener.calls.join
+      end
+
+      assert_includes deliver.call(foreign.id), "Awaited words"
+      assert_includes deliver.call(nil), "Awaited words", "an unknown author is not trusted"
+      assert_empty deliver.call(own.id), "the owner's other agents are trusted"
+    end
+
     test "a passed turn is delivered as screened" do
       screener = fake_screener(0.1)
       broadcasts = with_screeners([ screener ]) { capture_broadcasts { dispatch } }

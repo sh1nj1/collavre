@@ -24,6 +24,7 @@ module Collavre
       data = resumed.trigger_event_payload["response_callback"]
       assert_equal [ "done", child.id, reply.id, "Option B is best" ], data.values_at("status", "task_id", "comment_id", "content")
       assert_equal "Research the options", data["instruction"]
+      assert_equal @child_agent.id, data["agent_id"], "screening trusts the answer by who wrote it"
       assert_equal data, the_await.result
       assert_equal "pending", the_await.status, "open until the continuation starts"
       assert_enqueued_with(job: AiAgentJob, args: [ resumed ])

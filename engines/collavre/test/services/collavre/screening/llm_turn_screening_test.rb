@@ -62,6 +62,19 @@ module Collavre
       assert_equal false, built.dig(:context, :screening_flagged)
     end
 
+    test "an awaited answer from someone else's agent is screened on an owner turn" do
+      @agent.update_columns(llm_vendor: "openclaw")
+      foreign = create_agent(@sender, name: "Sender Gemini")
+      notice = @creative.comments.create!(topic: @topic, user: @agent, content: "Answer arrived", skip_dispatch: true)
+      @task.update!(trigger_event_payload: @task.trigger_event_payload.merge(
+        "comment" => { "id" => notice.id, "content" => notice.content }, "workspace_user_id" => @owner.id,
+        Orchestration::ResponseContext::KEY => { "agent_id" => foreign.id, "content" => "Awaited words" }
+      ))
+      screener = fake_screener(0.1)
+      run_turn(screener)
+      assert_includes screener.calls.join, "Awaited words"
+    end
+
     test "a linked creative is screened on an owner turn without collaborator history" do
       linked = Creative.create!(description: "<p>Untrusted linked creative text</p>", user: @sender)
       CreativeShare.create!(creative: linked, user: @agent, permission: :read)

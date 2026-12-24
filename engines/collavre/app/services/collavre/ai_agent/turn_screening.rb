@@ -20,7 +20,7 @@ module Collavre
           # waited) is judged before it is screened and delivered.
           next if Comment.uncached { rejudge_pre_dispatch_hooks! }
 
-          screening_guard.call([ { source: "trigger", text: content } ], unverified_context: foreign_workflow_context?)
+          screening_guard.call([ { source: "trigger", text: content } ], unverified_context: foreign_workflow_context? || foreign_response?)
           # Comments can leave this creative or topic while the screener runs.
           return @screened_channel_content = content if Comment.uncached { channel_turn_content } == content
         end
@@ -77,7 +77,17 @@ module Collavre
       def unverified_creative_context?(messages)
         messages.any? { |message| message[:kind].in?(%i[creative_context context_creative referenced_creative]) } ||
           (@original_comment&.creative_quote? && messages.any? { |message| message[:kind] == :trigger }) ||
-          (messages.any? { |message| message[:kind] == WorkflowContext::KIND } && foreign_workflow_context?)
+          (messages.any? { |message| message[:kind] == WorkflowContext::KIND } && foreign_workflow_context?) || foreign_response?
+      end
+
+      # An awaited answer (Orchestration::ResponseContext) is the text of the
+      # agent that gave it, not of the waiting agent that wrote the anchor.
+      def foreign_response?
+        answer = @context[Orchestration::ResponseContext::KEY]
+        return false unless answer
+
+        author = User.find_by(id: answer["agent_id"])
+        author.nil? || Screening::Scope.foreign?(author, @agent)
       end
 
       def foreign_workflow_context?

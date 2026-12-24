@@ -98,7 +98,8 @@ module Collavre
         comment = nil unless comment && readable?(comment, await.task.agent)
         instruction = Comment.find_by(id: await.payload["comment_id"])
         {
-          "status" => task.status, "task_id" => task.id, "topic_id" => task.topic_id, "agent" => task.agent.display_name,
+          "status" => task.status, "task_id" => task.id, "topic_id" => task.topic_id,
+          "agent_id" => task.agent_id, "agent" => task.agent.display_name,
           "comment_id" => comment&.id, "instruction" => instruction&.content.to_s.truncate(ResponseContext::INSTRUCTION_LIMIT)
         }.merge(ResponseContext.content_fields(comment&.content))
       end
