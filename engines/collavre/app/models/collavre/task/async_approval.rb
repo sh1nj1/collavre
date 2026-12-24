@@ -10,7 +10,7 @@ module Collavre
       end
 
       def async_approval_gates
-        Comment.where(async_approval_task_id: id, creative_id: creative_id, topic_id: topic_id, user_id: agent_id)
+        Comment.for_async_approval_task(id).where(creative_id: creative_id, topic_id: topic_id, user_id: agent_id)
       end
 
       private

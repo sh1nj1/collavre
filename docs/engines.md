@@ -14,6 +14,7 @@ The main application engine containing:
 - `Collavre::Creative` - Hierarchical content (closure_tree)
 - `Collavre::CreativeShare` - Access control (permission per creative per user)
 - `Collavre::Comment` - Threaded comments
+- `Collavre::CommentAction` - Execution and recovery state of a comment's action ([comment_actions.md](comment_actions.md))
 - `Collavre::Invitation` - Sharing invites
 - `Collavre::Topic` - Comment grouping
 - `Collavre::Tag` - Creative tags

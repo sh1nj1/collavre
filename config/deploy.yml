@@ -107,6 +107,11 @@ env:
     # probe takes the 22-second legacy-fallback worst case.
     GATEWAY_HEALTH_THREADS: "<%= ENV.fetch('GATEWAY_HEALTH_THREADS', '12') %>"
 
+    # Read comment action state from comment_actions instead of comments. Turn
+    # on only after collavre:comment_actions:verify passes; turning it off is
+    # the rollback. See docs/comment_actions.md.
+    COMMENT_ACTIONS_READ_ENABLED: "<%= ENV.fetch('COMMENT_ACTIONS_READ_ENABLED', 'false') %>"
+
     # Override the Active Record pool size formula in config/database.yml
     # (RAILS_MAX_THREADS + AI_AGENT_THREADS + GATEWAY_HEALTH_THREADS + 10).
     # Only passed through when set on the deploy machine, so the in-container

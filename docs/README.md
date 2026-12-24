@@ -58,6 +58,7 @@ thin agent entry point that indexes into this directory.
 - [google-auth.md](google-auth.md)
 - [mcp-configuration.md](mcp-configuration.md)
 - [approval-gates.md](approval-gates.md) — human decisions that pause and resume native agent turns.
+- [comment_actions.md](comment_actions.md) — where a comment's action, execution record, and recovery state are stored, and how to switch reads.
 - [linked_creative.md](linked_creative.md)
 - [Slack setup](../engines/collavre_slack/docs/SETUP.md)
 - [Translation](../engines/collavre_translation/README.md)

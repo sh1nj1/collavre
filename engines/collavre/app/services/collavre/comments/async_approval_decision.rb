@@ -30,7 +30,7 @@ module Collavre
         fail_with(:approve_invalid_format) unless payload&.dig("mode") == "async"
         fail_with(:approve_not_allowed) unless @comment.approval_status(@user) == :ok
         Tools::TopicAuthorizer.authorize_creative!(@comment.creative, :read, user: @user)
-        fail_with(:approve_already_executed) if @comment.action_executed_at || payload["decision"]
+        fail_with(:approve_already_executed) if @comment.action_decided? || payload["decision"]
         origin = Task.find_by(id: payload["task_id"], agent_id: @comment.user_id,
                               creative_id: @comment.creative_id, topic_id: @comment.topic_id,
                               status: %w[running done])

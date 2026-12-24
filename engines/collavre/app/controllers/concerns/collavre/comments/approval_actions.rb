@@ -68,7 +68,7 @@ module Collavre
           if status_in_lock != :ok
             approver_mismatch_error = true
             status_error_key, status_http_status = approval_status_error(status_in_lock)
-          elsif @comment.action_executed_at.present?
+          elsif @comment.action_decided?
             executed_error = true
           else
             action_payload = params.dig(:comment, :action)

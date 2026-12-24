@@ -71,7 +71,7 @@ module Collavre
       def validate_comment!
         fail_with(:approve_not_allowed) unless @comment.approval_status(@user) == :ok
         Tools::TopicAuthorizer.authorize_creative!(@comment.creative, :read, user: @user)
-        fail_with(:approve_already_executed) if @comment.action_executed_at.present?
+        fail_with(:approve_already_executed) if @comment.action_decided?
       end
 
       def validate!(task, payload)
