@@ -2,7 +2,9 @@
 
 module Collavre
   # Stores the answer a turn awaits and, once that turn has ended, continues it
-  # in its own topic. Locking the await creates at most one continuation.
+  # in its own topic. Locking the await creates at most one continuation; the
+  # await stays open until that continuation starts, so a lost enqueue is
+  # repeated by ResponseAwaitSweepJob. A repeated job starts nothing twice.
   class ResponseCallbackJob < ApplicationJob
     include TurnContinuation
 
@@ -10,30 +12,34 @@ module Collavre
 
     EVENT_NAME = "a2a_response"
 
-    # @param answering_task_id [Integer, nil] the turn that just ended. A turn
-    #   that read the instruction while running is not linked to it otherwise.
-    def perform(await_id, answering_task_id = nil)
+    def perform(await_id)
       await = TaskAction.find_by(id: await_id, action_type: Orchestration::ResponseAwait::ACTION_TYPE)
       topic = Topic.find_by(id: await&.task&.topic_id)
       return unless topic
 
-      task = topic.with_lock { await.with_lock { settle(await, answering_task_id) } }
+      task = topic.with_lock { await.with_lock { settle(await) } }
       start_continuation(task) if task
     end
 
     private
 
-    def settle(await, answering_task_id)
+    def settle(await)
       return unless await.status == "pending"
+      return unstarted_continuation(await) if await.payload["resume_task_id"]
 
       origin = await.task
-      answering_task = Task.find_by(id: answering_task_id) unless answering_task_id == origin.id
-      await.update!(result: Orchestration::ResponseAwait.capture(await, answering_task)) unless await.result
+      await.update!(result: Orchestration::ResponseAwait.capture(await)) unless await.result
       return unless await.result && resumable?(origin)
 
       create_task(await, origin).tap do |task|
-        await.update!(status: "done", payload: await.payload.merge("resume_task_id" => task.id))
+        await.update!(payload: await.payload.merge("resume_task_id" => task.id))
       end
+    end
+
+    def unstarted_continuation(await)
+      task = Task.find_by(id: await.payload["resume_task_id"], status: %w[queued pending])
+      await.update!(status: "done") unless task
+      task
     end
 
     def resumable?(origin)

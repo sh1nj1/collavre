@@ -13,7 +13,7 @@ module Collavre
       private
 
       def settle_response_awaits
-        Orchestration::ResponseAwait.settled_by(self).each { |await| ResponseCallbackJob.perform_later(await.id, id) }
+        Orchestration::ResponseAwait.settled_by(self).each { |await| ResponseCallbackJob.perform_later(await.id) }
       rescue StandardError => e
         # The turn is finished; ResponseAwaitSweepJob retries the callback.
         Rails.logger.error("[ResponseCallback] Enqueue failed for task #{id}: #{e.class}: #{e.message}")

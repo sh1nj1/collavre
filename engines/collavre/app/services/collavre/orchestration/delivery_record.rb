@@ -434,6 +434,7 @@ module Collavre
 
           dropped = (dropped_ids_in(payload) + [ id ]).uniq.sort
           task.update!(trigger_event_payload: record_keep_drop(payload, task, id, context).merge(DROPPED_KEY => dropped))
+          ResponseAwait.record_absorption!(id, task)
           claimed = true
         end
         claimed

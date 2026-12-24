@@ -25,7 +25,7 @@ module Collavre
       assert_equal [ "done", child.id, reply.id, "Option B is best" ], data.values_at("status", "task_id", "comment_id", "content")
       assert_equal "Research the options", data["instruction"]
       assert_equal data, the_await.result
-      assert_equal "done", the_await.status
+      assert_equal "pending", the_await.status, "open until the continuation starts"
       assert_enqueued_with(job: AiAgentJob, args: [ resumed ])
       notice = Comment.find(resumed.trigger_comment_id)
       assert_equal @home.id, notice.topic_id
@@ -51,7 +51,7 @@ module Collavre
       finish(child, "Answer")
       run_callbacks_now
       assert_no_difference([ "Task.count", "Comment.count" ]) do
-        ResponseCallbackJob.perform_now(the_await.id, child.id)
+        ResponseCallbackJob.perform_now(the_await.id)
         ResponseAwaitSweepJob.perform_now
       end
     end
@@ -70,9 +70,8 @@ module Collavre
       earlier = @work.comments.create!(creative: @creative, user: @owner, content: "Earlier", skip_dispatch: true)
       child = await_task(@child_agent, @work, earlier)
       instruction = delegate
-      # Written by the refused dispatch in another process, so `child` is stale.
-      Task.find(child.id).update_columns(trigger_event_payload: child.trigger_event_payload.merge(
-        Orchestration::DeliveryRecord::DROPPED_KEY => [ instruction.id ]))
+      # Refused in another process, so `child` is stale.
+      assert Orchestration::DeliveryRecord.claim_drop!(Task.find(child.id), instruction.id)
       finish(@parent)
       finish(child, "Covers both")
       run_callbacks_now
@@ -84,10 +83,11 @@ module Collavre
       child = await_task(@child_agent, @work, earlier)
       instruction = delegate
       finish(@parent)
-      child.update!(trigger_event_payload: child.trigger_event_payload.merge(
-        Orchestration::DeliveryRecord::DROPPED_KEY => [ instruction.id ], Orchestration::DeliveryRecord::HANDOFF_FAILED_KEY => true))
+      assert Orchestration::DeliveryRecord.claim_drop!(child, instruction.id)
+      Orchestration::DeliveryRecord.mark_handoff_failed!(child)
       finish(child)
       run_callbacks_now
+      ResponseAwaitSweepJob.perform_now
       assert_nil the_await.result
       assert_nil continuation
     end
@@ -198,6 +198,38 @@ module Collavre
       assert child.reload.done?
       ResponseAwaitSweepJob.perform_now
       assert_equal "Recovered", continuation.trigger_event_payload.dig("response_callback", "content")
+    end
+
+    test "the sweep recovers the answer of a running turn that read the instruction" do
+      earlier = @work.comments.create!(creative: @creative, user: @owner, content: "Earlier", skip_dispatch: true)
+      child = await_task(@child_agent, @work, earlier)
+      assert Orchestration::DeliveryRecord.claim_drop!(Task.find(child.id), delegate.id)
+      ResponseCallbackJob.stub(:perform_later, ->(*) { raise "Queue unavailable" }) do
+        finish(@parent)
+        finish(child, "Covers both")
+      end
+      ResponseAwaitSweepJob.perform_now
+      assert_equal "Covers both", continuation.trigger_event_payload.dig("response_callback", "content")
+    end
+
+    test "the sweep dispatches a claimed continuation again until it starts" do
+      child = await_task(@child_agent, @work, delegate)
+      finish(@parent)
+      finish(child, "Answer")
+      run_callbacks_now
+      resumed = continuation
+      assert resumed.pending?
+
+      # The worker died between claiming the continuation and enqueueing it.
+      clear_enqueued_jobs
+      assert_no_difference([ "Task.count", "Comment.count" ]) { ResponseAwaitSweepJob.perform_now }
+      assert_enqueued_with(job: AiAgentJob, args: [ resumed ])
+
+      resumed.update!(status: "running")
+      clear_enqueued_jobs
+      assert_no_enqueued_jobs(only: AiAgentJob) { ResponseAwaitSweepJob.perform_now }
+      assert_equal "done", the_await.status
+      assert_empty Orchestration::ResponseAwait.open
     end
 
     test "the sweep isolates failures and skips awaits past the window" do

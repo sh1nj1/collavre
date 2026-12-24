@@ -5,9 +5,11 @@ module Collavre
     # One turn waiting for the answer to one instruction it posted.
     #
     # The record is a task_action of the waiting turn:
-    #   payload  comment_id (the instruction), then resume_task_id
+    #   payload  comment_id (the instruction), absorbed_by_task_ids (running
+    #            turns that read it, so its own dispatch was dropped), then
+    #            resume_task_id
     #   result   the answer as it was when the child finished (ResponseContext)
-    #   status   pending -> done, once the continuation exists
+    #   status   pending -> done, once the continuation has started
     #
     # The waiting turn itself ends normally, giving back its slot; the answer
     # starts a new turn in its topic (ResponseCallbackJob). Nothing stays
@@ -16,6 +18,7 @@ module Collavre
       ACTION_TYPE = "response_awaited"
       # In a continuation's payload: the await that started it.
       ORIGIN_KEY = "response_await_id"
+      ABSORBED_KEY = "absorbed_by_task_ids"
       # An await nobody answered is no longer looked at after this.
       WINDOW = 30.days
 
@@ -36,24 +39,43 @@ module Collavre
         awaits = open.to_a
         return [] if awaits.empty?
 
-        ids = instruction_ids(task)
-        awaits.select { |await| await.task_id == task.id || ids.include?(await.payload["comment_id"]) }
+        turns = carried_on_turns(task)
+        ids = turns.flat_map { |turn| instruction_ids(turn) }
+        awaits.select do |await|
+          await.task_id == task.id || ids.include?(await.payload["comment_id"]) || absorbed_by(await).intersect?(turns)
+        end
       end
 
-      # Reloaded: a dispatch refused in favour of a running turn is written to
-      # its row by another process. If that turn never reached its provider the
-      # refused dispatch is restored, and the restored task answers instead.
+      # The turn itself and the turns it carries on.
+      def carried_on_turns(task)
+        await_id = task.trigger_event_payload&.dig(ORIGIN_KEY)
+        origin = TaskAction.find_by(id: await_id)&.task if await_id
+        [ task, *(carried_on_turns(origin) if origin) ]
+      end
+
       def instruction_ids(task)
-        payload = Task.find(task.id).trigger_event_payload || {}
-        origin = TaskAction.find_by(id: payload[ORIGIN_KEY])&.task if payload[ORIGIN_KEY]
-        ids = [ task.trigger_comment_id, *payload[TaskCoalescer::PAYLOAD_KEY] ]
-        ids += DeliveryRecord.dropped_ids_in(payload) unless task.ended_undelivered?
-        ids.compact.map(&:to_i) + (origin ? instruction_ids(origin) : [])
+        [ task.trigger_comment_id, *task.trigger_event_payload&.dig(TaskCoalescer::PAYLOAD_KEY) ].compact.map(&:to_i)
+      end
+
+      # Called with the drop itself (DeliveryRecord.claim_drop!): the dropped
+      # dispatch leaves no task that links the instruction to the turn.
+      def record_absorption!(comment_id, task)
+        open.select { |await| await.payload["comment_id"] == comment_id }.each do |await|
+          await.with_lock do
+            await.update!(payload: await.payload.merge(ABSORBED_KEY => Array(await.payload[ABSORBED_KEY]) | [ task.id ]))
+          end
+        end
+      end
+
+      # If such a turn never reached its provider, the dropped dispatch is
+      # restored and the restored task answers instead.
+      def absorbed_by(await)
+        Task.where(id: await.payload[ABSORBED_KEY]).order(:id).reject(&:ended_undelivered?)
       end
 
       # The answer to store, or nil while there is none to wait out.
-      def capture(await, answering_task = nil)
-        candidates = [ answering_task, *Tools::TaskLineage.for_comment(await.payload["comment_id"]).order(:id) ].compact
+      def capture(await)
+        candidates = Tools::TaskLineage.for_comment(await.payload["comment_id"]).order(:id) + absorbed_by(await)
         task = candidates.lazy.filter_map { |candidate| concluding_task(candidate) }.first
         task && snapshot(await, task)
       end
