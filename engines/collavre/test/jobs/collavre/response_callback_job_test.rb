@@ -114,6 +114,29 @@ module Collavre
       assert_equal "Analysed result", continuation.trigger_event_payload.dig("response_callback", "content")
     end
 
+    test "a child whose own continuation needed a login answers with the replayed turn" do
+      child = await_task(@child_agent, @work, delegate)
+      deep = @creative.topics.create!(name: "Deep", user: @owner, primary_agent: await_agent("Grandchild"))
+      Current.user = @child_agent
+      Current.agent_turn = { user: @owner, task: child }
+      second = Comment.find(post_message(topic_id: deep.id, await_response: true)[:comment_id])
+      finish(@parent)
+      finish(child, "I asked someone else")
+      finish(await_task(deep.primary_agent, deep, second), "Raw data")
+      run_callbacks_now
+      middle = continuation(Orchestration::ResponseAwait.for_task(child))
+      replay_payload = middle.trigger_event_payload
+      middle.update!(trigger_event_payload: Orchestration::ExecutionFence.stamp(replay_payload.merge("engine_login" => { "engine" => "codex" })))
+      finish(middle, "Please sign in")
+      run_callbacks_now
+      assert_nil continuation
+
+      notice = Comment.find(middle.trigger_comment_id)
+      finish(await_task(@child_agent, @work, notice, payload: replay_payload), "Analysed after login")
+      run_callbacks_now
+      assert_equal "Analysed after login", continuation.trigger_event_payload.dig("response_callback", "content")
+    end
+
     test "a done child without a final answer still resumes the parent and says so" do
       child = await_task(@child_agent, @work, delegate)
       finish(@parent)

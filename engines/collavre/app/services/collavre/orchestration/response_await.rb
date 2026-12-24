@@ -80,12 +80,15 @@ module Collavre
         task && snapshot(await, task)
       end
 
-      # A turn that delegated further is concluded by its own continuation. A
-      # login prompt is replayed as another task for the same instruction.
+      # A turn that delegated further is concluded by its own continuation, or
+      # by the replay of that continuation when it ended in a login prompt.
       def concluding_task(task)
-        while (await = for_task(task))
-          task = Task.find_by(id: await.payload["resume_task_id"])
-          return unless task
+        if (await = for_task(task))
+          resumed = Task.find_by(id: await.payload["resume_task_id"])
+          return unless resumed
+
+          attempts = Task.where(trigger_comment_id: resumed.trigger_comment_id).order(:id)
+          return attempts.lazy.filter_map { |attempt| concluding_task(attempt) }.first
         end
         task if task.done? && !task.trigger_event_payload&.key?("engine_login")
       end
