@@ -25,10 +25,10 @@ class McpClientTest < ApplicationSystemTestCase
 
     base_url = Capybara.current_session.server_url
     sse_uri = URI.parse("#{base_url}/mcp/sse")
-    messages_uri = URI.parse("#{base_url}/mcp/messages")
 
     sse_connected = false
-    endpoint_received = false
+    endpoint = nil
+    received = +""
     tools_list_received = false
 
     # Thread to listen to SSE
@@ -41,10 +41,9 @@ class McpClientTest < ApplicationSystemTestCase
         http.request(request) do |response|
           sse_connected = true
           response.read_body do |chunk|
-            if chunk.include?("endpoint")
-              endpoint_received = true
-            end
-            if chunk.include?("tools")
+            received << chunk
+            endpoint ||= received[/^event: endpoint\ndata: (.+)\n\n/, 1]
+            if received.include?('"tools":')
               tools_list_received = true
             end
           end
@@ -56,8 +55,11 @@ class McpClientTest < ApplicationSystemTestCase
 
     # Wait for SSE to connect
     Timeout.timeout(5) do
-      sleep 0.1 until sse_connected
+      sleep 0.1 until sse_connected && endpoint
     end
+
+    # Clients must post to the session endpoint the stream announced
+    messages_uri = URI.join(base_url, endpoint)
 
     # Send POST request
     http = Net::HTTP.new(messages_uri.host, messages_uri.port)
@@ -78,7 +80,6 @@ class McpClientTest < ApplicationSystemTestCase
       sleep 0.1 until tools_list_received
     end
 
-    assert endpoint_received, "Should have received endpoint event"
     assert tools_list_received, "Should have received tools/list response via SSE"
 
     sse_thread.kill

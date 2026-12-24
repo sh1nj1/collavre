@@ -1,6 +1,9 @@
 require "test_helper"
+require_relative "../support/mcp_session_helper"
 
 class McpServerTest < ActionDispatch::IntegrationTest
+  include McpSessionHelper
+
   setup do
     @application = Doorkeeper::Application.create!(
       name: "Test Client",
@@ -14,6 +17,8 @@ class McpServerTest < ActionDispatch::IntegrationTest
       scopes: "public"
     )
   end
+
+  teardown { close_mcp_sessions }
 
   test "mcp sse endpoint requires authentication" do
     get "/mcp/sse"
@@ -34,18 +39,12 @@ class McpServerTest < ActionDispatch::IntegrationTest
   end
 
   test "mcp messages endpoint accepts valid token" do
-    post "/mcp/messages",
-      params: { jsonrpc: "2.0", method: "ping", id: 1 }.to_json,
-      headers: {
-        "Authorization" => "Bearer #{@token.token}",
-        "Content-Type" => "application/json"
-      }
+    post_mcp(mcp_session.endpoint, @token.token, method: "ping", id: 1)
     assert_response :success
   end
+
   test "an mcp tools/call is recorded once as an mcp tool usage" do
-    post "/mcp/messages",
-      params: { jsonrpc: "2.0", method: "tools/call", id: 2, params: { name: "cron_list", arguments: {} } }.to_json,
-      headers: { "Authorization" => "Bearer #{@token.token}", "Content-Type" => "application/json" }
+    call_mcp("cron_list")
     assert_response :success
 
     usage = Collavre::ToolUsage.sole
@@ -95,57 +94,48 @@ class McpServerTest < ActionDispatch::IntegrationTest
   end
 
   test "human tokens retain discovery beyond agent selections" do
-    capture_mcp_messages do |messages|
-      post "/mcp/messages",
-        params: { jsonrpc: "2.0", method: "tools/list", id: 4 }.to_json,
-        headers: { "Authorization" => "Bearer #{@token.token}", "Content-Type" => "application/json" }
-      assert_response :success
-      names = messages.last.fetch("result").fetch("tools").map { |tool| tool["name"] }
-      assert_includes names, "cron_cancel"
-      assert_includes names, "creative_retrieval_service"
-    end
+    names = discovered_names
+    assert_includes names, "cron_cancel"
+    assert_includes names, "creative_retrieval_service"
   end
 
   private
 
   def assert_discovery_names(expected)
-    capture_mcp_messages do |messages|
-      post "/mcp/messages",
-        params: { jsonrpc: "2.0", method: "tools/list", id: 4 }.to_json,
-        headers: { "Authorization" => "Bearer #{@bearer || @token.token}", "Content-Type" => "application/json" }
-      assert_response :success
-      assert_equal expected.sort, messages.last.fetch("result").fetch("tools").map { |tool| tool["name"] }.sort
-      return if expected.empty?
+    assert_equal expected.sort, discovered_names.sort
+    return if expected.empty?
 
-      call_mcp("meta_tool", { action: "list" })
-      payload = messages.last.fetch("result").fetch("content").first.fetch("text")
-      assert_equal expected.sort, payload.scan(/\bname: "([^"]+)"/).flatten.sort
-    end
+    payload = call_mcp("meta_tool", { action: "list" }).fetch("result").fetch("content").first.fetch("text")
+    assert_equal expected.sort, payload.scan(/\bname: "([^"]+)"/).flatten.sort
+  end
+
+  def discovered_names
+    mcp_request("tools/list").fetch("result").fetch("tools").map { |tool| tool["name"] }
   end
 
   def call_mcp(name, arguments = {})
-    post "/mcp/messages",
-      params: { jsonrpc: "2.0", method: "tools/call", id: 3, params: { name: name, arguments: arguments } }.to_json,
-      headers: { "Authorization" => "Bearer #{@bearer || @token.token}", "Content-Type" => "application/json" }
-    assert_response :success
+    mcp_request("tools/call", { name: name, arguments: arguments })
   end
 
-  def capture_mcp_messages
-    transport = Rails.application.app
-    transport = transport.instance_variable_get(:@app) until transport.is_a?(FastMcp::Transports::RackTransport)
-    messages = []
-    transport.stub(:send_message, ->(message) { messages << message.deep_stringify_keys; nil }) do
-      yield messages
-    end
+  def mcp_request(method, params = {})
+    id = @request_id = @request_id.to_i + 1
+    post_mcp(mcp_session.endpoint, bearer, method: method, id: id, params: params)
+    assert_response :success
+    mcp_session.responses_through(id).last
+  end
+
+  def mcp_session
+    @mcp_session ||= open_mcp_session(bearer)
+  end
+
+  def bearer
+    @bearer || @token.token
   end
 
   def assert_mcp_denied(name, arguments = {})
-    capture_mcp_messages do |messages|
-      Collavre::Tools::CronCancelService.stub(:new, -> { flunk "Denied tool must not execute" }) do
-        call_mcp(name, arguments)
-      end
-      result = messages.last
-      assert result["error"] || result.dig("result", "isError"), result.inspect
+    result = Collavre::Tools::CronCancelService.stub(:new, -> { flunk "Denied tool must not execute" }) do
+      call_mcp(name, arguments)
     end
+    assert result["error"] || result.dig("result", "isError"), result.inspect
   end
 end
