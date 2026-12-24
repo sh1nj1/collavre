@@ -36,6 +36,44 @@ module Collavre
         assert_equal [ agent ], selected
       end
 
+      test "new_task enqueues work only after the child is committed" do
+        agent = create_agent("Committed Builder", creator: @owner)
+        share!(agent, :write)
+        Current.user = agent
+        Current.agent_turn = { user: @owner, task: running_task(agent, @topic) }
+        open_at_enqueue = Hash.new { |hash, key| hash[key] = [] }
+        subscriber = ActiveSupport::Notifications.subscribe("enqueue.active_job") do |*, payload|
+          open_at_enqueue[payload[:job].class] << ActiveRecord::Base.connection.current_transaction.joinable?
+        end
+
+        original_adapter = ActiveJob::Base.queue_adapter
+        ActiveJob::Base.queue_adapter = :test
+        NewTaskService.new.call(parent_id: @creative.id, title: "Build", instruction: "Start here")
+
+        assert_equal [ false ], open_at_enqueue[AiAgentJob]
+        assert_equal [ false ], open_at_enqueue[CreativeBroadcastJob].uniq
+      ensure
+        ActiveSupport::Notifications.unsubscribe(subscriber) if subscriber
+        ActiveJob::Base.queue_adapter = original_adapter if original_adapter
+      end
+
+      test "an agent message rolled back by its caller dispatches nothing" do
+        agent = create_agent("Rolled Back", creator: @owner)
+        share!(agent, :feedback)
+        Current.user = agent
+        dispatched = false
+
+        SystemEvents::Dispatcher.stub(:dispatch, ->(*, **) { dispatched = true }) do
+          Comment.transaction(requires_new: true) do
+            service.call(topic_id: @topic.id, content: "Never happened")
+            raise ActiveRecord::Rollback
+          end
+        end
+
+        assert_not dispatched
+        assert_not Comment.exists?(content: "Never happened")
+      end
+
       test "new_task lets a human delegate to a shared agent" do
         agent = create_agent("Worker", creator: @owner)
         share!(agent, :feedback)

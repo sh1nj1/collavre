@@ -68,7 +68,11 @@ module Tools
       if user.ai_user? && !@request.present?
         selection = prepare_selection(comment, principal, envelope, judgments)
         reject_selected_self_route!(selection.agents, user, principal)
-        dispatch_agent_message(comment, user, principal, selection, envelope)
+        # The queue is a separate database: a worker could otherwise run the job
+        # before a caller's transaction (new_task) makes the topic visible.
+        ActiveRecord.after_all_transactions_commit do
+          dispatch_agent_message(comment, user, principal, selection, envelope)
+        end
       end
 
       serialize(comment)
