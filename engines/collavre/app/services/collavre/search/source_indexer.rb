@@ -8,40 +8,54 @@ module Collavre
       # A changed title marks the entries that use it as context in the same
       # transaction: once the new text is stored, no later run sees the change.
       def self.creative(id)
-        with_source(Creative, id) do |creative|
-          next if creative.origin_id
-
-          entries = SearchEntry.where(creative_id: id)
-          previous = entries.lock.find_by(chunk_index: 0)&.body
+        refresh(Creative.where(origin_id: nil), id, SearchEntry.where(creative_id: id)) do |creative, head|
           text = SourceText.creative(creative)
-          write(entries, text, SourceText.creative_context(creative), creative.updated_at)
-          StaleContext.creative(id) if previous && previous.first(SourceText::TITLE_LENGTH) != text.first(SourceText::TITLE_LENGTH)
+          title_changed = head.digest.empty? || SourceText.cut_title(head.body) != SourceText.cut_title(text)
+          StaleContext.creative(id) if title_changed
+          [ text, SourceText.creative_context(creative) ]
         end
       end
 
+      # A streaming reply is indexed when its final text is saved.
       def self.comment(id)
-        with_source(Comment, id) do |comment|
-          # A streaming reply is indexed when its final text is saved.
-          next if comment.content == Comment::STREAMING_PLACEHOLDER_CONTENT
-
-          entries = SearchEntry.where(comment_id: id)
-          write(entries, SourceText.comment(comment), SourceText.comment_context(comment), comment.updated_at)
+        sources = Comment.where.not(content: Comment::STREAMING_PLACEHOLDER_CONTENT)
+        refresh(sources, id, SearchEntry.where(comment_id: id)) do |comment, _head|
+          [ SourceText.comment(comment), SourceText.comment_context(comment) ]
         end
       end
 
-      def self.with_source(model, id)
-        model.uncached do
-          model.transaction do
-            source = model.lock.find_by(id: id)
-            yield source if source
+      # The entries are locked before the block reads any context, and a new
+      # source gets a committed, stale chunk 0 first. So a rename either is
+      # already visible to the block, or finds the entries and marks them after
+      # this run commits.
+      def self.refresh(sources, id, entries)
+        sources.uncached do
+          return unless claim(sources, id, entries)
+
+          sources.transaction do
+            source = sources.lock.find_by(id: id)
+            existing = entries.lock.order(:id).index_by(&:chunk_index)
+            next unless source && existing[0]
+
+            write(entries, existing, *yield(source, existing[0]), source.updated_at)
           end
         end
       end
-      private_class_method :with_source
+      private_class_method :refresh
+
+      def self.claim(sources, id, entries)
+        return true if entries.exists?(chunk_index: 0)
+        return false unless sources.exists?(id: id)
+
+        entries.insert_all([ { chunk_index: 0, digest: "" } ])
+        true
+      rescue ActiveRecord::InvalidForeignKey
+        false # the source was deleted meanwhile
+      end
+      private_class_method :claim
 
       # Unchanged chunks keep their digest and row, so their embeddings stay valid.
-      def self.write(entries, text, context, source_updated_at)
-        existing = entries.lock.index_by(&:chunk_index)
+      def self.write(entries, existing, text, context, source_updated_at)
         chunks = SourceText.chunks(text)
         chunks.each_with_index do |body, index|
           entry = existing[index] || entries.new(chunk_index: index)

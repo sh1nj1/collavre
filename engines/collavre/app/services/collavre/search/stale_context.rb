@@ -16,8 +16,14 @@ module Collavre
         mark(SearchEntry.where(comment_id: Comment.where(topic_id: id).select(:id)))
       end
 
+      # Locks first: a plain UPDATE would skip an entry that looks stale already
+      # while an indexer holding its lock is about to store the old context.
       def self.mark(entries)
-        entries.where.not(source_updated_at: nil).update_all(source_updated_at: nil)
+        SearchEntry.transaction do
+          rows = entries.order(:id).lock.pluck(:id, :source_updated_at)
+          fresh = rows.filter_map { |id, source_updated_at| id if source_updated_at }
+          SearchEntry.where(id: fresh).update_all(source_updated_at: nil) if fresh.any?
+        end
       end
       private_class_method :mark
     end

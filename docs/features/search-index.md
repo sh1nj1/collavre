@@ -36,7 +36,8 @@ sources without text keep an empty chunk, which marks them as indexed.
   next sweep refreshes them, so a title that autosaves repeatedly does not
   rebuild a long chat history each time.
 - `SearchIndexSweepJob` runs hourly and indexes missing or stale sources, newest
-  first. The first run is the backfill. To start it right after a deploy, run
+  first. The first run is the backfill; creatives go before comments because
+  a creative's first indexing marks its comments stale. To start it right after a deploy, run
   `Collavre::SearchIndexSweepJob.perform_later` in a console.
 - Foreign keys delete entries with their source, even for `delete_all`.
 

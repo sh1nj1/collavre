@@ -104,7 +104,10 @@ module Collavre
 
       assert SearchEntry.exists?(creative_id: @creative.id)
       assert SearchEntry.exists?(comment_id: @comment.id)
-      Search::StaleSources::KINDS.each { |kind| assert_empty Search::StaleSources.ids(kind, limit: 10) }
+      assert_empty Search::StaleSources.ids("comment", limit: 10)
+      # A parent indexed after its child marks the child for one more pass.
+      drain
+      assert_empty Search::StaleSources.ids("creative", limit: 10)
     end
 
     test "the sweep repairs a write that skipped callbacks" do

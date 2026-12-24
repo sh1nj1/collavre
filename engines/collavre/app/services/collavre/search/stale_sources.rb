@@ -4,8 +4,6 @@ module Collavre
   module Search
     # Finds sources whose entries are missing, marked stale, or older than the row.
     class StaleSources
-      KINDS = %w[creative comment].freeze
-
       def self.ids(kind, limit:, before_id: nil)
         source = stale(kind)
         source = source.where(id: ...before_id) if before_id

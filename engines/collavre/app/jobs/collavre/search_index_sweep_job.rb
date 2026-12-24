@@ -10,14 +10,17 @@ module Collavre
     BATCH_SIZE = 200
     PAUSE = 1.second
 
-    # Without arguments, starts one pass per kind. `before_id` keeps a pass
-    # moving down the ids, so a source that fails is not retried until the next.
-    def perform(kind = nil, before_id = nil)
-      return Search::StaleSources::KINDS.each { |name| self.class.perform_later(name) } unless kind
-
+    # `before_id` keeps a pass moving down the ids, so a source that fails is
+    # not retried until the next. Comments follow creatives because indexing a
+    # creative for the first time marks its comments stale.
+    def perform(kind = "creative", before_id = nil)
       ids = Search::StaleSources.ids(kind, before_id: before_id, limit: BATCH_SIZE)
       ids.each { |id| index(kind, id) }
-      self.class.set(wait: PAUSE).perform_later(kind, ids.last) if ids.size == BATCH_SIZE
+      if ids.size == BATCH_SIZE
+        self.class.set(wait: PAUSE).perform_later(kind, ids.last)
+      elsif kind == "creative"
+        self.class.perform_later("comment")
+      end
     end
 
     private

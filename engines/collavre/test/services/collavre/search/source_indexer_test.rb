@@ -134,6 +134,33 @@ module Collavre
         assert_nil entries(row).sole.source_updated_at
       end
 
+      test "the first index of a creative marks comments indexed before it stale" do
+        row = comment("hello")
+        index(row)
+        @leaf.update_columns(description: "Renamed before its first index")
+        index(@leaf)
+
+        assert_nil entries(row).sole.source_updated_at
+      end
+
+      test "a new source is visible as stale before its context is read" do
+        row = comment("hello")
+        seen = nil
+        read = ->(*) { seen = entries(row).pluck(:chunk_index, :source_updated_at); "context" }
+        SourceText.stub(:comment_context, read) { index(row) }
+
+        assert_equal [ [ 0, nil ] ], seen
+      end
+
+      test "a source deleted while it is claimed is skipped" do
+        relation = SearchEntry.where(comment_id: -1)
+        Comment.stub(:exists?, true) do
+          relation.stub(:insert_all, ->(*) { raise ActiveRecord::InvalidForeignKey }) do
+            assert_not SourceIndexer.send(:claim, Comment, -1, relation)
+          end
+        end
+      end
+
       def index(source)
         source.is_a?(Creative) ? SourceIndexer.creative(source.id) : SourceIndexer.comment(source.id)
       end

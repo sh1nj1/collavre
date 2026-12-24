@@ -46,8 +46,10 @@ module Collavre
       end
 
       def title(creative)
-        creative(creative).truncate(TITLE_LENGTH, omission: "")
+        cut_title(creative(creative))
       end
+
+      def cut_title(text) = text.first(TITLE_LENGTH)
 
       # At least one chunk, so a source without text still counts as indexed.
       def chunks(text)
