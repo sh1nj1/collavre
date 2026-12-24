@@ -51,6 +51,47 @@ describe('command menu typeahead', () => {
     jest.clearAllMocks()
   })
 
+  test('numbers only the first nine commands and renumbers after filtering', async () => {
+    const commands = Array.from({ length: 11 }, (_, i) => ({ name: 'cmd' + i, label: '/cmd' + i }))
+    global.fetch = jest.fn().mockResolvedValue({ ok: true, json: () => commands })
+    const { textarea, menu } = setup()
+    const press = (key, options = {}) => textarea.dispatchEvent(new KeyboardEvent('keydown', { key, cancelable: true, ...options }))
+    type(textarea, '/')
+    await settle()
+    expect([...menu.querySelectorAll('kbd')].map(el => el.textContent).join('')).toBe('123456789')
+    expect(menu.querySelectorAll('li')[9].querySelector('kbd')).toBeNull()
+    for (const options of [{ ctrlKey: true }, { metaKey: true }, { altKey: true }, { shiftKey: true }, { isComposing: true }]) {
+      expect(press('1', options)).toBe(true)
+    }
+    expect(press('0')).toBe(true)
+    expect(press('9')).toBe(false)
+    expect(textarea.value).toBe('/cmd8 ')
+    type(textarea, '/cmd1')
+    await settle()
+    expect(menu.querySelectorAll('kbd')).toHaveLength(2)
+    expect(press('3')).toBe(true)
+    expect(press('2')).toBe(false)
+    expect(textarea.value).toBe('/cmd10 ')
+    expect(press('1')).toBe(true)
+  })
+
+  test('inserts a prompt immediately but preserves a fast multi-digit amount', async () => {
+    const prompts = Array.from({ length: 10 }, (_, i) => ({ label: 'P' + i, body: 'Body ' + i }))
+    global.fetch = jest.fn().mockResolvedValue({ ok: true, json: () => prompts })
+    const { textarea, menu } = setup()
+    const submit = jest.fn()
+    textarea.form.addEventListener('submit', submit)
+    type(textarea, '$')
+    await settle()
+    expect(menu.querySelectorAll('kbd')).toHaveLength(9)
+    textarea.dispatchEvent(new KeyboardEvent('keydown', { key: '1', cancelable: true }))
+    expect(textarea.value).toBe('Body 0')
+    const next = new InputEvent('beforeinput', { inputType: 'insertText', data: '0', cancelable: true })
+    if (textarea.dispatchEvent(next)) textarea.setRangeText('0', textarea.selectionStart, textarea.selectionEnd, 'end')
+    expect(textarea.value).toBe('$10')
+    expect(submit).not.toHaveBeenCalled()
+  })
+
   test('navigation that keeps the chat open does not bind the menu again', async () => {
     global.fetch = jest.fn().mockResolvedValue({ ok: true, json: () => COMMANDS })
     const { textarea } = setup()

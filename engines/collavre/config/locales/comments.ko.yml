@@ -356,7 +356,7 @@ ko:
         download_all: 전체 다운로드
         delete: 삭제
         delete_confirm: 이 이미지를 삭제하시겠습니까?
-      chat_input_hint: "메시지를 입력하거나 /로 명령어를 사용해보세요"
+      chat_input_hint: "메시지 입력 · @ 멘션 · $ 프롬프트 · / 명령어"
       empty_state:
         title: 시작해보세요
         minimal_prompt: 대화를 시작해보세요

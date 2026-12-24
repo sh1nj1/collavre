@@ -160,6 +160,7 @@ if (!commandMenuInitialized) {
     const labels = { more: menu.dataset.moreLabel || 'More', less: menu.dataset.lessLabel || 'Less' }
     const commandCache = new Map()
     const promptCache = new Map()
+    let recentPrompt
     let skipNextMenuInput = false
 
     const argsForm = new CommandArgsForm({
@@ -236,14 +237,21 @@ if (!commandMenuInitialized) {
 
     const popupMenu = new CommonPopup(menu, {
       listElement: list,
+      numberShortcuts: true,
       renderItem: (command) => renderCommand(command, labels.more),
-      onSelect: (command) => {
+      onSelect: (command, shortcut) => {
+        ++queryToken
         if (command.type === 'prompt') {
           popupMenu.hide()
           if (command.creativeId !== popup.dataset.creativeId || !textarea.value.startsWith(command.trigger)) return
           textarea.setRangeText(command.body, 0, command.trigger.length, 'end')
           skipNextMenuInput = true
           textarea.dispatchEvent(new Event('input', { bubbles: true }))
+          // A fast second digit turns "$1" into literal "$10". Keep single
+          // digit selection synchronous and only undo an untouched insertion.
+          if (shortcut && command.trigger === '$') {
+            recentPrompt = { shortcut, value: textarea.value, end: textarea.selectionStart, at: performance.now() }
+          }
           textarea.focus()
           return
         }
@@ -304,6 +312,19 @@ if (!commandMenuInitialized) {
       })
     }
 
+    // Virtual keyboards may only supply the digit on beforeinput.
+    textarea.addEventListener('beforeinput', (event) => {
+      const last = recentPrompt
+      recentPrompt = null
+      if (last && performance.now() - last.at < 300 && event.inputType === 'insertText' &&
+          !event.isComposing && /^[0-9]$/.test(event.data) && textarea.value === last.value &&
+          textarea.selectionStart === last.end && textarea.selectionEnd === last.end) {
+        textarea.setRangeText('$' + last.shortcut, 0, last.end, 'end')
+        return
+      }
+      if (event.cancelable) popupMenu.handleNumberShortcut(event)
+    })
+
     textarea.addEventListener('keydown', function (event) {
       if (event.isComposing || event.keyCode === 229) return
       if (event.key === 'Escape') ++queryToken
@@ -321,6 +342,7 @@ if (!commandMenuInitialized) {
     let queryToken = 0
 
     textarea.addEventListener('input', function () {
+      recentPrompt = null
       const token = ++queryToken
       if (!textarea.value.startsWith('$') || skipNextMenuInput) promptCache.clear()
       if (skipNextMenuInput) {

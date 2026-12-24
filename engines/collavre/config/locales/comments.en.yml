@@ -359,7 +359,7 @@ en:
         download_all: Download all
         delete: Delete
         delete_confirm: Delete this image?
-      chat_input_hint: "Type a message, or use / for commands"
+      chat_input_hint: "Type a message · @ Mention · $ Prompt · / Command"
       empty_state:
         title: Get started
         minimal_prompt: Start a conversation
