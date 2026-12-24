@@ -1,0 +1,10 @@
+<% { chat: "approval-decisions", inbox: "attention-actions" }.each do |context, group| %>
+  <section>
+    <h3><%= t("lookbook_examples.approval_actions.#{context}") %></h3>
+    <div class="<%= group %>">
+      <% %w[cancel deny approve].each do |decision| %>
+        <button type="button" class="<%= decision %>-comment-btn"><%= t("collavre.comments.#{decision}_button") %></button>
+      <% end %>
+    </div>
+  </section>
+<% end %>

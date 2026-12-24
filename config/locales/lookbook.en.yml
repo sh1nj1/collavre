@@ -1,5 +1,8 @@
 en:
   lookbook_examples:
+    approval_actions:
+      chat: "Chat"
+      inbox: "Inbox"
     translation:
       original: "Original"
       translated: "Fully translated"

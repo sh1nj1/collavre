@@ -1,5 +1,8 @@
 ko:
   lookbook_examples:
+    approval_actions:
+      chat: "채팅"
+      inbox: "인박스"
     translation:
       original: "원문"
       translated: "번역 완료"
