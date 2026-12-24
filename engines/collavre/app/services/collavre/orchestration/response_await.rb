@@ -33,17 +33,15 @@ module Collavre
         TaskAction.where("action_type = 'response_awaited' AND status = 'pending'").where(created_at: WINDOW.ago..)
       end
 
-      # The open awaits a finished turn may settle: its own, whose answer may
-      # have arrived first, and those of the instructions it answered.
-      def settled_by(task)
-        awaits = open.to_a
-        return [] if awaits.empty?
+      # Works on both the SQLite and PostgreSQL json types.
+      INSTRUCTION_SQL = "CAST(payload ->> 'comment_id' AS TEXT) IN (:comment_ids)"
 
-        turns = carried_on_turns(task)
-        ids = turns.flat_map { |turn| instruction_ids(turn) }
-        awaits.select do |await|
-          await.task_id == task.id || ids.include?(await.payload["comment_id"]) || absorbed_by(await).intersect?(turns)
-        end
+      # The open awaits a finished turn may settle: its own, whose answer may
+      # have arrived first, and those of the instructions it answered. Every
+      # finished turn asks, so unrelated awaits are left in the database.
+      def settled_by(task)
+        comment_ids = carried_on_turns(task).flat_map { |turn| instruction_ids(turn) }.map(&:to_s)
+        open.where("task_id = :task_id OR #{INSTRUCTION_SQL}", task_id: task.id, comment_ids: comment_ids).to_a
       end
 
       # The turn itself and the turns it carries on.
@@ -53,14 +51,16 @@ module Collavre
         [ task, *(carried_on_turns(origin) if origin) ]
       end
 
+      # Reloaded: a dropped dispatch is written to the row by another process.
       def instruction_ids(task)
-        [ task.trigger_comment_id, *task.trigger_event_payload&.dig(TaskCoalescer::PAYLOAD_KEY) ].compact.map(&:to_i)
+        payload = Task.find(task.id).trigger_event_payload || {}
+        [ task.trigger_comment_id, *payload[TaskCoalescer::PAYLOAD_KEY], *DeliveryRecord.dropped_ids_in(payload) ].compact
       end
 
       # Called with the drop itself (DeliveryRecord.claim_drop!): the dropped
       # dispatch leaves no task that links the instruction to the turn.
       def record_absorption!(comment_id, task)
-        open.select { |await| await.payload["comment_id"] == comment_id }.each do |await|
+        open.where(INSTRUCTION_SQL, comment_ids: [ comment_id.to_s ]).each do |await|
           await.with_lock do
             await.update!(payload: await.payload.merge(ABSORBED_KEY => Array(await.payload[ABSORBED_KEY]) | [ task.id ]))
           end

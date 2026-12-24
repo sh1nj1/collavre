@@ -212,6 +212,32 @@ module Collavre
       assert_no_enqueued_jobs(only: ResponseCallbackJob) { finish(await_task(@child_agent, @work, other), "Unrelated") }
     end
 
+    test "finding the awaits of a finished turn does not grow with unrelated open awaits" do
+      other = @work.comments.create!(creative: @creative, user: @owner, content: "Other", skip_dispatch: true)
+      finished = await_task(@child_agent, @work, other, status: "done")
+      open_await = lambda do
+        await_task(@parent_agent, @home, @request).task_actions.create!(action_type: "response_awaited", status: "pending",
+          payload: { "comment_id" => other.id + 1_000, "absorbed_by_task_ids" => [ other.id + 1_000 ] })
+      end
+      cost = lambda do
+        loaded = 0
+        count = ->(*, payload) { loaded += payload[:record_count] if payload[:class_name] == "Collavre::TaskAction" }
+        queries = 0
+        ActiveSupport::Notifications.subscribed(->(*) { queries += 1 }, "sql.active_record") do
+          ActiveSupport::Notifications.subscribed(count, "instantiation.active_record") do
+            assert_empty Orchestration::ResponseAwait.settled_by(finished)
+          end
+        end
+        [ queries, loaded ]
+      end
+
+      open_await.call
+      baseline = cost.call
+      3.times { open_await.call }
+      assert_equal baseline, cost.call
+      assert_equal 0, baseline.last
+    end
+
     test "the sweep recovers a lost enqueue without failing the finished turn" do
       child = await_task(@child_agent, @work, delegate)
       ResponseCallbackJob.stub(:perform_later, ->(*) { raise "Queue unavailable" }) do
