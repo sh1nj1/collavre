@@ -92,6 +92,40 @@ describe('command menu typeahead', () => {
     expect(submit).not.toHaveBeenCalled()
   })
 
+  test('a virtual keyboard selects a command from beforeinput alone', async () => {
+    global.fetch = jest.fn().mockResolvedValue({ ok: true, json: () => COMMANDS })
+    const { textarea } = setup()
+    const beforeInput = (options) => textarea.dispatchEvent(new InputEvent('beforeinput', { cancelable: true, ...options }))
+    type(textarea, '/')
+    await settle()
+    expect(beforeInput({ inputType: 'insertFromPaste', data: '2' })).toBe(true)
+    expect(beforeInput({ inputType: 'insertText', data: '3' })).toBe(true)
+    expect(beforeInput({ inputType: 'insertText', data: '2', cancelable: false })).toBe(true)
+    expect(textarea.value).toBe('/')
+    expect(beforeInput({ inputType: 'insertText', data: '2' })).toBe(false)
+    expect(textarea.value).toBe('/topic_list ')
+  })
+
+  test.each([
+    ['after the amount window', (_textarea, clock) => { clock.mockReturnValue(1300) }],
+    ['after the caret moved', (textarea) => { textarea.setSelectionRange(0, 0) }],
+    ['after another edit', (textarea) => { type(textarea, 'Body 0') }],
+  ])('keeps the inserted prompt when a digit follows %s', async (_name, disturb) => {
+    global.fetch = jest.fn().mockResolvedValue({ ok: true, json: () => [{ label: 'P0', body: 'Body 0' }] })
+    const { textarea } = setup()
+    type(textarea, '$')
+    await settle()
+    const clock = jest.spyOn(performance, 'now').mockReturnValue(1000)
+    try {
+      textarea.dispatchEvent(new KeyboardEvent('keydown', { key: '1', cancelable: true }))
+      disturb(textarea, clock)
+      textarea.dispatchEvent(new InputEvent('beforeinput', { inputType: 'insertText', data: '0', cancelable: true }))
+      expect(textarea.value).toBe('Body 0')
+    } finally {
+      clock.mockRestore()
+    }
+  })
+
   test('navigation that keeps the chat open does not bind the menu again', async () => {
     global.fetch = jest.fn().mockResolvedValue({ ok: true, json: () => COMMANDS })
     const { textarea } = setup()

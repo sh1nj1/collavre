@@ -1,4 +1,5 @@
 import { escapeHtmlText } from './html_escape'
+import { bindNumberShortcuts } from './number_shortcuts'
 import { isDialogOpen } from './utils/dialog_state'
 import visualViewportRect from './viewport_region'
 
@@ -28,13 +29,16 @@ export function elementAnchor(element) {
   return () => (element?.isConnected ? element.getBoundingClientRect() : null)
 }
 
+// `numberShortcuts` takes the textarea whose typed digits 1-9 pick a row, and
+// numbers the first nine rows to match.
 export default class CommonPopup {
-  constructor(element, { listElement, onSelect, renderItem, onClose, numberShortcuts = false, closeOnOutsideClick = true } = {}) {
+  constructor(element, { listElement, onSelect, renderItem, onClose, numberShortcuts, closeOnOutsideClick = true } = {}) {
     this.element = element
     this.listElement = listElement || element?.querySelector('[data-popup-list]') || element?.querySelector('ul')
     this.onSelect = onSelect || (() => { })
     this.renderItem = renderItem || ((item) => escapeHtmlText(String(item?.label || '')))
     this.numberShortcuts = numberShortcuts
+    if (numberShortcuts) bindNumberShortcuts(this, numberShortcuts)
     this.onClose = onClose
     this.closeOnOutsideClick = closeOnOutsideClick
     this.items = []
@@ -279,14 +283,13 @@ export default class CommonPopup {
     this.updateActiveItem()
   }
 
-  handleItemSelect(index, shortcut) {
+  handleItemSelect(index) {
     if (index < 0 || index >= this.items.length) return
     this.activeIndex = index
     this.updateActiveItem()
     const item = this.items[index]
     if (item) {
-      if (shortcut) this.onSelect(item, shortcut)
-      else this.onSelect(item)
+      this.onSelect(item)
     }
   }
 
@@ -319,24 +322,9 @@ export default class CommonPopup {
     }
   }
 
-  handleNumberShortcut(event) {
-    const digit = event.key ?? event.data
-    if (!this.numberShortcuts || !this.isOpen() || !/^[1-9]$/.test(digit) ||
-        event.defaultPrevented || event.isComposing || event.keyCode === 229 ||
-        event.ctrlKey || event.metaKey || event.altKey || event.shiftKey ||
-        (event.inputType && event.inputType !== 'insertText')) return false
-
-    const index = Number(digit) - 1
-    if (index >= this.items.length) return false
-    event.preventDefault()
-    this.handleItemSelect(index, digit)
-    return true
-  }
-
   handleKey(event) {
     if (!this.isOpen() || this.items.length === 0) return false
 
-    if (this.handleNumberShortcut(event)) return true
     const key = event.key
     const isCtrl = event.ctrlKey || event.metaKey
     const lowered = key?.toLowerCase?.() || key

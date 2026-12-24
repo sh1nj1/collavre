@@ -28,7 +28,7 @@ if (!mentionMenuInitialized) {
 
     const popupMenu = new CommonPopup(menu, {
       listElement: list,
-      numberShortcuts: true,
+      numberShortcuts: textarea,
       renderItem: renderMention,
       onSelect: (user) => {
         clearTimeout(fetchTimer)
@@ -51,18 +51,10 @@ if (!mentionMenuInitialized) {
     }
 
     function show(users) {
-      if (!users || users.length === 0) {
-        hide()
-        return
-      }
+      if (!users?.length) return hide()
       popupMenu.setItems(users)
       popupMenu.showAt(caretAnchor(textarea))
     }
-
-    // Virtual keyboards may only supply the digit on beforeinput.
-    textarea.addEventListener('beforeinput', (event) => {
-      if (event.cancelable) popupMenu.handleNumberShortcut(event)
-    })
 
     textarea.addEventListener('keydown', function (event) {
       if (popupMenu.handleKey(event)) return
