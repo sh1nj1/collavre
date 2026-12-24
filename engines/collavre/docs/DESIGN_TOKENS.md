@@ -127,7 +127,7 @@ These are the primary tokens for theming. Every token has light and dark mode va
 | `--color-progress-fill` | → `--color-brand` | → `--color-brand` | Progress bars and usage rings |
 | `--color-progress-track` | → `--border-color` | → `--border-color` | Unfilled progress track |
 | `--color-active` | `#007bff` | `#6a9eff` | Active/selected state |
-| `--color-active-solid` | `#185abc` | `#185abc` | Active/primary background behind white text |
+| `--color-active-solid` | Derived from `--color-active` | Same rule | Opaque fill for white text. Caps relative luminance at 0.14 to allow 110% hover brightness. Older browsers use `#185abc`. Explicit theme overrides take precedence. |
 | `--color-danger` | `#dc3545` | — | Errors, destructive |
 | `--color-success` | `oklch(60% 0.4 145)` | — | Success state |
 | `--color-warning` | `#f59e0b` | — | Warnings |
