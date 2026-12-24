@@ -16,8 +16,9 @@ SQLite, installations without this table, tree mode and combined UI filters
 retain the existing search.
 
 Both candidate lists apply live access and comment visibility. Keywords
-must all match one source, possibly across chunks. Stale sources wait for
-reindexing. Merge creative IDs with reciprocal rank fusion (k=60), giving
+must all match one source, possibly across chunks. Stale entries stay
+searchable, so an edited source can match its old text until its job runs.
+Retrieval filters apply to the matches before the result limit. Merge creative IDs with reciprocal rank fusion (k=60), giving
 the first matching creative priority for short queries. Return at most 50
 creatives, with up to 20 semantic candidates above a provisional cosine
 similarity floor of 0.4. A failed local query embedding leaves keyword

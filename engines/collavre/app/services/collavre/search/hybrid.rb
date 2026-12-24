@@ -13,7 +13,11 @@ module Collavre
         end
       end
 
-      def initialize(user:, scope:, query:, subtree: false)
+      # `filter` takes matched ids and returns the ones to keep. It runs before
+      # the limits, so a match ranked below them is not lost. It stays out of the
+      # SQL because joining it there led PostgreSQL to plans that took over 30s.
+      def initialize(user:, scope:, query:, subtree: false, filter: nil)
+        @filter = filter
         @subtree = subtree
         @user = user
         @scope = Creatives::PermissionResolver.new(user).visible(scope.where(origin_id: nil))
@@ -32,6 +36,9 @@ module Collavre
 
       private
 
+      # Stale entries still count. Shares, progress and ancestor renames touch a
+      # row or its context without changing its text, and hiding it until the
+      # next sweep would lose results. Access is checked on the live row.
       def sources(local: false)
         comments = @user ? Comment.visible_to(@user) : Comment.public_only
         replies = @scope.joins(:comments).merge(comments)
@@ -39,19 +46,19 @@ module Collavre
           # Keep the body scan inside the subtree. OFFSET 0 prevents PostgreSQL
           # from flattening the lateral join and scanning every chunk first.
           [
-            @scope.joins("JOIN LATERAL (SELECT body FROM search_entries WHERE creative_id = creatives.id AND source_updated_at = creatives.updated_at OFFSET 0) e ON true"),
-            replies.joins("JOIN LATERAL (SELECT body FROM search_entries WHERE comment_id = comments.id AND source_updated_at = comments.updated_at OFFSET 0) e ON true")
+            @scope.joins("JOIN LATERAL (SELECT body FROM search_entries WHERE creative_id = creatives.id OFFSET 0) e ON true"),
+            replies.joins("JOIN LATERAL (SELECT body FROM search_entries WHERE comment_id = comments.id OFFSET 0) e ON true")
           ]
         else
           [
-            @scope.joins("JOIN search_entries e ON e.creative_id = creatives.id AND e.creative_id IS NOT NULL AND e.source_updated_at = creatives.updated_at"),
-            replies.joins("JOIN search_entries e ON e.comment_id = comments.id AND e.comment_id IS NOT NULL AND e.source_updated_at = comments.updated_at")
+            @scope.joins("JOIN search_entries e ON e.creative_id = creatives.id AND e.creative_id IS NOT NULL"),
+            replies.joins("JOIN search_entries e ON e.comment_id = comments.id AND e.comment_id IS NOT NULL")
           ]
         end
       end
 
-      # Exclude old text while the indexing job is pending. Group by
-      # source so different chunks can satisfy the query, but unrelated chats cannot.
+      # Group by source so different chunks can satisfy the query, but
+      # unrelated chats cannot.
       def keyword_ids
         titles, chats = sources(local: @subtree)
         @titles = matches(titles)
@@ -66,8 +73,9 @@ module Collavre
         if patterns.many?
           patterns.each { |pattern| grouped = grouped.having("BOOL_OR(LOWER(e.body) LIKE ?)", pattern) }
         end
-        Creative.where(id: grouped.select("creatives.id")).order(Arel.sql("LENGTH(creatives.description)"), :id)
-          .limit(LIMIT).pluck(:id)
+        ids = Creative.where(id: grouped.select("creatives.id")).order(Arel.sql("LENGTH(creatives.description)"), :id)
+          .limit(sql_limit(LIMIT)).pluck(:id)
+        keep(ids).first(LIMIT)
       end
 
       def semantic_ids
@@ -75,12 +83,17 @@ module Collavre
         return [] unless vector
 
         distance = SearchEntry.sanitize_sql_array([ "MIN(g.embedding <=> ?::vector)", vector.to_json ])
-        sources.flat_map do |rows|
+        ranked = sources.flat_map do |rows|
           rows.joins("JOIN collavre_search.gemma g ON g.entry_id = e.id AND g.digest = e.digest")
             .group("creatives.id").having("#{distance} <= 0.6").order(Arel.sql(distance), "creatives.id")
-            .limit(SEMANTIC_LIMIT).pluck("creatives.id", Arel.sql(distance))
-        end.sort_by { |id, score| [ score, id ] }.map(&:first).uniq.first(SEMANTIC_LIMIT)
+            .limit(sql_limit(SEMANTIC_LIMIT)).pluck("creatives.id", Arel.sql(distance))
+        end.sort_by { |id, score| [ score, id ] }.map(&:first).uniq
+        keep(ranked).first(SEMANTIC_LIMIT)
       end
+
+      def sql_limit(limit) = @filter ? nil : limit
+
+      def keep(ids) = @filter ? ids & @filter.call(ids) : ids
 
       def fuse(keywords, semantic)
         scores = Hash.new(0.0)

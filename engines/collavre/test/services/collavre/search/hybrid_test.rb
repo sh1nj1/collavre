@@ -35,8 +35,51 @@ module Collavre
           assert_empty search("ancestorname")
           assert_empty search("%")
           assert_empty search(" ")
-          SearchEntry.where.not(comment_id: nil).update_all(source_updated_at: nil)
-          assert_empty search("needle")
+        end
+      end
+
+      test "changes that leave the text alone keep it searchable before reindexing" do
+        prepare_index
+        row = reply("needle")
+        embed(SearchEntry.where(comment_id: row.id))
+        @child.update!(progress: 0.5)
+        row.touch
+        @root.update!(description: "renamedancestor")
+        SourceIndexer.creative(@root.id)
+        assert_nil SearchEntry.find_by(creative_id: @child.id).source_updated_at
+
+        EmbeddingGemma.stub(:query, nil) do
+          assert_equal [ @child ], search("childtitle")
+          assert_equal [ @child ], screen("childtitle")
+          assert_equal [ @child ], screen("needle")
+        end
+        EmbeddingGemma.stub(:query, @vector) { assert_equal [ @child ], search("related") }
+      end
+
+      test "retrieval filters apply before the result limit" do
+        prepare_index
+        label = Label.create!(value: "picked", owner: @user, creative: @root)
+        fillers = Array.new(Hybrid::LIMIT) { Creative.create!(user: @user, description: "sharedword") }
+        parent = Creative.create!(user: @user, description: "sharedword ranked below the fillers")
+        nested = Creative.create!(user: @user, parent: parent, description: "nested", progress: 0.7)
+        Tag.create!(creative_id: nested.id, label: label)
+        [ *fillers, parent ].each { |creative| SourceIndexer.creative(creative.id) }
+        Creative.where(id: fillers).update_all(updated_at: 2.days.ago)
+
+        EmbeddingGemma.stub(:query, nil) do
+          assert_not_includes retrieve, parent.id
+          assert_equal [ parent.id ], retrieve(tags: "picked")
+          assert_equal [ parent.id ], retrieve(progress_min: 0.5)
+          assert_equal [ parent.id ], retrieve(progress_min: 0.5, progress_max: 0.9)
+          assert_equal [ parent.id ], retrieve(updated_since: 1.day.ago.iso8601)
+          assert_empty retrieve(tags: "missing")
+        end
+
+        SearchEntry.where(creative_id: [ *fillers, parent ]).update_all(body: "unrelated")
+        embed(SearchEntry.where(creative_id: [ *fillers, parent ]))
+        EmbeddingGemma.stub(:query, @vector) do
+          assert_not_includes retrieve, parent.id
+          assert_equal [ parent.id ], retrieve(tags: "picked")
         end
       end
 
@@ -94,6 +137,10 @@ module Collavre
         row = @child.comments.create!(content: text, user: users(:two), skip_dispatch: true, **options)
         SourceIndexer.comment(row.id)
         row
+      end
+
+      def retrieve(**filters)
+        Tools::CreativeRetrievalService.new.call(query: "sharedword", **filters).pluck(:id)
       end
 
       def search(query)
