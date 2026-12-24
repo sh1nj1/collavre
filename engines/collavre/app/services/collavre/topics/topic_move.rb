@@ -31,7 +31,7 @@ module Collavre
           # Take the same parent-first lock order here so a branch cannot
           # authorize the old creative while this transaction has already
           # relocated the topic's comment rows to the new one.
-          lock_family_rows
+          FamilyLock.call(topic)
           topic.lock!
           reject_changed_source!
           @sub_topics = lock_sub_topics
@@ -48,13 +48,6 @@ module Collavre
       private
 
       attr_reader :topic, :sub_topics, :target_creative, :source_creative_id
-
-      # CommentMoveService locks topics in id order, and a parent can have a
-      # higher id than its sub-topic. Take the family in that same order.
-      def lock_family_rows
-        topics = Topic.unscoped
-        topics.where(id: topic.id).or(topics.where(parent_topic_id: topic.id)).order(:id).lock.pluck(:id)
-      end
 
       # Read again under the parent lock, which every writer that adds a
       # sub-topic also takes.
