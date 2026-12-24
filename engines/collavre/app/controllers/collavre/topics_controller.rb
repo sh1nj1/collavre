@@ -135,7 +135,6 @@ module Collavre
       releases = Topics::TopicMove.new(
         topic: topic, target_creative: target_creative
       ).call(after_commit: effects.method(:call))
-      released_agent, = releases.first
 
       render json: {
         success: true,
@@ -143,11 +142,7 @@ module Collavre
         target_creative_id: target_creative.id,
         target_creative_name: target_creative.creative_snippet,
         missing_members: missing_members_for_move(source_creative, target_creative),
-        released_primary_agent: released_agent && {
-          id: released_agent.id,
-          name: released_agent.display_name,
-          message: Topics::PinRejection.release_message(releases, target_creative)
-        }
+        released_primary_agent: Topics::PinRejection.release_payload(releases, target_creative)
       }
     end
 

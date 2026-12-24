@@ -49,7 +49,7 @@ module Tools
 
       Topics::Serializer.for_tool(topic).merge(
         moved_from_creative_id: source.id,
-        released_primary_agent: released_agent_payload(releases, target)
+        released_primary_agent: Topics::PinRejection.release_payload(releases, target)
       ).compact
     end
 
@@ -88,18 +88,6 @@ module Tools
     def reserved?(topic, target)
       Topics::ReservedName.reserved_topic?(topic.creative, topic) ||
         (target.inbox? && topic.name == Creative::SYSTEM_TOPIC_NAME)
-    end
-
-    def released_agent_payload(releases, target)
-      agent, reason = releases.first
-      return unless agent
-
-      {
-        id: agent.id,
-        name: agent.display_name,
-        reason: reason.to_s,
-        message: Topics::PinRejection.release_message(releases, target)
-      }
     end
   end
 end
