@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_24_090000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_25_010000) do
   create_table "active_storage_attachments", force: :cascade do |t|
     t.bigint "blob_id", null: false
     t.datetime "created_at", null: false
@@ -116,6 +116,20 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_24_090000) do
     t.index ["owner_id"], name: "index_agent_gateways_on_owner_id"
     t.index ["tunnel_credential_digest"], name: "index_agent_gateways_on_tunnel_credential_digest", unique: true
     t.index ["tunnel_registration_token_digest"], name: "index_agent_gateways_on_tunnel_registration_token_digest", unique: true
+  end
+
+  create_table "agent_runtime_states", force: :cascade do |t|
+    t.integer "user_id", null: false
+    t.datetime "quota_blocked_until"
+    t.integer "quota_retry_count", default: 0, null: false
+    t.boolean "quota_retry_exhausted", default: false, null: false
+    t.datetime "quota_rechecked_at"
+    t.bigint "quota_probe_task_id"
+    t.string "quota_probe_generation"
+    t.datetime "endpoint_health_checked_at"
+    t.string "endpoint_health_error"
+    t.integer "endpoint_health_status", default: 0, null: false
+    t.index ["user_id"], name: "index_agent_runtime_states_on_user_id", unique: true
   end
 
   create_table "agent_subscriptions", force: :cascade do |t|
@@ -1518,6 +1532,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_24_090000) do
   add_foreign_key "agent_gateway_tunnel_chunks", "agent_gateway_tunnel_jobs", column: "tunnel_job_id", on_delete: :cascade
   add_foreign_key "agent_gateway_tunnel_jobs", "agent_gateways", on_delete: :cascade
   add_foreign_key "agent_gateways", "users", column: "owner_id"
+  add_foreign_key "agent_runtime_states", "users", on_delete: :cascade
   add_foreign_key "agent_workspaces", "agent_gateways"
   add_foreign_key "agent_workspaces", "users"
   add_foreign_key "agent_workspaces", "users", column: "agent_id"

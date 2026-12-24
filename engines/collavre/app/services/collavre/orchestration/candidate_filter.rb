@@ -33,6 +33,7 @@ module Collavre
       end
 
       def call(agents)
+        AgentRuntimeState.preload_for(agents)
         kept = []
         rejections = {}
         agents.each do |agent|

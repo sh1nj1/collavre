@@ -94,7 +94,7 @@ module Collavre
     def self.clear_all_cache
       # Clear known setting keys
       %w[
-        help_menu_link max_login_attempts
+        read_agent_runtime_states help_menu_link max_login_attempts
         lockout_duration_minutes session_timeout_minutes password_min_length
         password_reset_rate_limit password_reset_rate_period_minutes
         api_rate_limit api_rate_period_minutes auth_providers_disabled

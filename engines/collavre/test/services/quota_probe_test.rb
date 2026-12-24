@@ -5,6 +5,7 @@ class QuotaProbeTest < ActiveSupport::TestCase
     @previous_adapter = ActiveJob::Base.queue_adapter
     ActiveJob::Base.queue_adapter = :test
     @agent = users(:ai_bot)
+    Collavre::Current.runtime_reads = true
     @probe = task("Probe")
     @sibling = task("Sibling")
     recover(@probe)

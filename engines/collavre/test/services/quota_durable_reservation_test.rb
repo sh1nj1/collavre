@@ -3,6 +3,38 @@ require "test_helper"
 class QuotaDurableReservationTest < ActiveSupport::TestCase
   self.use_transactional_tests = false
 
+  test "concurrent failures spend one retry across both tables" do
+    previous = ActiveJob::Base.queue_adapter
+    ActiveJob::Base.queue_adapter = :test
+    agent = users(:ai_bot)
+    tasks = 2.times.map do |index|
+      Collavre::Task.create!(name: "Concurrent #{index}", agent: agent, status: "running", trigger_event_payload: {})
+    end
+    ready = Queue.new
+    start = Queue.new
+    workers = tasks.map do |task|
+      Thread.new do
+        ready << true
+        start.pop
+        Collavre::User.connection_pool.with_connection do
+          Collavre::Current.runtime_reads = true
+          Collavre::Quota::Recovery.suspend!(Collavre::Task.find(task.id),
+                                             Collavre::Quota::ExceededError.new(reset_at: 1.hour.from_now))
+        end
+      end
+    end
+    workers.size.times { ready.pop }
+    workers.size.times { start << true }
+    assert_equal [ :suspended, :suspended ], workers.map(&:value)
+    assert_equal 1, agent.reload[:quota_retry_count]
+    assert_equal 1, agent.agent_runtime_state.quota_retry_count
+    assert_equal [ agent.agent_runtime_state.quota_blocked_until ], tasks.map { |task| task.reload.resume_not_before }.uniq
+  ensure
+    tasks&.each(&:destroy!)
+    agent&.update_columns(quota_blocked_until: nil, quota_retry_count: 0, quota_probe_task_id: nil)
+    ActiveJob::Base.queue_adapter = previous
+  end
+
   test "rolling back the agent block leaves no suspension or scheduled wakeup" do
     previous = ActiveJob::Base.queue_adapter
     ActiveJob::Base.queue_adapter = :test

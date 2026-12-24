@@ -46,6 +46,7 @@ module Collavre
       test "records a valid checker result without changing agent configuration timestamp" do
         AgentHealth.register("probe-vendor", OnlineChecker)
         configured_at = @agent.updated_at
+        Current.runtime_reads = true
 
         assert_equal :online, Probe.new(agent: @agent).call
 
@@ -54,6 +55,7 @@ module Collavre
         assert_not_nil @agent.endpoint_health_checked_at
         assert_nil @agent.endpoint_health_error
         assert_equal configured_at, @agent.updated_at
+        assert_predicate @agent.agent_runtime_state, :endpoint_health_online?
       end
 
       test "records checker exceptions as visible check errors without re-raising" do

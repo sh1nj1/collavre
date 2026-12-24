@@ -12,6 +12,7 @@ module Collavre
         users = ([ @creative.user ].compact + @creative.all_shared_users(:feedback).map(&:user)).uniq
         # Agent liveness reads gateway health, so load it once for the whole strip.
         ActiveRecord::Associations::Preloader.new(records: users, associations: :agent_gateway).call
+        AgentRuntimeState.preload_for(users)
         live_claude_agent_ids = live_claude_agent_ids_for(users)
         users.map { |user| participant_json(user, live_claude_agent_ids) }
       end
