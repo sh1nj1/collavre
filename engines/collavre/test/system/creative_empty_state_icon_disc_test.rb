@@ -31,6 +31,17 @@ class CreativeEmptyStateIconDiscTest < ApplicationSystemTestCase
     assert_selector ICON, visible: true, wait: 5
   end
 
+  test "tree stroke uses the button foreground when muted text matches the disc" do
+    page.execute_script(<<~JS)
+      const state = document.querySelector(".creative-empty-state")
+      state.style.setProperty("--surface-btn", "#b93830")
+      state.style.setProperty("--text-muted", "#b93830")
+      state.style.setProperty("--text-on-btn", "#fff0e8")
+    JS
+
+    assert_equal "rgb(255, 240, 232)", computed("#{ICON} svg", %w[stroke])["stroke"]
+  end
+
   # The regression guard. Re-adding any border-radius reinstates the rounded
   # background clip, and the folded corner with it.
   test "the disc carries no rounded-rect background clip" do

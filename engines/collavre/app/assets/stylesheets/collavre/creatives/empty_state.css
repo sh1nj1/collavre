@@ -34,7 +34,7 @@
     align-items: center;
     justify-content: center;
     margin-bottom: var(--space-3);
-    color: var(--text-muted);
+    color: var(--text-on-btn);
 }
 
 .creative-empty-state-icon svg {
