@@ -312,7 +312,6 @@ button[data-submit-mode="edit"] > .submit-send-icon {
     border: 0;
     border-radius: 0;
     transition: none;
-    z-index: var(--layer-fullscreen);
   }
 
   #comments-popup .resize-handle,
