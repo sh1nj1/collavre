@@ -5,7 +5,7 @@ module Collavre
     # Host-less /public-assets path for a blob. The filename segment is
     # percent-encoded: `sanitized` keeps non-ASCII letters and spaces, and a raw
     # non-ASCII request target is rejected by strict HTTP servers and clients.
-    # The route ignores the filename, so links stored before this still resolve.
+    # The controller compares the decoded segment to the sanitized filename.
     def self.public_asset_path(blob)
       "/public-assets/blobs/#{blob.signed_id}/#{ERB::Util.url_encode(blob.filename.sanitized)}"
     end

@@ -2,7 +2,9 @@
 
 Collavre serves attachments from `/public-assets/blobs/:signed_id/*filename`.
 The `signed_id` only identifies the blob; it is **not** a capability.
-`PublicAssetsController` decides per request:
+`PublicAssetsController` sets `X-Robots-Tag: noindex` on every response.
+The decoded filename must match `blob.filename.sanitized` exactly. A mismatch
+returns `404` before streaming or redirecting. For matching filenames:
 
 - **Public blob** (readable anonymously: attached to a publicly shared creative,
   a user avatar, ...) — streamed with
