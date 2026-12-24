@@ -13,6 +13,7 @@ import * as navigation from './popup_navigation'
 import * as layout from './popup_layout'
 import * as wakeLock from './popup_wake_lock'
 import * as opening from './popup_opening'
+import { dockedMediaQuery, isMobileChat } from './chat_viewport'
 
 const CREATIVE_CLICK_EVENT = 'creative-comments-click'
 const CREATIVE_DESTROYED_EVENT = 'creative-destroyed'
@@ -95,13 +96,7 @@ export default class extends Controller {
     window.addEventListener('popstate', this.handlePopState)
     this.mobileHistory.connect()
     document.addEventListener('keydown', this.handleChatNavKeydown)
-    this.dockedMediaQuery = typeof window.matchMedia === 'function'
-      ? window.matchMedia('(min-width: 768px) and (height > 500px), (width > 960px)')
-      : {
-          matches: window.innerWidth >= 768,
-          addEventListener() {},
-          removeEventListener() {},
-        }
+    this.dockedMediaQuery = dockedMediaQuery()
     if (this.element.dataset.docked === 'true') {
       this.dockedMediaQuery.addEventListener('change', this.handleDockedMediaChange)
     }
@@ -411,7 +406,7 @@ export default class extends Controller {
   }
 
   isMobile() {
-    return window.innerWidth <= 600 || (window.innerWidth <= 960 && window.innerHeight <= 500)
+    return isMobileChat()
   }
 
   isDocked() {

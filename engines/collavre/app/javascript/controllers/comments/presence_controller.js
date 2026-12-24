@@ -10,6 +10,7 @@ import { userMenuLabels } from '../../comments/user_menu'
 import * as participants from './participant_display'
 import * as tasks from './presence_tasks'
 import * as loading from './participant_loading'
+import { clearKeyboardFit, fitToKeyboard, isMobileChat } from './chat_viewport'
 
 const TYPING_TIMEOUT = 3000
 const STREAMING_HEARTBEAT_TIMEOUT = 5000 // Transition streaming → thinking if no heartbeat
@@ -239,9 +240,7 @@ export default class extends Controller {
     this.resetAgentActivity()
     this.renderParticipants([])
     this.renderTypingIndicator()
-    this.element.style.removeProperty('--chat-visible-height')
-    this.element.style.removeProperty('--chat-visible-top')
-    this.element.style.bottom = ''
+    clearKeyboardFit(this.element)
   }
 
   resetParticipantState() {
@@ -583,9 +582,7 @@ export default class extends Controller {
 
   handleBlur() {
     this.stoppedTyping()
-    this.element.style.removeProperty('--chat-visible-height')
-    this.element.style.removeProperty('--chat-visible-top')
-    this.element.style.bottom = ''
+    clearKeyboardFit(this.element)
     this.element.style.maxHeight = ''
     this.releaseVisualViewport()
   }
@@ -603,22 +600,11 @@ export default class extends Controller {
 
   adjustForKeyboard() {
     if (!this.isMobile()) return
-    let inset = 0
-    if (window.visualViewport) {
-      const vv = window.visualViewport
-      this.element.style.setProperty('--chat-visible-height', `${vv.height}px`)
-      this.element.style.setProperty('--chat-visible-top', `${vv.offsetTop}px`)
-      inset = window.innerHeight - (vv.height + vv.offsetTop)
-      if (inset < 0) inset = 0
-    }
-    this.element.style.bottom = `${inset}px`
-    this.element.style.maxHeight = inset > 0
-      ? `${window.innerHeight - inset}px`
-      : ''
+    fitToKeyboard(this.element)
   }
 
   isMobile() {
-    return window.innerWidth <= 600 || (window.innerWidth <= 960 && window.innerHeight <= 500)
+    return isMobileChat()
   }
 
   updateReadReceiptPresence(presentIds = []) {
