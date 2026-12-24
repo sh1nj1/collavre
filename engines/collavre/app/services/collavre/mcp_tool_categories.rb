@@ -47,7 +47,7 @@ module Collavre
       end
     end
 
-    register :creative, prefixes: "creative_"
+    register :creative, prefixes: %w[creative_ new_task]
     register :topic, prefixes: "topic_"
     register :source, prefixes: "collavre_source_"
     register :cron, prefixes: "cron_"

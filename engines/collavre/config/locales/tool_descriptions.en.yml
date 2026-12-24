@@ -34,6 +34,9 @@ en:
           Deleting archives the Creative, so it can be recovered from History.
           Content longer than one block is split the same way as in create and update.
           Under a review policy, a draft is stored in History for approval.
+      new_task:
+        summary: Create a child task and start work in its Main topic.
+        details: Requires write access. The calling agent handles the instruction unless another agent is specified. Human callers must specify an agent. Drafts awaiting review do not start work.
       creative_create_service:
         summary: Create a new Creative (task or content block) under a parent, or as a root when no parent is given.
         details: |-

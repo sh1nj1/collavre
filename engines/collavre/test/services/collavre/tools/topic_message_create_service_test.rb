@@ -15,6 +15,59 @@ module Collavre
 
       teardown { Current.reset }
 
+      test "new_task routes the child Main instruction back to the calling agent" do
+        agent = create_agent("Builder", creator: @owner)
+        share!(agent, :write)
+        Current.user = agent
+        Current.agent_turn = { user: @owner, task: running_task(agent, @topic) }
+        selected = []
+        result = SystemEvents::Dispatcher.stub(:dispatch, ->(_event, _payload, **options) {
+          selected.concat(options.fetch(:selection).agents)
+        }) do
+          NewTaskService.new.call(parent_id: @creative.id, title: "Build", instruction: "Start here")
+        end
+
+        child = @creative.children.find(result.fetch(:creative_id))
+        assert_equal "Build", Collavre::HtmlText.plain(child.description)
+        topic = child.topics.find(result.fetch(:topic_id))
+        assert_equal Creative::MAIN_TOPIC_NAME, topic.name
+        assert_equal agent, topic.primary_agent
+        assert_equal "Start here", topic.comments.find(result.fetch(:comment_id)).content
+        assert_equal [ agent ], selected
+      end
+
+      test "new_task lets a human delegate to a shared agent" do
+        agent = create_agent("Worker", creator: @owner)
+        share!(agent, :feedback)
+        result = NewTaskService.new.call(parent_id: @creative.id, title: "Check",
+          instruction: "Review this", primary_agent: agent.name)
+        assert_equal agent, Topic.find(result.fetch(:topic_id)).primary_agent
+      end
+
+      test "new_task rejects invalid requests without leaving a child" do
+        args = { parent_id: @creative.id, title: "Build", instruction: "Start" }
+        assert_no_difference [ "Creative.count", "Topic.count", "Comment.count" ] do
+          [ {}, { title: "a\nb" }, { instruction: " " }, { primary_agent: "none" },
+            { primary_agent: "Missing agent" } ].each do |overrides|
+            assert_raises(ArgumentError) { NewTaskService.new.call(**args.merge(overrides)) }
+          end
+          Current.user = @reader
+          assert NewTaskService.new.call(**args)[:error]
+        end
+      end
+
+      test "new_task leaves review-only writes as drafts without an instruction" do
+        @creative.update!(data: @creative.data.merge("ai_write_policy" => "review"))
+        agent = create_agent("Writer", creator: @owner)
+        share!(agent, :write)
+        Current.user = agent
+        Current.agent_turn = { user: @owner, task: running_task(agent, @topic) }
+        assert_no_difference [ "Creative.count", "Comment.count" ] do
+          result = NewTaskService.new.call(parent_id: @creative.id, title: "Draft", instruction: "Start")
+          assert result[:pending_review]
+        end
+      end
+
       test "posts a public message and returns its identity" do
         result = service.call(topic_id: @topic.id, content: "Start with the API contract.")
         assert_equal result[:id], result[:comment_id]

@@ -43,6 +43,10 @@ module Collavre
     private_class_method :calls
 
     def self.required?(tool_name, agent: nil)
+      if tool_name == "new_task"
+        return true if %w[creative_create_service topic_update topic_message_create].any? { |name| required?(name, agent: agent) }
+      end
+
       McpTool.find_by(name: tool_name)&.requires_approval? ||
         system_tool_requires_approval?(tool_name) ||
         agent_requires_approval?(agent, tool_name)
