@@ -61,6 +61,24 @@ class CreativeTouchActionsTest < ApplicationSystemTestCase
     assert_equal "visible", control_visibility.fetch(".comments-btn")
   end
 
+  [ 390, 768 ].each do |width|
+    test "pointer hover follows the device's edit affordance at #{width}px" do
+      narrow_window(width)
+      page.driver.browser.action.move_to_location(0, 0).perform
+      assert_no_selector "#{row} .edit-inline-btn", visible: :visible
+
+      find("#{row} .creative-content").hover
+      assert_narrow_hover_edit
+    end
+  end
+
+  test "edit menu still reveals edit buttons without hover in a narrow window" do
+    narrow_window(390)
+    find("#toggle-edit-btn", visible: :all).execute_script("this.click()")
+    page.driver.browser.action.move_to_location(0, 0).perform
+    assert_selector "#{row} .edit-inline-btn", visible: :visible
+  end
+
   test "pointer hover adds a left accent while preserving the row background" do
     element = find("#{row} .creative-row")
     page.driver.browser.action.move_to_location(0, 0).perform
@@ -80,6 +98,19 @@ class CreativeTouchActionsTest < ApplicationSystemTestCase
 
   def initial_visibility
     "hidden"
+  end
+
+  # A mouse cannot swipe, so hover must reveal a clickable button at any width.
+  def assert_narrow_hover_edit
+    find("#{row} .edit-inline-btn").click
+    assert_selector "#inline-edit-form-element", visible: :visible
+  end
+
+  # Narrow a desktop window without turning on touch emulation.
+  def narrow_window(width)
+    page.driver.browser.execute_cdp("Emulation.setDeviceMetricsOverride",
+      width: width, height: 900, deviceScaleFactor: 1, mobile: false)
+    assert page.evaluate_script("matchMedia('(max-width: 768px) and (hover: hover)').matches")
   end
 
   def row
@@ -159,6 +190,14 @@ class CreativeHybridTouchActionsTest < CreativeTouchActionsTest
 
   def initial_visibility
     "visible"
+  end
+
+  # With a touchscreen, hover must not reveal the button (it would cost a second
+  # tap), so it stays collapsed until swiped.
+  def assert_narrow_hover_edit
+    button = find("#{row} .edit-inline-btn", visible: :all)
+    assert_equal "0px", button.style("max-width").fetch("max-width")
+    assert_equal "none", button.style("pointer-events").fetch("pointer-events")
   end
 
   def emulate_touch(width)
