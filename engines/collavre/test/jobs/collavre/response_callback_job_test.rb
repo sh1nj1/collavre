@@ -349,19 +349,38 @@ module Collavre
     end
 
     test "a keep loop turn hands the loop to its continuation" do
-      seed_loop!(@creative, TriggerLoopConfig.build(
-        @home.id, source: "keep", agent_id: @parent_agent.id, start_comment_id: @request.id,
-                  current_comment_id: @request.id, cooldown_seconds: 0, control_version: 1
-      ))
-      payload = @parent.trigger_event_payload.deep_dup
-      payload["comment"]["keep_loop_generation"] = 1
-      @parent.update_columns(trigger_event_payload: payload)
+      start_loop("keep")
       child = await_task(@child_agent, @work, delegate)
       finish(@parent, "Waiting [STATUS: BLOCKED]")
       finish(child, "Answer")
       run_callbacks_now
       assert_equal({ "comment_id" => @request.id, "generation" => 1 }, continuation.trigger_event_payload[KeepLoop::CONTINUATION_KEY])
       assert @parent.reload.trigger_event_payload[KeepLoop::CONTINUED_KEY]
+    end
+
+    test "a keep loop pauses for the awaited answer instead of starting another iteration" do
+      start_loop("keep")
+      child = await_task(@child_agent, @work, delegate)
+      finish(@parent, "Waiting [STATUS: CONTINUE]")
+      TriggerLoopCheckJob.perform_now(@parent.id)
+
+      paused = LoopState.read(@creative.reload, topic: @home.id)
+      assert_equal [ "awaiting_user", @request.id, 0 ], paused.values_at("state", "current_comment_id", "current_iteration")
+      assert_equal I18n.t("collavre.trigger_loop.awaiting_response"), @home.comments.order(:id).last.content
+
+      finish(child, "Answer")
+      run_callbacks_now
+      assert_equal "running", LoopState.read(@creative.reload, topic: @home.id)["state"]
+      assert_equal @request.id, continuation.trigger_event_payload.dig(KeepLoop::CONTINUATION_KEY, "comment_id")
+      assert_no_difference("Comment.count") { TriggerLoopCheckJob.perform_now(@parent.id) }
+    end
+
+    test "a drop loop, which no continuation resumes, is not paused for an awaited answer" do
+      start_loop(nil)
+      delegate
+      finish(@parent, "Waiting [STATUS: BLOCKED]")
+      TriggerLoopCheckJob.perform_now(@parent.id)
+      assert_equal I18n.t("collavre.trigger_loop.awaiting_user", iteration: 0), @home.comments.order(:id).last.content
     end
 
     test "every environment schedules the sweep" do
@@ -377,6 +396,16 @@ module Collavre
     end
 
     private
+
+    def start_loop(source)
+      seed_loop!(@creative, TriggerLoopConfig.build(
+        @home.id, source: source, agent_id: @parent_agent.id, start_comment_id: @request.id,
+                  current_comment_id: @request.id, cooldown_seconds: 0, control_version: 1
+      ))
+      payload = @parent.trigger_event_payload.deep_dup
+      payload["comment"]["keep_loop_generation"] = 1
+      @parent.update_columns(trigger_event_payload: payload)
+    end
 
     # The instruction was parked first, then read as history by the running turn.
     def turn_that_read_a_waiting_instruction

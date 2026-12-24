@@ -37,7 +37,7 @@ module Collavre
 
       topic = trigger_completion_topic(task, loop_config)
       return unless topic
-      return if finish_abandoned_replay(task, child_creative, topic)
+      return if settled_without_evaluation?(task, child_creative, topic, loop_config)
 
       last_agent_comment = find_last_agent_comment(child_creative, topic, task)
       return unless last_agent_comment
@@ -94,6 +94,23 @@ module Collavre
     def validate_loop_snapshot!(loop_data, creative)
       super
       raise StaleLoopError if Task.where(id: @loop_task_id).pick(:trigger_event_payload)&.dig(KeepLoop::CONTINUED_KEY)
+    end
+
+    def settled_without_evaluation?(task, creative, topic, loop_config)
+      finish_abandoned_replay(task, creative, topic) || pause_for_awaited_answer(task, creative, topic, loop_config)
+    end
+
+    # The turn delegated work and ended to wait for the answer. Another
+    # iteration now would replace the loop's current comment, and the
+    # continuation could no longer take the loop over. It resumes a paused loop
+    # (TurnContinuation); if no answer comes, a reply from the user does.
+    def pause_for_awaited_answer(task, creative, topic, loop_config)
+      return false unless TurnContinuation::RESUMABLE_SOURCES.include?(loop_config["source"])
+      return false unless Orchestration::ResponseAwait.for_task(task)&.status == "pending"
+
+      update_loop_data(creative, state: "awaiting_user", infra_retry_count: 0)
+      post_loop_notice(creative, topic, I18n.t("collavre.trigger_loop.awaiting_response"))
+      true
     end
 
     def enqueue_verification(creative, task)

@@ -38,12 +38,13 @@ module Collavre
     # handed over. A loop in verification
     # (or already stopped) belongs to its verifier, so it is left untouched.
     HANDOFF_STATES = %w[running awaiting_user].freeze
+    RESUMABLE_SOURCES = %w[keep rule].freeze
 
     def continue_trigger_loop(creative, origin, context)
       LoopState.with_lock(creative, topic: origin.topic_id) do
         config = LoopState.read(creative, topic: origin.topic_id)
         next unless config && HANDOFF_STATES.include?(config["state"])
-        next unless %w[keep rule].include?(config["source"]) && creative.trigger_loop_task?(origin)
+        next unless RESUMABLE_SOURCES.include?(config["source"]) && creative.trigger_loop_task?(origin)
         next unless config["trigger_topic_id"].nil? || config["trigger_topic_id"] == origin.topic_id
 
         comment_id = config["current_comment_id"] || origin.trigger_event_payload&.dig("comment", "id")
