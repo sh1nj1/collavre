@@ -16,9 +16,10 @@ module Collavre
     def self.verify
       counts = { missing: 0, duplicate: 0, different: 0, unexpected: 0 }
       counts[:duplicate] = AgentRuntimeState.group(:user_id).having("COUNT(*) > 1").count.size
-      fields = AgentRuntimeState::FIELDS
-      differences = fields.map { |field| "users.#{field} IS DISTINCT FROM agent_runtime_states.#{field}" }
-      mismatch = Arel.sql("CASE WHEN #{differences.join(' OR ')} THEN 1 ELSE 0 END")
+      differences = AgentRuntimeState::FIELDS.map do |field|
+        User.arel_table[field].is_distinct_from(AgentRuntimeState.arel_table[field])
+      end
+      mismatch = Arel::Nodes::Case.new.when(differences.reduce(:or)).then(1).else(0)
       User.in_batches do |batch|
         rows = batch.left_joins(:agent_runtime_state).pluck(:llm_vendor, "agent_runtime_states.user_id", mismatch)
         rows.each do |vendor, user_id, differs|
