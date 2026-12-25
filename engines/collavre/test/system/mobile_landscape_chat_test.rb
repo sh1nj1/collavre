@@ -30,14 +30,17 @@ class MobileLandscapeChatTest < ApplicationSystemTestCase
     toggle = find(".composer-private")
     toggle.click
     %w[light dark].each do |mode|
-      colors = private_theme_colors(mode)
-      assert_not_equal colors.first, colors.last
-      assert_equal colors.first, toggle.evaluate_script("getComputedStyle(this).backgroundColor")
-      assert_equal colors.last, find(".private-on rect").evaluate_script("getComputedStyle(this).fill")
+      accent = private_theme_accent(mode)
+      assert_equal "rgba(0, 0, 0, 0)", toggle.evaluate_script("getComputedStyle(this).backgroundColor")
+      assert_equal accent, find(".private-on rect").evaluate_script("getComputedStyle(this).fill")
     end
     toggle.click
     assert_equal "rgba(0, 0, 0, 0)", toggle.evaluate_script("getComputedStyle(this).backgroundColor")
-    assert_equal "none", find(".private-off rect").evaluate_script("getComputedStyle(this).fill")
+    body = find(".private-off rect")
+    assert_equal "none", body.evaluate_script("getComputedStyle(this).fill")
+    shackle = find(".private-off path")
+    right_edge = "this.getBoundingClientRect().right"
+    assert_operator shackle.evaluate_script(right_edge), :>, body.evaluate_script(right_edge)
   end
 
   test "icon actions show their hover labels on tap without swallowing the action" do
@@ -121,18 +124,17 @@ class MobileLandscapeChatTest < ApplicationSystemTestCase
 
   private
 
-  def private_theme_colors(mode)
+  def private_theme_accent(mode)
     page.evaluate_async_script(<<~JS, mode, find(".composer-private"))
       const [mode, toggle, done] = arguments
       document.body.classList.remove("light-mode", "dark-mode")
       document.body.classList.add(mode + "-mode")
       const probe = document.createElement("span")
-      probe.style.backgroundColor = "var(--color-accent-text)"
-      probe.style.color = "var(--surface-bg)"
+      probe.style.color = "var(--color-accent-text)"
       toggle.append(probe)
-      const { backgroundColor, color } = getComputedStyle(probe)
+      const { color } = getComputedStyle(probe)
       probe.remove()
-      done([backgroundColor, color])
+      done(color)
     JS
   end
 

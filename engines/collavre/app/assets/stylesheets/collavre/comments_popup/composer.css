@@ -32,8 +32,7 @@
 }
 
 .composer-private:has(#comment-private:checked) {
-    background-color: var(--color-accent-text);
-    color: var(--surface-bg);
+    color: var(--color-accent-text);
 }
 
 .composer-private .private-on rect {
