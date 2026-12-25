@@ -26,6 +26,38 @@ class MobileLandscapeChatTest < ApplicationSystemTestCase
     page.driver.browser.execute_cdp("Emulation.clearDeviceMetricsOverride")
   end
 
+  test "icon actions show their hover labels on tap without swallowing the action" do
+    assert_selector "#new-comment-form .composer-action[title] svg", count: 4
+    assert_no_selector ".composer-action-label"
+    # Keep the native file picker and microphone prompt out of the test.
+    page.execute_script(<<~JS)
+      document.getElementById('comment-images').click = () => window.pickerOpened = true
+      window.SpeechRecognition = class extends EventTarget {}
+      SpeechRecognition.prototype.start = function() { this.dispatchEvent(new Event('start')) }
+      SpeechRecognition.prototype.stop = function() { this.dispatchEvent(new Event('end')) }
+    JS
+    find("#attach-image-btn").click
+    assert page.evaluate_script("window.pickerOpened")
+    assert_selector '#attach-image-btn[data-hint="Image"]'
+    find("#voice-comments-btn").click
+    assert_selector '#voice-comments-btn.voice-input-active[data-hint="Voice"] svg'
+    find("#voice-comments-btn").click
+    assert_selector '#voice-comments-btn[title="Voice"] svg'
+    find("label.composer-action").click
+    assert_checked_field "comment-private"
+    assert_selector 'label[data-hint="Private"]'
+    find("#search-comments-btn").click
+    assert_no_selector "label[data-hint]"
+    assert_selector '#search-comments-btn[data-hint="Search"]'
+    assert_equal '"Search"', page.evaluate_script("getComputedStyle(document.querySelector('#search-comments-btn'), '::after').content")
+    assert_no_selector ".composer-action[data-hint]", wait: 3
+
+    page.driver.browser.execute_cdp("Emulation.clearDeviceMetricsOverride")
+    assert_selector ".composer-action-label", count: 4
+    find("#search-comments-btn").click
+    assert_no_selector ".composer-action[data-hint]"
+  end
+
   test "the topic picker for selected messages opens above the chat" do
     assert_selector "#comments-popup #comment_#{@comment.id}"
     assert_selector "#comments-popup .comments-popup-fullscreen"

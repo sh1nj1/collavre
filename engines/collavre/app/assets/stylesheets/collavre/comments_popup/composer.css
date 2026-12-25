@@ -13,6 +13,45 @@
     justify-content: space-between;
 }
 
+.comment-bottom .composer-action {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    min-height: 32px;
+    min-width: 32px;
+    margin-top: 0;
+    cursor: pointer;
+}
+
+.composer-action svg {
+    width: 18px;
+    height: 18px;
+    pointer-events: none;
+}
+
+@media (max-width: 768px), (orientation: landscape) and (max-width: 960px) and (max-height: 500px) {
+  .composer-action-label {
+    display: none;
+  }
+
+  .composer-action[data-hint]::after {
+    content: attr(data-hint);
+    position: absolute;
+    bottom: 100%;
+    left: 0;
+    z-index: 1;
+    white-space: nowrap;
+    font-size: 0.8125rem;
+    line-height: 1.5;
+    color: var(--surface-bg);
+    background: var(--text-primary);
+    padding: 3px 8px;
+    border-radius: var(--radius-2);
+    pointer-events: none;
+  }
+}
+
 .comment-actions {
     display: flex;
     flex-wrap: wrap;
