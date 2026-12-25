@@ -40,6 +40,18 @@ describe('CommentsContextsController — pinned add/list buttons', () => {
         )
     })
 
+    test('isolates the collapsed count so landscape can hide it without hiding the icon', () => {
+	controller.listVisible = false
+	controller.contexts = []
+	controller._updateToggleButton()
+	const button = controller.toggleButtonTarget
+	expect(button.querySelector('svg')).not.toBeNull()
+	expect(button.querySelector('.context-toggle-count').textContent).toBe('1')
+	controller.listVisible = true
+	controller._updateToggleButton()
+	expect(button.querySelector('.context-toggle-count')).toBeNull()
+    })
+
     afterEach(() => {
         document.body.innerHTML = ''
         application.stop()

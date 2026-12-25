@@ -44,6 +44,29 @@ describe('CommentsPresenceController', () => {
     jest.restoreAllMocks()
   })
 
+  test('fits landscape chat to the visible keyboard viewport and cleans up on blur', () => {
+    const { innerWidth, innerHeight, visualViewport } = window
+    const viewport = Object.assign(new EventTarget(), { height: 180, offsetTop: 12 })
+    try {
+      Object.assign(window, { innerWidth: 844, innerHeight: 390, visualViewport: viewport })
+      controller.handleFocus()
+      const style = controller.element.style
+      expect(style.getPropertyValue('--chat-visible-height')).toBe('180px')
+      viewport.offsetTop = 24
+      viewport.dispatchEvent(new Event('scroll'))
+      expect(style.getPropertyValue('--chat-visible-top')).toBe('24px')
+      viewport.height = 155
+      viewport.dispatchEvent(new Event('resize'))
+      expect(style.getPropertyValue('--chat-visible-height')).toBe('155px')
+      controller.handleBlur()
+      viewport.dispatchEvent(new Event('scroll'))
+      expect(style.getPropertyValue('--chat-visible-top')).toBe('')
+      expect(style.getPropertyValue('--chat-visible-height')).toBe('')
+    } finally {
+      Object.assign(window, { innerWidth, innerHeight, visualViewport })
+    }
+  })
+
   test('hides comment input immediately when affected user loses comment permission', () => {
     const loadParticipantsSpy = jest.spyOn(controller, 'loadParticipants').mockImplementation(() => {})
     const setCommentPermission = jest.fn()
