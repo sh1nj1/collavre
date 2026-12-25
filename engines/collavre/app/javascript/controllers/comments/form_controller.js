@@ -124,7 +124,6 @@ export default class extends Controller {
   }
 
   disconnect() {
-    this.clearActionHint()
     this.dnd?.destroy()
     disconnectComposerInput(this)
     this._drafts.disconnect()
@@ -328,23 +327,6 @@ export default class extends Controller {
     event.preventDefault()
     this.resetForm()
     this._restoreDraft()
-  }
-
-  clearActionHint() {
-    clearTimeout(this.actionHintTimer)
-    this.hintedAction?.removeAttribute('data-hint')
-    this.hintedAction = null
-  }
-
-  showActionHint(event) {
-    const action = event.target.closest('.composer-action')
-    if (!action) return
-    this.clearActionHint()
-    if (action.querySelector('.composer-action-label').getClientRects().length) return
-
-    this.hintedAction = action
-    action.dataset.hint = action.title
-    this.actionHintTimer = setTimeout(() => this.clearActionHint(), 1500)
   }
 
   handleSearch(event) {
