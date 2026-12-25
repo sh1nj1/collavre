@@ -16,6 +16,11 @@ module Collavre
       assert_equal({ type_icon: nil, type_icon_label: nil }, CreativeTypes.tree_icon_payload("inbox"))
     end
 
+    test "attachments omit the tree icon and stay excluded from progress" do
+      assert_equal({ type_icon: nil, type_icon_label: nil }, CreativeTypes.tree_icon_payload("attachment"))
+      refute CreativeTypes.counts_toward_progress?("attachment")
+    end
+
     test "registers workflow rules as one-way, iconed, and excluded from progress and prompts" do
       assert_equal "⚡", CreativeTypes.icon("workflow_rule")
       assert_equal :one_way, CreativeTypes.protection(:workflow_rule)
