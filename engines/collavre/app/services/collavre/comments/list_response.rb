@@ -107,6 +107,7 @@ module Collavre
 
       def paginated_comments(scope)
         return comments_around(scope) if params[:around_comment_id].present?
+        return comments_at_position(scope) if params[:position_comment_id].present?
         return older_comments(scope) if params[:before_id].present?
         return newer_comments(scope) if params[:after_id].present?
 
@@ -118,6 +119,17 @@ module Collavre
         newer = scope.where("comments.id >= ?", target_id).reorder(id: :asc).limit(LIMIT / 2 + 1)
         older = scope.where("comments.id < ?", target_id).limit(LIMIT / 2)
         (older.to_a.reverse + newer.to_a).uniq
+      end
+
+      # Reloads the list where the reader is. Unlike around_comment_id this never
+      # switches topics, and the message itself may be gone by now. The full page
+      # on each side keeps the viewport filled around the restored position.
+      def comments_at_position(scope)
+        position_id = params[:position_comment_id].to_i
+        newer = scope.where("comments.id >= ?", position_id).reorder(id: :asc).limit(LIMIT + 1).to_a
+        has_newer = newer.size > LIMIT
+        response.headers["X-Has-Newer-Comments"] = has_newer.to_s
+        scope.where("comments.id < ?", position_id).limit(LIMIT).to_a.reverse + newer.first(LIMIT)
       end
 
       def older_comments(scope)

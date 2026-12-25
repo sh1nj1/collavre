@@ -29,7 +29,7 @@ export function showLoadError(owner, error, { firstPage, attempt, isCurrent }) {
     if (owner.pendingLoadRetry !== pending || !isCurrent() || button.disabled || owner.selection.size) return
     clearTimeout(pending.timer)
     button.disabled = true
-    return owner.loadInitialComments({ firstPage, attempt: nextAttempt, retrying: true })
+    return owner.loadInitialComments({ firstPage, attempt: nextAttempt, retrying: true, keepPosition: true })
   }
   const pending = { banner, retry }
   owner.pendingLoadRetry = pending
