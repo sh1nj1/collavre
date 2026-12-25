@@ -275,7 +275,8 @@
       </button>
     </div>
   <% end %>
-  <% if comment.activity_logs.exists? %>
+  <% logged_ids = local_assigns[:activity_log_comment_ids] %>
+  <% if logged_ids ? logged_ids.include?(comment.id) : comment.activity_logs.exists? %>
     <div class="comment-activity-log-block">
       <details>
         <summary><%= t("collavre.comments.activity_logs_summary") %></summary>
