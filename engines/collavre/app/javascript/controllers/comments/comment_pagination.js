@@ -19,7 +19,7 @@ function initialPageParams({ firstPage, requestedHighlightId, position }) {
 }
 
 // keepPosition marks a refresh the reader did not ask for (window return,
-// reconnect): it reloads the messages being read instead of the latest ones.
+// reconnect, retry): it reloads the messages being read instead of the latest ones.
 export function loadInitialComments(owner, { firstPage = false, attempt = 0, retrying = false, keepPosition = false } = {}) {
   if (!owner.creativeId) return
   if (owner.selection.size > 0) return
@@ -29,7 +29,7 @@ export function loadInitialComments(owner, { firstPage = false, attempt = 0, ret
   owner.updateFirstMessageButton()
   const latestId = firstPage && owner.allNewerLoaded ? owner.getMaxId() : null
   const requestedHighlightId = owner.highlightAfterLoad
-  const position = (keepPosition || retrying) ? captureReadingPosition(owner, { firstPage, requestedHighlightId }) : null
+  const position = keepPosition ? captureReadingPosition(owner, { firstPage, requestedHighlightId }) : null
   const params = initialPageParams({ firstPage, requestedHighlightId, position })
 
   const requestTopicId = owner.currentTopicId || ""
