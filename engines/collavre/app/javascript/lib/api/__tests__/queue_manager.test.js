@@ -289,6 +289,18 @@ describe('ApiQueueManager', () => {
         expect(listener.mock.calls[0][0].detail).toEqual({ content });
     });
 
+    test('completes a successful queued save with null when the body is invalid JSON', async () => {
+        apiQueue.processQueue.mockRestore();
+        const onSuccess = jest.fn();
+        mockCsrfFetch.mockResolvedValue({ ok: true, text: async () => 'invalid' });
+        apiQueue.queue = [{ path: '/creatives/42', method: 'PATCH', onSuccess, retries: 0 }];
+
+        await apiQueue.processQueue();
+
+        expect(onSuccess).toHaveBeenCalledWith(null);
+        expect(apiQueue.queue).toHaveLength(0);
+    });
+
     test('should pass parsed JSON response data to onSuccess callback', async () => {
         // Restore processQueue for this test
         apiQueue.processQueue.mockRestore();
