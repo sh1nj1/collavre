@@ -1,5 +1,7 @@
 require_relative "../../../test/test_helper"
 require "webmock/minitest"
+# Allow net connections by default so other engines' tests are not affected.
+WebMock.allow_net_connect!
 
 module EmbeddingTestHelper
   URL = "http://127.0.0.1:11434"
