@@ -26,6 +26,20 @@ class MobileLandscapeChatTest < ApplicationSystemTestCase
     page.driver.browser.execute_cdp("Emulation.clearDeviceMetricsOverride")
   end
 
+  test "private lock follows theme changes while checked" do
+    toggle = find(".composer-private")
+    toggle.click
+    %w[light dark].each do |mode|
+      colors = private_theme_colors(mode)
+      assert_not_equal colors.first, colors.last
+      assert_equal colors.first, toggle.evaluate_script("getComputedStyle(this).backgroundColor")
+      assert_equal colors.last, find(".private-on rect").evaluate_script("getComputedStyle(this).fill")
+    end
+    toggle.click
+    assert_equal "rgba(0, 0, 0, 0)", toggle.evaluate_script("getComputedStyle(this).backgroundColor")
+    assert_equal "none", find(".private-off rect").evaluate_script("getComputedStyle(this).fill")
+  end
+
   test "icon actions show their hover labels on tap without swallowing the action" do
     assert_selector "#new-comment-form .composer-action[title] svg", count: 4
     assert_no_selector ".composer-action-label"
@@ -106,6 +120,21 @@ class MobileLandscapeChatTest < ApplicationSystemTestCase
   end
 
   private
+
+  def private_theme_colors(mode)
+    page.evaluate_async_script(<<~JS, mode, find(".composer-private"))
+      const [mode, toggle, done] = arguments
+      document.body.classList.remove("light-mode", "dark-mode")
+      document.body.classList.add(mode + "-mode")
+      const probe = document.createElement("span")
+      probe.style.backgroundColor = "var(--color-accent-text)"
+      probe.style.color = "var(--surface-bg)"
+      toggle.append(probe)
+      const { backgroundColor, color } = getComputedStyle(probe)
+      probe.remove()
+      done([backgroundColor, color])
+    JS
+  end
 
   # Headless Chrome has no on-screen keyboard, so shrink only the visual viewport.
   def assert_composer_fits_above_keyboard
