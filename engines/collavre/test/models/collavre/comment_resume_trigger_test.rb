@@ -235,6 +235,16 @@ module Collavre
       assert_equal "awaiting_user", loop_config(@child, topic: @topic)["state"]
     end
 
+    test "the resume instruction is recorded as generated and the human reply is not" do
+      reply = nil
+      SystemEvents::Dispatcher.stub(:dispatch, ->(*_args) { [ @ai_bot ] }) do
+        reply = @child.comments.create!(content: "Go ahead", topic_id: @topic.id, user: @human)
+      end
+
+      assert_nil reply.reload.authorship
+      assert_equal [ "loop_auto_resume", nil, nil ], authorship_values(@child.comments.order(:id).last)
+    end
+
     test "awaiting loop without a recorded trigger topic resumes only from the topic it runs in" do
       LoopState.clear!(@child, topic: @topic)
       seed_loop!(@child, { "state" => "awaiting_user", "current_iteration" => 2, "max_iterations" => 10 })

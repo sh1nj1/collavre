@@ -30,6 +30,38 @@ describe('creatives API workspace invalidation', () => {
     })
   })
 
+  test.each([{ workspace_content: { content_id: 2 } }, { workspace_parent_id: 3 }])('passes save scope without consuming the response %j', async data => {
+    const listener = jest.fn()
+    document.addEventListener('workspace-tree:invalidate', listener, { once: true })
+    const response = { ok: true, clone: () => ({ json: async () => data }) }
+    csrfFetch.mockResolvedValue(response)
+    await expect(creativesApi.save('/creatives/2', 'PATCH', new FormData())).resolves.toBe(response)
+    expect(listener.mock.calls[0][0].detail).toEqual({ content: data.workspace_content, createdUnder: data.workspace_parent_id })
+  })
+
+  test('falls back to full invalidation when a successful save returns invalid JSON', async () => {
+    const listener = jest.fn()
+    document.addEventListener('workspace-tree:invalidate', listener, { once: true })
+    const response = { ok: true, clone: () => ({ json: async () => JSON.parse('invalid') }) }
+    csrfFetch.mockResolvedValue(response)
+
+    await expect(creativesApi.save('/creatives/2', 'PATCH', new FormData())).resolves.toBe(response)
+
+    expect(listener.mock.calls[0][0].detail).toBeNull()
+  })
+
+  test('does not invalidate the tree on a failed save', async () => {
+    const listener = jest.fn()
+    document.addEventListener('workspace-tree:invalidate', listener)
+    const response = { ok: false, status: 422 }
+    csrfFetch.mockResolvedValue(response)
+
+    await expect(creativesApi.save('/creatives/2', 'PATCH', new FormData())).resolves.toBe(response)
+
+    document.removeEventListener('workspace-tree:invalidate', listener)
+    expect(listener).not.toHaveBeenCalled()
+  })
+
   test('invalidates the workspace tree after a successful mutation', async () => {
     const listener = jest.fn()
     document.addEventListener('workspace-tree:invalidate', listener)

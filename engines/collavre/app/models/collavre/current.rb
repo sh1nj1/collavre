@@ -15,6 +15,7 @@ module Collavre
     attribute :change_set
     attribute :creative_history_context
     attribute :screening
+    attribute :runtime_reads
 
     def user
       super || session&.user

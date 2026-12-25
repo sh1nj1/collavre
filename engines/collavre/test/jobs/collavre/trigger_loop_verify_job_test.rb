@@ -60,6 +60,15 @@ module Collavre
       )
     end
 
+    test "the instruction after a failed verification records its source and task" do
+      job = TriggerLoopVerifyJob.new
+      SystemEvents::Dispatcher.stub(:dispatch, ->(*_args) { [ @ai_bot ] }) do
+        job.stub(:verify_completion, "INCOMPLETE") { job.perform(@task.id) }
+      end
+
+      assert_equal [ "loop_verification_failed", nil, @task.id ], authorship_values(@child.comments.order(:id).last)
+    end
+
     test "drop decisions prefer child-local native verifier and reject read-only inheritance" do
       native = users(:two)
       native.update_columns(llm_vendor: "typesafeai", llm_model: "test")

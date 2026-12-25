@@ -1,6 +1,7 @@
 <%= turbo_stream_from [creative, :comments] %>
 <% current_topic_id = local_assigns[:current_topic_id] %>
-<% comment_locals = { present_user_ids: present_user_ids, current_topic_id: current_topic_id, reference_comment_id: local_assigns[:reference_comment_id], reference_quote: local_assigns[:reference_quote] } %>
+<% comment_locals = { activity_log_comment_ids: local_assigns[:activity_log_comment_ids],
+                       present_user_ids: present_user_ids, current_topic_id: current_topic_id, reference_comment_id: local_assigns[:reference_comment_id], reference_quote: local_assigns[:reference_quote] } %>
 <%# The message a sub-topic was started from; it is not one of the sub-topic's own messages. %>
 <% if local_assigns[:reference] %>
   <%= render partial: 'collavre/comments/comment', locals: comment_locals.merge(comment: reference, read_by_users: nil) %>

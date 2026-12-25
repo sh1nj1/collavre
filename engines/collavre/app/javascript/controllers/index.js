@@ -21,6 +21,7 @@ import CommentsLoadingController from "./comments/loading_controller"
 import CommentsListController from "./comments/list_controller"
 import CommentsFormController from "./comments/form_controller"
 import CommentsCreativeQuoteReviewController from "./comments/creative_quote_review_controller"
+import CommentsActionHintController from "./comments/action_hint_controller"
 import CommentsRunOptionsController from "./comments/run_options_controller"
 import CommentsPresenceController from "./comments/presence_controller"
 import CommentsMentionMenuController from "./comments/mention_menu_controller"
@@ -193,6 +194,12 @@ function registerMessageControlControllers(application) {
   application.register("question-card", QuestionCardController)
 }
 
+// Chat composer toolbar: tap hints and agent run options.
+function registerComposerControllers(application) {
+  application.register("comments--action-hint", CommentsActionHintController)
+  application.register("comments--run-options", CommentsRunOptionsController)
+}
+
 // Registration function for use with a Stimulus application
 export function registerControllers(application) {
   application.register("creative-move", CreativeMoveController)
@@ -204,7 +211,7 @@ export function registerControllers(application) {
   application.register("comments--list", CommentsListController)
   application.register("comments--form", CommentsFormController)
   application.register("comments--creative-quote-review", CommentsCreativeQuoteReviewController)
-  application.register("comments--run-options", CommentsRunOptionsController)
+  registerComposerControllers(application)
   application.register("comments--presence", CommentsPresenceController)
   application.register("comments--mention-menu", CommentsMentionMenuController)
   application.register("comments--topics", CommentsTopicsController)

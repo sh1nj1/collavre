@@ -14,12 +14,137 @@ describe('WorkspaceTreeController', () => {
   let fetchMock
   let preventNavigation
 
+  const invalidate = detail => document.dispatchEvent(new CustomEvent('workspace-tree:invalidate', { detail }))
+  const settleRefresh = () => new Promise(resolve => setTimeout(resolve, 125))
+  const content = { content_id: 1, content_version: '2026-01-02', label: 'Edited', snippet: 'Preview' }
+
+  test('updates all placements in place and ignores echoes, stale edits and unrelated edits', async () => {
+    const root = controller.nodesData[0]
+    controller.render([root, { ...root, id: 7, content_id: 1, children: [] }], { syncChat: false })
+    const link = controller.findWorkspaceItem(1).querySelector('a')
+    const child = controller.findWorkspaceItem(2)
+    link.focus()
+    controller.treeTarget.scrollTop = 48
+    fetchMock.mockClear()
+    invalidate({ content })
+    const text = link.firstChild
+    invalidate({ content })
+    invalidate({ content: { ...content, content_version: '2026-01-01', label: 'Late' } })
+    invalidate({ content: { ...content, content_id: 888 } })
+    invalidate({ content: { ...content, content_version: '2026-01-03' } })
+    await settleRefresh()
+    expect(link.firstChild).toBe(text)
+    expect(link.textContent).toBe('Edited')
+    expect(link.dataset.originalLabel).toBe('Edited')
+    expect(link.dataset.creativeSnippet).toBe('Preview')
+    expect(controller.findWorkspaceItem(1).querySelector('button').getAttribute('aria-label')).toBe('Edited')
+    expect(controller.findWorkspaceItem(7).querySelector('a').textContent).toBe('Edited')
+    expect(controller.findWorkspaceItem(2)).toBe(child)
+    expect(document.activeElement).toBe(link)
+    expect(controller.treeTarget.scrollTop).toBe(48)
+    expect(fetchMock).not.toHaveBeenCalled()
+  })
+
+  test('a rename already read by a drag hover still updates rows the hover left alone', async () => {
+    const child = { id: 2, label: 'Child', url: '/creatives?id=2', has_children: true, children: [] }
+    const root = { id: 1, label: 'Root', url: '/creatives?id=1', content_version: '2026-01-01', has_children: true }
+    controller.expandedCreativeIds = new Set(['1'])
+    controller.render([{ ...root, children: [child] }], { syncChat: false })
+    const link = controller.findWorkspaceItem(1).querySelector('a')
+    const renamed = {
+      ...root,
+      ...content,
+      children: [{ ...child, children: [{ id: 3, label: 'Grandchild', url: '/creatives?id=3', children: [] }] }],
+    }
+    fetchMock.mockClear().mockResolvedValueOnce({ ok: true, json: async () => ({ creatives: [renamed] }) })
+    await controller.expandBranchForDrag('2')
+    expect(controller.findWorkspaceItem(3)).not.toBeNull()
+    expect(controller.nodesData[0].label).toBe('Edited')
+    expect(link.textContent).toBe('Root')
+
+    invalidate({ content })
+    await settleRefresh()
+
+    expect(controller.findWorkspaceItem(1).querySelector('a')).toBe(link)
+    expect(link.textContent).toBe('Edited')
+    expect(link.dataset.creativeSnippet).toBe('Preview')
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+  })
+
+  test('an older in-flight tree cannot undo an incoming rename', async () => {
+    const loading = controller.load({ showLoading: false, syncChat: false, reconcile: true })
+    invalidate({ content })
+    await loading
+    expect(controller.findWorkspaceItem(1).querySelector('a').textContent).toBe('Edited')
+  })
+
+  test('coalesces sibling creates and reads only their parent', async () => {
+    const sibling = controller.findWorkspaceItem(2)
+    const children = [...controller.nodesData[0].children, { id: 3, label: 'New', url: '/creatives?id=3' }]
+    fetchMock.mockClear().mockResolvedValueOnce({ ok: true, json: async () => ({ workspace_parent_id: 1, creatives: children }) })
+    invalidate({ createdUnder: 1 })
+    invalidate({ createdUnder: 1 })
+    await settleRefresh()
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+    expect(fetchMock.mock.calls[0][0]).toContain('&id=1')
+    expect(controller.findWorkspaceItem(2)).toBe(sibling)
+    expect(controller.findWorkspaceItem(3)).not.toBeNull()
+  })
+
+  test('a move reads the former and new parent and preserves the destination expansion', async () => {
+    const root = controller.nodesData[0]
+    controller.render([root, { id: 8, label: 'Target', url: '/creatives?id=8', children: [] }], { syncChat: false })
+    fetchMock.mockClear().mockImplementation(async path => {
+      const id = new URL(path, location.origin).searchParams.get('id')
+      return { ok: true, json: async () => ({ workspace_parent_id: id, creatives: id === '8' ? root.children : [] }) }
+    })
+    invalidate({ movedIds: [2], direction: 'child', targetCreativeId: 8 })
+    await settleRefresh()
+    expect(fetchMock).toHaveBeenCalledTimes(2)
+    expect(controller.findWorkspaceItem(8).contains(controller.findWorkspaceItem(2))).toBe(true)
+    expect(controller.findWorkspaceItem(1).dataset.hasChildren).toBe('false')
+  })
+
+  test('a drop restores the moved creative but not stale rows outside the fetched branches', async () => {
+    const root = controller.nodesData[0]
+    const leaf = id => ({ id, label: `Row ${id}`, url: `/creatives?id=${id}`, children: [] })
+    controller.render([root, leaf(8), leaf(9)], { syncChat: false })
+    controller.invalidatedCreativeIds.add('9')
+    fetchMock.mockClear().mockImplementation(async path => {
+      const id = new URL(path, location.origin).searchParams.get('id')
+      return { ok: true, json: async () => ({ workspace_parent_id: id, creatives: id === '8' ? root.children : [] }) }
+    })
+    window.dispatchEvent(new CustomEvent('collavre:creative-drop-complete', {
+      detail: { creativeIds: ['2'], direction: 'child', targetCreativeId: '8', context: 'target' },
+    }))
+    expect(controller.invalidatedCreativeIds.has('2')).toBe(true)
+    await settleRefresh()
+    expect(fetchMock).toHaveBeenCalledTimes(2)
+    expect([...controller.invalidatedCreativeIds]).toEqual(['9'])
+    controller.syncFromWorkspaceFrame()
+    expect(controller.findWorkspaceItem(2).querySelector('a').classList.contains('is-current')).toBe(true)
+  })
+
+  test('an unknown branch falls back to the full tree, and permission invalidation dominates a batch', async () => {
+    fetchMock.mockClear().mockResolvedValueOnce({ ok: true, json: async () => ({ workspace_parent_id: null, creatives: [] }) })
+    invalidate({ createdUnder: 1 })
+    await settleRefresh()
+    expect(fetchMock).toHaveBeenCalledTimes(2)
+    expect(fetchMock.mock.calls[1][0]).not.toContain('&id=')
+    fetchMock.mockClear()
+    invalidate({ createdUnder: 1 })
+    invalidate({ creativeIds: [2] })
+    await settleRefresh()
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+    expect(fetchMock.mock.calls[0][0]).not.toContain('&id=')
+  })
+
   test('keeps workspace rows free of move buttons', () => {
     expect(controller.treeTarget.querySelector('[data-creative-move-id]')).toBeNull()
     expect(controller.treeTarget.querySelectorAll('.creative-workspace-tree-link')).toHaveLength(2)
   })
 
-  test('attachment refresh keeps unchanged workspace rows', async () => {
+  test.each([{ attachmentCreated: true }, {}, undefined])('refresh keeps unchanged workspace rows (%j)', async detail => {
     const sibling = controller.findWorkspaceItem('2')
     const root = controller.nodesData[0]
     const attachment = { id: 7, label: 'File', url: '/creatives?id=7', children: [] }
@@ -27,7 +152,7 @@ describe('WorkspaceTreeController', () => {
       ok: true,
       json: async () => ({ creatives: [{ ...root, children: [...root.children, attachment] }] }),
     })
-    document.dispatchEvent(new CustomEvent('workspace-tree:invalidate', { detail: { attachmentCreated: true } }))
+    document.dispatchEvent(new CustomEvent('workspace-tree:invalidate', { detail }))
     await new Promise(resolve => setTimeout(resolve, 120))
     expect(controller.findWorkspaceItem('7')).not.toBeNull()
     expect(controller.findWorkspaceItem('2')).toBe(sibling)
@@ -70,6 +195,7 @@ describe('WorkspaceTreeController', () => {
           {
             id: 1,
             label: 'Root',
+            has_children: true,
             snippet: 'Root chat',
             can_comment: true,
             url: '/creatives?id=1',
@@ -1721,13 +1847,41 @@ describe('WorkspaceTreeController', () => {
       expect(fetchMock).toHaveBeenCalledTimes(1)
     })
 
-    test('still refetches when the delete may have promoted children', async () => {
-      fetchMock.mockClear()
+    test.each([
+      ['every parent of a complete id list', { creativeIds: ['2', '9'], completeIds: true }, ['1', '8']],
+      ['the full tree when linked placements may be missing', { creativeIds: ['2'] }, [null]],
+    ])('a delete with promoted children refetches %s', async (_label, detail, expected) => {
+      const leaf = (id, extra) => ({ id, label: `Row ${id}`, url: `/creatives?id=${id}`, children: [], ...extra })
+      const root = children => leaf(1, { children, has_children: children.length > 0 })
+      const other = children => leaf(8, { children, has_children: children.length > 0 })
+      controller.expandedCreativeIds.add('8')
+      controller.render([root([leaf(2)]), other([leaf(9, { content_id: 2 })])], { syncChat: false })
+      expect(controller.findWorkspaceItem(9)).not.toBeNull()
+      const requested = []
+      fetchMock.mockClear().mockImplementation(async path => {
+        const params = new URL(path, location.origin).searchParams
+        const id = expected[0] && params.get('id')
+        requested.push(id || null)
+        return { ok: true, json: async () => (id ? { workspace_parent_id: id, creatives: [] } : { creatives: [root([]), other([])] }) }
+      })
 
-      document.dispatchEvent(new CustomEvent('creative-destroyed', { detail: { creativeIds: ['2'] } }))
+      document.dispatchEvent(new CustomEvent('creative-destroyed', { detail }))
+      await settle()
+
+      expect(requested).toEqual(expected)
+      expect(controller.findWorkspaceItem(2)).toBeFalsy()
+      expect(controller.findWorkspaceItem(9)).toBeFalsy()
+    })
+
+    test('refetches the parent when the delete may have promoted children', async () => {
+      fetchMock.mockClear()
+      fetchMock.mockResolvedValueOnce({ ok: true, json: async () => ({ workspace_parent_id: 1, creatives: [] }) })
+
+      document.dispatchEvent(new CustomEvent('creative-destroyed', { detail: { creativeIds: ['2'], completeIds: true } }))
       await settle()
 
       expect(fetchMock).toHaveBeenCalledTimes(1)
+      expect(fetchMock.mock.calls[0][0]).toContain('&id=1')
     })
   })
 

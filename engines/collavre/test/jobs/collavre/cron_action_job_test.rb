@@ -36,6 +36,17 @@ module Collavre
       assert_equal false, comment.private
     end
 
+    test "records the scheduled message's last writer, or nobody when unknown" do
+      job_args = { creative_id: @creative.id, topic_id: @topic.id, agent_id: @agent.id, message: "Scheduled" }
+      { @user.id => @user.id, 999_999 => nil, nil => nil }.each do |given, recorded|
+        CronActionJob.perform_now(**job_args, message_author_id: given)
+        assert_equal [ "cron", recorded, nil ], authorship_values(@topic.comments.order(:id).last)
+      end
+
+      CronActionJob.perform_now(**job_args)
+      assert_equal [ "cron", nil, nil ], authorship_values(@topic.comments.order(:id).last)
+    end
+
     test "handles missing creative gracefully" do
       assert_no_difference -> { Collavre::Comment.count } do
         CronActionJob.perform_now(

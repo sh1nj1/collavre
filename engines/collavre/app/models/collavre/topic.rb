@@ -32,6 +32,9 @@ module Collavre
     before_destroy :advance_last_topic_preference_revisions, prepend: true
     before_destroy :clear_loop, prepend: true
 
+    # Set by Topics::TopicMove on the sub-topics it moves ahead of their parent.
+    attr_accessor :moving_with_parent
+
     # --- Archive scopes ---
     scope :active, -> { where(archived_at: nil) }
     scope :archived, -> { where.not(archived_at: nil) }
@@ -149,8 +152,8 @@ module Collavre
       )
     end
 
-    # A move to another creative cut the anchor links (leave_sub_topic_family),
-    # so the badges still shown in the creative it left point at nothing.
+    # A badge still shown in the creative a sub-topic left opens nothing there,
+    # whether it was detached or moved along with its parent.
     def broadcast_left_family_badge_removal
       source_id, topic_ids = @left_family
       @left_family = nil
@@ -171,12 +174,16 @@ module Collavre
       )
     end
 
-    # Parent and anchor links never cross creatives: a topic moved to another
-    # creative leaves its parent, and the sub-topics it leaves behind become
-    # ordinary topics.
+    # Parent and anchor links never cross creatives. Topics::TopicMove moves
+    # sub-topics together with their parent, which keeps the links. Otherwise a
+    # topic that changes creative leaves its parent, and any sub-topic it leaves
+    # behind becomes an ordinary topic.
     def leave_sub_topic_family
-      @left_family = [ creative_id_was, sub_topic? ? [ id ] : sub_topics.ids ]
-      sub_topics.update_all(parent_topic_id: nil, anchor_comment_id: nil)
+      return @left_family = [ creative_id_was, [ id ] ] if moving_with_parent
+
+      left_behind = sub_topics.where.not(creative_id: creative_id)
+      @left_family = [ creative_id_was, sub_topic? ? [ id ] : left_behind.ids ]
+      left_behind.update_all(parent_topic_id: nil, anchor_comment_id: nil)
       assign_attributes(parent_topic_id: nil, anchor_comment_id: nil)
     end
 

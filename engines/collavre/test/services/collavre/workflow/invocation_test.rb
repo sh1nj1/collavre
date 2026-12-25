@@ -50,6 +50,11 @@ module Collavre
         assert_equal @owner, AiAgent::TaskWorkspaceUser.resolve(task)
       end
 
+      test "the rule instruction is recorded as generated and its input is not" do
+        assert_equal [ "workflow_start", nil, nil ], authorship_values(invocation(execute))
+        assert_nil @source.reload.authorship
+      end
+
       test "a custom PR event identifies the triggering revision in the subscriber prompt" do
         configure("on" => "github.mergeable")
         pr = { "repository" => "org/repo", "number" => 42, "html_url" => "https://github.com/org/repo/pull/42",

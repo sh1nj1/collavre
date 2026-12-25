@@ -54,6 +54,7 @@ describe('CommentsPopupController resume resync', () => {
 
     expect(listController.loadInitialComments).toHaveBeenCalledTimes(1)
     expect(controller._syncWakeLock).toHaveBeenCalledTimes(1)
+    expect(listController.loadInitialComments).toHaveBeenCalledWith({ keepPosition: true })
   })
 
   test('dedupes regardless of which resume event fires first', () => {

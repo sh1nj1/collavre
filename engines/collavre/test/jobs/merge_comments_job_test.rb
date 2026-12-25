@@ -51,6 +51,37 @@ class Collavre::MergeCommentsJobTest < ActiveSupport::TestCase
     assert_not Collavre::Comment.exists?(@comment3.id)
   end
 
+  test "merge records the merging agent and restore brings back the original authorship" do
+    @comment1.create_authorship!(source: "loop_continue")
+    merge_with("Merged", @comment1, @comment2)
+
+    assert_equal [ "ai_merge", @ai_agent.id, nil ], authorship_values(@comment1.reload)
+    snapshot = Collavre::CommentSnapshot.find_by!(result_comment: @comment1)
+    restored = Collavre::CommentSnapshotRestoreService.new(snapshot: snapshot, user: @user).call
+    assert_equal [ "loop_continue", nil, nil ], authorship_values(restored.first.reload)
+    assert_nil restored.second.reload.authorship
+  end
+
+  test "a merge into the merging agent's own message is not delegated" do
+    first = @creative.comments.create!(user: @ai_agent, content: "Mine", topic: @topic)
+    first.create_authorship!(source: "cron")
+    merge_with("Merged", first, @creative.comments.create!(user: @user, content: "More", topic: @topic))
+
+    assert_equal "Merged", first.reload.content
+    assert_nil first.authorship
+  end
+
+  def merge_with(text, *comments)
+    client = Minitest::Mock.new
+    client.expect(:chat, text) do |_messages, &block|
+      block.call(text)
+      true
+    end
+    Collavre::AiClient.stub(:new, client) do
+      Collavre::MergeCommentsJob.perform_now(@creative.id, comments.map(&:id), @user.id)
+    end
+  end
+
   test "merge clears stale human and AI run metadata while preserving snapshot originals" do
     [ @user, @ai_agent ].each do |author|
       original_options = { "model" => "old-model", "reasoning_effort" => "high" }

@@ -212,7 +212,7 @@ describe('empty state after the last creative is removed', () => {
     await openEditorOn(tree)
     document.getElementById('inline-delete-with-children').click()
     await flush()
-    expect(destroyed.mock.calls[0][0].detail).toEqual({ creativeIds: ['42', '43'], removesSubtree: true })
+    expect(destroyed.mock.calls[0][0].detail).toEqual({ creativeIds: ['42', '43'], completeIds: true, removesSubtree: true })
   })
 
   test('an unconfirmed recursive deletion announces only the clicked creative', async () => {
@@ -223,7 +223,7 @@ describe('empty state after the last creative is removed', () => {
     await openEditorOn(tree)
     document.getElementById('inline-delete-with-children').click()
     await flush()
-    expect(destroyed.mock.calls[0][0].detail).toEqual({ creativeIds: ['42'], removesSubtree: false })
+    expect(destroyed.mock.calls[0][0].detail).toEqual({ creativeIds: ['42'], completeIds: false, removesSubtree: false })
   })
 
   test('restores the hidden card when the first creative is deleted again', async () => {

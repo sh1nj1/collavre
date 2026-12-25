@@ -72,14 +72,7 @@ module Collavre
           @progress_map = index_result.progress_map
 
           if params[:workspace_tree] == "1"
-            expires_now
-            render json: {
-              creatives: Collavre::Creatives::WorkspaceTreeBuilder.new(
-                user: Current.user,
-                view_context: view_context,
-                expanded_ids: workspace_tree_expanded_ids
-              ).build(index_result.creatives)
-            }
+            render_workspace_tree(index_result)
             return
           end
 
@@ -221,6 +214,7 @@ module Collavre
       # the next keystroke save.
       render json: {
         id: @creative.id,
+        workspace_parent_id: @creative.parent_id,
         creative_type: @creative.creative_type,
         content_type: @creative.data.dig("content_type"),
         markdown_editor: @creative.data.dig("editor"),
@@ -245,6 +239,7 @@ module Collavre
         permitted = creative_params.to_h
         base = @creative.effective_origin(Set.new)
         success = true
+        previous_position = [ @creative.parent_id, @creative.sequence ]
         previous_progress = base.progress
         requested_progress = permitted["progress"] || permitted[:progress]
 
@@ -274,20 +269,7 @@ module Collavre
         if success
           format.html { redirect_to @creative }
           format.json do
-            base.reload
-            response_data = creative_update_payload(base)
-            # Build ancestor chain for progress updates (closure_tree: 1 SELECT via hierarchy table)
-            ancestor_records = base.ancestors.order(:id)
-            if ancestor_records.any?
-              response_data[:ancestors] = ancestor_records.map do |anc|
-                {
-                  id: anc.id,
-                  progress: anc.progress,
-                  progress_html: view_context.render_creative_progress(anc, has_children: true)
-                }
-              end
-            end
-            render json: response_data
+            render_creative_update(base, previous_position)
           end
         else
           format.html { render :edit, status: :unprocessable_entity }

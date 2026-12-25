@@ -141,7 +141,7 @@ test('attachments insert once without reloading existing rows', () => {
     expect([...tree.querySelectorAll('creative-tree-row')].map(row => row.getAttribute('creative-id'))).toEqual(['5', '7', '8'])
     expect(sibling.isConnected).toBe(true)
     expect(refetch).not.toHaveBeenCalled()
-    expect(workspace).toHaveBeenCalledWith(expect.objectContaining({ detail: { attachmentCreated: true } }))
+    expect(workspace).toHaveBeenCalledWith(expect.objectContaining({ detail: expect.objectContaining({ attachmentCreated: true }) }))
   } finally {
     document.removeEventListener('creative-sync:refetch', refetch)
     document.removeEventListener('workspace-tree:invalidate', workspace)
@@ -372,4 +372,12 @@ test('creative tree streams announce the synced creative for the slide chat', ()
   dispatchCreativeTreeStream({ action: 'destroyed', creative: { id: 7, parent_id: 3 } })
 
   expect(synced).toEqual([{ action: 'destroyed', creative: { id: 7, parent_id: 3 } }])
+})
+
+test('passes workspace content to the sidebar even without a center row', () => {
+  const listener = jest.fn()
+  document.addEventListener('workspace-tree:invalidate', listener, { once: true })
+  const content = { content_id: 7, label: 'New label' }
+  dispatchCreativeTreeStream({ action: 'updated', creative: { id: 7, workspace_content: content } })
+  expect(listener.mock.calls[0][0].detail.content).toEqual(content)
 })

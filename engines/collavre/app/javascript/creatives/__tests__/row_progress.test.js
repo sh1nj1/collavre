@@ -9,7 +9,7 @@ jest.unstable_mockModule('../tree_renderer', () => ({ replaceProgressControl, sy
 const listIsFiltered = jest.fn()
 jest.unstable_mockModule('../tree_reload_events', () => ({ listIsFiltered }))
 const {
-  refreshMovedBranchProgress, refreshMovedRowsProgress, refreshProgressAbove, shownElsewhere, branchShownElsewhere,
+  applySavedLeafProgress, refreshMovedBranchProgress, refreshMovedRowsProgress, refreshProgressAbove, shownElsewhere, branchShownElsewhere,
 } = await import('../row_progress')
 
 const row = (id) => document.querySelector(`creative-tree-row[creative-id="${id}"]`)
@@ -173,4 +173,17 @@ test('a delayed progress response cannot overwrite a newer reconciliation', asyn
   await older
 
   expect(shown(2)).toEqual(['1', 'new', 'new'])
+})
+
+test('paints only a covered leaf and its ancestors', () => {
+  const data = { id: 3, progress: 1, progress_html: 'leaf', has_children: false,
+    ancestors: [{ id: 2, progress: 0.5, progress_html: 'parent' }, { id: 1, progress: 0.25 }] }
+  expect(applySavedLeafProgress(row(3), { ...data, has_children: true })).toBe(false)
+  expect(applySavedLeafProgress(row(3), { ...data, ancestors: [] })).toBe(false)
+  expect(applySavedLeafProgress(row(3), data)).toBe(true)
+  expect(shown(3)).toEqual(['1', 'leaf', 'leaf'])
+  expect(shown(2)).toEqual(['0.5', 'parent', 'parent'])
+  expect(row(1).dataset.progressValue).toBe('0.25')
+  expect(row(4).dataset.progressValue).toBeUndefined()
+  expect(get).not.toHaveBeenCalled()
 })

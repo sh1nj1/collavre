@@ -242,6 +242,17 @@ module Collavre
         assert_match(/\A@#{Regexp.escape(agent.name)}: Triage the item\n\n/, @child.comments.order(:id).last.content)
       end
 
+      test "manual resume and restart record their source" do
+        agent = users(:ai_bot)
+        CreativeShare.create!(creative: @container, user: agent, permission: :write)
+        { "resume" => "paused", "restart" => "completed" }.each do |action, state|
+          seed_loop!(@child, TriggerLoopConfig.build(@child.main_topic.id, source: "keep", state: state))
+          SystemEvents::Dispatcher.stub(:dispatch, [ agent ]) { assert command(action: action).call.success? }
+
+          assert_equal [ "loop_manual_#{action}", nil, nil ], authorship_values(@child.comments.order(:id).last)
+        end
+      end
+
       test "stop ends the topic's loop in any state and leaves other topics alone" do
         qa = @child.topics.create!(name: "QA", user: @user)
         seed_loop!(@child, TriggerLoopConfig.build(qa.id, state: "running"))

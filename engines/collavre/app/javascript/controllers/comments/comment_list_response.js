@@ -15,12 +15,13 @@ export async function throwCommentListError(response, element) {
 }
 
 /**
- * @param {{element: HTMLElement, creativeId: string | number}} controller
+ * @param {{element: HTMLElement, creativeId: string | number, loadedPageHasNewer?: boolean}} controller
  * @param {Response} response
  * @param {{creativeId: string | number, superseded?: boolean, pagination?: boolean}} options
  */
-export function syncCommentListProgress(controller, response, { creativeId, superseded, pagination }) {
+export function syncCommentListHeaders(controller, response, { creativeId, superseded, pagination }) {
   if (superseded || pagination || creativeId !== controller.creativeId) return
+  controller.loadedPageHasNewer = response.headers.get('X-Has-Newer-Comments') === 'true'
   const { element } = controller
   if (String(creativeId) !== element.dataset.creativeId) return
 

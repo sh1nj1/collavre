@@ -22,6 +22,7 @@ module Collavre
           "review_type" => c.review_type,
           "agent_run_options" => c.agent_run_options
         }
+        data["authorship"] = c.authorship.copied_values if c.authorship
         # Preserve attachment blob IDs for restore
         if c.images.attached?
           data["image_blob_ids"] = c.images.map { |img| img.blob_id }

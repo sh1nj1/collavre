@@ -85,6 +85,7 @@ module Collavre
 
     # The task's topic loop when it awaits verification.
     def verifiable_loop(task)
+      @loop_task_id = task.id
       @loop_topic_id = task.topic_id
       return unless task.creative.trigger_loop_enabled?(topic: loop_topic_id)
 
@@ -166,7 +167,8 @@ module Collavre
         content: content,
         topic_id: topic.id,
         private: false,
-        user: child_creative.user
+        user: child_creative.user,
+        authorship: CommentAuthorship.new(source: "loop_verification_failed", source_task_id: @loop_task_id)
       )
     end
   end

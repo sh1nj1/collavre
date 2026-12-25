@@ -152,7 +152,7 @@ describe('deleteCurrent', () => {
     expect(apiQueue.removeByDedupeKey).toHaveBeenCalledWith('creative_1')
     await flushPromises()
 
-    expect(destroyedEvents).toEqual([{ creativeIds: ['1'], removesSubtree: false }])
+    expect(destroyedEvents).toEqual([{ creativeIds: ['1'], completeIds: false, removesSubtree: false }])
     expect(session.isDirty).toBe(false)
     expect(session.pendingSave).toBeNull()
     expect(hasNextTree).toHaveBeenCalledWith(tree)
@@ -239,7 +239,7 @@ describe('deleteCurrent', () => {
     creativesApi.destroy.mockResolvedValue(destroyResponse('1,2,3'))
     deleteCurrent(makeSession(tree), true)
     await flushPromises()
-    expect(destroyedEvents).toEqual([{ creativeIds: ['1', '2', '3'], removesSubtree: true }])
+    expect(destroyedEvents).toEqual([{ creativeIds: ['1', '2', '3'], completeIds: true, removesSubtree: true }])
     expect(reloadCreativeTree).not.toHaveBeenCalled()
   })
 })

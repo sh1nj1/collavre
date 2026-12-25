@@ -144,13 +144,13 @@ export default class extends Controller {
         this.toggleButtonTarget.style.display = ''
 
         // Show badge count when hidden
+        this.toggleButtonTarget.innerHTML = CONTEXT_LINK_ICON
         if (!this.listVisible) {
             const activeLinked = this.contexts.filter(c => !c.disabled).length
-            const selfActive = this.selfContextDisabled ? 0 : 1
-            const total = activeLinked + selfActive
-            this.toggleButtonTarget.innerHTML = `${CONTEXT_LINK_ICON} ${total}`
-        } else {
-            this.toggleButtonTarget.innerHTML = CONTEXT_LINK_ICON
+            const count = document.createElement('span')
+            count.className = 'context-toggle-count'
+            count.textContent = activeLinked + (this.selfContextDisabled ? 0 : 1)
+            this.toggleButtonTarget.append(' ', count)
         }
 
         // Auto-show if linked contexts exist, otherwise keep hidden

@@ -134,6 +134,7 @@ module Collavre
           topic_id: topic_id,
           private: false,
           user: creative.user,
+          authorship: CommentAuthorship.new(source: "loop_auto_resume"),
           loop_continuation: true, skip_dispatch: true
         )
         payload = LoopState.continuation_payload(comment.dispatch_payload, LoopState.read(creative, topic: topic_id))

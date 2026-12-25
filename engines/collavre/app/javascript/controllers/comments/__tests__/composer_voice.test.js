@@ -22,6 +22,7 @@ beforeEach(() => {
   host.handleRecognitionEnd = host.handleRecognitionEnd.bind(host)
   host.handleRecognitionError = host.handleRecognitionError.bind(host)
   host.handleRecognitionResult = host.handleRecognitionResult.bind(host)
+  host.voiceButtonTarget.innerHTML = '<svg></svg><span class="composer-action-label"></span>'
   Object.assign(host.element.dataset, { voiceStopText: 'Stop', voiceStartText: 'Start' })
 })
 afterEach(() => {
@@ -38,6 +39,9 @@ test('dictation appends text, restarts on end, and removes listeners on teardown
   expect(recognition.start).toHaveBeenCalledTimes(1)
   recognition.dispatchEvent(new Event('start'))
   expect(host.voiceButtonTarget.textContent).toBe('Stop')
+  expect(host.voiceButtonTarget.title).toBe('Stop')
+  expect(host.voiceButtonTarget.getAttribute('aria-label')).toBe('Stop')
+  expect(host.voiceButtonTarget.querySelector('svg')).not.toBeNull()
   host.textareaTarget.value = 'hello'
   const input = jest.fn()
   host.textareaTarget.addEventListener('input', input)

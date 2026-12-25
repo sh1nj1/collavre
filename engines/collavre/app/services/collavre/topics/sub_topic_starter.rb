@@ -61,19 +61,9 @@ module Collavre
 
       def create_topic(parent)
         creative.topics.create!(
-          name: unique_name, user: user,
+          name: UniqueName.for(creative, label), user: user,
           parent_topic: parent, anchor_comment: comment, anchor_quote: quote
         )
-      end
-
-      def unique_name
-        base = label
-        taken = creative.topics.where("name LIKE ?", "#{Topic.sanitize_sql_like(base)}%").pluck(:name)
-        return base unless taken.include?(base) || ReservedName.reserved?(creative, base)
-
-        counter = 2
-        counter += 1 while taken.include?("#{base} #{counter}")
-        "#{base} #{counter}"
       end
 
       def label

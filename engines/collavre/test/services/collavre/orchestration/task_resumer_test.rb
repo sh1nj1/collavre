@@ -233,6 +233,52 @@ module Collavre
                      notices.last.content
       end
 
+      test "only the human requester gets a handoff and resending completes it" do
+        requester = users(:two)
+        requester.update!(locale: "ko")
+        @creative.update!(user: requester)
+        trigger = comment("Retry this", user: requester)
+        task = task_for(status: "running", trigger: trigger, resume_count: TaskResumer::MAX_RESUMES)
+
+        assert_difference "InboxAttention.count", 1 do
+          TaskResumer.suspend!(task, reason: :server_restart)
+        end
+        attention = InboxAttention.find_by!(recipient: requester, source_topic: @topic, kind: "handoff")
+        assert attention.waiting?
+        assert_equal @agent, attention.actor
+        assert_equal Creative.inbox_for(requester), attention.inbox_comment.creative
+        assert_includes attention.inbox_comment.content, I18n.t("collavre.orchestration.suspension.escalated",
+          locale: :ko, agent: @agent.display_name,
+          cause: I18n.t("collavre.orchestration.suspension.escalation_causes.too_many_resumes", locale: :ko))
+
+        comment("Someone else replied")
+        assert attention.reload.waiting?
+        CommentResendService.new(comment: trigger, user: requester).call
+        assert attention.reload.done?
+        assert_equal "replied", attention.resolved_via
+      end
+
+      test "an inbox failure leaves the escalation in the topic" do
+        task = task_for(status: "running", resume_count: TaskResumer::MAX_RESUMES)
+        Workflow::InboxNotice.stub(:persist!, ->(**) { raise ActiveRecord::Deadlocked, "busy" }) do
+          assert_difference -> { notices.count }, 1 do
+            assert_equal :escalated, TaskResumer.suspend!(task, reason: :server_restart)
+          end
+        end
+        assert_equal "escalated", task.reload.status
+      end
+
+      test "temporary pauses, successful resumes and agent requests do not create handoffs" do
+        assert_no_difference "InboxAttention.count" do
+          task = task_for(status: "running")
+          assert_equal :suspended, TaskResumer.suspend!(task, reason: :server_restart)
+          assert_equal :resumed, TaskResumer.resume!(task)
+          automatic = task_for(status: "running", trigger: comment("Automatic", user: @agent),
+            resume_count: TaskResumer::MAX_RESUMES)
+          assert_equal :escalated, TaskResumer.suspend!(automatic, reason: :server_restart)
+        end
+      end
+
       test "suspend! tells the user a provider that stayed at capacity, not a generic interruption" do
         task = task_for(status: "running", resume_count: TaskResumer::MAX_RESUMES)
 
@@ -376,6 +422,7 @@ module Collavre
         task = task_for(status: "suspended", suspended_at: 25.hours.ago, suspend_reason: "agent_offline")
 
         assert_equal :escalated, TaskResumer.resume!(task)
+        assert InboxAttention.waiting.exists?(recipient: @user, source_topic: @topic, kind: "handoff")
 
         assert_equal "escalated", task.reload.status
         assert_equal I18n.t("collavre.orchestration.suspension.escalated",

@@ -22,6 +22,28 @@ module Collavre
       data.is_a?(Hash) ? data.except("markdown_source") : data
     end
 
+    def render_creative_update(base, previous_position)
+      base.reload
+      response_data = creative_update_payload(base)
+      if previous_position == [ @creative.parent_id, @creative.sequence ] && response_data.key?(:description_embedded_html)
+        response_data[:workspace_content] = Creatives::WorkspaceTreeBuilder.content(base)
+      else
+        response_data[:workspace_reload] = true
+      end
+      # Build ancestor chain for progress updates (closure_tree: 1 SELECT via hierarchy table)
+      ancestor_records = base.ancestors.order(:id)
+      if ancestor_records.any?
+        response_data[:ancestors] = ancestor_records.map do |anc|
+          {
+            id: anc.id,
+            progress: anc.progress,
+            progress_html: view_context.render_creative_progress(anc, has_children: true)
+          }
+        end
+      end
+      render json: response_data
+    end
+
     def creative_update_payload(base)
       payload = {
         id: base.id, creative_type: base.creative_type,
