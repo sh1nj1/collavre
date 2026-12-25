@@ -78,7 +78,7 @@ module Collavre
 
     def fetch_comments(comment_ids)
       scope = source_topic ? source_topic.comments.visible_to(user) : creative.comments.visible_to(user)
-      comments = scope.where(id: comment_ids).order(:created_at).lock.to_a
+      comments = scope.where(id: comment_ids).order(:created_at).includes(:authorship).lock.to_a
       if comments.length != comment_ids.length
         raise BranchError, I18n.t("collavre.comments.branch.comments_not_found")
       end
@@ -133,6 +133,7 @@ module Collavre
           approver_id: original.approver_id,
           review_type: original.review_type,
           agent_run_options: original.agent_run_options,
+          authorship: original.authorship&.copy,
           skip_default_user: true,
           skip_dispatch: true
         )

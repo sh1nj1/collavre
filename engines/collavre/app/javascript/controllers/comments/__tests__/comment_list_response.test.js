@@ -1,5 +1,5 @@
 /** @jest-environment jsdom */
-import { syncCommentListProgress } from '../comment_list_response'
+import { syncCommentListHeaders } from '../comment_list_response'
 import { observeCreativeProgress } from '../popup_creative_progress'
 
 test('refreshes server progress whenever the tree does not provide it', () => {
@@ -9,7 +9,7 @@ test('refreshes server progress whenever the tree does not provide it', () => {
   const popup = { hasProgressTarget: true, progressTarget: bar }
   const controller = { creativeId: '42', element }
   const applyResponse = value => {
-    syncCommentListProgress(controller, { headers: new Map([['X-Creative-Progress', value]]) }, { creativeId: '42' })
+    syncCommentListHeaders(controller, { headers: new Map([['X-Creative-Progress', value]]) }, { creativeId: '42' })
   }
 
   observeCreativeProgress(popup, null, '42')

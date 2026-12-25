@@ -10,7 +10,7 @@ import { holdCreativeTreeReload } from "../creatives/tree_controller_lookup";
 import csrfFetch from "../lib/api/csrf_fetch";
 import { replaceProgressControl, syncProgressHtmlFromDom } from "../creatives/tree_renderer";
 import {
-  isDocumentView, renderDragHandle, rowDraggableAttr, renderDocumentTitle, visitRowLink, handleDocumentBodyClick
+  renderDragHandle, rowDraggableAttr, renderDocumentTitle, handleRowClick
 } from "./creative_tree_row_document_view";
 import { renderTypeIcon } from "./creative_tree_row_type_icon";
 import { renderAutomation } from "./creative_tree_row_automation";
@@ -247,7 +247,7 @@ class CreativeTreeRow extends LitElement {
         data-level=${this.level ?? nothing}
         draggable=${rowDraggableAttr(this)}
       >
-        <div class="creative-row level-${this.level}" data-creatives--select-mode-target="row">
+        <div class="creative-row level-${this.level}" data-creatives--select-mode-target="row" @click=${(event) => handleRowClick(this, event)}>
           <div class="creative-row-start">
             ${this._renderCheckbox()}
             ${this._renderActionButton()}
@@ -338,7 +338,7 @@ class CreativeTreeRow extends LitElement {
     const githubBadge = this._renderGithubBadge();
     const typeIcon = renderTypeIcon(this);
     const content = html`${typeIcon}
-      <div class="creative-content" @click=${this._handleContentClick}>
+      <div class="creative-content">
         ${githubBadge}${unsafeHTML(this.descriptionHtml || "")}
       </div>
     `;
@@ -604,30 +604,6 @@ class CreativeTreeRow extends LitElement {
       ? replaceProgressControl(row.progressHtml, serverHtml)
       : serverHtml;
     row.dataset.progressHtml = row.progressHtml;
-  }
-
-  _handleContentClick(event) {
-    // In select mode, block navigation — selection toggle is handled by
-    // select_mode_controller's mousedown handler to avoid double-toggling.
-    if (this.selectMode) {
-      event.preventDefault();
-      event.stopPropagation();
-      return;
-    }
-
-    // Check if the clicked element is an interactive element or inside one
-    const target = event.target;
-    if (target.tagName === 'A' || target.closest('a') ||
-      target.tagName === 'BUTTON' || target.closest('button') ||
-      target.tagName === 'INPUT' || target.closest('input') ||
-      target.tagName === 'IMG') {
-      // Allow default behavior for these elements (e.g. download link, image click)
-      return;
-    }
-
-    // If not interactive: edit in document view, otherwise navigate to the linkUrl
-    if (isDocumentView(this)) handleDocumentBodyClick(this, event);
-    else visitRowLink(this);
   }
 }
 

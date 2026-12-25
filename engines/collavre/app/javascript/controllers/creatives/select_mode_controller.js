@@ -2,6 +2,7 @@ import { Controller } from '@hotwired/stimulus'
 import csrfFetch from '../../lib/api/csrf_fetch'
 import { alertDialog } from '../../lib/utils/dialog'
 import { confirmDialog } from '../../lib/utils/confirm_dialog'
+import { batchDestroyedEventDetail } from '../../modules/creative_removal'
 import { removeTreeElement } from '../../modules/creative_tree_dom'
 import { isRowDragSource } from '../../components/creative_tree_row_document_view'
 
@@ -124,8 +125,9 @@ export default class extends Controller {
     const deletedIds = ids.filter((_id, index) => results[index].value?.ok && !results[index].value.redirected)
 
     if (deletedIds.length > 0) {
+      const responses = deletedIds.map((id) => results[ids.indexOf(id)].value)
       document.dispatchEvent(new CustomEvent('creative-destroyed', {
-        detail: { creativeIds: deletedIds.map(String) }
+        detail: batchDestroyedEventDetail(deletedIds, responses)
       }))
     }
 

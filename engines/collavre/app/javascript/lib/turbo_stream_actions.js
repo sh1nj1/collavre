@@ -1,3 +1,4 @@
+import { announceWorkspaceChange } from './workspace_tree_changes'
 import { computeRelativeLevel } from '../creatives/relative_level'
 import { Turbo } from "@hotwired/turbo-rails"
 import {
@@ -63,7 +64,7 @@ registerStreamAction("refresh_creative_tree", function () {
 
     // Update ancestor progress for all actions
     updateAncestorProgress(creative.ancestors)
-    document.dispatchEvent(new CustomEvent('workspace-tree:invalidate', { detail: { attachmentCreated } }))
+    announceWorkspaceChange(action, creative, attachmentCreated)
     document.dispatchEvent(new CustomEvent('collavre:creative-synced', { detail: { action, creative } }))
 })
 

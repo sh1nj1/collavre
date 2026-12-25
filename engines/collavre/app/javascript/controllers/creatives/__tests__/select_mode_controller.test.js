@@ -275,3 +275,22 @@ test('only the rows the server deleted are removed; the others stay selected', a
   expect(left.map(checkbox => [checkbox.value, checkbox.checked])).toEqual([['2', true], ['3', true], ['4', true]])
   expect(alertDialog).toHaveBeenCalledWith('Some were not deleted')
 })
+
+const headers = values => ({ get: name => values[name] ?? null })
+
+test.each([
+  ['every id the server removed', '1,77', { creativeIds: ['1', '77', '2'], completeIds: true }],
+  ['an incomplete list when a response lacks its ids', null, { creativeIds: ['1', '2'], completeIds: false }],
+])('batch deletion announces %s', async (_label, firstIds, expected) => {
+  application = await mount(['1', '2'])
+  const destroyed = jest.fn()
+  document.addEventListener('creative-destroyed', destroyed, { once: true })
+  csrfFetch.mockImplementation(url => Promise.resolve({
+    ok: true, headers: headers(url.startsWith('/creatives/2?') ? { 'X-Destroyed-Creative-Ids': '2' } : firstIds ? { 'X-Destroyed-Creative-Ids': firstIds } : {}),
+  }))
+
+  await deleteSelected(application, ['1', '2'])
+  csrfFetch.mockImplementation(() => Promise.resolve({ ok: true }))
+
+  expect(destroyed.mock.calls[0][0].detail).toEqual(expected)
+})

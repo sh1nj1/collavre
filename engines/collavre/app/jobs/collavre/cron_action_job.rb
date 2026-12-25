@@ -13,7 +13,8 @@ module Collavre
     queue_as :default
 
     # Accept creation metadata from previously serialized jobs without using it.
-    def perform(creative_id:, topic_id:, agent_id:, message:, usage_requester_attribution: {}, recurring_task_id: nil, recurring_task_created_at: nil)
+    # message_author_id is absent from crons whose message predates it.
+    def perform(creative_id:, topic_id:, agent_id:, message:, message_author_id: nil, usage_requester_attribution: {}, recurring_task_id: nil, recurring_task_created_at: nil)
       creative = Creative.find_by(id: creative_id)&.effective_origin
       agent = User.find_by(id: agent_id)
 
@@ -27,7 +28,7 @@ module Collavre
       topic = resolve_topic(creative, topic_id, agent, recurring_task_id)
       return unless usable_topic?(topic, topic_id)
 
-      comment = create_comment(creative, topic, agent, message)
+      comment = create_comment(creative, topic, agent, message, message_author_id)
       return unless comment
 
       # Dispatch system event to trigger agent orchestration pipeline
@@ -93,12 +94,13 @@ module Collavre
       false
     end
 
-    def create_comment(creative, topic, agent, message)
+    def create_comment(creative, topic, agent, message, message_author_id)
       comment = nil
       applied = Comments::TopicMutation.call(topic.id, creative.id) do
         comment = creative.comments.create!(
           content: message, user: agent, topic: topic, private: false,
-          skip_dispatch: true
+          skip_dispatch: true,
+          authorship: CommentAuthorship.from_stored(source: "cron", authored_by_id: message_author_id)
         )
       end
       return comment if applied

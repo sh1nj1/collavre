@@ -163,3 +163,32 @@ tool approvals. After an automatic handover the topic shows a notice naming
 both agents instead of the suspension notice. A rejected dispatch, an empty
 selection or an error leaves the suspension, its notice and its scheduled
 resume intact. Rerouting never clears the original agent's quota block.
+
+## Runtime state rollout
+
+User IDs, authentication and permission references stay on `users`. The nine
+quota and endpoint health fields have a temporary second copy in
+`agent_runtime_states`. Agents follow `User#ai_user?` (a nonblank vendor).
+The user row remains the lock and write anchor. Recovery locks the agent
+before the task. Recheck and probe election keep the same order. Inline login
+and configuration invalidation use `update_columns`. The health probe uses
+a guarded `update_all` to reject stale results without touching `updated_at`.
+Any new bulk writer must explicitly sync affected users in the same transaction.
+List readers should call `AgentRuntimeState.preload_for(users)` before iteration.
+
+1. Migrate the database and deploy the dual writers to **all** web and worker
+   processes. Reads default to `users`. Drain old writers before backfilling.
+2. Run `bin/rails agent_runtime:backfill`. Each batch locks up to 500 users in
+   ID order and skips existing keys. Reruns never repair or overwrite drift.
+3. Run `bin/rails agent_runtime:verify`. Investigate missing, duplicate,
+   unexpected or differing rows before continuing. Comparison includes nulls.
+4. Run `bin/rails agent_runtime:enable` to verify again and switch reads.
+   Missing rows fall back to user fields. Repeat verification during observation.
+5. Run `bin/rails agent_runtime:rollback` to restore user reads without
+   disabling writes. The setting is sampled per request or job. Processes
+   with separate caches can retain the old setting for up to five minutes.
+   Restart them for immediate rollback.
+
+Keep legacy columns through the observation period. Remove them in a separate
+change after parity is stable. Profile and preference storage are independent
+decisions that require their own query cost measurements.

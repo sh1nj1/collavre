@@ -41,7 +41,7 @@ module Collavre
           next unless self.class.usable_topic?(topic, creative.id) && creative.reload.archived_at.nil?
           next if loop_busy?
           comment = creative.comments.create!(topic: topic, user_id: author_id,
-            content: instruction_content(agents),
+            content: instruction_content(agents), authorship: CommentAuthorship.new(source: "workflow_start"),
             skip_default_user: true, skip_dispatch: true, skip_create_notifications: true)
           payload = comment.dispatch_payload.deep_stringify_keys
           payload["chat"] = chat_context(comment, agents)

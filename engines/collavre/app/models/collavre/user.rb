@@ -3,7 +3,7 @@ module Collavre
     self.table_name = "users"
 
     include HasInboxCreative
-    include AgentLiveness, AgentRunOptions, SystemAgentIdentity, AiCapabilities, Withdrawable, AccountLockout
+    include AgentRuntime, AgentLiveness, AgentRunOptions, SystemAgentIdentity, AiCapabilities, Withdrawable, AccountLockout
 
     has_many :user_themes, class_name: "Collavre::UserTheme", dependent: :destroy
 

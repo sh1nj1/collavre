@@ -112,6 +112,18 @@ module Collavre
 
       private
 
+      def render_workspace_tree(index_result)
+        expires_now
+        render json: {
+          workspace_parent_id: @parent_creative&.id,
+          creatives: Collavre::Creatives::WorkspaceTreeBuilder.new(
+            user: Current.user,
+            view_context: view_context,
+            expanded_ids: workspace_tree_expanded_ids
+          ).build(index_result.creatives)
+        }
+      end
+
       def index_query_params
         query = params.permit(
           :id, :simple, :search, :search_mode, :comment, :has_comments, :has_cron, :reaction_emoji,

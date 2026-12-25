@@ -132,7 +132,7 @@ module Collavre
       end
 
       effects = Topics::TopicMoveEffects.new(topic, source_creative, target_creative)
-      released_agent, released_reason = Topics::TopicMove.new(
+      releases = Topics::TopicMove.new(
         topic: topic, target_creative: target_creative
       ).call(after_commit: effects.method(:call))
 
@@ -142,11 +142,7 @@ module Collavre
         target_creative_id: target_creative.id,
         target_creative_name: target_creative.creative_snippet,
         missing_members: missing_members_for_move(source_creative, target_creative),
-        released_primary_agent: released_agent && {
-          id: released_agent.id,
-          name: released_agent.display_name,
-          message: released_primary_agent_message(released_agent, released_reason, target_creative)
-        }
+        released_primary_agent: Topics::PinRejection.release_payload(releases, target_creative)
       }
     end
 
@@ -248,17 +244,6 @@ module Collavre
     end
 
     def mutate_locked_topic(topic, &) = Topics::TopicMutation.new(topic: topic, source_creative: @creative).call(&)
-
-    # A move can now release the pin for either reason, and the advice differs:
-    # sharing the target creative fixes a missing-permission release, but a
-    # Claude Channel session agent stays confined to its own session topic no
-    # matter what is shared — telling the user to share and re-assign would send
-    # them after a fix that cannot work.
-    def released_primary_agent_message(agent, rejection, target_creative)
-      key = "collavre.topics.move.#{Topics::PinRejection.release_locale_key(rejection)}"
-
-      I18n.t(key, agent: agent.display_name, creative: target_creative.creative_snippet)
-    end
 
     def unassignable_agent_message(agent, rejection)
       I18n.t("collavre.topics.#{Topics::PinRejection.locale_key(rejection)}", name: agent.display_name)

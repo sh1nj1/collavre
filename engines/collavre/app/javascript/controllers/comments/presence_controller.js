@@ -10,6 +10,7 @@ import { userMenuLabels } from '../../comments/user_menu'
 import * as participants from './participant_display'
 import * as tasks from './presence_tasks'
 import * as loading from './participant_loading'
+import { clearKeyboardFit, fitToKeyboard, needsKeyboardFit } from './chat_viewport'
 
 const TYPING_TIMEOUT = 3000
 const STREAMING_HEARTBEAT_TIMEOUT = 5000 // Transition streaming → thinking if no heartbeat
@@ -239,7 +240,7 @@ export default class extends Controller {
     this.resetAgentActivity()
     this.renderParticipants([])
     this.renderTypingIndicator()
-    this.element.style.bottom = ''
+    clearKeyboardFit(this.element)
   }
 
   resetParticipantState() {
@@ -292,7 +293,7 @@ export default class extends Controller {
       {
         connected: () => {
           if (this.hasPresenceConnected) {
-            this.listController?.loadInitialComments()
+            this.listController?.loadInitialComments({ keepPosition: true })
           }
           this.hasPresenceConnected = true
           this.reportViewingTopic()
@@ -575,18 +576,20 @@ export default class extends Controller {
     if (window.visualViewport) {
       this.visualViewportHandler = () => this.adjustForKeyboard()
       window.visualViewport.addEventListener('resize', this.visualViewportHandler)
+      window.visualViewport.addEventListener('scroll', this.visualViewportHandler)
     }
   }
 
   handleBlur() {
     this.stoppedTyping()
-    this.element.style.bottom = ''
+    clearKeyboardFit(this.element)
     this.element.style.maxHeight = ''
     this.releaseVisualViewport()
   }
 
   releaseVisualViewport() {
     window.visualViewport?.removeEventListener('resize', this.visualViewportHandler)
+    window.visualViewport?.removeEventListener('scroll', this.visualViewportHandler)
     this.visualViewportHandler = null
   }
 
@@ -597,20 +600,11 @@ export default class extends Controller {
 
   adjustForKeyboard() {
     if (!this.isMobile()) return
-    let inset = 0
-    if (window.visualViewport) {
-      const vv = window.visualViewport
-      inset = window.innerHeight - (vv.height + vv.offsetTop)
-      if (inset < 0) inset = 0
-    }
-    this.element.style.bottom = `${inset}px`
-    this.element.style.maxHeight = inset > 0
-      ? `${window.innerHeight - inset}px`
-      : ''
+    fitToKeyboard(this.element)
   }
 
   isMobile() {
-    return window.innerWidth <= 600
+    return needsKeyboardFit()
   }
 
   updateReadReceiptPresence(presentIds = []) {

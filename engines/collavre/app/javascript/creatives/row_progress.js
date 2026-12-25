@@ -108,3 +108,25 @@ export function refreshProgressAbove(rowId, fetchCreative = creativesApi.get) {
   rowsAbove(row?.getAttribute('parent-id'), rows)
   return refetch(rows, fetchCreative)
 }
+
+// A leaf cannot cascade completion into descendants. Require the server's
+// physical ancestor chain to cover the displayed path before using its rollup.
+export function applySavedLeafProgress(row, data) {
+  const id = row?.getAttribute('creative-id')
+  if (!id || data?.has_children !== false || String(data.id) !== id || !data.progress_html ||
+      listIsFiltered() || branchShownElsewhere(id)) return false
+  const entries = new Map((data.ancestors || []).map(entry => [String(entry.id), entry]))
+  const parent = row.getAttribute('parent-id')
+  if (parent && !entries.has(parent)) return false
+  paintSavedProgress(id, data, entries)
+  return true
+}
+
+function paintSavedProgress(id, data, entries) {
+  for (const [key, entry] of [[id, data], ...entries]) {
+    const target = rowFor(key)
+    if (!target) continue
+    pendingProgress.delete(target)
+    paint(target, entry)
+  }
+}

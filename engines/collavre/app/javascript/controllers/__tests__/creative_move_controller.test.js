@@ -157,7 +157,7 @@ test('draws a multi-row move in place instead of invalidating the list', async (
   executeMoveCommand.mockResolvedValue({ status: 'success', ok: true, succeededIds: ['5', '6'], failedIds: [], ancestorIds: [] })
   await submit()
   expect(invalidateCreativeTree).not.toHaveBeenCalled()
-  expect(workspace.mock.calls[0][0].detail).toEqual({ direction: 'down', targetCreativeId: '99' })
+  expect(workspace.mock.calls[0][0].detail).toEqual({ direction: 'down', targetCreativeId: '99', movedIds: ['5', '6'] })
   const order = [...document.querySelectorAll('#creatives > creative-tree-row')].map(row => row.getAttribute('creative-id'))
   expect(order).toEqual(['99', '5', '6'])
 })

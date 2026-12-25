@@ -43,9 +43,8 @@
     }
   },
   "engines/collavre/app/javascript/controllers/comments/contexts_controller.js": {
-    "reason": "Context chips use fixed SVG and escape labels, tooltips and context IDs. The toggle count is numeric.",
+    "reason": "Context chips use fixed SVG and escape labels, tooltips and context IDs.",
     "expressions": {
-      "this.toggleButtonTarget.innerHTML = `${CONTEXT_LINK_ICON} ${total}`": 1,
       "this.toggleButtonTarget.innerHTML = CONTEXT_LINK_ICON": 1,
       "this.listTarget.innerHTML = html": 1
     }

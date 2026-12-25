@@ -169,7 +169,7 @@ export default class extends Controller {
   }
 
   refreshAfterMove({ ids, targetId, direction, mode, ancestorIds }) {
-    const detail = { direction, targetCreativeId: targetId }
+    const detail = { direction, targetCreativeId: targetId, ...(mode === 'move' && { movedIds: ids }) }
     const canRender = !this.disconnected && mode === 'move'
     if (canRender && renderCommittedMove(ids, targetId, direction, { ancestorIds })) {
       document.dispatchEvent(new CustomEvent('workspace-tree:invalidate', { detail }))

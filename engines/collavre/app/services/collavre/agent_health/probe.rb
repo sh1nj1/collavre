@@ -35,11 +35,14 @@ module Collavre
       end
 
       def record(status, error)
-        User.where(id: @agent.id, updated_at: @configuration_updated_at).update_all(
-          endpoint_health_status: User.endpoint_health_statuses.fetch(status.to_s),
-          endpoint_health_error: error&.to_s&.truncate(ERROR_LIMIT),
-          endpoint_health_checked_at: Time.current
-        )
+        User.transaction do
+          updated = User.where(id: @agent.id, updated_at: @configuration_updated_at).update_all(
+            endpoint_health_status: User.endpoint_health_statuses.fetch(status.to_s),
+            endpoint_health_error: error&.to_s&.truncate(ERROR_LIMIT),
+            endpoint_health_checked_at: Time.current
+          )
+          AgentRuntimeState.sync!(@agent.id) if updated.positive?
+        end
         status
       end
     end

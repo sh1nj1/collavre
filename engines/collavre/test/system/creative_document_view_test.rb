@@ -422,6 +422,60 @@ class CreativeDocumentViewTest < ApplicationSystemTestCase
     assert_equal "First paragraph edited", ActionController::Base.helpers.strip_tags(@first.reload.description).strip
   end
 
+  # Clicks the row just left of its end controls, clear of any text.
+  def click_blank(creative)
+    row = "creative-tree-row[creative-id='#{creative.id}'] .creative-row"
+    assert_selector row
+    x, y, hit = page.evaluate_script(<<~JS)
+      (() => {
+        const row = document.querySelector(#{row.to_json});
+        const end = row.querySelector('.creative-row-end').getBoundingClientRect();
+        const x = Math.floor(end.left - 24), y = Math.floor(row.getBoundingClientRect().top + 10);
+        const hit = document.elementFromPoint(x, y);
+        return [x, y, row.contains(hit) && !hit.closest('a')];
+      })()
+    JS
+    assert hit, "expected blank row space at #{x},#{y}"
+    page.driver.browser.action.move_to_location(x, y).click.perform
+  end
+
+  test "a row whose title is a link is entered or edited from its blank space" do
+    @first.update!(description: '<p><a href="https://example.com/">Only a link</a></p>')
+    visit collavre.creative_path(@root)
+    assert_selector "#{content_selector(@first)} a"
+    cursor = ->(selector) { page.evaluate_script("getComputedStyle(document.querySelector(#{selector.to_json})).cursor") }
+    row = "creative-tree-row[creative-id='#{@first.id}'] .creative-row"
+    assert_equal "pointer", cursor.call(row)
+
+    click_blank(@first)
+    assert_selector "creative-tree-row[creative-id='#{@first.id}'] .creative-tree-title"
+
+    visit collavre.creative_path(@root, view: "document")
+    assert_selector "#{content_selector(@first)} a"
+    assert_equal "text", cursor.call(row)
+    click_blank(@first)
+    assert_selector "#{tree_selector(@first)} #inline-edit-form", visible: true
+    assert_selector "creative-tree-row[creative-id='#{@root.id}'] .creative-tree-title"
+  end
+
+  test "the blank space of the title row edits it" do
+    visit collavre.creative_path(@root, view: "document")
+    click_blank(@root)
+    assert_selector ".creative-tree-title #inline-edit-form", visible: true
+  end
+
+  test "selecting a row from its blank space in the tree view does not enter it" do
+    visit collavre.creative_path(@root)
+    assert_selector content_selector(@first)
+    find('[aria-controls="creative-overflow-menu"]').click
+    find("#select-creative-btn").click
+
+    click_blank(@first)
+
+    assert_selector "creative-tree-row[creative-id='#{@first.id}'] .select-creative-checkbox:checked"
+    assert_selector "creative-tree-row[creative-id='#{@root.id}'] .creative-tree-title"
+  end
+
   test "the keyboard reaches the hidden edit button and opens the editor" do
     visit collavre.creative_path(@root, view: "document")
     assert_selector content_selector(@first)

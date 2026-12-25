@@ -72,11 +72,13 @@ class SubTopicsControllerTest < ActionDispatch::IntegrationTest
   end
 
   test "a sub-topic nobody has written in shows only the original message" do
+    @comment.activity_logs.create!(activity: "LLM")
     get creative_comments_path(@creative, topic_id: start.id)
 
     assert_response :success
     assert_equal [ @comment.id ], rendered_comment_ids
     assert_select ".comment-item.sub-topic-reference", count: 1
+    assert_select "turbo-frame#activity_log_details_#{@comment.id}[loading=lazy]", count: 1
   end
 
   test "the original message is not marked as a reference in its own topic" do

@@ -52,6 +52,7 @@ ko:
         pending_deliveries: 이 토픽에는 아직 복구 중인 에이전트 메시지가 있습니다. 복구가 끝난 뒤 토픽을 이동하세요.
         recurring_tasks: 이 토픽을 대상으로 하는 반복 크론 작업이 있습니다. cron_cancel로 취소하고 토픽을 이동한 뒤 다시 생성하세요.
         trigger_loop: 이 토픽은 반복 루프의 제어 토픽이므로 루프 설정이 참조하는 동안 이동할 수 없습니다.
+        sub_topic_blocked: "하위 토픽 '%{name}'을(를) 함께 이동할 수 없습니다. %{reason}"
         duplicate_name: "'%{name}' 토픽이 대상 크리에이티브에 이미 존재합니다."
         session_topic_locked: 이 토픽은 실행 중인 에이전트 세션에 속해 있어 이동할 수 없습니다.
         primary_agent_released: '@%{agent}은(는) "%{creative}"에 피드백 권한이 없어 Primary Agent 지정이 해제되었습니다. 계속 담당하게 하려면 해당 크리에이티브를 에이전트와 공유한 뒤 다시 지정하세요.'
@@ -77,6 +78,24 @@ ko:
         save: "에이전트 설정 저장"
         saved: "에이전트 설정을 저장했습니다."
         error: "에이전트 설정을 저장하지 못했습니다. 다시 시도해 주세요."
+      authorship:
+        kinds:
+          delegated: 위임
+          automatic: 자동
+          scheduled: 예약
+        titles:
+          delegated: 에이전트가 이 사용자의 이름으로 작성한 메시지입니다.
+          automatic: Collavre가 자동으로 만든 메시지입니다.
+          scheduled: 예약에 따라 게시된 메시지입니다.
+        sources:
+          workflow_start: 워크플로
+          loop_continue: 루프 계속
+          loop_retry: 루프 재시도
+          loop_verification_failed: 검증 실패
+          loop_auto_resume: 답변 후 루프 재개
+          loop_manual_resume: 루프 재개
+          loop_manual_restart: 루프 재시작
+          pdd_start: PDD 시작
       agent_run_options:
         help_summary: "적용 범위 및 우선순위"
         usage:

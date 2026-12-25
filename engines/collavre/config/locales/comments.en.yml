@@ -52,6 +52,7 @@ en:
         pending_deliveries: This topic still has agent messages waiting to be restored. Wait for restoration to finish before moving the topic.
         recurring_tasks: This topic has a recurring cron job. Cancel it with cron_cancel and recreate it after moving the topic.
         trigger_loop: This topic controls a repeat loop and cannot move while that loop configuration references it.
+        sub_topic_blocked: "Sub-topic '%{name}' cannot move with this topic. %{reason}"
         duplicate_name: A topic named '%{name}' already exists in the target creative.
         session_topic_locked: This topic belongs to a live agent session and cannot be moved.
         primary_agent_released: '@%{agent} was released as primary agent because it has no feedback access in "%{creative}". Share that creative with the agent and assign it again to keep it on this topic.'
@@ -77,6 +78,24 @@ en:
         save: "Save agent settings"
         saved: "Agent settings saved."
         error: "Could not save agent settings. Please try again."
+      authorship:
+        kinds:
+          delegated: Delegated
+          automatic: Automatic
+          scheduled: Scheduled
+        titles:
+          delegated: An agent wrote this message in this user's name.
+          automatic: Collavre generated this message.
+          scheduled: This message was posted by a schedule.
+        sources:
+          workflow_start: Workflow
+          loop_continue: Loop continued
+          loop_retry: Loop retried
+          loop_verification_failed: Verification failed
+          loop_auto_resume: Loop resumed after a reply
+          loop_manual_resume: Loop resumed
+          loop_manual_restart: Loop restarted
+          pdd_start: PDD started
       agent_run_options:
         help_summary: "Scope and priority"
         usage:

@@ -10,6 +10,7 @@ module Collavre
   module AgentLiveness
     extend ActiveSupport::Concern
 
+    STATUSES = { unknown: 0, online: 1, offline: 2, check_error: 3 }.freeze
     ENDPOINT_HEALTH_TTL = 3.minutes
     ENDPOINT_HEALTH_CONFIGURATION_ATTRIBUTES = %w[llm_vendor llm_model llm_api_key gateway_url].freeze
 
@@ -22,7 +23,7 @@ module Collavre
       end
 
       enum :endpoint_health_status,
-           { unknown: 0, online: 1, offline: 2, check_error: 3 },
+           STATUSES,
            prefix: :endpoint_health,
            default: :unknown
 

@@ -72,6 +72,8 @@ export function syncDockedUI(owner) {
 }
 
 export function updatePosition(owner) {
+  // The keyboard fit shortens the popup; placing it now would keep the wrong top after the keyboard closes.
+  if (owner.element.hasAttribute('data-keyboard-open')) return
   if (owner.isDocked() || owner.isFullscreen() || !owner.currentButton || owner.isMobile() || owner.element.dataset.resized === 'true') return
   const rect = owner.currentButton.getBoundingClientRect()
   const popupWidth = owner.element.offsetWidth

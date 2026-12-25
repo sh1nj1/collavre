@@ -82,7 +82,7 @@ module Collavre
       end
 
       def filtered_scope(visible_scope, topic_id)
-        scope = visible_scope.with_attached_images.includes(:topic, { user: { avatar_attachment: :blob } }, :anchored_topics, :comment_reactions, :comment_versions, :snapshot_as_result, :task)
+        scope = visible_scope.with_attached_images.includes(:topic, { user: { avatar_attachment: :blob } }, :anchored_topics, :comment_reactions, :comment_versions, :snapshot_as_result, :task, authorship: :authored_by)
         scope = scope.preload(:quoted_comment, :inbox_reply) if creative.inbox?
         scope = search_scope(scope)
         return [ scope.where(topic_id: topic_id).order(id: :desc), false ] if topic_id.present?
@@ -107,6 +107,7 @@ module Collavre
 
       def paginated_comments(scope)
         return comments_around(scope) if params[:around_comment_id].present?
+        return comments_at_position(scope) if params[:position_comment_id].present?
         return older_comments(scope) if params[:before_id].present?
         return newer_comments(scope) if params[:after_id].present?
 
@@ -118,6 +119,17 @@ module Collavre
         newer = scope.where("comments.id >= ?", target_id).reorder(id: :asc).limit(LIMIT / 2 + 1)
         older = scope.where("comments.id < ?", target_id).limit(LIMIT / 2)
         (older.to_a.reverse + newer.to_a).uniq
+      end
+
+      # Reloads the list where the reader is. Unlike around_comment_id this never
+      # switches topics, and the message itself may be gone by now. The full page
+      # on each side keeps the viewport filled around the restored position.
+      def comments_at_position(scope)
+        position_id = params[:position_comment_id].to_i
+        newer = scope.where("comments.id >= ?", position_id).reorder(id: :asc).limit(LIMIT + 1).to_a
+        has_newer = newer.size > LIMIT
+        response.headers["X-Has-Newer-Comments"] = has_newer.to_s
+        scope.where("comments.id < ?", position_id).limit(LIMIT).to_a.reverse + newer.first(LIMIT)
       end
 
       def older_comments(scope)
@@ -138,26 +150,34 @@ module Collavre
 
       def render_options(comments, topic_id)
         read_receipts = ReadReceiptIndex.new(creative: creative, comments: comments, topic_id: topic_id).receipts
-        return pagination_options(comments, topic_id, read_receipts) if pagination_request?
+        locals = receipt_locals(read_receipts, topic_id)
+        locals[:activity_log_comment_ids] = activity_log_comment_ids(comments)
+        return pagination_options(comments, locals) if pagination_request?
 
-        list_options(comments, topic_id, read_receipts)
+        list_options(comments, topic_id, locals)
+      end
+
+      def activity_log_comment_ids(comments)
+        ids = comments.map(&:id)
+        ids << @reference.id if @reference
+        ActivityLog.where(comment_id: ids).distinct.pluck(:comment_id).to_set
       end
 
       def pagination_request?
         params[:after_id].present? || params[:before_id].present?
       end
 
-      def pagination_options(comments, topic_id, read_receipts)
+      def pagination_options(comments, locals)
         {
           partial: "collavre/comments/comment", collection: [ @reference, *comments ].compact, as: :comment,
-          locals: receipt_locals(read_receipts, topic_id)
+          locals: locals
         }
       end
 
-      def list_options(comments, topic_id, read_receipts)
+      def list_options(comments, topic_id, locals)
         {
           partial: "collavre/comments/list",
-          locals: receipt_locals(read_receipts, topic_id).merge(
+          locals: locals.merge(
             comments: comments, reference: @reference, creative: creative, search: params[:search],
             current_topic: current_topic(comments, topic_id)
           )

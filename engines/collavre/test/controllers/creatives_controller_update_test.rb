@@ -15,6 +15,29 @@ class CreativesControllerUpdateTest < ActionDispatch::IntegrationTest
     @b2_linked = Creative.create!(description: "B2 Linked", user: @user, origin: @b1_origin, parent: @a)
   end
 
+  test "create identifies the scoped workspace branch and its readable children" do
+    post creatives_path, params: { creative: { parent_id: @b.id, description: "New" } }, as: :json
+    assert_response :success
+    assert_equal @b.id, response.parsed_body["workspace_parent_id"]
+    created = response.parsed_body["id"]
+
+    get creatives_path(format: :json, workspace_tree: 1, id: @b.id)
+    assert_response :success
+    assert_equal @b.id, response.parsed_body["workspace_parent_id"]
+    assert_equal [ @b1_origin.id, created ].sort, response.parsed_body["creatives"].pluck("id").sort
+  end
+
+  test "linked saves return the origin presentation and moves require reconciliation" do
+    patch creative_url(@b2_linked), params: { creative: { description: "<b>New</b>" } }, as: :json
+    assert_response :success
+    assert_equal Collavre::Creatives::WorkspaceTreeBuilder.content(@b1_origin.reload).stringify_keys,
+                 response.parsed_body["workspace_content"]
+    patch creative_url(@b1_origin), params: { creative: { parent_id: @a.id } }, as: :json
+    assert_response :success
+    assert_not response.parsed_body.key?("workspace_content")
+    assert response.parsed_body["workspace_reload"]
+  end
+
   test "should update linked creative origin without 422 error even if origin_id is in params" do
     # Simulate the request typically sent by a form or frontend
     # It often includes all attributes of the object, including origin_id

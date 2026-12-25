@@ -412,6 +412,15 @@ module Collavre
         assert_equal [ @agent, @other ].sort_by(&:id), match
       end
 
+      test "workflow agents load runtime states once" do
+        create_workflow_rule(parent: @workflow, handler: { "type" => "agent", "agent_ids" => [ @agent.id, @other.id ] })
+        Current.runtime_reads = true
+
+        assert_queries_match(/FROM "agent_runtime_states"/, count: 1) do
+          assert_equal [ @agent, @other ].sort_by(&:id), match
+        end
+      end
+
       test "workflow misses retain live channel and expression participation behavior" do
         @other.update!(llm_vendor: "anthropic", llm_model: "claude-code")
         subscription = AgentSubscription.create!(agent: @other, token: SecureRandom.hex(8))
