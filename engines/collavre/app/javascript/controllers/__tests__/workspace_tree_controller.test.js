@@ -19,7 +19,7 @@ describe('WorkspaceTreeController', () => {
     expect(controller.treeTarget.querySelectorAll('.creative-workspace-tree-link')).toHaveLength(2)
   })
 
-  test('attachment refresh keeps unchanged workspace rows', async () => {
+  test.each([{ attachmentCreated: true }, {}, undefined])('refresh keeps unchanged workspace rows (%j)', async detail => {
     const sibling = controller.findWorkspaceItem('2')
     const root = controller.nodesData[0]
     const attachment = { id: 7, label: 'File', url: '/creatives?id=7', children: [] }
@@ -27,7 +27,7 @@ describe('WorkspaceTreeController', () => {
       ok: true,
       json: async () => ({ creatives: [{ ...root, children: [...root.children, attachment] }] }),
     })
-    document.dispatchEvent(new CustomEvent('workspace-tree:invalidate', { detail: { attachmentCreated: true } }))
+    document.dispatchEvent(new CustomEvent('workspace-tree:invalidate', { detail }))
     await new Promise(resolve => setTimeout(resolve, 120))
     expect(controller.findWorkspaceItem('7')).not.toBeNull()
     expect(controller.findWorkspaceItem('2')).toBe(sibling)
