@@ -639,6 +639,68 @@ module Collavre
         assert_nil card.reload.action_executed_at
       end
 
+      test "refresh locks a pending native task before its gate comment" do
+        @agent.update!(tools: [ "approval_request" ])
+        configure("handler" => { "type" => "tool", "name" => "approval_request",
+          "arguments" => { "question" => "Publish?" } },
+          "request" => { "request_id" => "publish", "version_id" => "v1", "action" => "request" })
+        first = execute
+        gate = deliver_gate(first)
+        task = first.tasks.first
+        configure("request" => { "action" => "invalidate", "reason" => "changed" })
+        new_event!
+        locked = record_locks(Task, Comment) { assert_equal "invalidated", execute.reason }
+        assert_equal %w[Collavre::Task Collavre::Comment], locked.first(2)
+        assert_predicate task.reload, :cancelled?
+        assert_equal "changed", gate.reload.approval_gate_action["invalidation_reason"]
+      end
+
+      test "agent approvals default to the configured recipient and reject another approver" do
+        recipient = users(:two)
+        CreativeShare.create!(creative: @creative, user: recipient, shared_by: @owner, permission: :read)
+        configure("request" => { "request_id" => "publish", "version_id" => "v1", "action" => "request",
+          "approver_user_id" => recipient.id })
+        execution = execute
+        row = execution.admissions.first!
+        task = Task.create!(name: "Responder", agent: @agent, creative: @creative, topic_id: row.context.dig("topic", "id"),
+          status: "running", workflow_execution_id: execution.id, trigger_event_name: "comment_created",
+          trigger_event_payload: row.context)
+        service = Tools::ApprovalRequestService
+        assert_raises(ArgumentError) { service.approver!(task, "Publish?", @owner.id) }
+        assert_equal recipient, service.approver!(task, "Publish?", recipient.id)
+        approver = service.approver!(task, "Publish?", nil)
+        assert_equal recipient, approver
+        error = ApprovalGatePendingError.new(tool_call: { id: "ask", name: "approval_request", arguments: {} },
+          task: task, question: "Publish?", approver: approver, messages: [])
+        handler = AiAgent::ApprovalGateHandler.new(task: task, agent: @agent, context: row.context, creative: @creative)
+        locked = record_locks(Topic, Task) { handler.handle(error) }
+        assert_equal %w[Collavre::Topic Collavre::Task], locked.first(2)
+        card = @creative.comments.find_by!(request_key: execution.context["approval_key"])
+        assert_equal recipient, card.approver
+        assert_predicate task.reload, :pending_approval?
+      end
+
+      test "async agent approvals default to the configured recipient" do
+        recipient = users(:two)
+        CreativeShare.create!(creative: @creative, user: recipient, shared_by: @owner, permission: :read)
+        configure("request" => { "request_id" => "publish", "version_id" => "v1", "action" => "request",
+          "approver_user_id" => recipient.id })
+        execution = execute
+        row = execution.admissions.first!
+        gateway = AgentGateway.create!(name: "Test", owner: @owner, base_url: "https://gateway.example.com",
+          admin_key: "test", completion_key: "test", tenant_id: "test")
+        @agent.update!(agent_gateway: gateway, llm_vendor: "cli_proxy", llm_model: "codex", created_by_id: @owner.id,
+          tools: [ "approval_request" ])
+        task = Task.create!(name: "Codex", agent: @agent, creative: @creative, topic_id: row.context.dig("topic", "id"),
+          status: "running", workflow_execution_id: execution.id, trigger_event_name: "comment_created",
+          trigger_event_payload: row.context)
+        result = Current.set(user: @agent, agent_turn: nil) do
+          Tools::ApprovalRequestService.new.call(question: "Publish?", task_id: task.id)
+        end
+        assert_equal "pending", result[:status], result.inspect
+        assert_equal recipient, task.async_approval_gates.first.approver
+      end
+
       test "missing template values fail closed and invalid actions are rejected" do
         configure("request" => { "request_id" => "publish:{{ missing.id }}", "version_id" => "a", "action" => "request" })
         assert_equal "invalid_request", execute.reason
@@ -657,6 +719,20 @@ module Collavre
       end
 
       private
+
+      # SQLite ignores row locks, so assert the order they are requested in.
+      def record_locks(*models)
+        locked = []
+        original = ActiveRecord::Relation.instance_method(:lock)
+        ActiveRecord::Relation.define_method(:lock) do |*args|
+          locked << klass.name if args.first != false && models.include?(klass)
+          original.bind_call(self, *args)
+        end
+        yield
+        locked
+      ensure
+        ActiveRecord::Relation.define_method(:lock, original)
+      end
 
       def configure(attributes)
         data = @rule.data.deep_merge("workflow_rule" => attributes)

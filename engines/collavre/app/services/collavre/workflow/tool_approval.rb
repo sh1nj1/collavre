@@ -14,8 +14,7 @@ module Collavre
       def self.request!(task, arguments, generation)
         AgentToolPermission.authorize_call!("approval_request", agent: task.agent)
         question = arguments.fetch("question")
-        recipient = arguments["approver_user_id"] || task.workflow_execution.context["approval_recipient"]
-        approver = Tools::ApprovalRequestService.approver!(task, question, recipient)
+        approver = Tools::ApprovalRequestService.approver!(task, question, arguments["approver_user_id"])
         call = { id: "workflow_#{SecureRandom.uuid}", name: "approval_request", arguments: arguments }
         error = ApprovalGatePendingError.new(tool_call: call, task: task, question: question, approver: approver, messages: [])
         task.with_lock do

@@ -28,6 +28,11 @@ module Collavre
         !key || latest(key)&.id == execution.id
       end
 
+      # The approver a task's rule was admitted for, or nil for unkeyed work.
+      def self.recipient_id(task)
+        task.workflow_execution&.context&.fetch("approval_recipient", nil) if task.workflow_execution_id
+      end
+
       def initialize(row, topic, author_id, agent)
         @row, @topic, @agent = row, topic, agent
         @config = row.rule_snapshot.fetch("request")
@@ -45,7 +50,7 @@ module Collavre
         return "invalid_request" unless @key && Safety.new(@row).permitted?(@agent)
         return "invalid_request" unless occurred_at(@row)
         previous = self.class.latest(@key)
-        gate = @topic.comments.lock.find_by(request_key: @key)
+        gate = lock_gate
         return "ignored" if obsolete?(previous, gate)
 
         @row.context = @row.context.merge("approval_key" => @key, "approval_version" => @version,
@@ -55,6 +60,15 @@ module Collavre
       end
 
       private
+
+      # Decisions lock the task before its gate comment, so take them in the same
+      # order. A gate and its paused task commit together under the topic lock
+      # held here, so the unlocked read cannot miss a task that starts waiting.
+      def lock_gate
+        gates = @topic.comments.where(request_key: @key)
+        gates.first&.pending_gate_task&.lock!
+        gates.lock.first
+      end
 
       def invalidate? = @config["action"] == "invalidate"
 

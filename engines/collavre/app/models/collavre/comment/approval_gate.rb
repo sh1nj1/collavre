@@ -42,6 +42,16 @@ module Collavre
           .merge("approver_id" => approver_id, "decided_at" => action_executed_by_id && action_executed_at&.iso8601)
       end
 
+      # The native task still holding this gate's call; async gates have none.
+      def pending_gate_task
+        payload = approval_gate_action
+        return if payload["mode"] == "async"
+
+        task = Task.find_by(id: payload["task_id"], agent_id: user_id)
+        task if task&.pending_tool_call&.dig("tool_call_id") == payload["tool_call_id"]
+      end
+
+      # Callers hold the lock on pending_gate_task before this comment's lock.
       def invalidate_approval!(reason)
         payload = approval_gate_action
         return if payload["invalidated_at"]
@@ -49,9 +59,8 @@ module Collavre
         if payload["mode"] == "async"
           withdraw_async_continuation(payload)
         else
-          task = Task.find_by(id: payload["task_id"], agent_id: user_id)
-          if task&.pending_tool_call&.dig("tool_call_id") == payload["tool_call_id"] &&
-              task.cancel_if_active!(statuses: %w[pending_approval pending queued])
+          task = pending_gate_task
+          if task&.cancel_if_active!(statuses: %w[pending_approval pending queued])
             ActiveRecord.after_all_transactions_commit { task.release_cancelled_gate }
           end
         end

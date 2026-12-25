@@ -7,7 +7,8 @@ module Collavre
         task = Task.find_by(id: task_id)
         task&.with_lock do
           authorize!(task)
-          approver_id = approver_user_id || AiAgent::TaskWorkspaceUser.resolve(task)&.id || 0
+          approver_id = approver_user_id || Workflow::ApprovalRequest.recipient_id(task) ||
+            AiAgent::TaskWorkspaceUser.resolve(task)&.id || 0
           approver = ApprovalRequestService.approver!(task, question, approver_id)
           gate = task.async_approval_gates.first || create_gate(task, question, approver)
           return { status: "pending", request_id: gate.approval_gate_action["request_id"],

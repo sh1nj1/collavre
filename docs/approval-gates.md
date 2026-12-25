@@ -216,7 +216,9 @@ request:
 
 Use an operation-specific request ID. The scope includes the target topic,
 invocation author, agent and approver. The tool argument takes precedence over
-`request.approver_user_id`, which defaults to the invocation author. Keep the
+`request.approver_user_id`, which defaults to the invocation author. An agent that
+calls `approval_request` without an approver gets this recipient; naming anyone
+else returns a tool error. Keep the
 scope identical on the invalidation rule and set `action: invalidate` and
 `reason: revision_changed`. Supply the incoming revision on a change event.
 Invalidation closes the gate without creating a task or adding a version.

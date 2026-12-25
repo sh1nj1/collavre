@@ -40,8 +40,7 @@ module Collavre
         raise ArgumentError, I18n.t("collavre.approval_gate.question_required") if question.blank?
         raise ArgumentError, I18n.t("collavre.approval_gate.native_required") unless task&.running?
 
-        id = approver_user_id || task.trigger_event_payload&.dig("comment", "user_id")
-        approver = User.find_by(id: id)
+        approver = User.find_by(id: approver_id(task, approver_user_id))
         creative = task.creative&.effective_origin
         unless approver && !approver.ai_user? && creative &&
             (creative.user == approver || creative.has_permission?(approver, :read))
@@ -49,6 +48,16 @@ module Collavre
         end
         approver
       end
+
+      # A workflow request is scoped to its configured recipient, so that is both
+      # the default and the only approver its task may name.
+      def self.approver_id(task, requested)
+        recipient = Workflow::ApprovalRequest.recipient_id(task)
+        return requested || task.trigger_event_payload&.dig("comment", "user_id") unless recipient
+
+        recipient if requested.nil? || requested.to_i == recipient
+      end
+      private_class_method :approver_id
     end
   end
 end

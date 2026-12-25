@@ -4,13 +4,23 @@ module Collavre
   module AiAgent
     class ApprovalGateHandler < ApprovalHandler
       def handle(error, summary: nil)
-        @task.with_lock do
-          validate_attempt!(error)
-          super
+        serialize_request do
+          @task.with_lock do
+            validate_attempt!(error)
+            super
+          end
         end
       end
 
       private
+
+      # A refresh holds the topic before locking this task, so a keyed request
+      # must not reach for the topic with the task already locked.
+      def serialize_request(&)
+        return yield unless Workflow::ApprovalRequest.recipient_id(@task)
+
+        Topic.find(@task.topic_id).with_lock(&)
+      end
 
       def validate_attempt!(_error)
         raise CancelledError unless @task.running?
