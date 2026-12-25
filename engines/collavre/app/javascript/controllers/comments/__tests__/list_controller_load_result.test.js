@@ -231,6 +231,25 @@ describe('chat load recovery', () => {
       })
     })
 
+    test.each([[true, ''], [false, 'Two']])('with newer messages outside the page (%s) offers to resend "%s"', async (hasNewer, draft) => {
+      const resent = `<div class="comment-item" data-comment-id="2" data-topic-id="9" data-user-id="1" data-resend-count="2">Two<button class="edit-comment-btn" data-comment-content="Two"></button></div>`
+      const form = {
+        canComment: true, element: document.createElement('form'), textareaTarget: document.createElement('textarea'),
+        submitTarget: document.createElement('button'), privateCheckboxTarget: { checked: false },
+        _reviewStore: { isEmpty: true }, currentImageFiles: () => [], _autoResize: jest.fn(),
+        shouldAutoFocusOnOpen: () => false,
+      }
+      Object.defineProperty(controller, 'formController', { value: form })
+      document.body.dataset.currentUserId = '1'
+      controller.currentTopicId = '9'
+      controller.loadedPageHasNewer = hasNewer
+      fetchComments.mockResolvedValue(resent)
+      await controller.loadInitialComments({ keepPosition: true })
+      delete document.body.dataset.currentUserId
+      expect(controller.scrollToBottom).not.toHaveBeenCalled()
+      expect(form.textareaTarget.value).toBe(draft)
+    })
+
     test('uses the requested position when the list was emptied in flight', async () => {
       const load = controller.loadInitialComments({ keepPosition: true })
       list.replaceChildren()

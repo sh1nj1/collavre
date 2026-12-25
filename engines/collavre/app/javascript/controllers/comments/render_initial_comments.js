@@ -21,7 +21,8 @@ export function renderInitialComments(controller, html, { firstPage, latestId, r
   }
   if (!retrying && controller.formController?.resendSource) exitResend(controller.formController, true)
   controller.element.dispatchEvent(new CustomEvent('comments--list:loaded', { bubbles: true }))
-  if (!retrying && !firstPage && !requestedHighlightId) prefillResend(controller)
+  // Only the latest page shows whether the reader's message is still the last one.
+  if (!retrying && !firstPage && controller.allNewerLoaded) prefillResend(controller)
   controller.reportRenderedAllTopics()
   controller.markCommentsRead()
 }
