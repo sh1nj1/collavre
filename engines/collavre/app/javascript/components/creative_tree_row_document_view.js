@@ -9,6 +9,9 @@ const DOCUMENT_TREE_SELECTOR = '[data-view-mode="document"]';
 const DOCUMENT_VIEW_SELECTOR = `${DOCUMENT_TREE_SELECTOR}, .creative-document-view`;
 const SELECT_MODE_SELECTOR = "[data-select-mode-active]";
 const INTERACTIVE_SELECTOR = "a, button, input, img, video, audio";
+// Holds the progress toggle, chat button, tags and the cron menu. A saving toggle
+// ignores the pointer, so a click on it lands on the area itself.
+const ROW_CONTROLS_SELECTOR = ".creative-progress-area";
 const DRAG_HANDLE_SELECTOR = '.creative-drag-handle[draggable="true"]';
 const OPEN_EDITOR_SELECTOR = ":scope > .creative-tree > #inline-edit-form";
 const OVERLAY_SELECTOR = '.popup-menu, .popup-box, dialog, [role="dialog"], [class*="modal"]';
@@ -212,8 +215,18 @@ export function handleDocumentBodyClick(row, event) {
   row.dispatchEditClick(row.querySelector(".edit-inline-btn"));
 }
 
+// The whole row is the target, not only its text: a title that is one link
+// leaves no text to click. Select mode toggles rows on mousedown (see
+// select_mode_controller.js), so there the click only has to stay put.
+export function handleRowClick(row, event) {
+  if (event.target.closest(`${ROW_CONTROLS_SELECTOR}, .select-creative-checkbox`)) return;
+  if (selectModeActive(row)) event.preventDefault();
+  else if (isDocumentView(row)) handleDocumentBodyClick(row, event);
+  else if (!event.target.closest(INTERACTIVE_SELECTOR)) visitRowLink(row);
+}
+
 export function handleDocumentTitleClick(row, event) {
-  if (!isDocumentView(row)) return;
+  if (!isDocumentView(row) || event.target.closest(ROW_CONTROLS_SELECTOR)) return;
   handleDocumentBodyClick(row, event);
 }
 
@@ -226,12 +239,12 @@ export function renderDocumentTitle(row) {
       data-parent-id=${row.parentId ?? ""}
       data-dnd-disabled=${titleDndDisabledAttr(row)}
     >
-      <div class="creative-row" data-creatives--select-mode-target="row">
+      <div class="creative-row" data-creatives--select-mode-target="row" @click=${(event) => handleDocumentTitleClick(row, event)}>
         <div class="creative-row-start" style="align-items: center;">
           ${row._renderActionButton()}
           <div class="creative-toggle-btn" style="visibility: hidden; margin-top: 0;"></div>
           <h1 class="page-title" style="margin-left: 0; margin-bottom: 0; display:flex; align-items:center; gap:1em;">
-            <div class="creative-title-content" @click=${(event) => handleDocumentTitleClick(row, event)}>
+            <div class="creative-title-content">
               ${unsafeHTML(row.descriptionHtml || "")}
             </div>
             ${row.originLinkHtml ? unsafeHTML(row.originLinkHtml) : nothing}

@@ -42,8 +42,7 @@
     user-select: text;
 }
 
-.creative-document-view .creative-row:hover .creative-content,
-.creative-document-view .creative-title-content {
+.creative-document-view .creative-tree > .creative-row {
     cursor: text;
 }
 

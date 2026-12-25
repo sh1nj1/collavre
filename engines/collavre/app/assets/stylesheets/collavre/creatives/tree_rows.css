@@ -64,8 +64,13 @@
     min-width: 0;
 }
 
-.creative-row:hover .creative-content {
+/* The whole row enters the creative, except the controls at its end. */
+.creative-tree:not(.creative-tree-title) > .creative-row {
     cursor: pointer;
+}
+
+.creative-row .creative-progress-area {
+    cursor: auto;
 }
 
 @media (max-width: 768px) {
