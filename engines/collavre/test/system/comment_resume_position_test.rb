@@ -37,6 +37,21 @@ class CommentResumePositionTest < ApplicationSystemTestCase
     end
   end
 
+  test "scrolling past the reloaded page while it loads keeps the new position" do
+    [ [ 25, 65 ], [ 65, 25 ] ].each do |from, to|
+      load_history_until(@messages[5])
+      place_at_top(@messages[to])
+      expected = offset_of(@messages[to])
+      place_at_top(@messages[from])
+
+      return_to_window(scroll_to: @messages[to])
+
+      assert_in_delta expected, offset_of(@messages[to]), 2
+      visit collavre.creatives_path(id: @creative.id, open_comments: true)
+      assert_selector "#comment_#{@messages.last.id}", wait: 10
+    end
+  end
+
   test "returning to the window at the latest message follows new messages" do
     page.document.synchronize(10) { raise Capybara::ElementNotFound unless distance_to_bottom <= 1 }
     latest = Comment.insert!({ creative_id: @creative.id, topic_id: @topic.id, user_id: @user.id,
@@ -72,14 +87,20 @@ class CommentResumePositionTest < ApplicationSystemTestCase
   end
 
   # Fires the same events the browser sends and waits for the reload to finish.
-  def return_to_window
-    page.evaluate_async_script(<<~JS)
+  # scroll_to moves the reader right after the request is sent.
+  def return_to_window(scroll_to: nil)
+    page.evaluate_async_script(<<~JS, scroll_to&.id)
+      const scrollTo = arguments[0]
       const done = arguments[arguments.length - 1]
       document.querySelector('#comments-popup')
         .addEventListener('comments--list:loaded', () => setTimeout(done, 500), { once: true })
       setTimeout(() => {
         window.dispatchEvent(new Event('focus'))
         document.dispatchEvent(new Event('visibilitychange'))
+        if (!scrollTo) return
+        const list = document.querySelector('#comments-list')
+        const item = document.getElementById(`comment_${scrollTo}`)
+        list.scrollTop += item.getBoundingClientRect().top - list.getBoundingClientRect().top + 10
       }, 1100)
     JS
   end

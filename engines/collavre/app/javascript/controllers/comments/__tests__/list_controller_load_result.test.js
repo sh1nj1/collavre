@@ -175,6 +175,62 @@ describe('chat load recovery', () => {
       expect(list.scrollTop).toBe(210)
     })
 
+    describe('when the reader leaves the requested page in flight', () => {
+      const tops = { One: 0, Two: 100, Three: 200, Four: 400, Five: 500, Six: 600 }
+
+      beforeEach(() => {
+        list.innerHTML = item(1, 'One') + item(2, 'Two') + item(3, 'Three') + item(4, 'Four') + item(5, 'Five')
+        Object.defineProperty(list, 'scrollHeight', { value: 1000, configurable: true })
+        layOut(tops)
+        controller.loadedPageHasNewer = true
+      })
+
+      test.each([
+        ['below', 510, '5', item(1, 'One') + item(2, 'Two') + item(3, 'Three'), item(4, 'Four') + item(5, 'Five') + item(6, 'Six')],
+        ['above', 10, '1', item(2, 'Two') + item(3, 'Three') + item(4, 'Four'), item(1, 'One') + item(2, 'Two')],
+      ])('reloads around a reader now %s it', async (_side, scrollTop, id, stalePage, page) => {
+        fetchComments.mockResolvedValueOnce(stalePage).mockResolvedValueOnce(page)
+        const load = controller.loadInitialComments({ keepPosition: true })
+        list.scrollTop = scrollTop
+        await expect(load).resolves.toBe(true)
+        expect(fetchComments.mock.calls.map(([params]) => params))
+          .toEqual([{ position_comment_id: '2' }, { position_comment_id: id }])
+        expect(list.scrollTop).toBe(scrollTop)
+        expect(controller.allNewerLoaded).toBe(false)
+        expect(controller.initialLoadComplete).toBe(true)
+        expect(controller.scrollToBottom).not.toHaveBeenCalled()
+      })
+
+      test('still completes when a message was selected in flight', async () => {
+        fetchComments.mockResolvedValueOnce(item(2, 'Two')).mockResolvedValueOnce(item(5, 'Five'))
+        const load = controller.loadInitialComments({ keepPosition: true })
+        list.scrollTop = 510
+        controller.selection.add('5')
+        await load
+        expect(fetchComments).toHaveBeenCalledTimes(2)
+        expect(controller.initialLoadComplete).toBe(true)
+      })
+
+      test('does not reload when nothing newer than the page exists', async () => {
+        controller.loadedPageHasNewer = false
+        fetchComments.mockResolvedValue(item(2, 'Two') + item(3, 'Three'))
+        const load = controller.loadInitialComments({ keepPosition: true })
+        list.scrollTop = 510
+        await load
+        expect(fetchComments).toHaveBeenCalledTimes(1)
+        expect(controller.scrollToBottom).toHaveBeenCalled()
+        expect(controller.allNewerLoaded).toBe(true)
+      })
+
+      test('does not reload when every message is gone', async () => {
+        fetchComments.mockResolvedValue('')
+        const load = controller.loadInitialComments({ keepPosition: true })
+        list.scrollTop = 510
+        await load
+        expect(fetchComments).toHaveBeenCalledTimes(1)
+      })
+    })
+
     test('uses the requested position when the list was emptied in flight', async () => {
       const load = controller.loadInitialComments({ keepPosition: true })
       list.replaceChildren()

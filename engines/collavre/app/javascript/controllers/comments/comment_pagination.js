@@ -3,7 +3,7 @@ import * as previousMessageNavigation from './previous_message_navigation'
 import { renderInitialComments } from './render_initial_comments'
 import { renderMarkdownInContainer } from '../../lib/utils/markdown'
 import { beginCommentsReload } from './pagination_state'
-import { captureReadingPosition } from './retry_scroll_anchor'
+import { captureReadingPosition, readerLeftPage } from './retry_scroll_anchor'
 
 export function cancelPendingLoad(owner) {
   owner._loadCommentsVersion += 1
@@ -20,10 +20,13 @@ function initialPageParams({ firstPage, requestedHighlightId, position }) {
 
 // keepPosition marks a refresh the reader did not ask for (window return,
 // reconnect, retry): it reloads the messages being read instead of the latest ones.
-export function loadInitialComments(owner, { firstPage = false, attempt = 0, retrying = false, keepPosition = false } = {}) {
+export function loadInitialComments(owner, options = {}) {
   if (!owner.creativeId) return
   if (owner.selection.size > 0) return
+  return requestInitialComments(owner, options)
+}
 
+function requestInitialComments(owner, { firstPage = false, attempt = 0, retrying = false, keepPosition = false }) {
   if (!retrying) clearLoadRetry(owner)
   const requestVersion = beginCommentsReload(owner)
   owner.updateFirstMessageButton()
@@ -43,6 +46,7 @@ export function loadInitialComments(owner, { firstPage = false, attempt = 0, ret
   return owner.fetchComments(params, { loadVersion: requestVersion }).then((html) => {
     if (!isCurrent()) return
     clearLoadRetry(owner)
+    if (readerLeftPage(owner, html, position)) return requestInitialComments(owner, { attempt, retrying, keepPosition })
     renderInitialComments(owner, html, { firstPage, latestId, requestedHighlightId, retrying, position })
     return true
   }, (error) => {

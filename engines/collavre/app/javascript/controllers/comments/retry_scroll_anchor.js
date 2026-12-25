@@ -32,6 +32,18 @@ export function restoreReadingPosition(controller, position) {
   }
 }
 
+// True when the reader scrolled out of the requested page while it was loading.
+// Rendering it would move them, so the caller reloads around where they are now.
+export function readerLeftPage(controller, html, position) {
+  const anchor = position && captureScrollAnchor(controller.listTarget)
+  if (!anchor || anchor.id === position.id) return false
+  const page = new DOMParser().parseFromString(html, 'text/html')
+  const ids = Array.from(page.querySelectorAll(MESSAGES), (item) => Number(item.dataset.commentId))
+  if (ids.length === 0) return false
+  const id = Number(anchor.id)
+  return id < ids[0] || (id > ids[ids.length - 1] && controller.loadedPageHasNewer)
+}
+
 // A message deleted meanwhile is replaced by the one after it. Returns false
 // when neither is part of the reloaded page so the caller can fall back to the
 // default positioning.
