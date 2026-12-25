@@ -223,6 +223,7 @@ module Collavre
         # Dropping the ineligible ones still leaves this exclusive — an empty
         # result blocks rather than falling through, so an unroutable mention
         # cannot turn into an ambient event answered by someone else entirely.
+        AgentRuntimeState.preload_for(agents)
         agents.select { |agent| routable?(agent, allow_quota_wait: human_mention?) }
       end
 
@@ -282,6 +283,7 @@ module Collavre
                                 .where.not(routing_expression: [ nil, "" ])
         agents = expression_agents.or(User.where(id: live_claude_agent_ids)).order(:id)
 
+        AgentRuntimeState.preload_for(agents)
         agents.select do |agent|
           next false unless routable?(agent)
 

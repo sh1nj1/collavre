@@ -136,6 +136,7 @@ module Collavre
 
         # Get all AI agents with access to this creative tree
         agents = ai_agents_with_access
+        AgentRuntimeState.preload_for(agents.map(&:first))
         channel_ids = agents.filter_map { |user, _| user.id if user.claude_channel_agent? }
         live_claude_agent_ids = AgentSubscription.live.where(agent_id: channel_ids).pluck(:agent_id).to_set
 

@@ -82,7 +82,9 @@ module Collavre
       end
 
       def workflow_agents(rule)
-        User.where(id: rule.agent_ids).order(:id).select do |agent|
+        agents = User.where(id: rule.agent_ids).order(:id)
+        AgentRuntimeState.preload_for(agents)
+        agents.select do |agent|
           agent.ai_user? && routable?(agent)
         end
       end
