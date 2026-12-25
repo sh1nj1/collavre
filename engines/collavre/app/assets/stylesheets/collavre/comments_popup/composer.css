@@ -24,6 +24,37 @@
     cursor: pointer;
 }
 
+.composer-private {
+    justify-content: center;
+}
+
+/* Keep native keyboard and form behavior while the lock shows the state. */
+#comment-private {
+    appearance: none;
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    margin: 0;
+    border: 0;
+    background: transparent;
+    cursor: inherit;
+}
+
+#comment-private:focus-visible {
+    outline: 2px solid currentColor;
+}
+
+#comment-private:checked ~ .private-off,
+#comment-private:not(:checked) ~ .private-on {
+    display: none;
+}
+
+.composer-private:has(:disabled) {
+    cursor: not-allowed;
+    opacity: 0.6;
+}
+
 .composer-action svg {
     width: 18px;
     height: 18px;

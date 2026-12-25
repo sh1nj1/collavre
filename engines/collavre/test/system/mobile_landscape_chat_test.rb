@@ -43,9 +43,16 @@ class MobileLandscapeChatTest < ApplicationSystemTestCase
     assert_selector '#voice-comments-btn.voice-input-active[data-hint="Voice"] svg'
     find("#voice-comments-btn").click
     assert_selector '#voice-comments-btn[title="Voice"] svg'
+    assert_selector ".composer-private svg.private-off"
+    assert_equal "none", find("#comment-private").evaluate_script("getComputedStyle(this).appearance")
     find("label.composer-action").click
     assert_checked_field "comment-private"
-    assert_selector 'label[data-hint="Private"]'
+    assert_selector 'label[data-hint="Private"] svg.private-on'
+    assert_no_selector ".composer-private svg.private-off"
+    find("#comment-private").send_keys(:space)
+    assert_unchecked_field "comment-private"
+    assert_selector ".composer-private svg.private-off"
+    assert_no_selector ".composer-private svg.private-on"
     find("#search-comments-btn").click
     assert_no_selector "label[data-hint]"
     assert_selector '#search-comments-btn[data-hint="Search"]'
