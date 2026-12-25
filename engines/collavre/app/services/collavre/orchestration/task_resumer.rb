@@ -36,7 +36,7 @@ module Collavre
       # than a day away does not expire the turn before the reset arrives.
       SUSPEND_TTL = 24.hours
 
-      NOTICE_SCOPE = "collavre.orchestration.suspension"
+      extend TaskResumptionNotices
 
       # Suspend reasons whose turn resumes only once the agent is seen online.
       AWAIT_ONLINE_REASONS = %w[agent_offline gateway_restart].freeze
@@ -246,7 +246,7 @@ module Collavre
             # Waiting longer will not help a provider that stayed at capacity; the
             # user is told the model was unavailable, not that Collavre failed.
             cause = suspension[:reason] == "provider_capacity" ? "provider_capacity" : "too_many_resumes"
-            post_notice(task, "escalated", cause: I18n.t("#{NOTICE_SCOPE}.escalation_causes.#{cause}"))
+            post_escalation(task, cause)
           elsif !rerouted?(task)
             post_suspended_notice(task) if suspension[:announce]
             schedule_resume(task) if task.resume_not_before
@@ -280,7 +280,7 @@ module Collavre
           return unless task.resume_count == resumption[:resume_count]
 
           if resumption[:outcome] == :escalated
-            post_notice(task, "escalated", cause: I18n.t("#{NOTICE_SCOPE}.escalation_causes.expired")) if task.status == "escalated"
+            post_escalation(task, "expired") if task.status == "escalated"
           elsif task.status.in?(%w[queued pending]) && start(task)
             post_notice(task, "resumed")
           end
@@ -399,39 +399,6 @@ module Collavre
         rescue StandardError => e
           # The recurring sweep resumes it anyway once it is due.
           Rails.logger.error("[TaskResumer] Could not schedule resume of task #{task.id}: #{e.class}: #{e.message}")
-        end
-
-        def post_suspended_notice(task)
-          stop_control = { waiting_notice_scope: Comment::SuspensionNotice::SCOPE, waiting_notice_task_id: task.id }
-          if task.suspend_reason == "quota" && task.resume_not_before
-            post_notice(task, "suspended.quota_until", time: notice_time(task.resume_not_before), **stop_control)
-          else
-            post_notice(task, "suspended.#{task.suspend_reason}", **stop_control)
-          end
-        end
-
-        # Server time with its zone named, since readers may be anywhere.
-        def notice_time(time)
-          time.in_time_zone.strftime("%Y-%m-%d %H:%M %Z")
-        end
-
-        # Authorless and non-dispatching: the notice must not wake any agent,
-        # including the one it is about.
-        def post_notice(task, key, waiting_notice_scope: nil, waiting_notice_task_id: nil, **params)
-          creative = Creative.find_by(id: task.creative_id || task.trigger_event_payload&.dig("creative", "id"))
-          return unless creative
-
-          creative.effective_origin.comments.create!(
-            content: I18n.t("#{NOTICE_SCOPE}.#{key}", agent: task.agent&.display_name, **params),
-            topic_id: task.topic_id,
-            private: false,
-            skip_default_user: true,
-            skip_dispatch: true,
-            waiting_notice_scope: waiting_notice_scope,
-            waiting_notice_task_id: waiting_notice_task_id
-          )
-        rescue StandardError => e
-          Rails.logger.error("[TaskResumer] Could not post #{key} notice for task #{task.id}: #{e.class}: #{e.message}")
         end
       end
     end
