@@ -1,7 +1,7 @@
 /**
  * @jest-environment jsdom
  */
-import { clearKeyboardFit, dockedMediaQuery, fitToKeyboard, isMobileChat } from '../chat_viewport'
+import { clearKeyboardFit, dockedMediaQuery, fitToKeyboard, isMobileChat, needsKeyboardFit } from '../chat_viewport'
 
 const original = {
   innerWidth: window.innerWidth,
@@ -21,8 +21,8 @@ afterEach(() => setWindow(original))
 test.each([
   [390, 844, true],
   [600, 900, true],
-  [750, 315, true],
-  [960, 500, true],
+  [750, 315, false],
+  [960, 500, false],
   [961, 500, false],
   [768, 1024, false],
 ])('isMobileChat at %ix%i is %s', (innerWidth, innerHeight, expected) => {
@@ -30,9 +30,19 @@ test.each([
   expect(isMobileChat()).toBe(expected)
 })
 
+test.each([
+  [390, 844, true],
+  [960, 500, true],
+  [961, 500, false],
+  [844, 501, false],
+])('keyboard fitting at %ix%i is %s', (innerWidth, innerHeight, expected) => {
+  setWindow({ innerWidth, innerHeight })
+  expect(needsKeyboardFit()).toBe(expected)
+})
+
 test('dockedMediaQuery uses matchMedia when available', () => {
   const query = { matches: true }
-  setWindow({ matchMedia: () => query })
+  setWindow({ matchMedia: media => media === '(min-width: 768px)' ? query : null })
   expect(dockedMediaQuery()).toBe(query)
 })
 

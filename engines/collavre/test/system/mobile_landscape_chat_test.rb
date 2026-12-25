@@ -11,6 +11,7 @@ class MobileLandscapeChatTest < ApplicationSystemTestCase
       creative_workspace_enabled: true
     )
     @creative = Creative.create!(description: "Landscape chat creative", user: @user)
+    @target = Creative.create!(description: "Drop here", user: @user, parent: @creative)
     @topic = Collavre::Topic.create!(creative: @creative, name: "Saved topic", user: @user)
     @comment = Collavre::Comment.create!(creative: @creative, topic: @topic, user: @user, content: "Move me")
 
@@ -27,20 +28,28 @@ class MobileLandscapeChatTest < ApplicationSystemTestCase
 
   test "the topic picker for selected messages opens above the chat" do
     assert_selector "#comments-popup #comment_#{@comment.id}"
-    # Reserve scrollbar space on macOS too, matching the Linux CI viewport.
-    page.execute_script(<<~JS)
-      const style = document.createElement('style')
-      style.textContent = 'html { overflow-y: scroll; } ::-webkit-scrollbar { width: 15px; }'
-      document.head.append(style)
-    JS
-    popup = page.evaluate_script("document.getElementById('comments-popup').getBoundingClientRect().toJSON()")
-    assert_equal [ 0, page.evaluate_script("document.documentElement.clientWidth") ], popup.values_at("left", "width")
+    assert_selector "#comments-popup .comments-popup-fullscreen"
+    assert_operator find("#comments-popup").native.rect.width, :<, 750
 
     find("#comment_#{@comment.id} .comment-select-checkbox", visible: :all).execute_script("this.click()")
     find(".selection-action-topic").click
 
     assert_selector "#topic-search-modal"
     assert topmost?("#topic-search-modal input"), "the chat covers the topic picker"
+  end
+
+  test "wide landscape keeps workspace chat docked beside the creative" do
+    page.driver.browser.execute_cdp("Emulation.setDeviceMetricsOverride",
+      width: 854, height: 390, deviceScaleFactor: 1, mobile: false)
+    assert_selector "#comments-popup.docked #comment_#{@comment.id}"
+    target = find("#creative-#{@target.id}")
+    assert_operator target.native.rect.x + target.native.rect.width, :<=, find("#comments-popup").native.rect.x
+
+    find('[aria-controls="comment-topics-bar"]').click
+    chip = "#comment-topics .topic-tag[data-id='#{@topic.id}']"
+    drag_and_drop_with_offset(find(chip), target, 0, 0)
+    assert_no_selector chip
+    assert_equal @target.id, @topic.reload.creative_id
   end
 
   private

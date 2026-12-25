@@ -1,13 +1,15 @@
-// A phone in landscape is wider than the portrait breakpoint but too short for
-// the desktop popup. Keep in sync with the landscape media query in
-// comments_popup/composer.css.
 export function isMobileChat() {
-  return window.innerWidth <= 600 || (window.innerWidth <= 960 && window.innerHeight <= 500)
+  return window.innerWidth <= 600
+}
+
+// Landscape phones still need keyboard handling when using the regular popup.
+export function needsKeyboardFit() {
+  return isMobileChat() || (window.innerWidth <= 960 && window.innerHeight <= 500)
 }
 
 export function dockedMediaQuery() {
   if (typeof window.matchMedia === 'function') {
-    return window.matchMedia('(min-width: 768px) and (height > 500px), (width > 960px)')
+    return window.matchMedia('(min-width: 768px)')
   }
   return {
     matches: window.innerWidth >= 768,
