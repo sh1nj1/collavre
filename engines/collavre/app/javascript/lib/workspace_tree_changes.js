@@ -16,6 +16,18 @@ function patch(node, content) {
   return changed
 }
 
+function matches(node, id) {
+  return Boolean(node) && String(node.content_id ?? node.id) === id
+}
+
+function updateRow(item, content) {
+  const row = item.firstElementChild
+  const link = row.querySelector('a')
+  link.textContent = link.dataset.originalLabel = content.label
+  link.dataset.creativeSnippet = content.snippet || content.label
+  row.querySelector('button')?.setAttribute('aria-label', content.label)
+}
+
 export function applyWorkspaceContent(controller, content) {
   if (!content?.content_id || !content.content_version || typeof content.label !== 'string') return false
   const id = String(content.content_id)
@@ -23,19 +35,14 @@ export function applyWorkspaceContent(controller, content) {
     if (pending && !(pending.get(id)?.content_version >= content.content_version)) pending.set(id, content)
   }
 
-  const changed = new Set()
-  visit(controller.nodesData, node => {
-    if (String(node.content_id ?? node.id) === id && patch(node, content)) changed.add(String(node.id))
-  })
-  if (!changed.size) return true
+  // A drag hover replaces nodesData but redraws only the hovered branch, so
+  // each row is compared with the node it was last drawn from.
   controller.treeTarget.querySelectorAll('.creative-workspace-tree-item').forEach(item => {
-    if (!changed.has(item.dataset.creativeId)) return
-    const row = item.firstElementChild
-    const link = row.querySelector('a')
-    link.textContent = link.dataset.originalLabel = content.label
-    link.dataset.creativeSnippet = content.snippet || content.label
-    row.querySelector('button')?.setAttribute('aria-label', content.label)
-    patch(controller.renderedNodes.get(item), content)
+    const node = controller.renderedNodes.get(item)
+    if (matches(node, id) && patch(node, content)) updateRow(item, content)
+  })
+  visit(controller.nodesData, node => {
+    if (matches(node, id)) patch(node, content)
   })
   return true
 }

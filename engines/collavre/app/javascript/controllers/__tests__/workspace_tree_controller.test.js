@@ -45,6 +45,32 @@ describe('WorkspaceTreeController', () => {
     expect(fetchMock).not.toHaveBeenCalled()
   })
 
+  test('a rename already read by a drag hover still updates rows the hover left alone', async () => {
+    const child = { id: 2, label: 'Child', url: '/creatives?id=2', has_children: true, children: [] }
+    const root = { id: 1, label: 'Root', url: '/creatives?id=1', content_version: '2026-01-01', has_children: true }
+    controller.expandedCreativeIds = new Set(['1'])
+    controller.render([{ ...root, children: [child] }], { syncChat: false })
+    const link = controller.findWorkspaceItem(1).querySelector('a')
+    const renamed = {
+      ...root,
+      ...content,
+      children: [{ ...child, children: [{ id: 3, label: 'Grandchild', url: '/creatives?id=3', children: [] }] }],
+    }
+    fetchMock.mockClear().mockResolvedValueOnce({ ok: true, json: async () => ({ creatives: [renamed] }) })
+    await controller.expandBranchForDrag('2')
+    expect(controller.findWorkspaceItem(3)).not.toBeNull()
+    expect(controller.nodesData[0].label).toBe('Edited')
+    expect(link.textContent).toBe('Root')
+
+    invalidate({ content })
+    await settleRefresh()
+
+    expect(controller.findWorkspaceItem(1).querySelector('a')).toBe(link)
+    expect(link.textContent).toBe('Edited')
+    expect(link.dataset.creativeSnippet).toBe('Preview')
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+  })
+
   test('an older in-flight tree cannot undo an incoming rename', async () => {
     const loading = controller.load({ showLoading: false, syncChat: false, reconcile: true })
     invalidate({ content })
