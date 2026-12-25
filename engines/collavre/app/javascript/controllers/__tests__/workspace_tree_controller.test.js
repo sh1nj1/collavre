@@ -79,6 +79,26 @@ describe('WorkspaceTreeController', () => {
     expect(controller.findWorkspaceItem(1).dataset.hasChildren).toBe('false')
   })
 
+  test('a drop restores the moved creative but not stale rows outside the fetched branches', async () => {
+    const root = controller.nodesData[0]
+    const leaf = id => ({ id, label: `Row ${id}`, url: `/creatives?id=${id}`, children: [] })
+    controller.render([root, leaf(8), leaf(9)], { syncChat: false })
+    controller.invalidatedCreativeIds.add('9')
+    fetchMock.mockClear().mockImplementation(async path => {
+      const id = new URL(path, location.origin).searchParams.get('id')
+      return { ok: true, json: async () => ({ workspace_parent_id: id, creatives: id === '8' ? root.children : [] }) }
+    })
+    window.dispatchEvent(new CustomEvent('collavre:creative-drop-complete', {
+      detail: { creativeIds: ['2'], direction: 'child', targetCreativeId: '8', context: 'target' },
+    }))
+    expect(controller.invalidatedCreativeIds.has('2')).toBe(true)
+    await settleRefresh()
+    expect(fetchMock).toHaveBeenCalledTimes(2)
+    expect([...controller.invalidatedCreativeIds]).toEqual(['9'])
+    controller.syncFromWorkspaceFrame()
+    expect(controller.findWorkspaceItem(2).querySelector('a').classList.contains('is-current')).toBe(true)
+  })
+
   test('an unknown branch falls back to the full tree, and permission invalidation dominates a batch', async () => {
     fetchMock.mockClear().mockResolvedValueOnce({ ok: true, json: async () => ({ workspace_parent_id: null, creatives: [] }) })
     invalidate({ createdUnder: 1 })

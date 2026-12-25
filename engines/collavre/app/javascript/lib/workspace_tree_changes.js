@@ -102,13 +102,14 @@ async function fetchWorkspaceBranches(controller, parents, options) {
     if (!children) return { ...node, children: merge(node.children || []) }
     return { ...node, has_children: children.length > 0, children: controller.expandedCreativeIds.has(id) ? children : [] }
   })
-  return merge(controller.nodesData)
+  // Rows outside these branches are reused, so only fetched rows prove access.
+  return { creatives: merge(controller.nodesData), confirmed: [...branches.values()].flat() }
 }
 
 export async function fetchWorkspaceTree(controller, expandedIds, options, parents) {
   if (parents && !controller.pendingRevealPath) {
     try {
-      return { creatives: await fetchWorkspaceBranches(controller, parents, options), partial: true }
+      return await fetchWorkspaceBranches(controller, parents, options)
     } catch (error) {
       if (options.signal.aborted) throw error
       // An unavailable parent can mean a move or loss of access.

@@ -139,7 +139,7 @@ export default class extends Controller {
 
       const nodes = withoutDestroyed(this, data.creatives)
       replayWorkspaceContent(nodes, pending)
-      this.restoreReadableCreativeIds(nodes, invalidationGeneration, data.partial)
+      this.restoreReadableCreativeIds(data.confirmed || nodes, invalidationGeneration)
       // A drop can reveal a branch while this response is still in flight, and
       // that reveal has not been rendered yet — carry it into the next request
       // instead of letting an older answer erase it.
@@ -743,8 +743,8 @@ export default class extends Controller {
     this.invalidatedCreativeIds.delete(id)
   }
 
-  restoreReadableCreativeIds(nodes, generation, partial) {
-    if (partial || generation !== this.invalidationGeneration) return
+  restoreReadableCreativeIds(nodes, generation) {
+    if (generation !== this.invalidationGeneration) return
     const remaining = [...nodes]
     while (remaining.length > 0) {
       const node = remaining.pop()
