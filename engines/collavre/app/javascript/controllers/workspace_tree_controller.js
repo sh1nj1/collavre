@@ -1,3 +1,4 @@
+import { applyWorkspaceContent, replayWorkspaceContent, fetchWorkspaceTree, scheduleWorkspaceRefresh } from '../lib/workspace_tree_changes'
 import { startWorkspaceTreeRequest } from '../creatives/tree_initial_request'
 import { MAX_EXPANDED_BRANCHES, trimExpandedBranches } from '../lib/workspace_expansion'
 import { workspaceChatOptions } from '../lib/utils/workspace_chat_navigation'
@@ -114,7 +115,7 @@ export default class extends Controller {
     this.dragDropRegistry = null
   }
 
-  async load({ showLoading = true, syncChat = true, preserveView = false, focusCreativeId, reconcile } = {}) {
+  async load({ showLoading = true, syncChat = true, preserveView = false, focusCreativeId, reconcile, parents } = {}) {
     this.loadAbortController?.abort()
     this.loadAbortController = new AbortController()
     // A full load re-renders the whole tree from an authoritative payload, so
@@ -130,18 +131,15 @@ export default class extends Controller {
     if (showLoading) this.showStatus(this.loadingTextValue)
     this.setTreeBusy(true)
 
+    const pending = this.pendingContent = new Map()
     try {
-      const response = await fetch(this.workspaceTreeUrl(requestedExpandedIds), {
-        headers: { Accept: 'application/json' },
-        signal: this.loadAbortController.signal,
-      })
-      if (!response.ok) throw new Error(`Failed to load workspace tree: ${response.status}`)
-
-      const data = await response.json()
+      const options = { headers: { Accept: 'application/json' }, signal: this.loadAbortController.signal }
+      const data = await fetchWorkspaceTree(this, requestedExpandedIds, options, parents)
       if (requestId !== this.loadRequestId) return null
 
       const nodes = withoutDestroyed(this, data.creatives)
-      if (invalidationGeneration === this.invalidationGeneration) this.restoreReadableCreativeIds(nodes)
+      replayWorkspaceContent(nodes, pending)
+      this.restoreReadableCreativeIds(nodes, invalidationGeneration, data.partial)
       // A drop can reveal a branch while this response is still in flight, and
       // that reveal has not been rendered yet — carry it into the next request
       // instead of letting an older answer erase it.
@@ -163,6 +161,7 @@ export default class extends Controller {
       if (showLoading) this.showStatus(this.errorTextValue)
       return false
     } finally {
+      if (this.pendingContent === pending) this.pendingContent = null
       if (requestId === this.loadRequestId) this.setTreeBusy(false)
     }
   }
@@ -287,10 +286,10 @@ export default class extends Controller {
     this.dragExpandCreativeId = id
     const expandGeneration = this.dragExpandGeneration
     const loadGeneration = this.loadRequestId
+    const pending = this.hoverContent = new Map()
 
     try {
-      const requestOptions = { headers: { Accept: 'application/json' } }
-      requestOptions.signal = abortController.signal
+      const requestOptions = { headers: { Accept: 'application/json' }, signal: abortController.signal }
       const response = await fetch(this.workspaceTreeUrl(requestedExpandedIds), requestOptions)
       if (!response.ok) throw new Error(`Failed to expand workspace tree branch: ${response.status}`)
       const data = await response.json()
@@ -299,6 +298,7 @@ export default class extends Controller {
       if (this.loadRequestId !== loadGeneration || this.dragExpandGeneration !== expandGeneration) return
 
       const nodes = withoutDestroyed(this, data.creatives)
+      replayWorkspaceContent(nodes, pending)
       const expanded = this.renderExpandedBranch(id, nodes)
       if (expanded === false) requestedExpandedIds.delete(id)
       this.nodesData = nodes
@@ -315,6 +315,7 @@ export default class extends Controller {
       console.error(error)
     } finally {
       if (this.dragExpandAbortController === abortController) {
+        this.hoverContent = null
         this.dragExpandAbortController = null
         this.dragExpandCreativeId = null
       }
@@ -325,6 +326,7 @@ export default class extends Controller {
     this.dragExpandGeneration += 1
     this.dragExpandAbortController?.abort()
     const creativeId = this.dragExpandCreativeId
+    this.hoverContent = null
     this.dragExpandAbortController = null
     this.dragExpandCreativeId = null
     if (creativeId && !this.committedExpandedCreativeIds.has(creativeId)) {
@@ -519,14 +521,10 @@ export default class extends Controller {
   }
 
   queueRefresh(event) {
+    if (event?.detail?.alreadyDestroyed || applyWorkspaceContent(this, event?.detail?.content)) return
     this.rememberInvalidatedCreativeIds(event)
     if (removeDestroyedSubtrees(this, event)) return
-    this.revealDropDestination(event)
-    if (this.refreshTimeout) window.clearTimeout(this.refreshTimeout)
-    this.refreshTimeout = window.setTimeout(() => {
-      this.refreshTimeout = null
-      this.load({ showLoading: false, syncChat: false, preserveView: true, reconcile: true })
-    }, 100)
+    scheduleWorkspaceRefresh(this, event)
   }
 
   // A row dropped into a collapsed branch would simply disappear from this
@@ -745,7 +743,8 @@ export default class extends Controller {
     this.invalidatedCreativeIds.delete(id)
   }
 
-  restoreReadableCreativeIds(nodes) {
+  restoreReadableCreativeIds(nodes, generation, partial) {
+    if (partial || generation !== this.invalidationGeneration) return
     const remaining = [...nodes]
     while (remaining.length > 0) {
       const node = remaining.pop()

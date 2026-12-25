@@ -30,6 +30,15 @@ describe('creatives API workspace invalidation', () => {
     })
   })
 
+  test.each([{ workspace_content: { content_id: 2 } }, { workspace_parent_id: 3 }])('passes save scope without consuming the response %j', async data => {
+    const listener = jest.fn()
+    document.addEventListener('workspace-tree:invalidate', listener, { once: true })
+    const response = { ok: true, clone: () => ({ json: async () => data }) }
+    csrfFetch.mockResolvedValue(response)
+    await expect(creativesApi.save('/creatives/2', 'PATCH', new FormData())).resolves.toBe(response)
+    expect(listener.mock.calls[0][0].detail).toEqual({ content: data.workspace_content, createdUnder: data.workspace_parent_id })
+  })
+
   test('invalidates the workspace tree after a successful mutation', async () => {
     const listener = jest.fn()
     document.addEventListener('workspace-tree:invalidate', listener)

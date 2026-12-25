@@ -1,7 +1,7 @@
 import { treeRowElement } from './creative_row_editor_helpers'
 import { creativeSaveSnapshotIsEmpty } from './creative_save_state'
 import { isProgressComplete } from './creative_progress'
-import { branchShownElsewhere, refreshProgressAbove, shownElsewhere } from '../creatives/row_progress'
+import { applySavedLeafProgress, branchShownElsewhere, refreshProgressAbove, shownElsewhere } from '../creatives/row_progress'
 
 const revisions = new WeakMap()
 const retryAttachmentIds = new WeakMap()
@@ -13,7 +13,7 @@ const owedRefetches = new WeakSet()
 // the save was pending: applying it then would have painted over the draft.
 // `snapshot.persistProgress` says the save wrote progress. The server rolls that up
 // through ancestors, linked placements and, on completion, descendants; the
-// saving user gets no broadcast for any of it, so the list is refetched. A
+// saving user gets no broadcast. Only a covered leaf can use the response. A
 // later snapshot of text alone supersedes that save without undoing its
 // write, so the refetch stays owed until the latest snapshot settles.
 // `snapshot.progress` is the progress the save assumed; when the server answers
@@ -33,7 +33,7 @@ export function queuedCreativeCompletion(tree, onComplete, refreshMissed, snapsh
     if (moved) owedRefetches.add(tree)
     delete tree.dataset.saveState
     const row = treeRowElement(tree)
-    if (moved) refreshProgressAbove(row?.getAttribute('creative-id'))
+    const refetchProgress = reconcileSavedProgress(tree, row, data, moved)
     const missedSync = row?.dataset.missedSync === 'true'
     if (row) {
       delete row.dataset.pendingSyncData
@@ -44,7 +44,7 @@ export function queuedCreativeCompletion(tree, onComplete, refreshMissed, snapsh
     if (missedSync) refreshMissed(tree)
     // Saved text is already on this row, so unless the creative is drawn in
     // another row too, all that is owed for it is a reload the save held back.
-    const refetch = owedRefetches.delete(tree) || shownElsewhere(row)
+    const refetch = refetchProgress || shownElsewhere(row)
     document.dispatchEvent(new CustomEvent(refetch ? 'creative-sync:refetch' : 'creative-sync:release'))
     return true
   }
@@ -139,4 +139,11 @@ export function enqueueCreativeSnapshot(queue, request, completion, tree) {
     completion.rollback()
     throw error
   }
+}
+
+function reconcileSavedProgress(tree, row, data, moved) {
+  const needsProgress = owedRefetches.delete(tree)
+  const painted = needsProgress && applySavedLeafProgress(row, data)
+  if (moved && !painted) refreshProgressAbove(row?.getAttribute('creative-id'))
+  return needsProgress && !painted
 }

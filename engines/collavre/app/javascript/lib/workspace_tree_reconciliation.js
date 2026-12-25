@@ -44,6 +44,7 @@ function reconcileItem(controller, item, node, { parentId, level }) {
     controller.renderedNodes.set(replacement, node)
     return replacement
   }
+  controller.renderedNodes.set(item, node)
   if (expanded) reconcileList(controller, item.lastElementChild, children, { parentId: node.id, level: level + 1 })
   return item
 }

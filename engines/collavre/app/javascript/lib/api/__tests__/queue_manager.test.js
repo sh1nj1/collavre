@@ -278,6 +278,17 @@ describe('ApiQueueManager', () => {
         expect(options.body.has('file')).toBe(true);
     });
 
+    test.each([{ workspace_content: { content_id: 42, label: 'New title' } }, { workspace_reload: true }])('publishes restored queue changes %j', async data => {
+        apiQueue.processQueue.mockRestore();
+        const content = data.workspace_content;
+        const listener = jest.fn();
+        document.addEventListener('workspace-tree:invalidate', listener, { once: true });
+        mockCsrfFetch.mockResolvedValue({ ok: true, text: async () => JSON.stringify(data) });
+        apiQueue.queue = [{ path: '/creatives/42', method: 'PATCH', retries: 0 }];
+        await apiQueue.processQueue();
+        expect(listener.mock.calls[0][0].detail).toEqual({ content });
+    });
+
     test('should pass parsed JSON response data to onSuccess callback', async () => {
         // Restore processQueue for this test
         apiQueue.processQueue.mockRestore();

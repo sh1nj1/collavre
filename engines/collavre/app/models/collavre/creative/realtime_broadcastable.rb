@@ -31,7 +31,10 @@ module Collavre
         # response to update from — WebSocket is the only delivery channel.
         return if progress_only_change? && !Collavre::Current.mcp_request
 
+        # broadcast_node_payload reloads the record and clears previous_changes.
+        structural = previous_changes.keys.intersect?(%w[parent_id sequence origin_id archived_at])
         payload = broadcast_node_payload
+        payload[:workspace_content] = Creatives::WorkspaceTreeBuilder.content(self) unless structural
         payload[:inline_editor_payload][:automation] = broadcast_automation_payload
         enqueue_broadcast(:updated, payload)
       rescue StandardError => e
