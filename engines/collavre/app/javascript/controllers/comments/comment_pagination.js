@@ -3,13 +3,16 @@ import * as previousMessageNavigation from './previous_message_navigation'
 import { renderInitialComments } from './render_initial_comments'
 import { renderMarkdownInContainer } from '../../lib/utils/markdown'
 import { beginCommentsReload } from './pagination_state'
+import { captureReadingPosition } from './retry_scroll_anchor'
 
 export function cancelPendingLoad(owner) {
   owner._loadCommentsVersion += 1
   clearLoadRetry(owner)
 }
 
-export function loadInitialComments(owner, { firstPage = false, attempt = 0, retrying = false } = {}) {
+// keepPosition marks a refresh the reader did not ask for (window return,
+// reconnect): it reloads the messages being read instead of the latest ones.
+export function loadInitialComments(owner, { firstPage = false, attempt = 0, retrying = false, keepPosition = false } = {}) {
   if (!owner.creativeId) return
   if (owner.selection.size > 0) return
 
@@ -19,6 +22,11 @@ export function loadInitialComments(owner, { firstPage = false, attempt = 0, ret
   const latestId = firstPage && owner.allNewerLoaded ? owner.getMaxId() : null
   const requestedHighlightId = owner.highlightAfterLoad
   const params = requestedHighlightId ? { around_comment_id: requestedHighlightId } : {}
+
+  const position = (keepPosition || retrying) && !firstPage && !requestedHighlightId
+    ? captureReadingPosition(owner)
+    : null
+  if (position) params.position_comment_id = position.id
 
   // The forward cursor returns one ascending page, regardless of topic length.
   if (firstPage) params.after_id = 0
@@ -33,7 +41,7 @@ export function loadInitialComments(owner, { firstPage = false, attempt = 0, ret
   return owner.fetchComments(params, { loadVersion: requestVersion }).then((html) => {
     if (!isCurrent()) return
     clearLoadRetry(owner)
-    renderInitialComments(owner, html, { firstPage, latestId, requestedHighlightId, retrying })
+    renderInitialComments(owner, html, { firstPage, latestId, requestedHighlightId, retrying, position })
     return true
   }, (error) => {
     if (!isCurrent()) return

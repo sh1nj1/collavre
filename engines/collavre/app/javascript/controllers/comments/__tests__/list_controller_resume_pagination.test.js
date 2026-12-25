@@ -188,4 +188,18 @@ describe('comment pagination after returning to the app', () => {
     expect(controller.initialLoadComplete).toBe(true)
     expect(controller.loadingOlder).toBe(false)
   })
+
+  test.each([['true', false], ['false', true]])('X-Has-Newer-Comments %s sets allNewerLoaded to %s', async (header, loaded) => {
+    list.innerHTML = comment(20) + comment(21)
+    global.fetch = jest.fn().mockResolvedValue({
+      ok: true,
+      headers: { get: (name) => name === 'X-Has-Newer-Comments' ? header : null },
+      text: async () => comment(20) + comment(21),
+    })
+    jest.spyOn(list.firstElementChild, 'getBoundingClientRect').mockReturnValue({ top: 0, bottom: 10 })
+    popup.handleWindowFocus()
+    await settle()
+    expect(global.fetch).toHaveBeenCalledWith('/creatives/42/comments?position_comment_id=20&topic_id=9')
+    expect(controller.allNewerLoaded).toBe(loaded)
+  })
 })

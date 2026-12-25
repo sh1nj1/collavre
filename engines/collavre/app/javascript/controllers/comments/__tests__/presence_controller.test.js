@@ -5,6 +5,7 @@
 import { jest } from '@jest/globals'
 import { Application } from '@hotwired/stimulus'
 import PresenceController from '../presence_controller'
+import { createConsumer } from '../../../services/cable'
 
 describe('CommentsPresenceController', () => {
   let application
@@ -65,6 +66,23 @@ describe('CommentsPresenceController', () => {
     } finally {
       Object.assign(window, { innerWidth, innerHeight, visualViewport })
     }
+  })
+
+  test('reloads messages in place only when the connection is restored', () => {
+    let callbacks
+    jest.spyOn(createConsumer().subscriptions, 'create').mockImplementation((_identifier, handlers) => {
+      callbacks = handlers
+      return { unsubscribe: jest.fn(), perform: jest.fn() }
+    })
+    const loadInitialComments = jest.fn()
+    jest.spyOn(controller, 'listController', 'get').mockReturnValue({ loadInitialComments })
+
+    controller.subscribe()
+    callbacks.connected()
+    expect(loadInitialComments).not.toHaveBeenCalled()
+    callbacks.connected()
+    expect(loadInitialComments).toHaveBeenCalledWith({ keepPosition: true })
+    controller.unsubscribe()
   })
 
   test('hides comment input immediately when affected user loses comment permission', () => {

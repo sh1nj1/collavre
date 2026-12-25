@@ -293,7 +293,7 @@ export default class extends Controller {
       {
         connected: () => {
           if (this.hasPresenceConnected) {
-            this.listController?.loadInitialComments()
+            this.listController?.loadInitialComments({ keepPosition: true })
           }
           this.hasPresenceConnected = true
           this.reportViewingTopic()

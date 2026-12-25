@@ -4,8 +4,9 @@ import { resetPaginationState } from './pagination_state'
 import { renderMarkdownInContainer } from '../../lib/utils/markdown'
 import { captureScrollAnchor, restoreScrollAnchor } from './retry_scroll_anchor'
 
-export function renderInitialComments(controller, html, { firstPage, latestId, requestedHighlightId, retrying }) {
-  const anchor = captureRetryAnchor(controller, retrying, firstPage, requestedHighlightId)
+export function renderInitialComments(controller, html, { firstPage, latestId, requestedHighlightId, retrying, position }) {
+  // The reader may have scrolled while the request was in flight.
+  const anchor = position && (captureScrollAnchor(controller.listTarget) || position)
   replaceCommentsPreservingLogins(controller.listTarget, html, controller.currentTopicId)
   if (!firstPage) controller.subTopicSource?.adopt(controller.listTarget)
   resetPaginationState(controller)
@@ -13,8 +14,8 @@ export function renderInitialComments(controller, html, { firstPage, latestId, r
   controller.popupController?.updatePosition()
 
   if (restoreScrollAnchor(controller.listTarget, anchor)) {
-    // A retry reloads the latest page, so keep the reader's message in view.
     controller.stickToBottom = false
+    controller.allNewerLoaded = !controller.loadedPageHasNewer
   } else {
     positionLoadedMessages(controller, firstPage, latestId, requestedHighlightId)
   }
@@ -29,12 +30,6 @@ export function renderInitialComments(controller, html, { firstPage, latestId, r
   if (!retrying && !firstPage && !requestedHighlightId) prefillResend(controller)
   controller.reportRenderedAllTopics()
   controller.markCommentsRead()
-}
-
-function captureRetryAnchor(controller, retrying, firstPage, requestedHighlightId) {
-  const preserve = retrying && !firstPage && !requestedHighlightId &&
-    controller.listTarget.querySelector('.comment-item') && !controller.isNearBottom()
-  return preserve ? captureScrollAnchor(controller.listTarget) : null
 }
 
 function positionLoadedMessages(controller, firstPage, latestId, requestedHighlightId) {

@@ -225,6 +225,9 @@ export default class extends Controller {
       const renderedTopicIds = response.headers.get("X-Rendered-Topic-Ids")
       const renderedTopicWatermarks = response.headers.get("X-Rendered-Topic-Watermarks")
       const superseded = loadVersion !== undefined && loadVersion !== this._loadCommentsVersion
+      if (!pagination && !superseded) {
+        this.loadedPageHasNewer = response.headers.get('X-Has-Newer-Comments') === 'true'
+      }
       syncCommentListProgress(this, response, { creativeId, superseded, pagination })
       // Only replace this snapshot for a full list load. Pagination requests
       // happen later and may observe a topic-strip archive change without
