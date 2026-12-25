@@ -290,3 +290,104 @@ button[data-submit-mode="edit"] > .submit-send-icon {
   outline-offset: -2px;
   background-color: color-mix(in srgb, var(--color-primary, currentColor) 15%, transparent);
 }
+
+#comments-popup .chat-bar-toggle {
+    display: none;
+}
+
+/* A phone in landscape can cross the workspace docking breakpoint.
+   Keep this in sync with the popup and presence controllers. */
+@media (orientation: landscape) and (max-width: 960px) and (max-height: 500px) {
+  #comments-popup,
+  #comments-popup[data-fullscreen="true"] {
+    transform: none;
+    inset: var(--chat-visible-top, 0px) 0 auto !important;
+    width: 100% !important;
+    height: var(--chat-visible-height, 100dvh) !important;
+    min-height: 0;
+    max-height: none !important;
+    max-width: none !important;
+    box-sizing: border-box;
+    padding: 0 max(10px, env(safe-area-inset-right)) 0 max(10px, env(safe-area-inset-left));
+    border: 0;
+    border-radius: 0;
+    transition: none;
+  }
+
+  #comments-popup .resize-handle,
+  #comments-popup:not([data-fullscreen="true"]) .comments-popup-fullscreen,
+  #typing-indicator-row:not(:has(#typing-indicator:not(:empty), .channel-chips > *, #channel-chips-container > *)) {
+    display: none;
+  }
+
+  #comments-popup .comments-popup-header {
+    flex: 0 0 46px;
+    padding: 0;
+  }
+
+  #comments-popup-title {
+    max-width: 28vw;
+  }
+
+  .comments-popup-header .comments-popup-actions {
+    margin-left: auto;
+  }
+
+  #comments-popup .chat-bar-toggle,
+  #comments-popup .context-toggle-btn {
+    display: inline-flex;
+    min-height: 32px;
+    flex-basis: 32px;
+  }
+
+  #comments-popup .context-toggle-count {
+    display: none;
+  }
+
+  #comments-popup:has([aria-controls="comment-topics-bar"][aria-expanded="false"]) .comment-topics-bar,
+  #comments-popup:has([aria-controls="comment-participants-bar"][aria-expanded="false"]) .comment-participants-bar {
+    display: none;
+  }
+
+  #comments-popup #new-comment-form {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+    margin: 0;
+    padding: 8px 0 max(8px, env(safe-area-inset-bottom));
+  }
+
+  #new-comment-form > :is(.comment-quote-indicator, .review-quotes-container) {
+    flex-basis: 100%;
+  }
+
+  #new-comment-form textarea.shared-input-surface {
+    flex: 1;
+    min-width: 0;
+    min-height: 0;
+    height: 40px !important;
+    max-height: 40px;
+    padding: 8px;
+    margin: 0;
+    overflow-y: auto;
+    font-size: 16px;
+    line-height: 22px;
+  }
+
+  #new-comment-form .comment-bottom,
+  #new-comment-form .comment-actions {
+    margin: 0;
+    gap: 4px;
+  }
+
+  #new-comment-form textarea::placeholder {
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+
+  #new-comment-form .comment-actions button {
+    margin: 0;
+    padding: 4px;
+  }
+}

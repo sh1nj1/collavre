@@ -82,7 +82,7 @@ module Collavre
       end
 
       def filtered_scope(visible_scope, topic_id)
-        scope = visible_scope.with_attached_images.includes(:topic, { user: { avatar_attachment: :blob } }, :anchored_topics, :comment_reactions, :comment_versions, :snapshot_as_result, :task)
+        scope = visible_scope.with_attached_images.includes(:topic, { user: { avatar_attachment: :blob } }, :anchored_topics, :comment_reactions, :comment_versions, :snapshot_as_result, :task, authorship: :authored_by)
         scope = scope.preload(:quoted_comment, :inbox_reply) if creative.inbox?
         scope = scope.preload(comment_action: :executed_by) if CommentAction.read_enabled?
         scope = search_scope(scope)
@@ -139,26 +139,34 @@ module Collavre
 
       def render_options(comments, topic_id)
         read_receipts = ReadReceiptIndex.new(creative: creative, comments: comments, topic_id: topic_id).receipts
-        return pagination_options(comments, topic_id, read_receipts) if pagination_request?
+        locals = receipt_locals(read_receipts, topic_id)
+        locals[:activity_log_comment_ids] = activity_log_comment_ids(comments)
+        return pagination_options(comments, locals) if pagination_request?
 
-        list_options(comments, topic_id, read_receipts)
+        list_options(comments, topic_id, locals)
+      end
+
+      def activity_log_comment_ids(comments)
+        ids = comments.map(&:id)
+        ids << @reference.id if @reference
+        ActivityLog.where(comment_id: ids).distinct.pluck(:comment_id).to_set
       end
 
       def pagination_request?
         params[:after_id].present? || params[:before_id].present?
       end
 
-      def pagination_options(comments, topic_id, read_receipts)
+      def pagination_options(comments, locals)
         {
           partial: "collavre/comments/comment", collection: [ @reference, *comments ].compact, as: :comment,
-          locals: receipt_locals(read_receipts, topic_id)
+          locals: locals
         }
       end
 
-      def list_options(comments, topic_id, read_receipts)
+      def list_options(comments, topic_id, locals)
         {
           partial: "collavre/comments/list",
-          locals: receipt_locals(read_receipts, topic_id).merge(
+          locals: locals.merge(
             comments: comments, reference: @reference, creative: creative, search: params[:search],
             current_topic: current_topic(comments, topic_id)
           )

@@ -100,7 +100,8 @@ module Tools
           content: content,
           user: user,
           private: false,
-          skip_dispatch: user.ai_user?
+          skip_dispatch: user.ai_user?,
+          authorship: delegated_authorship
         )
         prepare_comment!(comment)
         comment.save!
@@ -109,6 +110,20 @@ module Tools
 
         comment
       end
+    end
+
+    # An agent holding a person's token posts under that person's name.
+    def delegated_authorship
+      return unless CommentAuthorship.delegated_request?
+
+      CommentAuthorship.new(source: "mcp_user_token", authored_by_id: CommentAuthorship.current_writer_id,
+        source_task: @await&.task || named_task)
+    end
+
+    # The task the caller names in the X-Collavre-Task header, if it may act for it.
+    def named_task
+      task = Task.find_by(id: Current.mcp_task_id) if Current.mcp_task_id
+      task if task&.agent && TaskCaller.authorized?(task, Current.user)
     end
 
     # Only a principal-less self-route or an awaited message nobody would

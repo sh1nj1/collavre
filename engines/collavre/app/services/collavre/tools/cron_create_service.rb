@@ -114,7 +114,7 @@ module Tools
         arguments: {
           topic_id: topic.id, creative_id: creative_id, agent_id: Current.user.id,
           usage_requester_attribution: LlmUsage::Attribution.current_requesters,
-          message: message, once: once
+          message: message, message_author_id: CommentAuthorship.current_writer_id, once: once
         }
       )
     end

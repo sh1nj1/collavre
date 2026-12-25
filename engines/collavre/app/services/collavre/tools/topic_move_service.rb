@@ -13,7 +13,9 @@ module Tools
     tool_name "topic_move"
     tool_description <<~DESC.strip
       Move a complete topic to another creative while keeping its topic id,
-      messages, archive state, and read cursors.
+      messages, archive state, and read cursors. Its sub-topics, archived ones
+      included, move with it; one whose name is taken at the destination gets a
+      number appended. A sub-topic moved on its own becomes an ordinary topic.
 
       The primary-agent pin moves too when that agent can still respond on the
       destination. Otherwise the pin is released and the result explains why,
@@ -27,7 +29,8 @@ module Tools
       cannot be moved. Wait for or cancel active agent work before moving its
       topic, and wait for any dropped-message restoration to settle. Cancel
       recurring cron jobs targeting the topic and recreate them after the move.
-      A topic referenced by a Drop Trigger loop cannot move.
+      A topic referenced by a Drop Trigger loop cannot move. The same limits
+      apply to its sub-topics: one that cannot move keeps the whole topic.
     DESC
 
     tool_param :topic_id, description: "The topic to move."
@@ -42,11 +45,11 @@ module Tools
       authorize_target!(target, user)
       source = topic.creative.effective_origin
 
-      released_agent, released_reason = move(topic, target, source, user)
+      releases = move(topic, target, source, user)
 
       Topics::Serializer.for_tool(topic).merge(
         moved_from_creative_id: source.id,
-        released_primary_agent: released_agent_payload(released_agent, released_reason, target)
+        released_primary_agent: Topics::PinRejection.release_payload(releases, target)
       ).compact
     end
 
@@ -85,22 +88,6 @@ module Tools
     def reserved?(topic, target)
       Topics::ReservedName.reserved_topic?(topic.creative, topic) ||
         (target.inbox? && topic.name == Creative::SYSTEM_TOPIC_NAME)
-    end
-
-    def released_agent_payload(agent, reason, target)
-      return unless agent
-
-      {
-        id: agent.id,
-        name: agent.display_name,
-        reason: reason.to_s,
-        message: released_agent_message(agent, reason, target)
-      }
-    end
-
-    def released_agent_message(agent, reason, target)
-      key = Topics::PinRejection.release_locale_key(reason)
-      I18n.t("collavre.topics.move.#{key}", agent: agent.display_name, creative: target.creative_snippet)
     end
   end
 end

@@ -19,6 +19,23 @@ module Collavre
       assert_equal [ user.id, users(:ai_bot).id ], restored.map(&:user_id)
     end
 
+    test "snapshot round trip preserves authorship and drops deleted references" do
+      user, agent = users(:one), users(:ai_bot)
+      creative = Creative.create!(user: user, description: "Snapshot authorship")
+      kept, orphaned = Array.new(2) do
+        creative.comments.create!(user: user, content: "Message", skip_dispatch: true,
+          authorship: CommentAuthorship.new(source: "mcp_user_token", authored_by: agent))
+      end
+      data = Object.new.extend(CommentSerializable).send(:serialize_comments, [ kept, orphaned ])
+      data.last["authorship"].merge!("authored_by_id" => 999_999, "source_task_id" => 999_999)
+      snapshot = CommentSnapshot.create!(creative: creative, user: user, operation: "compress", comments_data: data)
+      [ kept, orphaned ].each(&:destroy!)
+
+      restored = CommentSnapshotRestoreService.new(snapshot: snapshot, user: user).call.each(&:reload)
+      assert_equal [ [ "mcp_user_token", agent.id, nil ], [ "mcp_user_token", nil, nil ] ],
+        restored.map { |comment| authorship_values(comment) }
+    end
+
     test "snapshot round trip preserves quote anchors" do
       user = users(:one)
       creative = Creative.create!(user: user, description: "Snapshot anchors")

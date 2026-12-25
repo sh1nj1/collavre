@@ -158,6 +158,9 @@ module Collavre
     has_many :comment_versions, class_name: "Collavre::CommentVersion", dependent: :destroy
     has_many :review_versions, class_name: "Collavre::CommentVersion", foreign_key: :review_comment_id, dependent: :nullify
     has_many :quoting_comments, class_name: "Collavre::Comment", foreign_key: :quoted_comment_id, dependent: :destroy
+    # Removed by the database with the comment. Validated, so an invalid record
+    # fails the comment's save instead of being dropped silently.
+    has_one :authorship, class_name: "Collavre::CommentAuthorship", inverse_of: :comment, validate: true
     has_one :snapshot_as_result, class_name: "Collavre::CommentSnapshot", foreign_key: :result_comment_id, dependent: :nullify
     belongs_to :selected_version, class_name: "Collavre::CommentVersion", optional: true
 

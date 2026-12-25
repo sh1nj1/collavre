@@ -65,7 +65,8 @@ module Collavre
       removed = [ @comment, *discarded ]
       @cancelled_tasks = cancel_reply_tasks(discarded)
       @replacement = @creative.comments.build(@comment.attributes.slice(*COPY_ATTRIBUTES))
-      @replacement.assign_attributes(user: @user, topic_id: @topic_id, resend_count: @comment.resend_count + 1)
+      @replacement.assign_attributes(user: @user, topic_id: @topic_id, resend_count: @comment.resend_count + 1,
+        authorship: @comment.authorship&.copy)
       @replacement.quoted_comment_id = nil if removed.any? { |c| c.id == @replacement.quoted_comment_id }
       @replacement.images.attach(@comment.images.map(&:blob))
       # Quoting comments otherwise cascade-delete, including other people's messages.

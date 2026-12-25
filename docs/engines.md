@@ -15,6 +15,7 @@ The main application engine containing:
 - `Collavre::CreativeShare` - Access control (permission per creative per user)
 - `Collavre::Comment` - Threaded comments
 - `Collavre::CommentAction` - Execution and recovery state of a comment's action ([comment_actions.md](comment_actions.md))
+- `Collavre::CommentAuthorship` - Who or what wrote a message stored under another name (delegated, automatic, scheduled)
 - `Collavre::Invitation` - Sharing invites
 - `Collavre::Topic` - Comment grouping
 - `Collavre::Tag` - Creative tags

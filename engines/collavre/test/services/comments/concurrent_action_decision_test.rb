@@ -70,7 +70,7 @@ module Collavre
     test_both_reads "deleting a comment during its approval leaves no state behind" do
       comment = create_action
       race(2) do |index|
-        next Comment.find(comment.id).destroy! if index.zero?
+        next destroy_retrying_deadlock(comment.id) if index.zero?
 
         Comments::ActionExecutor.new(comment: Comment.find(comment.id), executor: @user).call
       end
@@ -110,6 +110,14 @@ module Collavre
     private
 
     def in_thread(&block) = Thread.new { Rails.application.executor.wrap(&block) }.join
+
+    # PostgreSQL may roll the deletion back as the victim of a deadlock with the
+    # approval. Nothing is half-deleted then, so deleting again must succeed.
+    def destroy_retrying_deadlock(comment_id)
+      Comment.find(comment_id).destroy!
+    rescue ActiveRecord::Deadlocked
+      retry
+    end
 
     def create_action
       Comment.create!(creative: @creative, topic: @topic, user: @agent, approver: @user, content: "Create it?",

@@ -32,6 +32,14 @@ module Collavre
         assert_includes instruction.content, "current description"
       end
 
+      test "records the instruction, not the system notice, as generated" do
+        result = Starter.new(@creative, @user).call
+
+        notice, instruction = @creative.comments.where(topic: result.topic).order(:id).last(2)
+        assert_nil notice.authorship
+        assert_equal [ "pdd_start", nil, nil ], authorship_values(instruction)
+      end
+
       test "a writer starting PDD on a shared creative links the owner's template" do
         owner = users(:two)
         shared = Creative.create!(description: "Shared idea", user: owner)
