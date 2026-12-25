@@ -2,23 +2,17 @@ import { exitResend, prefillResend } from './resend_prefill'
 import { replaceCommentsPreservingLogins } from './inline_login_preservation'
 import { resetPaginationState } from './pagination_state'
 import { renderMarkdownInContainer } from '../../lib/utils/markdown'
-import { captureScrollAnchor, restoreScrollAnchor } from './retry_scroll_anchor'
+import { restoreReadingPosition } from './retry_scroll_anchor'
 
 export function renderInitialComments(controller, html, { firstPage, latestId, requestedHighlightId, retrying, position }) {
-  // The reader may have scrolled while the request was in flight.
-  const anchor = position && (captureScrollAnchor(controller.listTarget) || position)
+  const restorePosition = restoreReadingPosition(controller, position)
   replaceCommentsPreservingLogins(controller.listTarget, html, controller.currentTopicId)
   if (!firstPage) controller.subTopicSource?.adopt(controller.listTarget)
   resetPaginationState(controller)
   renderMarkdownInContainer(controller.listTarget)
   controller.popupController?.updatePosition()
 
-  if (restoreScrollAnchor(controller.listTarget, anchor)) {
-    controller.stickToBottom = false
-    controller.allNewerLoaded = !controller.loadedPageHasNewer
-  } else {
-    positionLoadedMessages(controller, firstPage, latestId, requestedHighlightId)
-  }
+  if (!restorePosition()) positionLoadedMessages(controller, firstPage, latestId, requestedHighlightId)
 
   controller.initialLoadComplete = true
   controller.updateFirstMessageButton()

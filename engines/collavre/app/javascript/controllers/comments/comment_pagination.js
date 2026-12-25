@@ -10,6 +10,14 @@ export function cancelPendingLoad(owner) {
   clearLoadRetry(owner)
 }
 
+function initialPageParams({ firstPage, requestedHighlightId, position }) {
+  const params = requestedHighlightId ? { around_comment_id: requestedHighlightId } : {}
+  if (position) params.position_comment_id = position.id
+  // The forward cursor returns one ascending page, regardless of topic length.
+  if (firstPage) params.after_id = 0
+  return params
+}
+
 // keepPosition marks a refresh the reader did not ask for (window return,
 // reconnect): it reloads the messages being read instead of the latest ones.
 export function loadInitialComments(owner, { firstPage = false, attempt = 0, retrying = false, keepPosition = false } = {}) {
@@ -21,15 +29,9 @@ export function loadInitialComments(owner, { firstPage = false, attempt = 0, ret
   owner.updateFirstMessageButton()
   const latestId = firstPage && owner.allNewerLoaded ? owner.getMaxId() : null
   const requestedHighlightId = owner.highlightAfterLoad
-  const params = requestedHighlightId ? { around_comment_id: requestedHighlightId } : {}
+  const position = (keepPosition || retrying) ? captureReadingPosition(owner, { firstPage, requestedHighlightId }) : null
+  const params = initialPageParams({ firstPage, requestedHighlightId, position })
 
-  const position = (keepPosition || retrying) && !firstPage && !requestedHighlightId
-    ? captureReadingPosition(owner)
-    : null
-  if (position) params.position_comment_id = position.id
-
-  // The forward cursor returns one ascending page, regardless of topic length.
-  if (firstPage) params.after_id = 0
   const requestTopicId = owner.currentTopicId || ""
   const requestCreativeId = owner.creativeId
 
