@@ -87,13 +87,15 @@ class CommentResumePositionTest < ApplicationSystemTestCase
   end
 
   # Fires the same events the browser sends and waits for the reload to finish.
-  # scroll_to moves the reader right after the request is sent.
+  # scroll_to moves the reader right after the request is sent. Polled from Ruby:
+  # Capybara caps an async script at default_max_wait_time, which the resume
+  # dedupe window and two requests can exceed on a slow runner.
   def return_to_window(scroll_to: nil)
-    page.evaluate_async_script(<<~JS, scroll_to&.id)
+    page.execute_script(<<~JS, scroll_to&.id)
       const scrollTo = arguments[0]
-      const done = arguments[arguments.length - 1]
+      window.__chatReloaded = false
       document.querySelector('#comments-popup')
-        .addEventListener('comments--list:loaded', () => setTimeout(done, 500), { once: true })
+        .addEventListener('comments--list:loaded', () => { window.__chatReloaded = true }, { once: true })
       setTimeout(() => {
         window.dispatchEvent(new Event('focus'))
         document.dispatchEvent(new Event('visibilitychange'))
@@ -103,6 +105,10 @@ class CommentResumePositionTest < ApplicationSystemTestCase
         list.scrollTop += item.getBoundingClientRect().top - list.getBoundingClientRect().top + 10
       }, 1100)
     JS
+    page.document.synchronize(15) do
+      raise Capybara::ElementNotFound, "chat did not reload" unless page.evaluate_script("window.__chatReloaded")
+    end
+    sleep 0.5
   end
 
   def offset_of(message)
