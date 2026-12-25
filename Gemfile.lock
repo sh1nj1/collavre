@@ -272,7 +272,7 @@ GEM
     et-orbi (1.4.2)
       tzinfo
     eventmachine (1.2.7)
-    faraday (2.16.0)
+    faraday (2.17.0)
       faraday-net_http (>= 2.0, < 3.6)
       json
       logger
