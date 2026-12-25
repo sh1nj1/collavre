@@ -55,6 +55,17 @@ module Collavre
       end
     end
 
+    test "gaining or losing an author reaches the index" do
+      index_jobs
+      @comment.update!(user: nil)
+      index_jobs
+      assert_not SearchEntry.exists?(comment_id: @comment.id)
+
+      @comment.update!(user: @user)
+      index_jobs
+      assert SearchEntry.exists?(comment_id: @comment.id)
+    end
+
     test "a rolled back change queues nothing later" do
       index_jobs
       assert_no_enqueued_jobs(only: SearchIndexJob) do

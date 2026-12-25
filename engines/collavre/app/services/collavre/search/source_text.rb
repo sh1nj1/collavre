@@ -29,8 +29,6 @@ module Collavre
       end
 
       def comment(comment)
-        return "" if comment.waiting_notice?
-
         comment.content.to_s.gsub(COMMENT_TAGS, " ").squish
       end
 

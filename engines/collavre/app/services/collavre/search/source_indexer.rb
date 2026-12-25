@@ -8,7 +8,7 @@ module Collavre
       # A changed title marks the entries that use it as context in the same
       # transaction: once the new text is stored, no later run sees the change.
       def self.creative(id)
-        refresh(Creative.where(origin_id: nil), id, SearchEntry.where(creative_id: id)) do |creative, head|
+        refresh(Sources.creatives, id, SearchEntry.where(creative_id: id)) do |creative, head|
           text = SourceText.creative(creative)
           title_changed = head.digest.empty? || SourceText.cut_title(head.body) != SourceText.cut_title(text)
           StaleContext.creative(id) if title_changed
@@ -16,10 +16,8 @@ module Collavre
         end
       end
 
-      # A streaming reply is indexed when its final text is saved.
       def self.comment(id)
-        sources = Comment.where.not(content: Comment::STREAMING_PLACEHOLDER_CONTENT)
-        refresh(sources, id, SearchEntry.where(comment_id: id)) do |comment, _head|
+        refresh(Sources.comments, id, SearchEntry.where(comment_id: id)) do |comment, _head|
           [ SourceText.comment(comment), SourceText.comment_context(comment) ]
         end
       end
@@ -27,15 +25,17 @@ module Collavre
       # The entries are locked before the block reads any context, and a new
       # source gets a committed, stale chunk 0 first. So a rename either is
       # already visible to the block, or finds the entries and marks them after
-      # this run commits.
+      # this run commits. The row is locked before asking whether it still belongs
+      # in the index, so an edit cannot bring it back while its entries are removed.
       def self.refresh(sources, id, entries)
         sources.uncached do
           return unless claim(sources, id, entries)
 
           sources.transaction do
-            source = sources.lock.find_by(id: id)
+            source = sources.klass.lock.find_by(id: id)
             existing = entries.lock.order(:id).index_by(&:chunk_index)
-            next unless source && existing[0]
+            next entries.delete_all unless source && sources.exists?(id: id)
+            next unless existing[0]
 
             write(entries, existing, *yield(source, existing[0]), source.updated_at)
           end

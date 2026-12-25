@@ -14,11 +14,11 @@ module Collavre
       def self.stale(kind)
         case kind
         when "creative"
-          Creative.where(origin_id: nil)
-                  .joins("LEFT JOIN search_entries e ON e.creative_id = creatives.id AND e.chunk_index = 0")
-                  .where("e.source_updated_at IS NULL OR e.source_updated_at < creatives.updated_at")
+          Sources.creatives
+                 .joins("LEFT JOIN search_entries e ON e.creative_id = creatives.id AND e.chunk_index = 0")
+                 .where("e.source_updated_at IS NULL OR e.source_updated_at < creatives.updated_at")
         when "comment"
-          Comment.where.not(content: Comment::STREAMING_PLACEHOLDER_CONTENT)
+          Sources.comments
                  .joins("LEFT JOIN search_entries e ON e.comment_id = comments.id AND e.chunk_index = 0")
                  .where("e.source_updated_at IS NULL OR e.source_updated_at < comments.updated_at")
         else raise ArgumentError, "unknown search source: #{kind}"
