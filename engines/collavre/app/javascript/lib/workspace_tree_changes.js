@@ -71,7 +71,9 @@ function eventParents(controller, event) {
   const deleting = event?.type === 'creative-destroyed'
   const ids = deleting ? detail.creativeIds : detail.movedIds || detail.creativeIds
   if (detail.createdUnder) return new Set([String(detail.createdUnder)])
-  if (!ids?.length || (!deleting && !target)) return null
+  // Without the server's full list, links to a deleted origin may sit under
+  // parents this event does not name, so only a full read can drop them.
+  if (!ids?.length || !(deleting ? detail.completeIds : target)) return null
   return placementParents(controller, ids, target, detail.direction)
 }
 

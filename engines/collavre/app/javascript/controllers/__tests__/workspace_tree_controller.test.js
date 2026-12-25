@@ -1821,11 +1821,37 @@ describe('WorkspaceTreeController', () => {
       expect(fetchMock).toHaveBeenCalledTimes(1)
     })
 
+    test.each([
+      ['every parent of a complete id list', { creativeIds: ['2', '9'], completeIds: true }, ['1', '8']],
+      ['the full tree when linked placements may be missing', { creativeIds: ['2'] }, [null]],
+    ])('a delete with promoted children refetches %s', async (_label, detail, expected) => {
+      const leaf = (id, extra) => ({ id, label: `Row ${id}`, url: `/creatives?id=${id}`, children: [], ...extra })
+      const root = children => leaf(1, { children, has_children: children.length > 0 })
+      const other = children => leaf(8, { children, has_children: children.length > 0 })
+      controller.expandedCreativeIds.add('8')
+      controller.render([root([leaf(2)]), other([leaf(9, { content_id: 2 })])], { syncChat: false })
+      expect(controller.findWorkspaceItem(9)).not.toBeNull()
+      const requested = []
+      fetchMock.mockClear().mockImplementation(async path => {
+        const params = new URL(path, location.origin).searchParams
+        const id = expected[0] && params.get('id')
+        requested.push(id || null)
+        return { ok: true, json: async () => (id ? { workspace_parent_id: id, creatives: [] } : { creatives: [root([]), other([])] }) }
+      })
+
+      document.dispatchEvent(new CustomEvent('creative-destroyed', { detail }))
+      await settle()
+
+      expect(requested).toEqual(expected)
+      expect(controller.findWorkspaceItem(2)).toBeFalsy()
+      expect(controller.findWorkspaceItem(9)).toBeFalsy()
+    })
+
     test('refetches the parent when the delete may have promoted children', async () => {
       fetchMock.mockClear()
       fetchMock.mockResolvedValueOnce({ ok: true, json: async () => ({ workspace_parent_id: 1, creatives: [] }) })
 
-      document.dispatchEvent(new CustomEvent('creative-destroyed', { detail: { creativeIds: ['2'] } }))
+      document.dispatchEvent(new CustomEvent('creative-destroyed', { detail: { creativeIds: ['2'], completeIds: true } }))
       await settle()
 
       expect(fetchMock).toHaveBeenCalledTimes(1)
