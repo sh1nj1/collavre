@@ -93,7 +93,7 @@ export default class extends Controller {
   submitSearch(event) {
     if (event.key === 'Enter') {
       event.preventDefault()
-      this._applyFilters({ search: this.inputTarget.value })
+      this._navigate()
     }
   }
 
@@ -121,7 +121,6 @@ export default class extends Controller {
       } else {
         params.set('reaction_emoji', emoji)
       }
-      params.delete('page')
     })
   }
 
@@ -143,25 +142,18 @@ export default class extends Controller {
     })
   }
 
-  _applyFilters(overrides = {}) {
-    this._navigate((params) => {
-      if (!('search' in overrides)) return
-
-      const search = overrides.search
-      if (search.trim()) {
-        params.set('search', search)
-      } else {
-        params.delete('search')
-      }
-    })
-  }
-
   // The popup lives in the GNB, outside the workspace frame, so a frame-only
   // navigation leaves it open and showing the previous filter state.
   _navigate(mutate) {
+    const search = this.inputTarget.value
     const url = buildFilterUrl(
       { indexPath: this.indexPathValue, onIndex: this.onIndexValue },
-      mutate
+      (params) => {
+        if (search.trim()) params.set('search', search)
+        else params.delete('search')
+        params.delete('page')
+        mutate?.(params)
+      }
     )
 
     this.close()
