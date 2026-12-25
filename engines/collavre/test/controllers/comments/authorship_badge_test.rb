@@ -31,7 +31,7 @@ module Collavre
         get creative_comments_path(@creative, topic_id: @topic.id)
 
         assert_response :success
-        expected.each { |comment, label| assert_select "#comment_#{comment.id} .comment-byline .authorship-label", text: /#{label}\z/ }
+        expected.each { |comment, label| assert_select "#comment_#{comment.id} .comment-byline .authorship-label", text: label }
         assert_select "#comment_#{plain.id}"
         assert_select "#comment_#{plain.id} .authorship-label", count: 0
       end
@@ -45,7 +45,7 @@ module Collavre
 
         labels.each_value { |values| values.each { |value| assert_no_match(/translation missing/i, value) } }
         labels[:en].zip(labels[:ko]).each { |en, ko| assert_not_equal en, ko }
-        assert_includes labels[:ko], "↪ 자동 · 루프 계속"
+        assert_includes labels[:ko], "자동 · 루프 계속"
       end
 
       test "a longer list reads authorships and authors in the same number of queries" do
