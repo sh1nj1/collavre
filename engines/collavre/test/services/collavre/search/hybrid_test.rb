@@ -36,6 +36,7 @@ module Collavre
           end
         end
         assert Hybrid.enabled?
+        assert_equal "halfvec(768)", embedding_type
         EmbeddingGemma.stub(:query, @vector) { assert_equal [ @child ], search("related") }
       end
 
@@ -141,7 +142,28 @@ module Collavre
         end
       end
 
+      test "backfill converts cached vectors without embedding them again" do
+        prepare_index
+        entries = SearchEntry.where(creative_id: @child.id)
+        embed(entries)
+        db = SearchEntry.connection
+        db.execute("ALTER TABLE collavre_search.gemma ALTER COLUMN embedding TYPE vector(768) USING embedding::vector(768)")
+        assert_equal "vector(768)", embedding_type
+
+        EmbeddingGemma.stub(:embed, ->(*) { flunk "already embedded" }) { EmbeddingBackfill.run(entries) }
+
+        assert_equal "halfvec(768)", embedding_type
+        EmbeddingGemma.stub(:query, @vector) { assert_equal [ @child ], search("related") }
+      end
+
       private
+
+      def embedding_type
+        SearchEntry.connection.select_value(<<~SQL)
+          SELECT format_type(atttypid, atttypmod) FROM pg_attribute
+          WHERE attrelid = 'collavre_search.gemma'::regclass AND attname = 'embedding'
+        SQL
+      end
 
       def prepare_index(enable: true)
         db = SearchEntry.connection

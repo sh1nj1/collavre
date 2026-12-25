@@ -82,7 +82,7 @@ module Collavre
         vector = EmbeddingGemma.query(@query)
         return [] unless vector
 
-        distance = SearchEntry.sanitize_sql_array([ "MIN(g.embedding <=> ?::vector)", vector.to_json ])
+        distance = SearchEntry.sanitize_sql_array([ "MIN(g.embedding <=> ?::halfvec(768))", vector.to_json ])
         ranked = sources.flat_map do |rows|
           rows.joins("JOIN collavre_search.gemma g ON g.entry_id = e.id AND g.digest = e.digest")
             .group("creatives.id").having("#{distance} <= 0.6").order(Arel.sql(distance), "creatives.id")
