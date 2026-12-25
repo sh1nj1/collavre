@@ -139,6 +139,7 @@ ko:
       copy_link_error: 링크를 복사할 수 없습니다
       approve_button: 승인
       cancel_button: 취소
+      invalidated_label: 효력 만료
       cancelled_label: 취소됨
       deny_button: 거부
       approve_not_allowed: 지정된 승인자만 이 댓글을 승인할 수 있습니다.

@@ -13,6 +13,6 @@ export function approvalRequestOptions(button) {
       'Content-Type': 'application/json',
       'Accept': 'text/html'
     },
-    body: JSON.stringify({ reason })
+    body: JSON.stringify({ reason, request_id: button.dataset.requestId })
   }
 }

@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_25_090001) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_26_010000) do
   create_table "active_storage_attachments", force: :cascade do |t|
     t.bigint "blob_id", null: false
     t.datetime "created_at", null: false
@@ -370,6 +370,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_25_090001) do
     t.integer "review_comment_id"
     t.datetime "updated_at", null: false
     t.integer "version_number", null: false
+    t.string "external_version_id"
+    t.json "action_snapshot"
     t.index ["comment_id", "version_number"], name: "index_comment_versions_on_comment_id_and_version_number", unique: true
     t.index ["comment_id"], name: "index_comment_versions_on_comment_id"
     t.index ["review_comment_id"], name: "index_comment_versions_on_review_comment_id"
@@ -408,6 +410,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_25_090001) do
     t.json "quote_anchors"
     t.integer "inbox_reply_id"
     t.json "question_card"
+    t.string "request_key"
     t.index ["action_executed_by_id"], name: "index_comments_on_action_executed_by_id"
     t.index ["approver_id"], name: "index_comments_on_approver_id"
     t.index ["async_approval_recovery_pending"], name: "index_comments_on_pending_async_approval"
@@ -423,6 +426,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_25_090001) do
     t.index ["notification_key"], name: "index_comments_on_notification_key", unique: true, where: "notification_key IS NOT NULL"
     t.index ["quoted_comment_id"], name: "index_comments_on_quoted_comment_id"
     t.index ["quoted_creative_id"], name: "index_comments_on_quoted_creative_id"
+    t.index ["request_key"], name: "index_comments_on_request_key", unique: true, where: "request_key IS NOT NULL"
     t.index ["selected_version_id"], name: "index_comments_on_selected_version_id"
     t.index ["task_id"], name: "index_comments_on_task_id"
     t.index ["topic_id", "topic_assigned_at"], name: "index_comments_on_topic_and_assigned_at"
@@ -1503,6 +1507,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_25_090001) do
     t.datetime "sealed_at"
     t.json "selected_agent_ids", default: [], null: false
     t.datetime "updated_at", null: false
+    t.index "(context ->> 'approval_key')", name: "index_workflow_executions_on_approval_key", where: "(context ->> 'approval_key') IS NOT NULL"
     t.index ["chain_id", "input_event_id"], name: "workflow_execution_identity", unique: true
     t.index ["chain_id", "rule_id"], name: "index_workflow_executions_on_chain_id_and_rule_id"
     t.index ["chain_id"], name: "index_workflow_executions_on_chain_id"

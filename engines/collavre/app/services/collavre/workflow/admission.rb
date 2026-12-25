@@ -5,7 +5,7 @@ module Collavre
     # Selection is a preview. Only this boundary owns durable workflow effects.
     class Admission
       def initialize(context, selection, invocation: nil, context_for: nil, scheduling_hooks: nil)
-        @context = context.except("workflow_execution_id", "invocation")
+        @context = context.except("workflow_execution_id", "invocation", "approval_key", "approval_version", "approval_recipient")
         @selection = selection
         @rule = selection.workflow_rule
         @context_for, @scheduling_hooks = context_for, scheduling_hooks
@@ -60,9 +60,10 @@ module Collavre
 
       def reserve_execution(row, error)
         chain = row.chain
-        decisions = error ? [] : Orchestration::Scheduler.new(@invocation&.scheduling_context || @context).schedule(@selection.agents, scheduling_hooks: @scheduling_hooks)
+        decisions = error ? [] : schedule(row)
         admitted = decisions.reject { |decision| decision[:timing] == :rejected }
         error ||= chain.reservation_reason(row.rule_id, @context.dig("event", "depth"), admitted.size)
+        error ||= admit_request(row, admitted)
         row.decisions = decisions.map { |d| d.except(:agent).merge(agent_id: d[:agent].id).deep_stringify_keys }
         row.save!
         return row.tap { row.seal!(error) } if error
@@ -71,6 +72,23 @@ module Collavre
         @new_reservation = true
         initialize_handler(row, admitted)
         row
+      end
+
+      def schedule(row)
+        return [] if row.rule_snapshot.dig("request", "action") == "invalidate"
+
+        Orchestration::Scheduler.new(@invocation&.scheduling_context || @context)
+          .schedule(@selection.agents, scheduling_hooks: @scheduling_hooks)
+      end
+
+      def admit_request(row, admitted)
+        request = row.rule_snapshot["request"]
+        return unless request
+
+        agents = request["action"] == "invalidate" ? @selection.agents : admitted.pluck(:agent)
+        return if agents.empty?
+
+        agents.one? ? @invocation.admit_request(agents.first) : "invalid_request"
       end
 
       def initialize_handler(row, admitted)

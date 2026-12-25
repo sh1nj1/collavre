@@ -25,7 +25,7 @@ module Collavre
         status = @comment.approval_status(Current.user)
         return render_approval_status_error(status) unless status == :ok
 
-        ApprovalGateDecision.new(@comment, Current.user).call(decision, reason: params[:reason])
+        ApprovalGateDecision.new(@comment, Current.user, request_id: params[:request_id]).call(decision, reason: params[:reason])
         @comment.reload
         render partial: "collavre/comments/comment", formats: [ :html ], locals: { comment: @comment, current_topic_id: current_topic_context }
       rescue ApprovalGateDecision::InvalidDecision => e

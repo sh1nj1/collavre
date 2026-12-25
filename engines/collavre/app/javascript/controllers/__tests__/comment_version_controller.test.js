@@ -26,6 +26,18 @@ describe('comment version run metadata', () => {
     global.fetch = jest.fn().mockResolvedValue({ ok: true, headers: new Headers(), json: async () => ({ versions, selected_version_id: 2, total: 2 }) })
   })
   afterEach(() => { app.stop(); document.body.innerHTML = ''; jest.restoreAllMocks() })
+  test('history hides live decisions and renders the snapshot as text', async () => {
+    document.querySelector('#comment_1').className = 'comment-item'
+    controller.element.insertAdjacentHTML('beforeend', '<span data-comment-version-target="history"></span><div class="comment-approval-reason"></div>')
+    await controller.fetchVersions()
+    controller.versions = [{ ...versions[0], history: '<old>' }, versions[1]]
+    await controller.prev()
+    expect(controller.historyTarget.textContent).toBe('<old>')
+    expect(document.querySelector('.comment-approval-reason').hidden).toBe(true)
+    await controller.next()
+    expect(document.querySelector('.comment-approval-reason').hidden).toBe(false)
+    expect(fetch).toHaveBeenCalledTimes(1)
+  })
   test('navigation displays content and audit options from the same version', async () => {
     await controller.prev()
     expect(document.querySelector('.comment-content').textContent).toContain('Old answer')

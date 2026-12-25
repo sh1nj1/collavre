@@ -45,7 +45,7 @@
         </div>
       </details>
       <% decisions.each do |decision| %>
-        <button type="button" class="<%= decision %>-comment-btn" data-attention-action="decide"
+        <button type="button" class="<%= decision %>-comment-btn" data-attention-action="decide" data-request-id="<%= attention.source_comment.approval_gate_action&.dig("request_id") %>"
                 data-url="<%= attention_decision_path(attention, decision) %>"><%= t("collavre.comments.#{decision}_button") %></button>
       <% end %>
       <% if attention_repliable?(attention) %>

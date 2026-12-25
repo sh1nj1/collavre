@@ -34,6 +34,7 @@ module Collavre
       def invocation_reason
         invocation = @context["invocation"]
         return unless invocation
+        return "scope_changed" unless ApprovalRequest.current?(@execution)
         topic = Topic.find_by(id: invocation.dig("topic", "id"))
         return "scope_changed" unless Invocation.usable_topic?(topic, @chain.creative_id)
         comment_reason(Comment.find_by(id: invocation.dig("comment", "id")), topic_id: topic.id)

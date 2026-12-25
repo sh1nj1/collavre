@@ -35,7 +35,7 @@ module Collavre
         return false unless quoted_comment
         return false unless quoted_comment.user_id == @agent.id
         return false unless quoted_comment.creative_id == @original_comment.creative_id
-        return false if quoted_comment.private?
+        return false if quoted_comment.private? || quoted_comment.approval_action?
         same_topic_or_anchor?(quoted_comment)
       end
 
@@ -50,6 +50,7 @@ module Collavre
       # The caller verifies ownership and scope for either review path.
       def record_revision(quoted_comment, response_content, task, agent_run_options)
         quoted_comment.with_lock do
+          return false if quoted_comment.approval_action?
           save_versions(quoted_comment, response_content, agent_run_options)
         end
 

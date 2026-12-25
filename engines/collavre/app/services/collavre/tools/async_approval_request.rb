@@ -7,7 +7,8 @@ module Collavre
         task = Task.find_by(id: task_id)
         task&.with_lock do
           authorize!(task)
-          approver_id = approver_user_id || AiAgent::TaskWorkspaceUser.resolve(task)&.id || 0
+          approver_id = approver_user_id || Workflow::ApprovalRequest.recipient_id(task) ||
+            AiAgent::TaskWorkspaceUser.resolve(task)&.id || 0
           approver = ApprovalRequestService.approver!(task, question, approver_id)
           gate = task.async_approval_gates.first || create_gate(task, question, approver)
           return { status: "pending", request_id: gate.approval_gate_action["request_id"],
@@ -33,7 +34,7 @@ module Collavre
       end
 
       def create_gate(task, question, approver)
-        Comment.create!(creative: task.creative, topic_id: task.topic_id, user: task.agent,
+        Comments::RequestComment.create!(task, creative: task.creative, topic_id: task.topic_id, user: task.agent,
           approver: approver, content: question, private: false, async_approval_task_id: task.id,
           action: { action: "approval_gate", mode: "async", task_id: task.id,
                     request_id: SecureRandom.uuid }.to_json)

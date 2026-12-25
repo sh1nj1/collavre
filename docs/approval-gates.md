@@ -191,3 +191,43 @@ normal decision and does not authorize the proposed action.
 
 This requires the server version containing Codex support. Claude Channel still
 uses its plugin tool; native Collavre turns keep their original pause/resume path.
+
+## Refreshing a workflow approval
+
+Add a top-level `request` to a routed workflow rule with one responder. A tool
+handler renders the question on the server and waits for a decision before
+calling a model. An agent handler can instead compose the question and call
+`approval_request` for the configured recipient. For example, these fields
+can be added to a rule whose event supplies a document ID and revision.
+
+```yaml
+handler:
+  type: tool
+  name: approval_request
+  agent_ids: [42]
+  arguments:
+    question: "Publish document {{ document.id }} at {{ document.revision }}?"
+    approver_user_id: 123
+request:
+  request_id: "document:{{ document.id }}:publish"
+  version_id: "{{ document.revision }}"
+  action: request
+```
+
+Use an operation-specific request ID. The scope includes the target topic,
+invocation author, agent and approver. The tool argument takes precedence over
+`request.approver_user_id`, which defaults to the invocation author. An agent that
+calls `approval_request` without an approver gets this recipient; naming anyone
+else returns a tool error. Keep the
+scope identical on the invalidation rule and set `action: invalidate` and
+`reason: revision_changed`. Supply the incoming revision on a change event.
+Invalidation closes the gate without creating a task or adding a version.
+
+IDs are opaque strings. Older event timestamps and previously seen revisions
+are ignored. Producers must supply reliable event order for unseen revisions.
+Use `reissue: true` only for a deliberate fresh request, as each distinct
+event can then issue the same revision again. Unkeyed rules are unchanged.
+
+Reissue replaces the comment ID and its URL. The start message stays in place.
+The approval's version history is read-only. Clients deciding a keyed gate must
+send the current card's UUID as `request_id`, distinct from the logical ID above.

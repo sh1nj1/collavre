@@ -36,13 +36,15 @@ module Collavre
         @execution.context.merge("topic" => { "id" => topic.id })
       end
 
+      def admit_request(agent)
+        topic.with_lock { ApprovalRequest.new(@execution, topic, author_id, agent).admit }
+      end
+
       def persist!(agents:)
         topic.with_lock do
           next unless self.class.usable_topic?(topic, creative.id) && creative.reload.archived_at.nil?
           next if loop_busy?
-          comment = creative.comments.create!(topic: topic, user_id: author_id,
-            content: instruction_content(agents), authorship: CommentAuthorship.new(source: "workflow_start"),
-            skip_default_user: true, skip_dispatch: true, skip_create_notifications: true)
+          comment = start_comment(agents)
           payload = comment.dispatch_payload.deep_stringify_keys
           payload["chat"] = chat_context(comment, agents)
           payload["sender"] = SystemEvents::ContextBuilder.sender_context_for(comment.user)
@@ -52,6 +54,19 @@ module Collavre
         end
       end
       private
+
+      def start_comment(agents)
+        key = @execution.context["approval_key"]
+        comment = topic.comments.find_by(request_key: "start:#{key}") if key
+        if comment
+          comment.update!(content: instruction_content(agents), skip_dispatch: true)
+          return comment
+        end
+
+        creative.comments.create!(topic: topic, user_id: author_id, request_key: key && "start:#{key}",
+          content: instruction_content(agents), authorship: CommentAuthorship.new(source: "workflow_start"),
+          skip_default_user: true, skip_dispatch: true, skip_create_notifications: true)
+      end
 
       # topic_source: event runs in the topic the event came from. An event
       # without a topic this creative can run in falls back to Main.

@@ -560,7 +560,179 @@ module Collavre
         end
       end
 
+      test "refreshes a keyed approval once, preserves history and fences stale decisions" do
+        @agent.update!(tools: [ "approval_request" ])
+        configure("handler" => { "type" => "tool", "name" => "approval_request",
+          "arguments" => { "question" => "Proceed with {{ creative.id }}?" } },
+          "request" => { "request_id" => "publish:{{ creative.id }}", "version_id" => "first", "action" => "request" })
+        first = execute
+        anchor = invocation(first)
+        original = deliver_gate(first)
+        decision = Comments::ApprovalGateDecision
+        reaction = original.comment_reactions.create!(user: @owner, emoji: "👍")
+        activity = original.activity_logs.create!(activity: "approval", user: @owner)
+        notice = @creative.comments.create!(topic: anchor.topic, user: @owner, content: "notice", skip_dispatch: true)
+        attention = InboxAttention.track!(inbox_comment: notice, recipient: @owner, kind: "approval", source_comment: original)
+        uuid = original.approval_gate_action.fetch("request_id")
+        assert_raises(decision::InvalidDecision) { decision.new(original, @owner).call("approved") }
+        decision.new(original, @owner, request_id: uuid).call("denied", reason: "change it")
+        reply = @creative.comments.create!(topic: anchor.topic, user: @owner, content: "reply", quoted_comment: original, skip_dispatch: true)
+        new_event!
+        assert_equal "ignored", execute.reason
+        configure("request" => { "action" => "invalidate", "reason" => "changed", "version_id" => "second" })
+        new_event!
+        invalidated = execute
+        assert_equal "invalidated", invalidated.reason
+        assert_empty invalidated.decisions
+        assert_empty invalidated.admissions
+        assert_equal "invalidated", original.reload.attention_decision
+        assert_predicate first.tasks.first.reload, :cancelled?
+        configure("request" => { "version_id" => "third" })
+        new_event!
+        assert_equal "invalidated", execute.reason
+        configure("request" => { "action" => "request" })
+        new_event!
+        second = execute
+        assert_equal anchor, invocation(second)
+        card = deliver_gate(second)
+        assert_operator card.id, :>, reply.id
+        assert_equal card.id, reply.reload.quoted_comment_id
+        assert_not Comment.exists?(original.id)
+        assert_equal card, reaction.reload.comment
+        assert_equal card, activity.reload.comment
+        assert_equal card, attention.reload.source_comment
+        assert_equal 1, card.sourced_inbox_attentions.unresolved.count
+        assert attention.waiting?
+        assert_equal 2, card.comment_versions_count
+        assert_equal %w[first third], card.comment_versions.order(:version_number).pluck(:external_version_id)
+        assert_equal "change it", card.comment_versions.order(:version_number).first.action_snapshot.dig("decision", "reason")
+        assert_equal 2, card.selected_version.version_number
+        assert_nil card.action_executed_at
+        assert_raises(decision::InvalidDecision) { decision.new(card, @owner, request_id: uuid).call("approved") }
+        configure("request" => { "version_id" => "first" })
+        new_event!
+        assert_equal "ignored", execute.reason
+        decision.new(card, @owner, request_id: card.approval_gate_action["request_id"]).call("approved")
+        assert_equal "approved", card.reload.selected_version.action_snapshot.dig("decision", "decision")
+      end
+
+      test "a pending request can only be reissued for the same version explicitly" do
+        @agent.update!(tools: [ "approval_request" ])
+        configure("handler" => { "type" => "tool", "name" => "approval_request",
+          "arguments" => { "question" => "Publish?" } },
+          "request" => { "request_id" => "publish", "version_id" => "v1", "action" => "request" })
+        execution = execute
+        original = deliver_gate(execution)
+        new_event!
+        assert_equal "ignored", execute.reason
+        configure("request" => { "reissue" => true })
+        new_event!
+        replacement = execute
+        assert_predicate execution.tasks.first.reload, :cancelled?
+        card = deliver_gate(replacement)
+        assert_not_equal original.id, card.id
+        assert_equal %w[v1 v1], card.comment_versions.pluck(:external_version_id)
+        configure("request" => { "version_id" => "older" })
+        new_event!
+        @context["event"]["occurred_at"] = 1.hour.ago.iso8601
+        assert_equal "ignored", execute.reason
+        assert_nil card.reload.action_executed_at
+      end
+
+      test "refresh locks a pending native task before its gate comment" do
+        @agent.update!(tools: [ "approval_request" ])
+        configure("handler" => { "type" => "tool", "name" => "approval_request",
+          "arguments" => { "question" => "Publish?" } },
+          "request" => { "request_id" => "publish", "version_id" => "v1", "action" => "request" })
+        first = execute
+        gate = deliver_gate(first)
+        task = first.tasks.first
+        configure("request" => { "action" => "invalidate", "reason" => "changed" })
+        new_event!
+        locked = record_locks(Task, Comment) { assert_equal "invalidated", execute.reason }
+        assert_equal %w[Collavre::Task Collavre::Comment], locked.first(2)
+        assert_predicate task.reload, :cancelled?
+        assert_equal "changed", gate.reload.approval_gate_action["invalidation_reason"]
+      end
+
+      test "agent approvals default to the configured recipient and reject another approver" do
+        recipient = users(:two)
+        CreativeShare.create!(creative: @creative, user: recipient, shared_by: @owner, permission: :read)
+        configure("request" => { "request_id" => "publish", "version_id" => "v1", "action" => "request",
+          "approver_user_id" => recipient.id })
+        execution = execute
+        row = execution.admissions.first!
+        task = Task.create!(name: "Responder", agent: @agent, creative: @creative, topic_id: row.context.dig("topic", "id"),
+          status: "running", workflow_execution_id: execution.id, trigger_event_name: "comment_created",
+          trigger_event_payload: row.context)
+        service = Tools::ApprovalRequestService
+        assert_raises(ArgumentError) { service.approver!(task, "Publish?", @owner.id) }
+        assert_equal recipient, service.approver!(task, "Publish?", recipient.id)
+        approver = service.approver!(task, "Publish?", nil)
+        assert_equal recipient, approver
+        error = ApprovalGatePendingError.new(tool_call: { id: "ask", name: "approval_request", arguments: {} },
+          task: task, question: "Publish?", approver: approver, messages: [])
+        handler = AiAgent::ApprovalGateHandler.new(task: task, agent: @agent, context: row.context, creative: @creative)
+        locked = record_locks(Topic, Task) { handler.handle(error) }
+        assert_equal %w[Collavre::Topic Collavre::Task], locked.first(2)
+        card = @creative.comments.find_by!(request_key: execution.context["approval_key"])
+        assert_equal recipient, card.approver
+        assert_predicate task.reload, :pending_approval?
+      end
+
+      test "async agent approvals default to the configured recipient" do
+        recipient = users(:two)
+        CreativeShare.create!(creative: @creative, user: recipient, shared_by: @owner, permission: :read)
+        configure("request" => { "request_id" => "publish", "version_id" => "v1", "action" => "request",
+          "approver_user_id" => recipient.id })
+        execution = execute
+        row = execution.admissions.first!
+        gateway = AgentGateway.create!(name: "Test", owner: @owner, base_url: "https://gateway.example.com",
+          admin_key: "test", completion_key: "test", tenant_id: "test")
+        @agent.update!(agent_gateway: gateway, llm_vendor: "cli_proxy", llm_model: "codex", created_by_id: @owner.id,
+          tools: [ "approval_request" ])
+        task = Task.create!(name: "Codex", agent: @agent, creative: @creative, topic_id: row.context.dig("topic", "id"),
+          status: "running", workflow_execution_id: execution.id, trigger_event_name: "comment_created",
+          trigger_event_payload: row.context)
+        result = Current.set(user: @agent, agent_turn: nil) do
+          Tools::ApprovalRequestService.new.call(question: "Publish?", task_id: task.id)
+        end
+        assert_equal "pending", result[:status], result.inspect
+        assert_equal recipient, task.async_approval_gates.first.approver
+      end
+
+      test "missing template values fail closed and invalid actions are rejected" do
+        configure("request" => { "request_id" => "publish:{{ missing.id }}", "version_id" => "a", "action" => "request" })
+        assert_equal "invalid_request", execute.reason
+        configure("request" => { "action" => "cancel" })
+        assert_nil Rule.from(@rule)
+        configure("request" => { "action" => "invalidate" })
+        assert_nil Rule.from(@rule)
+      end
+
+      def deliver_gate(execution)
+        row = execution.admissions.first!
+        Recovery.execution(execution)
+        WorkflowOutboxJob.perform_now(row.id, row.reload.claim_token)
+        assert row.task.pending_approval?, row.task.status
+        @creative.comments.where(user: @agent, topic_id: row.task.topic_id).last!
+      end
+
       private
+
+      # SQLite ignores row locks, so assert the order they are requested in.
+      def record_locks(*models)
+        locked = []
+        original = ActiveRecord::Relation.instance_method(:lock)
+        ActiveRecord::Relation.define_method(:lock) do |*args|
+          locked << klass.name if args.first != false && models.include?(klass)
+          original.bind_call(self, *args)
+        end
+        yield
+        locked
+      ensure
+        ActiveRecord::Relation.define_method(:lock, original)
+      end
 
       def configure(attributes)
         data = @rule.data.deep_merge("workflow_rule" => attributes)

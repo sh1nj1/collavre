@@ -8,6 +8,7 @@ module Collavre
 
         @comment.with_lock do
           payload = @comment.approval_gate_action
+          validate_request!
           validate_async!(payload)
           result = { decision: decision, reason: reason.to_s.strip.presence, decided_by: @user.id }
           @comment.update!(action: payload.merge("decision" => result).to_json,

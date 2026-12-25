@@ -72,7 +72,7 @@ module Collavre
         render json: { error: I18n.t("collavre.comments.github_synced_readonly") }, status: :forbidden and return
       end
 
-      if @comment.user == Current.user
+      if @comment.user == Current.user && !@comment.request_key
         safe_params = comment_params.except(:quoted_comment_id, :quoted_text, :quoted_creative_id, :quote_anchors, :agent_run_options)
         validate_topic_id!(safe_params[:topic_id]) or return
 

@@ -10,6 +10,7 @@ module Collavre
         # is gone (deleted, or moved out of the task's topic) nothing can approve
         # or deny, so the paused task would hold its slot forever.
         # Separate names: Rails keeps only the last *_commit registration of a method.
+        after_update :snapshot_approval, if: -> { request_key && selected_version_id && saved_change_to_action? && approval_gate? }
         around_destroy :serialize_async_withdrawal
         around_update :serialize_async_withdrawal, if: -> { will_save_change_to_topic_id? || will_save_change_to_creative_id? }
         after_destroy_commit :abandon_deleted_approval_gate, if: :approval_gate?
@@ -36,7 +37,43 @@ module Collavre
         nil
       end
 
+      def approval_snapshot
+        approval_gate_action.slice("request_id", "decision", "cancelled", "reason", "invalidated_at", "invalidation_reason")
+          .merge("approver_id" => approver_id, "decided_at" => action_executed_by_id && action_executed_at&.iso8601)
+      end
+
+      # The native task still holding this gate's call; async gates have none.
+      def pending_gate_task
+        payload = approval_gate_action
+        return if payload["mode"] == "async"
+
+        task = Task.find_by(id: payload["task_id"], agent_id: user_id)
+        task if task&.pending_tool_call&.dig("tool_call_id") == payload["tool_call_id"]
+      end
+
+      # Callers hold the lock on pending_gate_task before this comment's lock.
+      def invalidate_approval!(reason)
+        payload = approval_gate_action
+        return if payload["invalidated_at"]
+
+        if payload["mode"] == "async"
+          withdraw_async_continuation(payload)
+        else
+          task = pending_gate_task
+          if task&.cancel_if_active!(statuses: %w[pending_approval pending queued])
+            ActiveRecord.after_all_transactions_commit { task.release_cancelled_gate }
+          end
+        end
+        update!(action: payload.merge("invalidated_at" => Time.current.iso8601, "invalidation_reason" => reason).to_json,
+          action_executed_at: action_executed_at || Time.current, async_approval_recovery_pending: false)
+        InboxAttention.resolve_for_decision(self)
+      end
+
       private
+
+      def snapshot_approval
+        selected_version.update!(action_snapshot: approval_snapshot)
+      end
 
       def serialize_async_withdrawal
         return yield unless approval_gate_action&.dig("mode") == "async"
