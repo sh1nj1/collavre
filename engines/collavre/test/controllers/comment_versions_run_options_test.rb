@@ -16,6 +16,19 @@ class CommentVersionsRunOptionsTest < ActionDispatch::IntegrationTest
     @url = creative_comment_versions_path(@creative, @comment)
   end
 
+  test "gate history is readable but cannot be restored or deleted by the owner" do
+    @comment.update!(action: { action: "approval_gate", request_id: "current" }.to_json, approver: @user, request_key: "approval")
+    @old.update!(action_snapshot: { approver_id: @user.id, decision: { decision: "denied", reason: "obsolete" } })
+    get @url, as: :json
+    assert_includes response.parsed_body.fetch("versions").first["history"], "obsolete"
+    post "#{@url}/#{@old.id}/select"
+    assert_response :forbidden
+    delete "#{@url}/#{@old.id}"
+    assert_response :forbidden
+    assert_equal @latest, @comment.reload.selected_version
+    assert_equal 2, @comment.comment_versions.count
+  end
+
   test "index pairs each version with its own escaped audit chip" do
     @old.update!(agent_run_options: { "model" => "<script>bad</script>", "reasoning_effort" => "low" })
     get @url, headers: { "Accept" => "application/json" }

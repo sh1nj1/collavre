@@ -33,7 +33,7 @@ module Collavre
       end
 
       def create_gate(task, question, approver)
-        Comment.create!(creative: task.creative, topic_id: task.topic_id, user: task.agent,
+        Comments::RequestComment.create!(task, creative: task.creative, topic_id: task.topic_id, user: task.agent,
           approver: approver, content: question, private: false, async_approval_task_id: task.id,
           action: { action: "approval_gate", mode: "async", task_id: task.id,
                     request_id: SecureRandom.uuid }.to_json)

@@ -339,6 +339,12 @@
     border-radius: 999px;
 }
 
+.comment-item .approval-badge[hidden],
+.comment-item .comment-approval-reason[hidden] {
+    display: none;
+}
+
+.approval-badge.invalidated-label,
 .approval-badge.cancelled-label {
     background: var(--surface-btn);
     color: var(--text-secondary);

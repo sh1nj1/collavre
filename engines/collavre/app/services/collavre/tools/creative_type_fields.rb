@@ -36,6 +36,8 @@ module Collavre
         "body_pattern: 'regular expression', liquid: 'Liquid condition', scope: 'direct'|'subtree', " \
         "judge (post_response and pre_routing only): {questions: {name: {type: 'choice', instructions:, options: {A:, B:}}}, " \
         "pass_if: {name: 'A'}}}. " \
+        "request (optional, one routed agent or approval_request tool): {request_id: 'Liquid template', " \
+        "version_id: 'Liquid template', action: 'request'|'invalidate', reason: 'required for invalidate', reissue: false}. " \
         "topic_name (optional): execution topic name. topic_seed (optional): 'branch_main' to branch it from Main. " \
         "topic_source (optional, instead of topic_name and topic_seed): 'event' to run in the topic the event came " \
         "from, or Main when the event has none. " \

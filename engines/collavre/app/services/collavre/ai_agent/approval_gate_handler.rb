@@ -25,7 +25,7 @@ module Collavre
       end
 
       def create_approval_comment(error, summary: nil)
-        Comment.create!(
+        Comments::RequestComment.create!(@task,
           creative: @creative, topic_id: @task.topic_id,
           user: @agent, approver: error.approver, private: false,
           content: error.question,

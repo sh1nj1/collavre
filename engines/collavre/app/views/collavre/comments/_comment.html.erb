@@ -52,6 +52,9 @@
     <% end %>
     <% if comment.action_executed_at.present? %>
       <%= render "collavre/comments/approval_badge", status: comment.attention_decision %>
+      <% if (reason = comment.approval_gate_action&.dig("invalidation_reason")) %>
+        <span class="approval-invalidation"><%= reason %></span>
+      <% end %>
     <% elsif has_pending_action %>
       <%= render "collavre/comments/approval_badge", status: "pending" %>
     <% end %>
@@ -152,8 +155,12 @@
         v<%= selected_index %>/<%= version_count %>
       </span>
       <button class="comment-version-btn" data-action="click->comment-version#next" data-comment-version-target="nextBtn" title="<%= t('collavre.comments.versions.next') %>">▶</button>
+      <% if comment.approval_action? %>
+        <span data-comment-version-target="history"><%= comment.selected_version&.external_version_id %></span>
+      <% else %>
       <button class="comment-version-select-btn" data-action="click->comment-version#selectVersion" data-comment-version-target="selectBtn" title="<%= t('collavre.comments.versions.select') %>" disabled>✓ <%= t('collavre.comments.versions.select') %></button>
       <button class="comment-version-delete-btn" data-action="click->comment-version#deleteVersion" data-comment-version-target="deleteBtn" data-confirm-message="<%= t('collavre.comments.versions.delete_confirm') %>" title="<%= t('collavre.comments.versions.delete') %>" disabled>✕</button>
+      <% end %>
     </div>
   <% end %>
 

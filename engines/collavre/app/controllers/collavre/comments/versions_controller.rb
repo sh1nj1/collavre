@@ -10,9 +10,13 @@ module Collavre
       before_action :authorize_version_change!, only: [ :select, :destroy ]
 
       def index
-        versions = @comment.comment_versions.order(:version_number).map do |v|
+        records = @comment.comment_versions.order(:version_number).to_a
+        ids = records.filter_map { |version| version.action_snapshot&.dig("approver_id") }
+        @approvers = User.where(id: ids).index_by(&:id)
+        versions = records.map do |v|
           {
             id: v.id,
+            history: approval_history(v), external_version_id: v.external_version_id,
             version_number: v.version_number,
             content: v.content,
             agent_run_options: v.agent_run_options,
@@ -53,8 +57,19 @@ module Collavre
 
       private
 
+      def approval_history(version)
+        snapshot = version.action_snapshot
+        return unless snapshot
+
+        decision = snapshot["decision"] || {}
+        status = snapshot["cancelled"] ? "cancelled" : decision["decision"]
+        [ version.external_version_id, (I18n.t("collavre.comments.#{status}_label") if status),
+          @approvers[snapshot["approver_id"]]&.display_name, snapshot["decided_at"],
+          decision["reason"] || snapshot["reason"], snapshot["invalidation_reason"] ].compact.join(" · ")
+      end
+
       def authorize_version_change!
-        return if @comment.user == Current.user || @creative.has_permission?(Current.user, :admin)
+        return if !@comment.approval_action? && (@comment.user == Current.user || @creative.has_permission?(Current.user, :admin))
 
         render json: { error: I18n.t("collavre.comments.not_owner") }, status: :forbidden
       end

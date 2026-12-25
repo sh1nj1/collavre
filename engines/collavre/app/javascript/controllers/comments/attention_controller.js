@@ -359,7 +359,7 @@ export default class extends Controller {
             const response = await csrfFetch(url, {
                 method,
                 headers: { "Content-Type": "application/json", Accept: "text/html, application/json" },
-                body: JSON.stringify({ reason }),
+                body: JSON.stringify({ reason, request_id: button.dataset.requestId }),
             })
             if (!response.ok) throw new Error(await responseError(response, this.failedTextValue))
             this.load()

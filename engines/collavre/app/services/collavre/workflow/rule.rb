@@ -118,6 +118,11 @@ module Collavre
           parse_topic_seed
           parse_topic_source
           parse_run
+          if payload.key?("request")
+            supported = @handler_type == "agent" || @tool&.dig("name") == "approval_request"
+            add_fatal(:invalid_structure) unless supported && !HOOK_EVENTS.include?(@event_name) &&
+              ApprovalRequest.valid?(payload["request"]) && payload.dig("run", "mode") != "until_done"
+          end
           parse_hook_compatibility
         end
 

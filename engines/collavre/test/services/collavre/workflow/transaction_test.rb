@@ -44,6 +44,32 @@ module Collavre
         ActiveJob::Base.queue_adapter = @adapter
       end
 
+      test "concurrent deliveries of one approval version reserve one task" do
+        agent = users(:ai_bot)
+        agent.update!(endpoint_health_status: :online, endpoint_health_checked_at: Time.current)
+        CreativeShare.create!(creative: @creative, user: agent, shared_by: @owner, permission: :feedback)
+        @rule.update!(data: @rule.data.deep_merge("workflow_rule" => {
+          "handler" => { "type" => "agent", "agent_ids" => [ agent.id ] },
+          "request" => { "request_id" => "publish", "version_id" => "one", "action" => "request" }
+        }))
+        ready, start = Queue.new, Queue.new
+        workers = 2.times.map do
+          Thread.new do
+            ActiveRecord::Base.connection_pool.with_connection do
+              ready << true
+              start.pop
+              SystemEvents::Dispatcher.dispatch_with_outcome("comment_created", @context.deep_dup, source: "comment_callback")
+            end
+          end
+        end
+        2.times { ready.pop }
+        2.times { start << true }
+        results = workers.map(&:value)
+        assert_equal [ "ignored" ], results.filter_map(&:reason)
+        assert_equal 1, @topic.comments.where.not(request_key: nil).count
+        assert_equal 1, Execution.where(rule_id: @rule.id, reserved: true).count
+      end
+
       test "rollback creates no workflow rows or queue effects" do
         before = ActiveJob::Base.queue_adapter.enqueued_jobs.size
         Execution.transaction do

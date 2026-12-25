@@ -5,7 +5,8 @@ module Collavre
     class ApprovalGateDecision
       class InvalidDecision < StandardError; end
 
-      def initialize(comment, user)
+      def initialize(comment, user, request_id: nil)
+        @request_id = request_id
         @comment, @user = comment, user
       end
 
@@ -18,7 +19,7 @@ module Collavre
         payload = @comment.approval_gate_action
         fail_with(:approve_invalid_format) unless payload
         if payload["mode"] == "async"
-          return AsyncApprovalDecision.new(@comment, @user).call(decision, reason: reason)
+          return AsyncApprovalDecision.new(@comment, @user, request_id: @request_id).call(decision, reason: reason)
         end
         task = Task.find_by(id: payload["task_id"])
         fail_with(:approve_task_not_pending) unless task
@@ -68,7 +69,13 @@ module Collavre
         @comment.update!(action: payload.to_json, action_executed_at: Time.current, action_executed_by: @user)
       end
 
+      def validate_request!
+        return unless @comment.request_key
+        fail_with(:approve_task_superseded) unless @request_id.present? && @comment.approval_gate_action["request_id"] == @request_id
+      end
+
       def validate_comment!
+        validate_request!
         fail_with(:approve_not_allowed) unless @comment.approval_status(@user) == :ok
         Tools::TopicAuthorizer.authorize_creative!(@comment.creative, :read, user: @user)
         fail_with(:approve_already_executed) if @comment.action_executed_at.present?

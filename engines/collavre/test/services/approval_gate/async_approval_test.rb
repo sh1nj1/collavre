@@ -38,6 +38,24 @@ module Collavre
     def resume = AsyncApprovalResumeJob.perform_now(gate.id)
     def continuation = Task.find(gate.reload.approval_gate_action["resume_task_id"])
 
+    test "keyed async decisions require the current UUID and invalidation blocks replay" do
+      request
+      card = gate
+      card.update!(request_key: "approval-key")
+      uuid = card.approval_gate_action.fetch("request_id")
+      assert_raises(Comments::ApprovalGateDecision::InvalidDecision) do
+        Comments::ApprovalGateDecision.new(card, @user, request_id: "stale").call("approved")
+      end
+      Comments::ApprovalGateDecision.new(card, @user, request_id: uuid).call("approved")
+      card.with_lock { card.invalidate_approval!("changed") }
+      @task.update!(status: "done")
+      assert_no_difference "Task.count" do
+        resume
+      end
+      assert_equal "approved", card.reload.approval_gate_action.dig("decision", "decision")
+      assert_not card.async_approval_recovery_pending?
+    end
+
     test "request is durable idempotent and leaves worker running" do
       first = request
       assert_equal "pending", first[:status]

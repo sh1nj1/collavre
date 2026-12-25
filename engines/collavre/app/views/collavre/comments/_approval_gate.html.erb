@@ -3,10 +3,10 @@
     <%= render "collavre/comments/approval_reason", field_id: "approval-reason-#{comment.id}" %>
     <div class="approval-decisions">
       <% %w[cancel deny approve].each do |decision| %>
-        <button type="button" class="<%= decision %>-comment-btn" data-comment-target="<%= decision %>Button" data-comment-id="<%= comment.id %>"><%= t("collavre.comments.#{decision}_button") %></button>
+        <button type="button" class="<%= decision %>-comment-btn" data-comment-target="<%= decision %>Button" data-request-id="<%= comment.approval_gate_action&.dig("request_id") %>" data-comment-id="<%= comment.id %>"><%= t("collavre.comments.#{decision}_button") %></button>
       <% end %>
     </div>
   </div>
 <% elsif reason.present? %>
-  <p><%= t("collavre.approval_gate.decision_reason") %>: <%= reason %></p>
+  <p class="approval-decision-reason"><%= t("collavre.approval_gate.decision_reason") %>: <%= reason %></p>
 <% end %>

@@ -33,6 +33,12 @@ test.each(['approve', 'deny', 'cancel'])('%s submits the reason and replaces the
   expect(document.querySelector('#comment_42').textContent).toBe('Decided')
 })
 
+test('keyed decisions submit the displayed request UUID', () => {
+  const button = document.querySelector('button')
+  button.dataset.requestId = 'current'
+  expect(JSON.parse(approvalRequestOptions(button).body)).toEqual({ reason: 'Revise first', request_id: 'current' })
+})
+
 test('existing approvals without a reason field still submit', () => {
   document.querySelector('textarea').remove()
   expect(approvalRequestOptions(document.querySelector('button')).body).toBe('{}')

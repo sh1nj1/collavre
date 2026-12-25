@@ -5,7 +5,7 @@ import { renderCommentMarkdown, renderMermaidDiagrams } from "../lib/utils/markd
 import { confirmDialog } from "../lib/utils/dialog"
 
 export default class extends Controller {
-  static targets = ["prevBtn", "nextBtn", "indicator", "deleteBtn", "selectBtn"]
+  static targets = ["prevBtn", "nextBtn", "indicator", "deleteBtn", "selectBtn", "history"]
   static values = {
     commentId: Number,
     creativeId: Number,
@@ -128,6 +128,13 @@ export default class extends Controller {
   render() {
     const version = this.versions[this.currentIndex - 1]
     if (version) {
+      if (this.hasHistoryTarget) {
+        const current = version.id === this.selectedVersionId
+        this.historyTarget.textContent = current ? version.external_version_id : version.history
+        this.element.closest(".comment-item")?.querySelectorAll(".comment-approval-reason, .approval-badge, .approval-invalidation, .approval-decision-reason").forEach(el => {
+          el.hidden = !current
+        })
+      }
       this.setContentText(version.content)
       const chip = document.getElementById(this.contentTargetValue)?.querySelector(".agent-run-options-container")
       if (chip) chip.innerHTML = version.run_options_html || ""

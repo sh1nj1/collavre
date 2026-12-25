@@ -6,7 +6,7 @@ module Collavre
 
     def continuation_payload(comment)
       payload = comment.approval_gate_action
-      return unless payload&.dig("mode") == "async" && payload["decision"]
+      return unless payload&.dig("mode") == "async" && payload["decision"] && !payload["invalidated_at"]
 
       payload.merge(payload["decision"]).merge(
         "origin_task_id" => payload["task_id"], "turn_finished" => true, "question" => comment.content
