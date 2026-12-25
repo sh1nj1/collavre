@@ -29,6 +29,18 @@ module Collavre
         Current.reset
       end
 
+      test "only nonstructural updates carry workspace content" do
+        @child.update!(description: "Changed")
+        @child.stub(:enqueue_broadcast, ->(_, data) { assert_equal "Changed", data.dig(:workspace_content, :label) }) do
+          @child.broadcast_creative_updated
+        end
+        @child.stub(:previous_changes, { "parent_id" => [ nil, @root.id ] }) do
+          @child.stub(:enqueue_broadcast, ->(_, data) { assert_not data.key?(:workspace_content) }) do
+            @child.broadcast_creative_updated
+          end
+        end
+      end
+
       # --- broadcast_node_payload ---
 
       test "broadcast_node_payload returns tree-renderer compatible structure" do

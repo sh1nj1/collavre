@@ -69,12 +69,25 @@ export function createFromTitle(title) {
   })
 }
 
+async function announceSave(response) {
+  if (!response.ok) return response
+  let data
+  try {
+    data = await response.clone().json()
+  } catch {
+    return invalidateWorkspaceTreeOnSuccess(response)
+  }
+  const detail = { content: data?.workspace_content, createdUnder: data?.workspace_parent_id }
+  document.dispatchEvent(new CustomEvent('workspace-tree:invalidate', { detail }))
+  return response
+}
+
 export function save(action, method, form) {
   return csrfFetch(action, {
     method,
     headers: JSON_HEADERS,
     body: form instanceof FormData ? form : new FormData(form),
-  }).then(invalidateWorkspaceTreeOnSuccess)
+  }).then(announceSave)
 }
 
 export function linkExisting(parentId, originId) {

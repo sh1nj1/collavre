@@ -1,6 +1,17 @@
 module Collavre
   module Creatives
     class WorkspaceTreeBuilder
+      # Use the same presentation for the initial tree, saves and broadcasts.
+      def self.content(creative)
+        origin = creative.effective_origin
+        {
+          content_id: origin.id,
+          content_version: origin.updated_at.utc.iso8601(6),
+          label: Collavre::HtmlText.label(origin.effective_description),
+          snippet: origin.creative_snippet
+        }
+      end
+
       def initialize(user:, view_context:, expanded_ids: [])
         @user = user
         @view_context = view_context
@@ -50,8 +61,7 @@ module Collavre
         {
           id: creative.id,
           parent_id: creative.parent_id,
-          label: Collavre::HtmlText.label(creative.effective_description),
-          snippet: creative.creative_snippet,
+          **self.class.content(creative),
           can_comment: allowed?(creative, :feedback),
           can_write: allowed?(creative, :write) && !creative.effective_origin.read_only_source?,
           url: view_context.collavre.creatives_path(id: creative.id),

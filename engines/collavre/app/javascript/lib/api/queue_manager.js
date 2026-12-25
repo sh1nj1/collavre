@@ -241,20 +241,9 @@ class ApiQueueManager {
         while (this.queue.length > 0) {
             const item = this.queue[0]
 
-            let responseData = null
             try {
                 const response = await this.executeRequest(item)
-                // Parse JSON body so callbacks can react to server-side rewrites
-                // (e.g. markdown_source data: URIs → blob paths). Best-effort: empty
-                // or non-JSON bodies leave responseData null.
-                if (response && typeof response.text === 'function') {
-                    try {
-                        const text = await response.text()
-                        responseData = text ? JSON.parse(text) : null
-                    } catch (_parseError) {
-                        responseData = null
-                    }
-                }
+                const responseData = await readQueueResponse(response)
                 // Success - handle cleanup actions
 
                 // Dispatch event for attachment cleanup if needed
@@ -445,3 +434,24 @@ class ApiQueueManager {
 // Export singleton instance
 export const apiQueue = new ApiQueueManager()
 export default apiQueue
+
+async function readQueueResponse(response) {
+    let responseData = null
+    // Parse JSON body so callbacks can react to server-side rewrites
+    // (e.g. markdown_source data: URIs → blob paths). Best-effort: empty
+    // or non-JSON bodies leave responseData null.
+    if (response && typeof response.text === 'function') {
+        try {
+            const text = await response.text()
+            responseData = text ? JSON.parse(text) : null
+        } catch (_parseError) {
+            responseData = null
+        }
+    }
+    if (responseData?.workspace_content || responseData?.workspace_reload) {
+        document.dispatchEvent(new CustomEvent('workspace-tree:invalidate', {
+            detail: { content: responseData.workspace_content }
+        }))
+    }
+    return responseData
+}

@@ -5,7 +5,7 @@ jest.unstable_mockModule('../../creatives/tree_renderer', () => ({ applyRowPrope
 const refreshProgressAbove = jest.fn()
 const branchShownElsewhere = jest.fn(() => false)
 const shownElsewhere = jest.fn(() => false)
-jest.unstable_mockModule('../../creatives/row_progress', () => ({ branchShownElsewhere, refreshProgressAbove, shownElsewhere }))
+jest.unstable_mockModule('../../creatives/row_progress', () => ({ applySavedLeafProgress: jest.fn(() => false), branchShownElsewhere, refreshProgressAbove, shownElsewhere }))
 const { applyPendingCreativeSyncData } = await import('../pending_creative_sync')
 const { queuedCreativeCompletion, updateQueuedCreativeRow, queuedCreativeStatus, revealCreativeRow, releaseCreatedRow } = await import('../queued_creative_row')
 const { waitForQueuedRequests, mergeQueueCallbacks } = await import('../../lib/api/queue_completion')
