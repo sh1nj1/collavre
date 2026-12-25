@@ -1610,6 +1610,19 @@ module Collavre
       assert_includes last_comment.content, "🔄"
     end
 
+    test "loop instructions record why they were generated and which task caused them" do
+      { "Still working. [STATUS: CONTINUE]" => "loop_continue",
+        "OpenClaw Error: connection refused" => "loop_retry" }.each do |reply, source|
+        @child.comments.where(task_id: @task.id).destroy_all
+        @child.comments.create!(content: reply, topic_id: @topic.id, user: @ai_bot, task: @task, skip_dispatch: true)
+        SystemEvents::Dispatcher.stub(:dispatch, ->(*_args) { [ @ai_bot ] }) { TriggerLoopCheckJob.perform_now(@task.id) }
+
+        instruction = @child.comments.order(:id).last
+        assert_equal @human, instruction.user
+        assert_equal [ source, nil, @task.id ], authorship_values(instruction)
+      end
+    end
+
     test "retries without consuming iteration on connection error" do
       @child.comments.create!(
         content: "OpenClaw Error: connection refused",

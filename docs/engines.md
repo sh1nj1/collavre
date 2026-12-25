@@ -14,6 +14,7 @@ The main application engine containing:
 - `Collavre::Creative` - Hierarchical content (closure_tree)
 - `Collavre::CreativeShare` - Access control (permission per creative per user)
 - `Collavre::Comment` - Threaded comments
+- `Collavre::CommentAuthorship` - Who or what wrote a message stored under another name (delegated, automatic, scheduled)
 - `Collavre::Invitation` - Sharing invites
 - `Collavre::Topic` - Comment grouping
 - `Collavre::Tag` - Creative tags

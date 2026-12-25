@@ -46,7 +46,7 @@ module Collavre
 
       Comments::TopicMutation.call(topic_id, creative_id) do
         current_comments = lock_current_comments(comments, creative_id, topic_id)
-        persist_merge(current_comments, merged_content, user_id) if current_comments
+        persist_merge(current_comments, merged_content, user_id, agent) if current_comments
       end
     rescue ActiveRecord::RecordNotFound => e
       Rails.logger.error("[MergeCommentsJob] Record not found: #{e.message}")
@@ -59,14 +59,14 @@ module Collavre
     end
 
     def lock_current_comments(comments, creative_id, topic_id)
-      current_comments = Comment.where(id: comments.map(&:id)).order(created_at: :asc).lock.to_a
+      current_comments = Comment.where(id: comments.map(&:id)).order(created_at: :asc).includes(:authorship).lock.to_a
       return unless current_comments.size == comments.size
       return unless current_comments.all? { |comment| comment.creative_id == creative_id && comment.topic_id == topic_id }
 
       current_comments
     end
 
-    def persist_merge(comments, merged_content, user_id)
+    def persist_merge(comments, merged_content, user_id, agent)
       target_comment = comments.first
       creative = target_comment.creative
       CommentSnapshot.create!(
@@ -78,7 +78,18 @@ module Collavre
         result_comment: target_comment
       )
       target_comment.update!(content: merged_content, agent_run_options: nil)
+      record_merge_author(target_comment, agent)
       Comment.destroy_in_batch(creative.comments.where(id: comments[1..].map(&:id)))
+    end
+
+    # The merged text replaces whatever the target said, so its previous
+    # authorship no longer applies. An agent merging into its own message is
+    # already the displayed author.
+    def record_merge_author(comment, agent)
+      return comment.authorship&.destroy! if comment.user_id == agent.id
+
+      authorship = comment.authorship || comment.build_authorship
+      authorship.update!(source: "ai_merge", authored_by: agent, source_task: nil)
     end
   end
 end

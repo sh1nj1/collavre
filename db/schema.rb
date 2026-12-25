@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_24_090000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_25_090000) do
   create_table "active_storage_attachments", force: :cascade do |t|
     t.bigint "blob_id", null: false
     t.datetime "created_at", null: false
@@ -268,6 +268,18 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_24_090000) do
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
     t.index ["translatable_type", "translatable_id", "target_locale", "source_digest"], name: "index_translations_on_source_and_locale", unique: true
+  end
+
+  create_table "comment_authorships", force: :cascade do |t|
+    t.integer "comment_id", null: false
+    t.string "source", null: false
+    t.integer "authored_by_id"
+    t.integer "source_task_id"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["authored_by_id"], name: "index_comment_authorships_on_authored_by_id"
+    t.index ["comment_id"], name: "index_comment_authorships_on_comment_id", unique: true
+    t.index ["source_task_id"], name: "index_comment_authorships_on_source_task_id"
   end
 
   create_table "comment_notification_deliveries", force: :cascade do |t|
@@ -1531,6 +1543,9 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_24_090000) do
   add_foreign_key "collavre_loop_runs", "topics", on_delete: :cascade
   add_foreign_key "collavre_translation_chat_preferences", "creatives", on_delete: :cascade
   add_foreign_key "collavre_translation_chat_preferences", "users", on_delete: :cascade
+  add_foreign_key "comment_authorships", "comments", on_delete: :cascade
+  add_foreign_key "comment_authorships", "tasks", column: "source_task_id", on_delete: :nullify
+  add_foreign_key "comment_authorships", "users", column: "authored_by_id", on_delete: :nullify
   add_foreign_key "comment_notification_deliveries", "workflow_executions"
   add_foreign_key "comment_reactions", "comments"
   add_foreign_key "comment_reactions", "users"
