@@ -300,6 +300,14 @@ button[data-submit-mode="edit"] > .submit-send-icon {
     padding: 0 10px;
   }
 
+  #comments-popup[data-keyboard-open]:not(.docked, [data-fullscreen="true"]) {
+    top: var(--chat-visible-top, 0px) !important;
+    bottom: auto !important;
+    min-height: 0;
+    max-height: calc(var(--chat-visible-height, 100dvh) - 2 * var(--border-1)) !important;
+    transition: none;
+  }
+
   #comments-popup[data-fullscreen="true"] {
     transform: none;
     inset: var(--chat-visible-top, 0px) 0 auto !important;

@@ -52,7 +52,57 @@ class MobileLandscapeChatTest < ApplicationSystemTestCase
     assert_equal @target.id, @topic.reload.creative_id
   end
 
+  test "the regular popup fits above the keyboard and returns to its place" do
+    assert_no_selector "#comments-popup.docked"
+    assert_composer_fits_above_keyboard
+  end
+
+  test "the docked chat fits above the keyboard" do
+    page.driver.browser.execute_cdp("Emulation.setDeviceMetricsOverride",
+      width: 854, height: 390, deviceScaleFactor: 1, mobile: false)
+    # Crossing the docking breakpoint reloads the chat, so start from a settled page.
+    page.refresh
+    assert_selector "#comments-popup.docked"
+    assert_composer_fits_above_keyboard
+  end
+
   private
+
+  # Headless Chrome has no on-screen keyboard, so shrink only the visual viewport.
+  def assert_composer_fits_above_keyboard
+    # Deliver focus events even when the browser window is in the background.
+    page.driver.browser.execute_cdp("Emulation.setFocusEmulationEnabled", enabled: true)
+    assert_selector "#comments-popup #comment_#{@comment.id}"
+    before = settled_popup_rect
+    page.execute_script(<<~JS)
+      const viewport = new EventTarget()
+      Object.assign(viewport, { width: innerWidth, height: 150, offsetTop: 20, offsetLeft: 0, scale: 1 })
+      Object.defineProperty(window, 'visualViewport', { configurable: true, value: viewport })
+    JS
+    # The composer may already have focus from opening; refocus to observe the new viewport.
+    find("#new-comment-form textarea").execute_script("this.blur(); this.focus()")
+    assert_selector "#comments-popup[data-keyboard-open]"
+
+    popup = settled_popup_rect
+    assert_operator popup["bottom"], :<=, 170.5
+    assert_equal before.values_at("left", "width"), popup.values_at("left", "width")
+    composer = page.evaluate_script("document.querySelector('#new-comment-form textarea').getBoundingClientRect().toJSON()")
+    assert_operator composer["top"], :>=, 20
+    assert_operator composer["bottom"], :<=, 170.5
+
+    page.execute_script("document.activeElement.blur()")
+    assert_equal before, settled_popup_rect
+  end
+
+  def settled_popup_rect
+    page.evaluate_async_script(<<~JS)
+      const done = arguments[0], popup = document.getElementById('comments-popup')
+      requestAnimationFrame(async () => {
+        await Promise.allSettled(popup.getAnimations().map(a => a.finished))
+        done(popup.getBoundingClientRect().toJSON())
+      })
+    JS
+  end
 
   def topmost?(selector)
     page.evaluate_script(<<~JS, find(selector))
