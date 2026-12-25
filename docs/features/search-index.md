@@ -6,10 +6,13 @@ through `Collavre::Search::Hybrid`.
 
 ## When search reads the index
 
-Search uses the index on PostgreSQL once the first sweep has covered every
-creative and comment. The sweep then stores the `search_index_ready` system
-setting. Set it to `false` in a console to return to the previous search; sweeps
-do not change it back:
+Search uses the index on PostgreSQL once every creative and comment has been
+indexed. The sweep checks this when it ends and stores the `search_index_ready`
+system setting. While a source keeps failing, the previous search stays and the
+sweep logs `Search index not ready`.
+
+Set it to `false` in a console to return to the previous search. Sweeps do not
+change it back:
 
 ```ruby
 Collavre::SystemSetting.find_or_initialize_by(key: "search_index_ready").update!(value: "false")

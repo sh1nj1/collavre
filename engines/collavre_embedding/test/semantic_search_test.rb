@@ -15,7 +15,7 @@ module CollavreEmbedding
       @root = Collavre::Creative.create!(user: @user, description: "ancestorname")
       @child = Collavre::Creative.create!(user: @user, parent: @root, description: "childtitle")
       [ @root, @child ].each { |row| Collavre::Search::SourceIndexer.creative(row.id) }
-      Collavre::Search::IndexReadiness.mark
+      Collavre::SystemSetting.create!(key: Collavre::Search::IndexReadiness::KEY, value: "true")
       stub_embeddings
     end
 

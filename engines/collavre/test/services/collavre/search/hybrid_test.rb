@@ -121,7 +121,7 @@ module Collavre
         @root = Creative.create!(user: @user, description: "ancestorname")
         @child = Creative.create!(user: @user, parent: @root, description: "childtitle")
         [ @root, @child ].each { |row| SourceIndexer.creative(row.id) }
-        IndexReadiness.mark
+        SystemSetting.create!(key: IndexReadiness::KEY, value: "true")
       end
 
       def without_semantics(&block) = SemanticProvider.stub(:current, nil, &block)

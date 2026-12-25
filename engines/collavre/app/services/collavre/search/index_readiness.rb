@@ -2,9 +2,10 @@
 
 module Collavre
   module Search
-    # Remembers that the first sweep covered every source. Before that, reading
-    # the index would hide whatever it has not reached yet. An operator can set
-    # the value to "false" to go back to the previous search; sweeps keep it.
+    # Remembers that every source has been indexed once. Before that, reading the
+    # index would hide whatever is missing, so a source that keeps failing holds
+    # the previous search in place. An operator can also set the value to "false"
+    # to go back to the previous search; sweeps keep it.
     module IndexReadiness
       KEY = "search_index_ready"
 
@@ -12,8 +13,14 @@ module Collavre
         SystemSetting.cached_value(KEY) == "true"
       end
 
+      # Called when a sweep ends.
       def self.mark
-        SystemSetting.find_or_create_by!(key: KEY) { |setting| setting.value = "true" }
+        return if SystemSetting.exists?(key: KEY)
+
+        missing = %w[creative comment].select { |kind| StaleSources.never_indexed?(kind) }
+        return Rails.logger.warn("Search index not ready: #{missing.join(', ')} sources missing") if missing.any?
+
+        SystemSetting.create!(key: KEY, value: "true")
       end
     end
   end
