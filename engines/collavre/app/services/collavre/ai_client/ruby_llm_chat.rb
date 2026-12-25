@@ -35,7 +35,7 @@ module Collavre
         @last_handoff_failed = !@handed_off
         error_message = report_chat_error(e, response_content)
         @failure_kind = ProviderFailure.classify(error_message)
-        yield "\n\n⚠️ AI Error: #{error_message}" if block_given?
+        yield "\n\n#{ProviderFailure::BANNER} #{error_message}" if block_given?
         nil
       ensure
         finalize_chat_usage(response, contents, response_content, error_message, input_tokens, output_tokens)

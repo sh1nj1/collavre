@@ -22,6 +22,10 @@ module Collavre
         @leaf.comments.create!(content: content, user: @user, topic: @topic, skip_dispatch: true, **attributes)
       end
 
+      def authorless(content)
+        @leaf.comments.create!(content: content, topic: @topic, skip_default_user: true, skip_dispatch: true)
+      end
+
       def entries(source)
         key = source.is_a?(Creative) ? :creative_id : :comment_id
         SearchEntry.where(key => source.id).order(:chunk_index)
@@ -101,11 +105,40 @@ module Collavre
         end
       end
 
-      test "a waiting notice is recorded without searchable text" do
-        notice = @leaf.comments.create!(content: "⏳ waiting", topic: @topic, skip_default_user: true)
-        SourceIndexer.comment(notice.id)
+      test "automatic comments without an author are not indexed" do
+        rows = [ "⏳ waiting", "### GitHub: PR opened" ].map { |content| authorless(content) }
+        rows.each { |row| index(row) }
 
-        assert_equal [ "" ], entries(notice).pluck(:body)
+        assert_empty SearchEntry.where(comment_id: rows)
+        assert_empty StaleSources.ids("comment", limit: 10) & rows.map(&:id)
+      end
+
+      test "a summary that outlived its author is indexed" do
+        row = authorless("merged summary")
+        CommentSnapshot.create!(creative: @leaf, operation: "merge", comments_data: [ { id: 1 } ], result_comment: row)
+        assert_includes StaleSources.ids("comment", limit: 10), row.id
+        index(row)
+
+        assert_equal "merged summary", entries(row).sole.body
+      end
+
+      test "a reply that is only a provider error is not indexed" do
+        failed = comment("\n\n⚠️ AI Error: [IOError] connection reset")
+        partial = comment("useful text\n\n⚠️ AI Error: [IOError] connection reset")
+        [ failed, partial ].each { |row| index(row) }
+
+        assert_empty entries(failed)
+        assert_match(/useful text/, entries(partial).sole.body)
+        assert_empty StaleSources.ids("comment", limit: 10) & [ failed.id, partial.id ]
+      end
+
+      test "a comment that stops being searchable loses its entries" do
+        row = comment("hello")
+        index(row)
+        row.update!(content: "⚠️ AI Error: timeout")
+        index(row)
+
+        assert_empty entries(row)
       end
 
       test "a changed title marks its comments stale, a changed body does not" do

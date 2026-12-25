@@ -1,12 +1,12 @@
 # Search Index
 
-`search_entries` holds the search text of every creative and comment in one
+`search_entries` holds the search text of creatives and written comments in one
 table. Flat text searches on screen and creative retrieval by agents read it
 through `Collavre::Search::Hybrid`.
 
 ## When search reads the index
 
-Search uses the index on PostgreSQL once every creative and comment has been
+Search uses the index on PostgreSQL once everything that belongs in it has been
 indexed. The sweep checks this when it ends and stores the `search_index_ready`
 system setting. While a source keeps failing, the previous search stays and the
 sweep logs `Search index not ready`.
@@ -48,9 +48,22 @@ Each row is one chunk of one source: `creative_id` or `comment_id`, never both.
 | `digest` | SHA-256 of `context` and `body`; changes only when an embedding must be rebuilt |
 | `source_updated_at` | The source's `updated_at` when it was read; null marks the entry stale |
 
-Linked shells have no entries because their text belongs to the origin. A
-streaming reply is indexed when its final text is saved. Waiting notices and
-sources without text keep an empty chunk, which marks them as indexed.
+A source without text keeps an empty chunk, which marks it as indexed.
+
+## What is left out
+
+`Collavre::Search::Sources` holds these rules for indexing and for the sweep.
+
+- **Comments without an author:** inbox notices, GitHub events, waiting notices
+  and other automatic text that repeats what is written elsewhere. A merged or
+  compressed summary whose author's account was deleted stays.
+- **Replies that are only a provider error**, starting with `⚠️ AI Error:`.
+- **Linked shells**, because their text belongs to the origin.
+- **Streaming replies**, until their final text is saved.
+
+An engine decides for its own messages: create a comment with
+`user: nil, skip_default_user: true` to keep it out of search, or with an author
+to make it searchable. A comment that stops qualifying loses its entries.
 
 ## Rules for readers
 

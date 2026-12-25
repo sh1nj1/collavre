@@ -15,9 +15,15 @@ core searches by keyword only.
 4. When the [text index](../../docs/features/search-index.md) is ready, run
    `bin/rails collavre_embedding:backfill`.
 
-The server receives the text of every creative and comment, including private
+The server receives the text of indexed creatives and comments, including private
 ones, and every search query. Use one you control. Requests ignore HTTP proxy
 settings.
+
+## What is embedded
+
+- Everything in the text index except comments shorter than 20 characters, such as
+  "merge it". Those are found by keyword only.
+- Entries with the same context and text are embedded once and share the vector.
 
 ## Keeping embeddings current
 

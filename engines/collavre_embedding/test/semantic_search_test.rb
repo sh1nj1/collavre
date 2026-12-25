@@ -48,7 +48,7 @@ module CollavreEmbedding
     end
 
     test "private and changed comments are not matched by meaning" do
-      reply = @child.comments.create!(content: "secret", user: users(:two), private: true, skip_dispatch: true)
+      reply = @child.comments.create!(content: "a secret of some length", user: users(:two), private: true, skip_dispatch: true)
       Collavre::Search::SourceIndexer.comment(reply.id)
       entries = Collavre::SearchEntry.where(comment_id: reply.id)
       with_ollama do
@@ -75,7 +75,44 @@ module CollavreEmbedding
       end
     end
 
+    test "the same text in the same context is embedded once, in one run and in later runs" do
+      with_ollama do
+        rows = 2.times.map { reply("check the open pull requests") }
+        Backfill.run(entries_of(rows))
+        assert_equal rows.map(&:id).sort, embedded_comments
+        assert_requested(:post, "#{URL}/api/embed", times: 1) { |request| JSON.parse(request.body)["input"].one? }
+
+        rows << reply("check the open pull requests")
+        Backfill.run(entries_of(rows))
+        assert_equal rows.map(&:id).sort, embedded_comments
+        assert_requested :post, "#{URL}/api/embed", times: 1
+      end
+    end
+
+    test "short comments are left to keyword search while short creatives are embedded" do
+      with_ollama do
+        reply("가" * (Backfill::MIN_COMMENT_LENGTH - 1))
+        long = reply("가" * Backfill::MIN_COMMENT_LENGTH)
+        Backfill.run
+        assert_equal [ long.id ], embedded_comments
+        assert_equal [ @root, @child ], search("related")
+      end
+    end
+
     private
+
+    def reply(content)
+      @child.comments.create!(content: content, user: @user, skip_dispatch: true).tap do |row|
+        Collavre::Search::SourceIndexer.comment(row.id)
+      end
+    end
+
+    def entries_of(comments) = Collavre::SearchEntry.where(comment_id: comments)
+
+    def embedded_comments
+      Collavre::SearchEntry.joins("JOIN collavre_search.gemma g ON g.entry_id = search_entries.id AND g.digest = search_entries.digest")
+        .where.not(comment_id: nil).order(:comment_id).pluck(:comment_id)
+    end
 
     def embed(creative, vector)
       stub_embeddings(vector)

@@ -1,6 +1,8 @@
 module Collavre
   module ProviderFailure
     KEY = "provider_failure".freeze
+    # Opens the line AiClient#chat streams into a reply when the provider fails.
+    BANNER = "⚠️ AI Error:".freeze
 
     # Generic, vendor-neutral infrastructure-error signatures. Vendor engines
     # register their own provider-specific signatures (e.g. an OpenClaw gateway
