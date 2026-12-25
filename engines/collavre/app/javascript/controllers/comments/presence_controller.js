@@ -10,7 +10,7 @@ import { userMenuLabels } from '../../comments/user_menu'
 import * as participants from './participant_display'
 import * as tasks from './presence_tasks'
 import * as loading from './participant_loading'
-import { clearKeyboardFit, fitToKeyboard, isMobileChat } from './chat_viewport'
+import { clearKeyboardFit, fitToKeyboard, needsKeyboardFit } from './chat_viewport'
 
 const TYPING_TIMEOUT = 3000
 const STREAMING_HEARTBEAT_TIMEOUT = 5000 // Transition streaming → thinking if no heartbeat
@@ -604,7 +604,7 @@ export default class extends Controller {
   }
 
   isMobile() {
-    return isMobileChat()
+    return needsKeyboardFit()
   }
 
   updateReadReceiptPresence(presentIds = []) {

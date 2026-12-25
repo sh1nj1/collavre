@@ -353,13 +353,28 @@
     </div>
     <div class="review-quotes-container" data-comments--form-target="reviewQuotesContainer" style="display:none;"></div>
     <textarea class="shared-input-surface" name="comment[content]" data-comments--form-target="textarea" data-comments--presence-target="textarea" data-comments--mention-menu-target="textarea" rows="2" enterkeyhint="send"></textarea>
-    <div class="comment-bottom">
+    <div class="comment-bottom" data-controller="comments--action-hint" data-action="click->comments--action-hint#show:capture">
     <input type="file" id="comment-images" name="comment[images][]" accept="image/*" multiple data-comments--form-target="imageInput" style="display:none;" />
-    <label style="height: 22px"><input type="hidden" name="comment[private]" value="0" /><input type="checkbox" id="comment-private" data-comments--form-target="privateCheckbox" data-comments--presence-target="privateCheckbox" name="comment[private]" value="1" /> <%= t('collavre.comments.private') %></label>
+    <label class="composer-action composer-private" title="<%= t('collavre.comments.private') %>">
+      <input type="hidden" name="comment[private]" value="0" />
+      <input type="checkbox" id="comment-private" data-comments--form-target="privateCheckbox" data-comments--presence-target="privateCheckbox" name="comment[private]" value="1" aria-label="<%= t('collavre.comments.private') %>" />
+      <%= svg_tag 'lock-open', class: 'private-off' %>
+      <%= svg_tag 'lock', class: 'private-on' %>
+      <span class="composer-action-label"><%= t('collavre.comments.private') %></span>
+    </label>
     <div class="comment-actions">
-    <button class="creative-action-btn" id="attach-image-btn" data-comments--form-target="imageButton" type="button"><%= t('collavre.comments.image_button') %></button>
-    <button class="creative-action-btn" id="voice-comments-btn" data-comments--form-target="voiceButton" type="button" data-voice-state="idle"><%= t('collavre.comments.voice_button') %></button>
-    <button class="creative-action-btn" id="search-comments-btn" data-comments--form-target="searchButton" type="button"><%= t('collavre.comments.search_button') %></button>
+    <% [
+      ['attach-image-btn', 'image', 'image'],
+      ['voice-comments-btn', 'voice', 'microphone'],
+      ['search-comments-btn', 'search', 'search']
+    ].each do |id, action, icon| %>
+      <% label = t("collavre.comments.#{action}_button") %>
+    <button class="creative-action-btn composer-action" id="<%= id %>" type="button"
+       data-comments--form-target="<%= action %>Button" title="<%= label %>" aria-label="<%= label %>">
+      <%= svg_tag icon %>
+      <span class="composer-action-label"><%= label %></span>
+    </button>
+    <% end %>
     <button class="creative-action-btn agent-run-options-toggle" type="button"
             data-comments--run-options-target="toggle"
             data-action="click->comments--run-options#toggle keydown->comments--run-options#keydown mousedown->comments--run-options#keepOpen touchstart->comments--run-options#keepOpen"

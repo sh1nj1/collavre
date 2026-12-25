@@ -124,10 +124,15 @@ export function handleRecognitionError(owner) {
 
 export function updateVoiceButton(owner, active) {
   if (!owner.voiceButtonTarget) return
-  owner.voiceButtonTarget.textContent = active
+  const button = owner.voiceButtonTarget
+  const label = active
     ? owner.element.dataset.voiceStopText || '중지'
     : owner.element.dataset.voiceStartText || '음성'
-  owner.voiceButtonTarget.classList.toggle('voice-input-active', active)
+  button.title = label
+  button.setAttribute('aria-label', label)
+  const caption = button.querySelector('.composer-action-label') || button
+  caption.textContent = label
+  button.classList.toggle('voice-input-active', active)
 }
 
 export function teardownSpeechRecognition(owner) {

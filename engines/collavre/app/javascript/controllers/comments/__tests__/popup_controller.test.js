@@ -87,10 +87,10 @@ describe('CommentsPopupController', () => {
 	application.stop()
     })
 
-    test('uses mobile chat across phone rotations and leaves larger screens unchanged', () => {
+    test('uses the regular popup on wide landscape screens', () => {
 	const { innerWidth, innerHeight } = window
 	try {
-	    for (const [width, height, mobile] of [[390, 844, true], [844, 390, true], [960, 500, true], [961, 480, false], [844, 600, false]]) {
+	    for (const [width, height, mobile] of [[390, 844, true], [844, 390, false], [960, 500, false], [961, 480, false], [844, 600, false]]) {
 		Object.assign(window, { innerWidth: width, innerHeight: height })
 		expect(controller.isMobile()).toBe(mobile)
 	    }
