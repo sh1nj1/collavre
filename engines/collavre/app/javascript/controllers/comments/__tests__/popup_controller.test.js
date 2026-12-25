@@ -64,11 +64,39 @@ describe('CommentsPopupController', () => {
         })
     })
 
+    test('landscape header toggles each bar independently', () => {
+	const buttons = ['topics', 'participants'].map(name => {
+	    const button = document.createElement('button')
+	    button.setAttribute('aria-controls', `comment-${name}-bar`)
+	    button.setAttribute('aria-expanded', 'false')
+	    return button
+	})
+	const states = () => buttons.map(button => button.getAttribute('aria-expanded'))
+	controller.toggleBar({ currentTarget: buttons[0] })
+	expect(states()).toEqual(['true', 'false'])
+	controller.toggleBar({ currentTarget: buttons[1] })
+	expect(states()).toEqual(['true', 'true'])
+	controller.toggleBar({ currentTarget: buttons[0] })
+	expect(states()).toEqual(['false', 'true'])
+    })
+
     afterEach(async () => {
-        document.body.innerHTML = ''
-        await Promise.resolve()
-        delete document.body.dataset.currentUserId
-        application.stop()
+	document.body.innerHTML = ''
+	await Promise.resolve()
+	delete document.body.dataset.currentUserId
+	application.stop()
+    })
+
+    test('uses mobile chat across phone rotations and leaves larger screens unchanged', () => {
+	const { innerWidth, innerHeight } = window
+	try {
+	    for (const [width, height, mobile] of [[390, 844, true], [844, 390, true], [960, 500, true], [961, 480, false], [844, 600, false]]) {
+		Object.assign(window, { innerWidth: width, innerHeight: height })
+		expect(controller.isMobile()).toBe(mobile)
+	    }
+	} finally {
+	    Object.assign(window, { innerWidth, innerHeight })
+	}
     })
 
     test('keeps floating mobile fullscreen on the popup entry', async () => {

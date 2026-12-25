@@ -39,6 +39,7 @@
 }
 
 .context-chip svg,
+.chat-bar-toggle svg,
 .context-toggle-btn svg,
 .loop-status-btn svg {
     vertical-align: middle;
@@ -139,6 +140,7 @@
 }
 
 /* Context toggle button in header */
+.chat-bar-toggle,
 .context-toggle-btn {
     font-size: 0.75em;
     padding: 0.15em 0.4em;
@@ -150,10 +152,12 @@
     white-space: nowrap;
 }
 
+.chat-bar-toggle:hover,
 .context-toggle-btn:hover {
     background: var(--color-secondary-background);
 }
 
+.chat-bar-toggle[aria-expanded="true"],
 .context-toggle-btn.context-toggle-active {
     background: var(--color-secondary-active);
     color: var(--color-badge-text);

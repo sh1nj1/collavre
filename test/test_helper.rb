@@ -3,6 +3,7 @@ require_relative "support/coverage" # no-op unless COVERAGE is set; must precede
 require_relative "../config/environment"
 require "rails/test_help"
 require "minitest/mock"
+require_relative "../engines/collavre/test/support/authorship_test_helper"
 require_relative "../engines/collavre/test/support/loop_run_test_helper"
 
 # Engine `*_url` helpers (via the bare Collavre::Engine.routes.url_helpers module
@@ -32,6 +33,7 @@ end
 module ActiveSupport
   class TestCase
     include ActiveJob::TestHelper
+    include AuthorshipTestHelper
     include LoopRunTestHelper
 
     # Run tests in parallel with specified workers

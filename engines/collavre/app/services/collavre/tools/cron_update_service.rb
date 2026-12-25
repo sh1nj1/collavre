@@ -74,7 +74,9 @@ module Tools
     end
 
     def updated_arguments(args, message:, paused:)
-      args = args.merge("message" => message) if message.present?
+      if message.present? && message != args["message"]
+        args = args.merge("message" => message, "message_author_id" => CommentAuthorship.current_writer_id)
+      end
       return args if paused.nil?
 
       paused ? args.merge("paused" => true) : args.except("paused")

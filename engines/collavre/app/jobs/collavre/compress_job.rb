@@ -93,7 +93,7 @@ module Collavre
 
     def lock_matching_comments(comments)
       comment_ids = comments.map(&:id)
-      locked = Comment.where(id: comment_ids).order(:id).lock.index_by(&:id)
+      locked = Comment.where(id: comment_ids).order(:id).includes(:authorship).lock.index_by(&:id)
       expected = comments.first
       return unless locked.size == comment_ids.size && locked.values.all? do |comment|
         comment.creative_id == expected.creative_id && comment.topic_id == expected.topic_id

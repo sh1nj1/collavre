@@ -15,6 +15,23 @@ class Comments::ActivityLogsControllerTest < ActionDispatch::IntegrationTest
     sign_in_as(@user, password: "password")
   end
 
+  test "chat loads activity indicators in one query per page and keeps details lazy" do
+    2.times { @comment.activity_logs.create!(activity: "LLM", log: { response: "private payload" }) }
+    assert_queries_match(/FROM "activity_logs"/, count: 1) { get creative_comments_path(@creative) }
+
+    last = nil
+    19.times { |i| last = @creative.comments.create!(user: @user, content: "Message #{i}") }
+    [ {}, { before_id: last.id }, { after_id: @comment.id - 1 } ].each do |params|
+      assert_queries_match(/FROM "activity_logs"/, count: 1) do
+        ActiveRecord::Base.uncached { get creative_comments_path(@creative), params: params }
+      end
+      assert_response :success
+      assert_select ".comment-activity-log-block", count: 1
+      assert_select "turbo-frame#activity_log_details_#{@comment.id}[loading=lazy]", count: 1
+      assert_not_includes response.body, "private payload"
+    end
+  end
+
   test "activity details display recorded run settings including local defaults" do
     @comment.activity_logs.create!(activity: "llm_query", log: {
       run_options: { reasoning_effort: nil, reasoning_source: "local_default", codex_fast_mode_configured: true }

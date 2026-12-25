@@ -26,6 +26,14 @@ module Collavre
       assert_equal options, resend.reload.agent_run_options
     end
 
+    test "resend carries the authorship record" do
+      assert_nil resend.reload.authorship
+
+      @comment = create_message(@user, "Generated")
+      @comment.create_authorship!(source: "loop_continue")
+      assert_equal [ "loop_continue", nil, nil ], authorship_values(resend.reload)
+    end
+
     test "removes only subsequent visible AI messages in the same topic and preserves human quotes" do
       @earlier.update_column(:created_at, @comment.created_at + 1.day)
       reply = create_message(users(:ai_bot), "Reply", created_at: @comment.created_at - 1.day)

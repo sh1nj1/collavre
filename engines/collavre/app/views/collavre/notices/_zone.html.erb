@@ -1,6 +1,7 @@
 <%# Top-of-app notice area. Persistent notices (Notices::Feed) stack behind a
     single strip; the transient Rails flash shows as a self-dismissing toast and
     never joins the stack. %>
+<% items = Current.user ? Collavre::Notices::Feed.new(Current.user, routes: collavre).items : [] %>
 <div class="notice-zone"
      data-controller="notice-bar"
      data-action="keydown@document->notice-bar#escape"
@@ -8,13 +9,18 @@
      data-notice-bar-refresh-at-value="<%= Collavre::Notices::RefreshDeadline.for(Current.user)&.iso8601(3) %>"
      data-notice-bar-url-value="<%= collavre.snooze_user_notice_path("__key__").delete_suffix("/snooze") %>"
      data-notice-bar-i18n-value="<%= t("collavre.notices.bar").to_json %>">
-  <div class="notice-zone__stack" data-notice-bar-target="stack" data-action="click->notice-bar#stackClick" role="region" aria-label="<%= t("collavre.notices.bar.region") %>"></div>
+  <div class="notice-zone__stack" data-notice-bar-target="stack" data-action="click->notice-bar#stackClick" role="region" aria-label="<%= t("collavre.notices.bar.region") %>">
+    <%# Match the strip and up to two peeks until renderStack replaces the placeholder. %>
+    <% if items.any? %>
+      <div aria-hidden="true" style="height: calc(var(--notice-strip-h) + <%= [items.size - 1, 2].min * 5 %>px)"></div>
+    <% end %>
+  </div>
   <div class="notice-zone__toasts" data-notice-bar-target="toasts" aria-live="polite">
     <% if notice.present? %>
       <div class="notice-toast" data-notice-bar-target="flash"><span><%= notice %></span></div>
     <% end %>
   </div>
   <% if Current.user %>
-    <%= render "collavre/notices/payload", items: Collavre::Notices::Feed.new(Current.user, routes: collavre).items, completion: nil %>
+    <%= render "collavre/notices/payload", items: items, completion: nil %>
   <% end %>
 </div>

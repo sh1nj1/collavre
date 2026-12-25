@@ -44,6 +44,17 @@ module Collavre
       # The branch copies content but not `action`, so a copied approval prompt
       # stops matching Comment.without_approval_action and lands in the agent
       # history queries the column exists to keep it out of.
+      test "branch copies carry the authorship record" do
+        @comments.first.create_authorship!(source: "ai_merge", authored_by: users(:ai_bot))
+
+        topic = ::Collavre::TopicBranchService.new(creative: @creative, user: @user, source_topic: @source)
+          .call(comment_ids: @comments.map(&:id))
+
+        assert_equal [ [ "ai_merge", users(:ai_bot).id, nil ], nil, nil ],
+          topic.comments.order(:id).map { |copy| authorship_values(copy) }
+        assert @comments.first.reload.authorship
+      end
+
       test "an approval prompt cannot be branched" do
         prompt = post("Approve the deploy?", action: "approve")
 
