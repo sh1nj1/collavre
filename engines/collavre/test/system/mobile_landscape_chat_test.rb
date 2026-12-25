@@ -26,21 +26,29 @@ class MobileLandscapeChatTest < ApplicationSystemTestCase
     page.driver.browser.execute_cdp("Emulation.clearDeviceMetricsOverride")
   end
 
-  test "private lock follows theme changes while checked" do
+  test "private lock swings left and keeps the same text color in both states" do
     toggle = find(".composer-private")
-    toggle.click
+    page.execute_script(<<~JS)
+      const style = document.createElement("style")
+      style.textContent = "* { transition: none !important }"
+      document.head.append(style)
+    JS
     %w[light dark].each do |mode|
-      accent = private_theme_accent(mode)
+      page.execute_script("document.body.classList.remove('light-mode', 'dark-mode'); document.body.classList.add(arguments[0] + '-mode')", mode)
+      color = toggle.evaluate_script("getComputedStyle(this).color")
+      toggle.click
       assert_equal "rgba(0, 0, 0, 0)", toggle.evaluate_script("getComputedStyle(this).backgroundColor")
-      assert_equal accent, find(".private-on rect").evaluate_script("getComputedStyle(this).fill")
+      assert_equal color, toggle.evaluate_script("getComputedStyle(this).color")
+      assert_equal color, find(".private-on rect").evaluate_script("getComputedStyle(this).fill")
+      pivot = find(".private-on path").evaluate_script("this.getPointAtLength(0).x")
+      toggle.click
+      shackle = find(".private-off path")
+      assert_equal pivot, shackle.evaluate_script("this.getPointAtLength(0).x")
+      assert_operator shackle.evaluate_script("this.getPointAtLength(this.getTotalLength()).x"), :<, find(".private-off rect")["x"].to_f
     end
-    toggle.click
     assert_equal "rgba(0, 0, 0, 0)", toggle.evaluate_script("getComputedStyle(this).backgroundColor")
     body = find(".private-off rect")
     assert_equal "none", body.evaluate_script("getComputedStyle(this).fill")
-    shackle = find(".private-off path")
-    right_edge = "this.getBoundingClientRect().right"
-    assert_operator shackle.evaluate_script(right_edge), :>, body.evaluate_script(right_edge)
   end
 
   test "icon actions show their hover labels on tap without swallowing the action" do
@@ -124,21 +132,6 @@ class MobileLandscapeChatTest < ApplicationSystemTestCase
 
   private
 
-  def private_theme_accent(mode)
-    page.evaluate_async_script(<<~JS, mode, find(".composer-private"))
-      const [mode, toggle, done] = arguments
-      document.body.classList.remove("light-mode", "dark-mode")
-      document.body.classList.add(mode + "-mode")
-      const probe = document.createElement("span")
-      probe.style.color = "var(--color-accent-text)"
-      toggle.append(probe)
-      const { color } = getComputedStyle(probe)
-      probe.remove()
-      done(color)
-    JS
-  end
-
-  # Headless Chrome has no on-screen keyboard, so shrink only the visual viewport.
   def assert_composer_fits_above_keyboard
     # Deliver focus events even when the browser window is in the background.
     page.driver.browser.execute_cdp("Emulation.setFocusEmulationEnabled", enabled: true)

@@ -31,10 +31,6 @@
     border-radius: var(--radius-2);
 }
 
-.composer-private:has(#comment-private:checked) {
-    color: var(--color-accent-text);
-}
-
 .composer-private .private-on rect {
     fill: currentColor;
 }
