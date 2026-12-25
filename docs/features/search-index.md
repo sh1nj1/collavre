@@ -1,28 +1,38 @@
 # Search Index
 
 `search_entries` holds the search text of every creative and comment in one
-table. Flat text searches and creative retrieval can use it together with a
-local EmbeddingGemma model.
+table. Flat text searches on screen and creative retrieval by agents read it
+through `Collavre::Search::Hybrid`.
 
-## Enable hybrid search
+## When search reads the index
 
-On PostgreSQL, finish the text backfill, install the vector extension, and
-provide embeddinggemma through Ollama on loopback port 11434. Run
-`bin/rails collavre:embed_search` to create the optional
-`collavre_search.gemma` cache and fill it. Rerun after edits to refresh
-missing or changed vectors. The cache is rebuildable and outside schema.rb.
-The table's presence enables hybrid search even during a partial backfill.
-SQLite, installations without this table, tree mode and combined UI filters
-retain the existing search.
+Search uses the index on PostgreSQL once the first sweep has covered every
+creative and comment. The sweep then stores the `search_index_ready` system
+setting. Set it to `false` in a console to return to the previous search; sweeps
+do not change it back:
 
-Both candidate lists apply live access and comment visibility. Keywords
-must all match one source, possibly across chunks. Stale entries stay
-searchable, so an edited source can match its old text until its job runs.
-Retrieval filters apply to the matches before the result limit. Merge creative IDs with reciprocal rank fusion (k=60), giving
-the first matching creative priority for short queries. Return at most 50
-creatives, with up to 20 semantic candidates above a provisional cosine
-similarity floor of 0.4. A failed local query embedding leaves keyword
-search available.
+```ruby
+Collavre::SystemSetting.find_or_initialize_by(key: "search_index_ready").update!(value: "false")
+```
+
+SQLite, tree mode and searches combined with other screen filters keep the
+previous search.
+
+## How results are ranked
+
+- **Keywords:** all words must match one source, possibly across its chunks.
+- **Meaning (optional):** an engine registered with
+  `Collavre::Search::SemanticProvider` ranks the same sources. The
+  [embedding engine](../../engines/collavre_embedding/README.md) is the one
+  provided. Without it, or when it fails, keyword search still works.
+- The two lists merge by reciprocal rank fusion (k=60). For queries of up to three
+  words, the first matching creative comes first. At most 50 creatives return, with
+  up to 20 candidates by meaning.
+
+Core applies live access, comment visibility and tree scope before either list,
+and hands a provider only those rows. Retrieval filters apply before the result
+limit. Stale entries stay searchable, so an edited source can match its old text
+until its job runs.
 
 ## What an entry holds
 

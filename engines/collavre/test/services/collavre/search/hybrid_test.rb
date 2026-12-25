@@ -1,7 +1,7 @@
 # frozen_string_literal: true
 
 require "test_helper"
-require "rake"
+require_relative "../../../support/fake_semantic_provider"
 
 module Collavre
   module Search
@@ -9,35 +9,21 @@ module Collavre
       setup do
         @user = users(:one)
         Current.user = @user
-        @vector = [ 1.0 ] + Array.new(767, 0.0)
       end
 
-      test "uses only loopback and degrades gracefully when Ollama is down" do
-        client = Net::HTTP.new("127.0.0.1", 11434, nil)
-        reply = Struct.new(:body) { def value = true }.new({ embeddings: [ @vector ] }.to_json)
-        client.stub(:request, reply) do
-          Net::HTTP.stub(:new, client) { assert_equal @vector, EmbeddingGemma.query("hello") }
-        end
-        Net::HTTP.stub(:new, ->(*) { raise Errno::ECONNREFUSED }) { assert_nil EmbeddingGemma.query("hello") }
-      end
-
-      test "only a configured PostgreSQL database enables hybrid search" do
+      test "keyword search needs PostgreSQL and a finished index but no semantic provider" do
         refute Hybrid.enabled?
-      end
-
-      test "embed_search task enables search and embeds indexed entries" do
-        prepare_index(enable: false)
-        refute Hybrid.enabled?
-        Rake.with_application do
-          Rake::Task.define_task(:environment)
-          load Collavre::Engine.root.join("lib/tasks/search_embeddings.rake")
-          EmbeddingGemma.stub(:embed, ->(texts) { texts.map { @vector } }) do
-            Rake::Task["collavre:embed_search"].invoke
-          end
-        end
+        prepare_index
         assert Hybrid.enabled?
-        assert_equal "halfvec(768)", embedding_type
-        EmbeddingGemma.stub(:query, @vector) { assert_equal [ @child ], search("related") }
+        without_semantics { assert_equal [ @child ], screen("childtitle") }
+      end
+
+      test "short queries put the first matching title ahead of semantic matches" do
+        prepare_index
+        with_semantics do
+          assert_equal [ @child, @root ], screen("childtitle")
+          assert_equal [ @root, @child ], screen("ancestorname")
+        end
       end
 
       test "screen keeps progress filters when hybrid search is enabled" do
@@ -54,7 +40,7 @@ module Collavre
         reply("needle #{'x' * 1500} finish")
         reply("firstword")
         reply("secondword")
-        EmbeddingGemma.stub(:query, nil) do
+        without_semantics do
           assert_equal [ @child ], search("needle finish")
           assert_empty search("firstword secondword")
           assert_empty search("ancestorname")
@@ -66,19 +52,17 @@ module Collavre
       test "changes that leave the text alone keep it searchable before reindexing" do
         prepare_index
         row = reply("needle")
-        embed(SearchEntry.where(comment_id: row.id))
         @child.update!(progress: 0.5)
         row.touch
         @root.update!(description: "renamedancestor")
         SourceIndexer.creative(@root.id)
         assert_nil SearchEntry.find_by(creative_id: @child.id).source_updated_at
 
-        EmbeddingGemma.stub(:query, nil) do
+        without_semantics do
           assert_equal [ @child ], search("childtitle")
           assert_equal [ @child ], screen("childtitle")
           assert_equal [ @child ], screen("needle")
         end
-        EmbeddingGemma.stub(:query, @vector) { assert_equal [ @child ], search("related") }
       end
 
       test "retrieval filters apply before the result limit" do
@@ -91,7 +75,7 @@ module Collavre
         [ *fillers, parent ].each { |creative| SourceIndexer.creative(creative.id) }
         Creative.where(id: fillers).update_all(updated_at: 2.days.ago)
 
-        EmbeddingGemma.stub(:query, nil) do
+        without_semantics do
           assert_not_includes retrieve, parent.id
           assert_equal [ parent.id ], retrieve(tags: "picked")
           assert_equal [ parent.id ], retrieve(progress_min: 0.5)
@@ -101,8 +85,7 @@ module Collavre
         end
 
         SearchEntry.where(creative_id: [ *fillers, parent ]).update_all(body: "unrelated")
-        embed(SearchEntry.where(creative_id: [ *fillers, parent ]))
-        EmbeddingGemma.stub(:query, @vector) do
+        with_semantics(among: [ *fillers, parent ].map(&:id)) do
           assert_not_includes retrieve, parent.id
           assert_equal [ parent.id ], retrieve(tags: "picked")
         end
@@ -115,68 +98,47 @@ module Collavre
         SourceIndexer.creative(outside.id)
         denied = Creative.create!(user: users(:two), description: "forbiddenword")
         SourceIndexer.creative(denied.id)
-        ids = SearchEntry.where(comment_id: secret.id).or(SearchEntry.where(creative_id: [ denied.id, outside.id ]))
-        embed(ids)
-        EmbeddingGemma.stub(:query, @vector) do
-          assert_empty search("privateword")
+        with_semantics do
           assert_empty Hybrid.new(user: @user, scope: Creative.where(id: denied), query: "forbiddenword").call
-          assert_empty screen("outsideword")
-          assert_equal [ outside.id ], Tools::CreativeRetrievalService.new.call(query: "related").pluck(:id)
-          secret.update_columns(private: false)
-          assert_equal [ @child ], screen("related")
-          SearchEntry.where(comment_id: secret.id).update_all(digest: "changed")
-          assert_empty screen("related")
+          assert_equal [ outside.id ], Hybrid.new(user: @user, scope: Creative.where(id: outside), query: "other").call.map(&:id)
+          assert_not_includes screen("outsideword").map(&:id), outside.id
+          assert_not_includes Tools::CreativeRetrievalService.new.call(query: "related").pluck(:id), denied.id
         end
-      end
-
-      test "title priority, semantic-only results and idempotent backfill" do
-        prepare_index
-        row = reply("other")
-        entries = SearchEntry.where(comment_id: row.id)
-        embed(entries)
-        EmbeddingGemma.stub(:embed, ->(*) { flunk "already embedded" }) { EmbeddingBackfill.run(entries) }
-        EmbeddingGemma.stub(:query, @vector) do
-          assert_equal [ @child ], screen("another phrase")
-          assert_equal [ @root, @child ], screen("ancestorname")
-          assert_equal [ @child ], screen("childtitle")
-        end
-      end
-
-      test "backfill converts cached vectors without embedding them again" do
-        prepare_index
-        entries = SearchEntry.where(creative_id: @child.id)
-        embed(entries)
-        db = SearchEntry.connection
-        db.execute("ALTER TABLE collavre_search.gemma ALTER COLUMN embedding TYPE vector(768) USING embedding::vector(768)")
-        assert_equal "vector(768)", embedding_type
-
-        EmbeddingGemma.stub(:embed, ->(*) { flunk "already embedded" }) { EmbeddingBackfill.run(entries) }
-
-        assert_equal "halfvec(768)", embedding_type
-        EmbeddingGemma.stub(:query, @vector) { assert_equal [ @child ], search("related") }
+        # A chat only the author may read reaches neither candidate list.
+        without_semantics { assert_empty search("privateword") }
+        seen = offered_comment_ids
+        assert_not_includes seen, secret.id
+        secret.update_columns(private: false)
+        without_semantics { assert_equal [ @child ], search("privateword") }
+        assert_includes offered_comment_ids, secret.id
       end
 
       private
 
-      def embedding_type
-        SearchEntry.connection.select_value(<<~SQL)
-          SELECT format_type(atttypid, atttypmod) FROM pg_attribute
-          WHERE attrelid = 'collavre_search.gemma'::regclass AND attname = 'embedding'
-        SQL
-      end
-
-      def prepare_index(enable: true)
-        db = SearchEntry.connection
-        skip unless db.adapter_name == "PostgreSQL" && db.select_value("SELECT EXISTS (SELECT FROM pg_extension WHERE extname = 'vector')")
+      def prepare_index
+        skip unless SearchEntry.connection.adapter_name == "PostgreSQL"
 
         @root = Creative.create!(user: @user, description: "ancestorname")
         @child = Creative.create!(user: @user, parent: @root, description: "childtitle")
         [ @root, @child ].each { |row| SourceIndexer.creative(row.id) }
-        EmbeddingBackfill.run(SearchEntry.none) if enable
+        IndexReadiness.mark
       end
 
-      def embed(entries)
-        EmbeddingGemma.stub(:embed, ->(texts) { texts.map { @vector } }) { EmbeddingBackfill.run(entries) }
+      def without_semantics(&block) = SemanticProvider.stub(:current, nil, &block)
+
+      # Ranks every readable source it is offered, creatives first.
+      def with_semantics(among: Creative.select(:id), &block)
+        provider = FakeSemanticProvider.new do |sources|
+          sources.flat_map { |rows| rows.where(id: among).distinct.pluck("creatives.id").sort }
+        end
+        SemanticProvider.stub(:current, provider, &block)
+      end
+
+      def offered_comment_ids
+        ids = nil
+        provider = FakeSemanticProvider.new { |sources| ids = sources.last.pluck("e.comment_id"); [] }
+        SemanticProvider.stub(:current, provider) { search("anything") }
+        ids
       end
 
       def reply(text, **options)

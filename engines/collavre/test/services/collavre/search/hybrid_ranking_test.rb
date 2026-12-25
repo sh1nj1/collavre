@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require "test_helper"
+require_relative "../../../support/fake_semantic_provider"
 
 module Collavre
   module Search
@@ -22,12 +23,12 @@ module Collavre
         end
       end
 
-      test "retrieval filters keyword and vector candidates and falls back when embedding fails" do
+      test "retrieval filters keyword and vector candidates and works without a semantic provider" do
         service = Tools::CreativeRetrievalService.new
         with_candidates do
           assert_equal [ @both.id ], service.call(query: "two words", progress_min: 0.5).pluck(:id)
         end
-        with_candidates(vector: nil) do
+        with_candidates(semantic: false) do
           assert_equal [ @title.id, @both.id ], service.call(query: "two words").pluck(:id)
         end
       end
@@ -40,23 +41,18 @@ module Collavre
 
       # Only substitute PostgreSQL candidate results. Scope resolution, filtering,
       # fusion and final record loading run against the test database.
-      def with_candidates(vector: [ 1.0 ])
+      def with_candidates(semantic: true, &block)
         db = Creative.connection
         select = db.method(:select_all)
         candidates = lambda do |arel, *args, **options|
           sql = arel.respond_to?(:to_sql) ? arel.to_sql : arel.to_s
-          comments = sql.include?("e.comment_id") || sql.include?("comment_id = comments.id")
-          if sql.include?("collavre_search.gemma")
-            rows = comments ? [ [ @both.id, 0.1 ] ] : [ [ @related.id, 0.2 ], [ @both.id, 0.3 ] ]
-            ActiveRecord::Result.new(%w[id distance], rows)
-          elsif sql.include?("LOWER(e.body)")
-            ActiveRecord::Result.new([ "id" ], [ [ comments ? @both.id : @title.id ] ])
-          else
-            select.call(arel, *args, **options)
-          end
+          next select.call(arel, *args, **options) unless sql.include?("LOWER(e.body)")
+
+          ActiveRecord::Result.new([ "id" ], [ [ sql.include?("comment_id = comments.id") ? @both.id : @title.id ] ])
         end
+        provider = FakeSemanticProvider.new { [ @both.id, @related.id ] } if semantic
         Hybrid.stub(:enabled?, true) do
-          EmbeddingGemma.stub(:query, vector) { db.stub(:select_all, candidates) { yield } }
+          SemanticProvider.stub(:current, provider) { db.stub(:select_all, candidates, &block) }
         end
       end
     end

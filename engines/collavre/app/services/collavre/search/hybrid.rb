@@ -8,9 +8,7 @@ module Collavre
       SEMANTIC_LIMIT = 20
 
       def self.enabled?
-        SearchEntry.with_connection do |db|
-          db.adapter_name == "PostgreSQL" && db.select_value("SELECT to_regclass('collavre_search.gemma') IS NOT NULL")
-        end
+        SearchEntry.with_connection { |db| db.adapter_name == "PostgreSQL" } && IndexReadiness.ready?
       end
 
       # `filter` takes matched ids and returns the ones to keep. It runs before
@@ -79,15 +77,7 @@ module Collavre
       end
 
       def semantic_ids
-        vector = EmbeddingGemma.query(@query)
-        return [] unless vector
-
-        distance = SearchEntry.sanitize_sql_array([ "MIN(g.embedding <=> ?::halfvec(768))", vector.to_json ])
-        ranked = sources.flat_map do |rows|
-          rows.joins("JOIN collavre_search.gemma g ON g.entry_id = e.id AND g.digest = e.digest")
-            .group("creatives.id").having("#{distance} <= 0.6").order(Arel.sql(distance), "creatives.id")
-            .limit(sql_limit(SEMANTIC_LIMIT)).pluck("creatives.id", Arel.sql(distance))
-        end.sort_by { |id, score| [ score, id ] }.map(&:first).uniq
+        ranked = SemanticProvider.rank(@query, sources, limit: sql_limit(SEMANTIC_LIMIT))
         keep(ranked).first(SEMANTIC_LIMIT)
       end
 

@@ -36,6 +36,7 @@ Collavre uses a Rails 8 multi-engine architecture (see
 | `engines/collavre_completion_api/` | OpenAI-compatible chat completion API |
 | `engines/collavre_plan/` | Plans timeline and tagging |
 | `engines/collavre_translation/` | Reader-side creative and comment translation |
+| `engines/collavre_embedding/` | Optional search by meaning |
 
 ### Separation Rules
 

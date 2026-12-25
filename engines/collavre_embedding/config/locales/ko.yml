@@ -1,0 +1,8 @@
+ko:
+  collavre:
+    admin:
+      integrations:
+        category:
+          embedding: "의미 검색"
+        descriptions:
+          embedding_ollama_url: "검색용 글을 임베딩으로 바꾸는 Ollama 서버 주소입니다. 예: http://127.0.0.1:11434. 비공개 글을 포함한 크리에이티브와 코멘트 본문이 전송되므로 직접 관리하는 서버를 입력하세요. 비워 두면 키워드로만 검색합니다."

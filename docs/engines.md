@@ -180,3 +180,11 @@ eligible readers. It owns the translation cache, reader preference, and
 background jobs on the `translations` queue. Edits, exports, and agent context
 continue to use the source text. See the [translation engine guide](../engines/collavre_translation/README.md)
 for model configuration, reader permissions, and worker setup.
+
+## Embedding Engine (`engines/collavre_embedding/`)
+
+Adds search by meaning to the core search. It registers a semantic provider with
+`Collavre::Search::SemanticProvider` and owns the model calls and the vector
+table. Core keeps the text index, keyword search, access filters and ranking, and
+works without this engine. See the [embedding engine guide](../engines/collavre_embedding/README.md)
+for setup.

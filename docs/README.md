@@ -63,6 +63,7 @@ thin agent entry point that indexes into this directory.
 - [linked_creative.md](linked_creative.md)
 - [Slack setup](../engines/collavre_slack/docs/SETUP.md)
 - [Translation](../engines/collavre_translation/README.md)
+- [Embedding](../engines/collavre_embedding/README.md) — search by meaning, on top of the [search index](features/search-index.md)
 - [retired_integrations.md](retired_integrations.md) — Notion and Linear removal and upgrade notes.
 - [inline-agent-login.md](inline-agent-login.md)
 - [prompt_injection_screening.md](prompt_injection_screening.md)
