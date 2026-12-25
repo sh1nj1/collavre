@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require "test_helper"
+require "rake"
 
 module Collavre
   module Search
@@ -22,6 +23,29 @@ module Collavre
 
       test "only a configured PostgreSQL database enables hybrid search" do
         refute Hybrid.enabled?
+      end
+
+      test "embed_search task enables search and embeds indexed entries" do
+        prepare_index(enable: false)
+        refute Hybrid.enabled?
+        Rake.with_application do
+          Rake::Task.define_task(:environment)
+          load Collavre::Engine.root.join("lib/tasks/search_embeddings.rake")
+          EmbeddingGemma.stub(:embed, ->(texts) { texts.map { @vector } }) do
+            Rake::Task["collavre:embed_search"].invoke
+          end
+        end
+        assert Hybrid.enabled?
+        EmbeddingGemma.stub(:query, @vector) { assert_equal [ @child ], search("related") }
+      end
+
+      test "screen keeps progress filters when hybrid search is enabled" do
+        prepare_index
+        @child.update!(progress: 1.0)
+        params = { id: @root.id, search: "childtitle", min_progress: "0.5" }
+        assert_equal [ @child ], Creatives::IndexQuery.new(user: @user, params: params).call.creatives
+        params[:max_progress] = "0.9"
+        assert_empty Creatives::IndexQuery.new(user: @user, params: params).call.creatives
       end
 
       test "indexed chunks match across boundaries but not across comments, context or stale text" do
@@ -119,14 +143,14 @@ module Collavre
 
       private
 
-      def prepare_index
+      def prepare_index(enable: true)
         db = SearchEntry.connection
         skip unless db.adapter_name == "PostgreSQL" && db.select_value("SELECT EXISTS (SELECT FROM pg_extension WHERE extname = 'vector')")
 
         @root = Creative.create!(user: @user, description: "ancestorname")
         @child = Creative.create!(user: @user, parent: @root, description: "childtitle")
         [ @root, @child ].each { |row| SourceIndexer.creative(row.id) }
-        EmbeddingBackfill.run(SearchEntry.none)
+        EmbeddingBackfill.run(SearchEntry.none) if enable
       end
 
       def embed(entries)
