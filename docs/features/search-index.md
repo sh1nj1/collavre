@@ -1,9 +1,41 @@
 # Search Index
 
 `search_entries` holds the search text of creatives and written comments in one
-table, so the screen and agents can search both the same way. No search reads
-it yet: this is the index that the combined keyword and embedding search builds
-on.
+table. Flat text searches on screen and creative retrieval by agents read it
+through `Collavre::Search::Hybrid`.
+
+## When search reads the index
+
+Search uses the index on PostgreSQL once everything that belongs in it has been
+indexed. The sweep checks this when it ends and stores the `search_index_ready`
+system setting. While a source keeps failing, the previous search stays and the
+sweep logs `Search index not ready`.
+
+Set it to `false` in a console to return to the previous search. Sweeps do not
+change it back:
+
+```ruby
+Collavre::SystemSetting.find_or_initialize_by(key: "search_index_ready").update!(value: "false")
+```
+
+SQLite, tree mode and searches combined with other screen filters keep the
+previous search.
+
+## How results are ranked
+
+- **Keywords:** all words must match one source, possibly across its chunks.
+- **Meaning (optional):** an engine registered with
+  `Collavre::Search::SemanticProvider` ranks the same sources. The
+  [embedding engine](../../engines/collavre_embedding/README.md) is the one
+  provided. Without it, or when it fails, keyword search still works.
+- The two lists merge by reciprocal rank fusion (k=60). For queries of up to three
+  words, the first matching creative comes first. At most 50 creatives return, with
+  up to 20 candidates by meaning.
+
+Core applies live access, comment visibility and tree scope before either list,
+and hands a provider only those rows. Retrieval filters apply before the result
+limit. Stale entries stay searchable, so an edited source can match its old text
+until its job runs.
 
 ## What an entry holds
 

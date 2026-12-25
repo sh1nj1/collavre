@@ -50,7 +50,8 @@ collavre/
 │   ├── collavre_slack/           # Slack integration (channel sync, message dispatch)
 │   ├── collavre_completion_api/  # OpenAI-compatible chat completion API
 │   ├── collavre_plan/            # Plans timeline and tagging
-│   └── collavre_translation/     # Reader-side creative and comment translation
+│   ├── collavre_translation/     # Reader-side creative and comment translation
+│   └── collavre_embedding/       # Optional search by meaning
 ```
 
 ### Engine Responsibilities
@@ -72,6 +73,8 @@ collavre/
   timeline view, and navigation/toolbar view extensions.
 - **Translation (`engines/collavre_translation/`)** — translates creatives and
   comments for eligible readers through a dedicated background queue.
+- **Embedding (`engines/collavre_embedding/`)** — ranks search text by meaning
+  for the core search. Off until an Ollama server is configured.
 
 > For a per-engine breakdown of models, controllers, services, and routes, see
 > [engines.md](engines.md). To build a new engine, see

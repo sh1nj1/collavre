@@ -1,0 +1,8 @@
+en:
+  collavre:
+    admin:
+      integrations:
+        category:
+          embedding: "Search by meaning"
+        descriptions:
+          embedding_ollama_url: "Address of the Ollama server that turns search text into embeddings, such as http://127.0.0.1:11434. It receives the text of creatives and comments, including private ones, so use a server you control. Leave blank to search by keyword only."

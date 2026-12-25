@@ -20,6 +20,8 @@ module Collavre
         self.class.set(wait: PAUSE).perform_later(kind, ids.last)
       elsif kind == "creative"
         self.class.perform_later("comment")
+      else
+        Search::IndexReadiness.mark
       end
     end
 

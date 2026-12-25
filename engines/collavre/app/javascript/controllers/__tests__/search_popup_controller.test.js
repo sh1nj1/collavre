@@ -168,6 +168,20 @@ describe('SearchPopupController filter navigation', () => {
     jest.restoreAllMocks()
   })
 
+  test.each(['[data-emoji="👍"]', '[data-filter-state="comment"]', '[data-filter="incomplete"]'])(
+    'drops the previous query and page when applying %s after clearing the input',
+    async (selector) => {
+      setLocation('http://localhost/creatives?id=42&search=old&page=3')
+      await mount()
+      document.querySelector('[data-search-popup-target="input"]').value = ''
+      click(selector)
+      const { searchParams } = new URL(visit.mock.calls[0][0], window.location.origin)
+      expect(searchParams.has('search')).toBe(false)
+      expect(searchParams.has('page')).toBe(false)
+      expect(searchParams.get('id')).toBe('42')
+    }
+  )
+
   test('applies a progress filter through the workspace frame', async () => {
     await mount()
 

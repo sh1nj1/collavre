@@ -139,6 +139,39 @@ module Collavre
       assert_not SearchEntry.exists?(comment_id: other.id)
     end
 
+    test "the index is ready only after the sweep has covered creatives and comments" do
+      clear_enqueued_jobs
+      SearchIndexSweepJob.perform_now
+      assert_not Search::IndexReadiness.ready?
+
+      stub_batch(1) { SearchIndexSweepJob.perform_now("comment") }
+      assert_not Search::IndexReadiness.ready?
+
+      drain
+      assert Search::IndexReadiness.ready?
+    end
+
+    test "the index is not ready while a source has never been indexed" do
+      original = Search::SourceText.method(:comment)
+      failing = ->(comment) { comment.id == @comment.id ? raise("broken") : original.call(comment) }
+      Search::SourceText.stub(:comment, failing) { drain }
+      assert SearchEntry.exists?(comment_id: @comment.id)
+      assert_not Search::IndexReadiness.ready?
+
+      SearchEntry.where(comment_id: @comment.id).delete_all
+      Search::SourceIndexer.stub(:comment, ->(_id) { raise "broken" }) { drain }
+      assert_not Search::IndexReadiness.ready?
+
+      drain
+      assert Search::IndexReadiness.ready?
+    end
+
+    test "a sweep does not turn search back on after an operator turned it off" do
+      SystemSetting.create!(key: Search::IndexReadiness::KEY, value: "false")
+      drain
+      assert_not Search::IndexReadiness.ready?
+    end
+
     test "unknown kinds are rejected" do
       assert_raises(ArgumentError) { SearchIndexJob.new.perform("user", 1) }
       assert_raises(ArgumentError) { Search::StaleSources.ids("user", limit: 1) }

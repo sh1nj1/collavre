@@ -39,8 +39,8 @@ module Tools
 
       raise "Current.user is required" unless Current.user
 
-      creatives = fetch_creatives(id: id, query: query)
-      creatives = apply_filters(creatives, tags: tags, progress_min: progress_min, progress_max: progress_max, updated_since: updated_since)
+      filters = { tags: tags, progress_min: progress_min, progress_max: progress_max, updated_since: updated_since }
+      creatives = apply_filters(fetch_creatives(id: id, query: query, filters: filters), **filters)
 
       # Search queries return a flat list — no subtree expansion needed
       if query.present? && id.blank?
@@ -61,20 +61,25 @@ module Tools
 
     private
 
-    def fetch_creatives(id:, query:)
+    def fetch_creatives(id:, query:, filters:)
       if id.present?
         creative = Creative.find_by(id: id)
         return [] unless creative && creative.has_permission?(Current.user, :read)
         [ creative ]
       elsif query.present?
-        search_creatives(query)
+        search_creatives(query, filters)
       else
         return Kollavy::AccessScope.roots if Kollavy::AccessScope.restricted?
         Creative.where(user: Current.user).roots.order(:sequence).to_a
       end
     end
 
-    def search_creatives(query)
+    def search_creatives(query, filters)
+      if Search::Hybrid.enabled?
+        scope = Creative.where(id: accessible_creative_ids)
+        return Search::Hybrid.new(user: Current.user, scope: scope, query: query, filter: id_filter(filters)).call
+      end
+
       sanitized = Creative.sanitize_sql_like(query)
       pattern = "%#{sanitized.downcase}%"
 
@@ -100,6 +105,15 @@ module Tools
       # User's own creatives + those shared
       resolver = Creatives::PermissionResolver.new(Current.user)
       resolver.scoped(resolver.granted(Creative.all, minimum: :read, public_access: false)).select(:id)
+    end
+
+    def id_filter(filters)
+      return if filters.values.all?(&:blank?)
+
+      lambda do |ids|
+        rows = Creative.where(id: ids).select(:id, :origin_id, :progress, :updated_at)
+        apply_filters(rows, **filters).map(&:id)
+      end
     end
 
     def apply_filters(creatives, tags:, progress_min:, progress_max:, updated_since:)

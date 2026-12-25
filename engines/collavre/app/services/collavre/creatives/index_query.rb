@@ -2,7 +2,7 @@ module Collavre
 module Creatives
   class IndexQuery
     # Cap flat search results for the lightweight picker popup (simple mode).
-    # The full-page search (no `simple` flag) is intentionally unbounded.
+    # Legacy full-page searches are unbounded. Hybrid search has its own cap.
     SIMPLE_SEARCH_LIMIT = 50
 
     # Permission-check matched rows in rank order in slices of this size, so a
@@ -73,6 +73,8 @@ module Creatives
 
     def handle_filtered_query
       scope = determine_scope
+      return hybrid_results(scope) if hybrid_search?
+
       pipeline = FilterPipeline.new(user: user, params: params, scope: scope)
 
       # The picker's flat search (simple mode) only renders matched rows ranked
@@ -88,53 +90,21 @@ module Creatives
       # match so the client gets consistent metadata; other filters short-circuit.
       return empty_result if result.matched_ids.empty? && params[:comment] != "true"
 
-      # For search/comment filters, return matched items directly (flat results sorted by relevance)
-      # Unless search_mode=tree is specified, which returns tree structure instead
-      # For other filters (tags, progress), return tree start nodes
-      if flat_filter_results?
-        parent = params[:id] ? Creative.find_by(id: params[:id]) : nil
+      metadata = {
+        parent: params[:id] ? Creative.find_by(id: params[:id]) : nil,
+        allowed_ids: result.allowed_ids,
+        overall_progress: result.overall_progress,
+        progress_map: result.progress_map
+      }
+      metadata.merge(filtered_rows(result))
+    end
 
-        if params[:comment] == "true"
-          # Top-nav "Chats" list: one page of commented creatives, newest chat
-          # first. The matched set is permission-filtered in a single batch and
-          # the recency ordering is computed by the DB (LIMIT/OFFSET over a
-          # grouped MAX(comments.updated_at)), so response cost is a fixed page
-          # regardless of how many chats exist. This replaces an unbounded load
-          # that ran a per-row readable? query and a per-row MAX(updated_at)
-          # aggregate (two N+1s that grew with the chat count).
-          page = comment_chats_page(result.matched_ids)
-          {
-            creatives: page[:creatives],
-            parent: parent,
-            allowed_ids: result.allowed_ids,
-            overall_progress: result.overall_progress,
-            progress_map: result.progress_map,
-            pagination: page[:pagination]
-          }
-        else
-          matched_creatives = Creative.where(id: result.matched_ids.to_a)
-            .order(:sequence)
-            .select { |c| readable?(c) }
+    def filtered_rows(result)
+      return { creatives: determine_start_nodes(result.allowed_ids) } unless flat_filter_results?
+      return comment_chats_page(result.matched_ids) if params[:comment] == "true"
 
-          {
-            creatives: matched_creatives,
-            parent: parent,
-            allowed_ids: result.allowed_ids,
-            overall_progress: result.overall_progress,
-            progress_map: result.progress_map
-          }
-        end
-      else
-        start_nodes = determine_start_nodes(result.allowed_ids)
-        parent = params[:id] ? Creative.find_by(id: params[:id]) : nil
-        {
-          creatives: start_nodes,
-          parent: parent,
-          allowed_ids: result.allowed_ids,
-          overall_progress: result.overall_progress,
-          progress_map: result.progress_map
-        }
-      end
+      rows = Creative.where(id: result.matched_ids.to_a).order(:sequence).select { |c| readable?(c) }
+      { creatives: rows }
     end
 
     # One page of the "Chats" feed from the comment-matched id set, ordered by
@@ -180,6 +150,19 @@ module Creatives
 
     def pagination_meta(page, has_more)
       { page: page, next_page: has_more ? page + 1 : nil, has_more: has_more }
+    end
+
+    def hybrid_search?
+      params[:search].present? && flat_filter_results? &&
+        !FilterState.new(params.except(:search)).active? && Search::Hybrid.enabled?
+    end
+
+    def hybrid_results(scope)
+      parent = Creative.find_by(id: params[:id]) if params[:id]
+      return empty_result if params[:id] && !(parent && readable?(parent))
+
+      rows = Search::Hybrid.new(user: user, scope: scope, query: params[:search], subtree: parent.present?).call
+      { creatives: rows, parent: parent, allowed_ids: rows.map { |row| row.id.to_s }.to_set, progress_map: {} }
     end
 
     def simple_search?

@@ -10,6 +10,11 @@ module Collavre
         source.reorder(id: :desc).limit(limit).pluck(:id)
       end
 
+      # A source claimed by an indexer that then failed has a chunk 0 without a digest.
+      def self.never_indexed?(kind)
+        stale(kind).where("e.id IS NULL OR e.digest = ''").exists?
+      end
+
       # Every indexed source has a chunk 0, even when it has no text.
       def self.stale(kind)
         case kind
