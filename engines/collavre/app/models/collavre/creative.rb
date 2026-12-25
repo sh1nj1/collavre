@@ -79,7 +79,8 @@ module Collavre
     include Describable
     include RealtimeBroadcastable
     include Contextual
-    include HistoryTrackable, CreativeHistoryTopic, CreativeReservedTopics, AiWritePolicy, CreationEvents, AutomationReferrers, Deckable, SlideApproval, CompletionEvents
+    include HistoryTrackable, CreativeHistoryTopic, CreativeReservedTopics, AiWritePolicy, CreationEvents, AutomationReferrers, Deckable, SlideApproval, CompletionEvents, SearchIndexable
+    refreshes_search_index_on :description, :parent_id
 
     has_many :comments, class_name: "Collavre::Comment", dependent: :destroy
     has_many :quoting_comments, class_name: "Collavre::Comment", foreign_key: :quoted_creative_id,

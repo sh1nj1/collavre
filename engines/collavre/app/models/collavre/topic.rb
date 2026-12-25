@@ -49,6 +49,9 @@ module Collavre
     after_destroy_commit :broadcast_sub_topic_badge_removal, if: :sub_topic?
     after_update_commit :broadcast_left_family_badge_removal
 
+    include SearchIndexable
+    refreshes_search_index_on :name, :creative_id, events: [ :update ]
+
     default_scope { order(:position) }
 
     # Registry changes can invalidate ordinary pins without updating the user.

@@ -1,0 +1,30 @@
+# frozen_string_literal: true
+
+module Collavre
+  module Search
+    # Finds sources whose entries are missing, marked stale, or older than the row.
+    class StaleSources
+      def self.ids(kind, limit:, before_id: nil)
+        source = stale(kind)
+        source = source.where(id: ...before_id) if before_id
+        source.reorder(id: :desc).limit(limit).pluck(:id)
+      end
+
+      # Every indexed source has a chunk 0, even when it has no text.
+      def self.stale(kind)
+        case kind
+        when "creative"
+          Sources.creatives
+                 .joins("LEFT JOIN search_entries e ON e.creative_id = creatives.id AND e.chunk_index = 0")
+                 .where("e.source_updated_at IS NULL OR e.source_updated_at < creatives.updated_at")
+        when "comment"
+          Sources.comments
+                 .joins("LEFT JOIN search_entries e ON e.comment_id = comments.id AND e.chunk_index = 0")
+                 .where("e.source_updated_at IS NULL OR e.source_updated_at < comments.updated_at")
+        else raise ArgumentError, "unknown search source: #{kind}"
+        end
+      end
+      private_class_method :stale
+    end
+  end
+end

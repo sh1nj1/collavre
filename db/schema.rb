@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_25_090000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_25_090001) do
   create_table "active_storage_attachments", force: :cascade do |t|
     t.bigint "blob_id", null: false
     t.datetime "created_at", null: false
@@ -960,6 +960,21 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_25_090000) do
     t.index ["execution_job_id"], name: "index_retired_task_executions_on_execution_job_id", unique: true
   end
 
+  create_table "search_entries", force: :cascade do |t|
+    t.integer "creative_id"
+    t.integer "comment_id"
+    t.integer "chunk_index", null: false
+    t.text "context", default: "", null: false
+    t.text "body", default: "", null: false
+    t.string "digest", null: false
+    t.datetime "source_updated_at"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["comment_id", "chunk_index"], name: "index_search_entries_on_comment_id_and_chunk_index", unique: true
+    t.index ["creative_id", "chunk_index"], name: "index_search_entries_on_creative_id_and_chunk_index", unique: true
+    t.check_constraint "(creative_id IS NULL) <> (comment_id IS NULL)", name: "search_entries_one_source"
+  end
+
   create_table "sessions", force: :cascade do |t|
     t.datetime "created_at", null: false
     t.string "ip_address"
@@ -1619,6 +1634,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_25_090000) do
   add_foreign_key "oauth_access_tokens", "oauth_applications", column: "application_id"
   add_foreign_key "openclaw_pending_callbacks", "users"
   add_foreign_key "openclaw_processed_ai_runs", "comments", on_delete: :nullify
+  add_foreign_key "search_entries", "comments", on_delete: :cascade
+  add_foreign_key "search_entries", "creatives", on_delete: :cascade
   add_foreign_key "sessions", "users"
   add_foreign_key "slack_accounts", "users"
   add_foreign_key "slack_channel_links", "creatives"

@@ -26,6 +26,8 @@ thin agent entry point that indexes into this directory.
 - [workflow_rule_editor.md](workflow_rule_editor.md) — edit workflow rules,
   understand pin scope, and roll out routing through matching policies.
 
+- [features/search-index.md](features/search-index.md) — the shared search text of
+  creatives and comments, and how it stays in step with its sources.
 - [features/question-card.md](features/question-card.md) — typed questions an
   agent asks as a slide form, answered as quoted text.
 - [features/token-usage.md](features/token-usage.md) — provider token usage reporting.

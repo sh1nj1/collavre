@@ -186,6 +186,8 @@ module Collavre
     before_validation :assign_default_user, on: :create
     include TopicMembership, DispatchRevocation
     after_commit :enqueue_link_preview, on: [ :create, :update ], if: :link_preview_enqueue_required?
+    include SearchIndexable
+    refreshes_search_index_on :content, :creative_id, :topic_id, :user_id
     after_create_commit :dispatch_to_orchestration
     include TriggerLoopResume, AttentionTracking
 

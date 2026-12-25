@@ -39,7 +39,8 @@ module Collavre
 
       expected_classes = %w[
         Turbo::Streams::ActionBroadcastJob Collavre::CommentBadgesBroadcastJob
-        Collavre::CommentNotificationJob Collavre::CommentLinkPreviewJob Collavre::AiAgentJob
+        Collavre::CommentNotificationJob Collavre::CommentLinkPreviewJob
+        Collavre::SearchIndexJob Collavre::AiAgentJob
       ]
       assert_equal expected_classes, unbatched[:jobs].map(&:class_name)
       assert_equal expected_classes, batched[:jobs].map(&:class_name)
@@ -48,8 +49,8 @@ module Collavre
       assert_equal normalized_arguments(unbatched), normalized_arguments(batched)
       assert(batched[:jobs].all?(&:ready_execution))
 
-      assert_equal 5, unbatched[:transactions]
-      # The agent dispatch needs its enqueue result, so it flushes the four
+      assert_equal 6, unbatched[:transactions]
+      # The agent dispatch needs its enqueue result, so it flushes the five
       # pending fire-and-forget jobs together with itself.
       assert_equal 1, batched[:transactions]
       assert_operator batched[:queries], :<, unbatched[:queries]
@@ -69,7 +70,7 @@ module Collavre
       comment = post_comment("before edit")
       writes = capture_queue_writes { comment.update!(content: "after edit https://example.com") }
 
-      assert_equal %w[Turbo::Streams::ActionBroadcastJob Collavre::CommentLinkPreviewJob], writes[:jobs].map(&:class_name)
+      assert_equal %w[Turbo::Streams::ActionBroadcastJob Collavre::CommentLinkPreviewJob Collavre::SearchIndexJob], writes[:jobs].map(&:class_name)
       assert_equal 1, writes[:transactions]
     end
 
@@ -94,7 +95,7 @@ module Collavre
 
       assert_equal %w[
         Turbo::Streams::ActionBroadcastJob Collavre::CommentBadgesBroadcastJob
-        Collavre::CommentNotificationJob Collavre::CommentLinkPreviewJob
+        Collavre::CommentNotificationJob Collavre::CommentLinkPreviewJob Collavre::SearchIndexJob
       ], writes[:jobs].map(&:class_name)
       assert_nil BulkJobEnqueue.current
     end
@@ -149,7 +150,7 @@ module Collavre
         # Only rewrite comment-id positions: a bare id match would also hit an
         # unrelated record (e.g. the topic) that happens to share the number.
         job.arguments["arguments"].to_json
-          .gsub(%r{(Comment/|\A\[|"comment":\{"id":)#{comment.id}(?![\w.])}, '\1COMMENT_ID')
+          .gsub(%r{(Comment/|\A\[|\A\["comment",|"comment":\{"id":)#{comment.id}(?![\w.])}, '\1COMMENT_ID')
           .gsub(/"(?:un)?batched /, '"')
           .gsub(/"(id|correlation_id|occurred_at)":"[^"]*"/, '"\\1":"X"')
       end
