@@ -246,7 +246,7 @@ module Collavre
             # Waiting longer will not help a provider that stayed at capacity; the
             # user is told the model was unavailable, not that Collavre failed.
             cause = suspension[:reason] == "provider_capacity" ? "provider_capacity" : "too_many_resumes"
-            post_notice(task, "escalated", cause: I18n.t("#{NOTICE_SCOPE}.escalation_causes.#{cause}"))
+            post_escalation(task, cause)
           elsif !rerouted?(task)
             post_suspended_notice(task) if suspension[:announce]
             schedule_resume(task) if task.resume_not_before
@@ -280,7 +280,7 @@ module Collavre
           return unless task.resume_count == resumption[:resume_count]
 
           if resumption[:outcome] == :escalated
-            post_notice(task, "escalated", cause: I18n.t("#{NOTICE_SCOPE}.escalation_causes.expired")) if task.status == "escalated"
+            post_escalation(task, "expired") if task.status == "escalated"
           elsif task.status.in?(%w[queued pending]) && start(task)
             post_notice(task, "resumed")
           end
@@ -399,6 +399,29 @@ module Collavre
         rescue StandardError => e
           # The recurring sweep resumes it anyway once it is due.
           Rails.logger.error("[TaskResumer] Could not schedule resume of task #{task.id}: #{e.class}: #{e.message}")
+        end
+
+        def post_escalation(task, cause)
+          cause_key = "#{NOTICE_SCOPE}.escalation_causes.#{cause}"
+          notice = post_notice(task, "escalated", cause: I18n.t(cause_key))
+          return unless notice
+
+          trigger = notice.creative.comments.find_by(id: task.trigger_comment_id, topic_id: notice.topic_id)
+          recipient = trigger&.user
+          return unless recipient && !recipient.ai_user? && notice.creative.has_permission?(recipient, :feedback)
+
+          locale = recipient.locale.presence_in(%w[en ko]) || "en"
+          text = I18n.t("#{NOTICE_SCOPE}.escalated", locale: locale, agent: task.agent&.display_name,
+            cause: I18n.t(cause_key, locale: locale))
+          link = Collavre::Engine.routes.url_helpers.creative_path(notice.creative_id, open_comments: true, topic_id: notice.topic_id)
+          inbox_notice = Workflow::InboxNotice.persist!(inbox: Creative.inbox_for(recipient), owner: recipient,
+            key: "task_escalation:#{task.id}:recipient:#{recipient.id}", content: "[#{text}](#{link})")
+          # Resend deletes both the trigger and the notice. Keep the handoff on
+          # the topic so the replacement message resolves it and retains history.
+          InboxAttention.track!(inbox_comment: inbox_notice, recipient: recipient, kind: "handoff",
+            source_creative: notice.creative, source_topic: notice.topic, actor: task.agent)
+        rescue StandardError => e
+          Rails.logger.error("[TaskResumer] Could not deliver escalation for task #{task.id}: #{e.class}: #{e.message}")
         end
 
         def post_suspended_notice(task)
