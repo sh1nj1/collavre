@@ -90,6 +90,40 @@ module Creatives
       assert_includes result.matched_ids, @root.id    # progress = 0.5
     end
 
+    test "progress rolls up only the deepest matches without filtering both hierarchy columns" do
+      scope = Creative.where(id: [ @root.id, @child1.id, @child2.id ])
+      pipeline = FilterPipeline.new(user: @owner, params: { max_progress: "0.99" }, scope: scope)
+
+      assert_no_queries_match(/creative_hierarchies.*WHERE.*ancestor_id["`]? IN/i) do
+        result = pipeline.call
+        assert_equal Set[@root.id, @child2.id], result.matched_ids
+        assert_equal({ @root.id.to_s => 0.0, @child2.id.to_s => 0.0 }, result.progress_map)
+        assert_equal 0.0, result.overall_progress
+      end
+    end
+
+    test "progress excludes unreadable ancestors of shared matches" do
+      perform_enqueued_jobs do
+        CreativeShare.create!(creative: @child1, user: @shared_user, permission: "read")
+      end
+
+      scope = Creative.where(id: @child1.id)
+      result = FilterPipeline.new(user: @shared_user, params: { min_progress: "1" }, scope: scope).call
+
+      assert_equal({ @child1.id.to_s => 1.0 }, result.progress_map)
+      assert_equal 1.0, result.overall_progress
+    end
+
+    test "matched links roll up their origin progress" do
+      linked = Creative.create!(user: @owner, origin: @child1)
+      linked.update_column(:progress, 0.0)
+      scope = Creative.where(id: linked.id)
+      result = FilterPipeline.new(user: @owner, params: { min_progress: "1" }, scope: scope).call
+
+      assert_equal({ linked.id.to_s => 1.0 }, result.progress_map)
+      assert_equal 1.0, result.overall_progress
+    end
+
     test "empty result when no creatives match" do
       scope = Creative.none
       result = FilterPipeline.new(user: @shared_user, params: {}, scope: scope).call
