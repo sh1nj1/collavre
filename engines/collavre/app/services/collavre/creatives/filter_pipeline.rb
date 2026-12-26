@@ -120,7 +120,7 @@ module Creatives
     def calculate_progress(allowed_ids, matched_ids)
       return [ {}, 0.0 ] if allowed_ids.empty?
 
-      progress = counted_progress(matched_ids)
+      progress = counted_progress(matched_ids & allowed_ids)
       # Two large IN lists can cause a lookup per ancestor/descendant pair.
       # Fetch proper ancestors once. Removing them leaves only the deepest matches.
       relationships = CreativeHierarchy.where(descendant_id: progress.keys)

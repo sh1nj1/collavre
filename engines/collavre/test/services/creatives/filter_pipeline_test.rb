@@ -114,6 +114,17 @@ module Creatives
       assert_equal 1.0, result.overall_progress
     end
 
+    test "progress excludes matches revoked between permission checks" do
+      scope = Creative.where(id: [ @child1.id, @child2.id ])
+      pipeline = FilterPipeline.new(user: @shared_user, params: {}, scope: scope)
+      checks = [ [ @child1.id, @child2.id ], [ @root.id, @child2.id ] ]
+
+      result = pipeline.stub(:filter_by_permission, ->(ids) { ids & checks.shift }) { pipeline.call }
+
+      assert_equal({ @root.id.to_s => 0.0, @child2.id.to_s => 0.0 }, result.progress_map)
+      assert_equal 0.0, result.overall_progress
+    end
+
     test "matched links roll up their origin progress" do
       linked = Creative.create!(user: @owner, origin: @child1)
       linked.update_column(:progress, 0.0)
