@@ -170,7 +170,11 @@ request:
 
 Apply the same CI and mergeability checks to the emitting rule as described
 below so a later change from pending to passing triggers the request.
-Before merging, verify the approved HEAD, base branch and merge requirements.
+Before approving, compare the **Reviewed commit** in the successful Codex
+review with the current PR HEAD and the SHA on the approval card. If you
+cannot confirm all three refer to the same commit, wait for a review of
+the current HEAD. Before merging, verify the approved HEAD, base branch
+and merge requirements.
 
 To expire the previous approval while CI is still running, put this observer
 **before** the Codex Cloud Review rule. This lets a poll that first sees an
@@ -247,9 +251,12 @@ and select the agent or Inbox recipient. A matching rule can also filter on
 `pr`. Custom event names consist of lowercase identifiers separated by dots
 (up to 100 characters). They have source `workflow` and never route by default.
 
-The template checks the review signal only. A reaction belongs to the PR and
-can survive new commits. It does not certify the current head, required checks,
-branch protection or approval requirements. To require green CI and no conflict,
+A PR reaction can survive a push, and a clean review of an earlier commit
+can remain the latest comment. The template checks the comment author and
+text without comparing the reviewed SHA to `pr.head`. Either signal can
+therefore emit `github.mergeable` before Codex reviews the new HEAD.
+Check branch protection and approval requirements separately.
+To require green CI and no conflict,
 wrap the template condition in a Liquid `if pr.ci == "success" and pr.mergeable == true`.
 
 Each complete poll provides `pr.repository`, `number`, `html_url`, `head`,
