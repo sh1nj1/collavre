@@ -35,6 +35,30 @@ class ApprovalGateTest < ActiveSupport::TestCase
     @creative.comments.order(:id).last
   end
 
+  test "invalid request identifiers return a tool error without pausing" do
+    @task.update!(trigger_event_payload: @task.trigger_event_payload.merge("workspace_user_id" => @user.id))
+    [ { request_version: "one" }, { request_key: " " }, { request_key: 42 } ].each do |args|
+      call = RubyLLM::ToolCall.new(id: "bad", name: "approval_request", arguments: args.merge(question: "Deploy?"))
+      result = catch(:invalid_tool_arguments) { @client.send(:check_tool_approval!, call) }
+      assert_equal I18n.t("collavre.approval_gate.invalid_key"), result[:error]
+      assert_predicate @task.reload, :running?
+    end
+  end
+
+  test "same task retry after denial receives duplicate without cancelling itself" do
+    @task.update!(trigger_event_payload: @task.trigger_event_payload.merge("workspace_user_id" => @user.id))
+    @call.arguments["request_key"] = "deploy"
+    card = pause
+    Collavre::Comments::ApprovalGateDecision.new(card, @user,
+      request_id: card.approval_gate_action["request_id"]).call("denied")
+    @task.reload.update!(status: "running")
+    retry_call = RubyLLM::ToolCall.new(id: "retry", name: "approval_request", arguments: @call.arguments)
+    result = catch(:invalid_tool_arguments) { @client.send(:check_tool_approval!, retry_call) }
+    assert_equal "duplicate", result[:status]
+    assert_predicate @task.reload, :running?
+    assert_predicate card.reload, :approval_gate_denied?
+  end
+
   test "direct request pauses and records exact call without dispatching approval comment" do
     comment = pause
     assert @task.reload.pending_approval?

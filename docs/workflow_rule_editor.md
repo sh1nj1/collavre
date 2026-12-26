@@ -147,6 +147,27 @@ event. Tool rules cannot use repeat until done.
 
 ### Asking for a decision
 
+When a workflow handles an approval, let it send the request. If chat
+can also initiate the same operation, pass the rendered workflow
+`request_id` as `request_key` and the rendered `version_id` as
+`request_version` to `approval_request`. For example, use
+`deploy:production` with the immutable release ID, or
+`github:owner/repo:pr:123:squash_merge` with the full HEAD SHA.
+Include every decision-relevant change in the revision.
+
+Both paths must share the topic, human principal, agent and approver.
+Only the original task receives the decision. A CLI caller receiving
+`duplicate` must stop without acting. Once a workflow owns a key, use
+that workflow to change its version. For chat-only keys, omitting
+`request_version` uses a digest of the exact question. Omitting both
+fields preserves legacy behavior without cross-task deduplication.
+
+A retry can replace an unanswered card if its task failed or was stopped.
+A completed CLI task still accepts decisions through a new turn. A human
+decision (including denial or cancellation) remains final for that version.
+Use a new revision for a new decision. Invalid keys, including blank strings,
+return a tool error.
+
 Use this rule for a squash merge approval. Replace 42 with the responding
 agent ID. The request key groups approvals for one PR and operation. The HEAD
 identifies the version shown to the approver.

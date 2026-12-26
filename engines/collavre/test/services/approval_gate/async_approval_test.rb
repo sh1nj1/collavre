@@ -38,6 +38,42 @@ module Collavre
     def resume = AsyncApprovalResumeJob.perform_now(gate.id)
     def continuation = Task.find(gate.reload.approval_gate_action["resume_task_id"])
 
+    test "completed CLI owners keep their gate but failed owners can be replaced" do
+      args = { request_key: "deploy" }
+      first = request(**args)
+      original = @task
+      @task = @task.dup.tap(&:save!)
+      original.update!(status: "done")
+      assert_equal "duplicate", request(**args)[:status]
+      original.update!(status: "failed")
+      replacement = request(**args)
+      assert_equal "pending", replacement[:status]
+      assert_not_equal first[:request_id], replacement[:request_id]
+      assert_equal 2, gate.comment_versions.count
+    end
+
+    test "only the first task owns a keyed request and revisions replace the card" do
+      args = { request_key: "deploy:prod", request_version: "one" }
+      first = request(**args)
+      assert_equal "pending", first[:status], first.inspect
+      old = gate
+      @task = @task.dup.tap(&:save!)
+      assert_no_difference "Comment.count" do
+        duplicate = request(**args)
+        assert_equal "duplicate", duplicate[:status], duplicate.inspect
+        assert_not duplicate.key?(:request_id)
+        assert_nil gate
+      end
+      second = request(**args.merge(request_version: "two"))
+      assert_equal "pending", second[:status], second.inspect
+      assert_not_equal old.id, gate.id
+      assert_not Comment.exists?(old.id)
+      assert_equal %w[one two], gate.comment_versions.order(:version_number).pluck(:external_version_id)
+      @task = @task.dup.tap(&:save!)
+      assert request(**args)[:error]
+      assert_nil gate
+    end
+
     test "keyed async decisions require the current UUID and invalidation blocks replay" do
       request
       card = gate

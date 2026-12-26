@@ -560,6 +560,67 @@ module Collavre
         end
       end
 
+      def chat_approval(version = "first")
+        task = Task.create!(name: "Chat", agent: @agent, creative: @creative, topic_id: @creative.main_topic.id,
+          status: "running", trigger_event_payload: @source.dispatch_payload)
+        args = { request_key: "publish", request_version: version }
+        error = ApprovalGatePendingError.new(tool_call: { id: "chat", name: "meta_tool", arguments: { arguments: args } },
+          task: task, question: "Publish?", approver: @owner, messages: [])
+        AiAgent::ApprovalGateHandler.new(task: task, agent: @agent, context: @context, creative: @creative).handle(error)
+      end
+
+      def configure_publish
+        @agent.update!(tools: [ "approval_request" ])
+        configure("handler" => { "type" => "tool", "name" => "approval_request",
+          "arguments" => { "question" => "Go live?" } },
+          "request" => { "request_id" => "publish", "version_id" => "first", "action" => "request" })
+      end
+
+      test "chat first suppresses matching workflow admission" do
+        configure_publish
+        card = chat_approval
+        assert_equal "ignored", execute.reason
+        assert_predicate card.reload.pending_gate_task, :pending_approval?
+      end
+
+      test "workflow replaces a cancelled unanswered chat gate" do
+        configure_publish
+        card = chat_approval
+        card.pending_gate_task.cancel_if_active!
+        replacement = deliver_gate(execute)
+        assert_not Comment.exists?(card.id)
+        assert_equal 2, replacement.comment_versions.count
+        assert_predicate replacement.pending_gate_task, :pending_approval?
+      end
+
+      test "a failed workflow owner can be replaced for the same version" do
+        configure_publish
+        card = deliver_gate(execute)
+        card.pending_gate_task.update!(status: "failed", pending_tool_call: nil)
+        new_event!
+        replacement = deliver_gate(execute)
+        assert_not Comment.exists?(card.id)
+        assert_equal 2, replacement.comment_versions.count
+        assert_predicate replacement.pending_gate_task, :pending_approval?
+      end
+
+      test "workflow admission reserves the version before delivery" do
+        configure_publish
+        row = execute
+        assert_raises(CancelledError) { chat_approval }
+        assert_raises(CancelledError) { chat_approval("stale") }
+        assert_predicate deliver_gate(row).pending_gate_task, :pending_approval?
+      end
+
+      test "workflow first keeps ownership when chat asks again" do
+        configure_publish
+        card = deliver_gate(execute)
+        assert_no_difference "Comment.count" do
+          assert_raises(CancelledError) { chat_approval }
+        end
+        assert_predicate card.reload.pending_gate_task, :pending_approval?
+      end
+
       test "refreshes a keyed approval once, preserves history and fences stale decisions" do
         @agent.update!(tools: [ "approval_request" ])
         configure("handler" => { "type" => "tool", "name" => "approval_request",
@@ -672,12 +733,20 @@ module Collavre
         assert_equal recipient, approver
         error = ApprovalGatePendingError.new(tool_call: { id: "ask", name: "approval_request", arguments: {} },
           task: task, question: "Publish?", approver: approver, messages: [])
+        client = AiClient.new(vendor: "openai", model: "gpt-4.1", system_prompt: nil, context: { task: task }, log_interactions: false)
+        check = -> { catch(:invalid_tool_arguments) { client.send(:check_request_version!, task, {}, recipient) } }
+        assert_nil check.call
         handler = AiAgent::ApprovalGateHandler.new(task: task, agent: @agent, context: row.context, creative: @creative)
         locked = record_locks(Topic, Task) { handler.handle(error) }
         assert_equal %w[Collavre::Topic Collavre::Task], locked.first(2)
         card = @creative.comments.find_by!(request_key: execution.context["approval_key"])
         assert_equal recipient, card.approver
         assert_predicate task.reload, :pending_approval?
+        assert_equal "duplicate", check.call[:status]
+        configure("request" => { "version_id" => "v2" })
+        new_event!
+        execute
+        assert_equal I18n.t("collavre.comments.approve_task_superseded"), check.call[:error]
       end
 
       test "async agent approvals default to the configured recipient" do

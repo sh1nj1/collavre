@@ -15,6 +15,10 @@ module Collavre
           (config["action"] == "invalidate" && config["reason"].is_a?(String) && config["reason"].present?)
       end
 
+      def self.key_for(topic_id, author_id, agent_id, approver_id, identifier)
+        Digest::SHA256.hexdigest([ topic_id, author_id, agent_id, approver_id, identifier ].to_json)
+      end
+
       def self.generations(key)
         Execution.where("workflow_executions.context ->> 'approval_key' = ?", key)
       end
@@ -42,7 +46,7 @@ module Collavre
         identifier = render(@config["request_id"])
         return if identifier.blank? || @version.blank? || !@approver.to_s.match?(/\A[1-9]\d*\z/)
 
-        @key = Digest::SHA256.hexdigest([ topic.id, author_id, agent.id, @approver.to_i, identifier ].to_json)
+        @key = self.class.key_for(topic.id, author_id, agent.id, @approver.to_i, identifier)
       end
 
       # Called under the topic lock in the admission transaction.
@@ -79,10 +83,19 @@ module Collavre
       end
 
       def obsolete?(previous, gate)
-        return false unless previous
-        return true if occurred_at(@row) < occurred_at(previous)
-        return false if @config["reissue"] && !invalidate?
+        return true if previous && occurred_at(@row) < occurred_at(previous)
+        return false if !invalidate? && (@config["reissue"] || stranded_version?(gate))
+        return previous_request?(previous, gate) if previous
 
+        # Chat can have delivered this version before the first workflow event.
+        !invalidate? && gate && gate.comment_versions.exists?(external_version_id: @version)
+      end
+
+      def stranded_version?(gate)
+        gate && gate.selected_version.external_version_id == @version && gate.stranded_approval?
+      end
+
+      def previous_request?(previous, gate)
         same = previous.context["approval_version"] == @version
         return true if same && previous.rule_snapshot.dig("request", "action") == @config["action"]
         return false if invalidate? && same

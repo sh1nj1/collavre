@@ -4,22 +4,32 @@ module Collavre
   module AiAgent
     class ApprovalGateHandler < ApprovalHandler
       def handle(error, summary: nil)
-        serialize_request do
-          @task.with_lock do
-            validate_attempt!(error)
-            super
+        args = error.tool_arguments.deep_stringify_keys
+        args = args.fetch("arguments", {}) if error.tool_name == "meta_tool"
+        @request_key, @request_version = args.values_at("request_key", "request_version")
+        @card = nil
+        result = Comments::RequestComment.serialize(@task, @request_key) do
+          validate_attempt!(error)
+          if @request_key
+            @card = claim_gate(error)
+            if @card == :duplicate || @card.approval_gate_action["task_id"] != @task.id
+              @task.cancel_if_active!
+              next
+            end
           end
+          super
         end
+        raise CancelledError if @task.cancelled?
+        result
       end
 
       private
 
-      # A refresh holds the topic before locking this task, so a keyed request
-      # must not reach for the topic with the task already locked.
-      def serialize_request(&)
-        return yield unless Workflow::ApprovalRequest.recipient_id(@task)
-
-        Topic.find(@task.topic_id).with_lock(&)
+      # A workflow may have taken ownership since tool validation.
+      def claim_gate(error)
+        build_gate(error)
+      rescue Comments::RequestComment::Superseded
+        :duplicate
       end
 
       def validate_attempt!(_error)
@@ -35,7 +45,11 @@ module Collavre
       end
 
       def create_approval_comment(error, summary: nil)
-        Comments::RequestComment.create!(@task,
+        @card || build_gate(error)
+      end
+
+      def build_gate(error)
+        Comments::RequestComment.create!(@task, request_key: @request_key, request_version: @request_version,
           creative: @creative, topic_id: @task.topic_id,
           user: @agent, approver: error.approver, private: false,
           content: error.question,
