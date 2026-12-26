@@ -221,7 +221,7 @@ module Collavre
         end
       end
 
-      test "requires read access to the source topic" do
+      test "requires feedback access to the source topic" do
         Collavre::Current.user = @stranger
 
         assert_raises(Collavre::Tools::PermissionDeniedError) do
@@ -229,11 +229,11 @@ module Collavre
         end
       end
 
-      test "read alone is not enough to branch — the copy needs feedback" do
+      test "read access is denied before copying source messages" do
         Collavre::CreativeShare.create!(creative: @creative, user: @stranger, permission: :read, shared_by: @user)
         Collavre::Current.user = @stranger
 
-        assert_raises(::Collavre::TopicBranchService::BranchError) do
+        assert_raises(Collavre::Tools::PermissionDeniedError) do
           TopicBranchService.new.call(source_topic_id: @source.id, comment_ids: @comments.first.id)
         end
       end

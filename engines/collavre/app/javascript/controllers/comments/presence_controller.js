@@ -353,6 +353,23 @@ export default class extends Controller {
     this.renderTypingIndicator()
   }
 
+  handleShareChange(shareChange) {
+    const affectedCurrentUser = this.currentUserId && String(shareChange.user_id) === String(this.currentUserId)
+
+    if (!affectedCurrentUser) return this.loadParticipants()
+
+    if (shareChange.has_access === false || shareChange.can_comment === false) {
+      this.handleAccessRevoked()
+      return
+    }
+
+    if (shareChange.can_comment_changed && shareChange.can_comment === true) {
+      this.formController?.setCommentPermission(true)
+    }
+
+    this.loadParticipants()
+  }
+
   handlePresenceMessage(data) {
     if (data.ids) {
       this.currentPresentIds = data.ids.map((id) => parseInt(id, 10))
@@ -373,24 +390,7 @@ export default class extends Controller {
       this.removeTypingUser(id)
     }
     if (data.shares_changed) {
-      const shareChange = data.shares_changed
-      const affectedCurrentUser = this.currentUserId && String(shareChange.user_id) === String(this.currentUserId)
-
-      if (!affectedCurrentUser) {
-        this.loadParticipants()
-        return
-      }
-
-      if (shareChange.has_access === false || shareChange.can_comment === false) {
-        this.handleAccessRevoked()
-        return
-      }
-
-      if (shareChange.can_comment_changed && shareChange.can_comment === true) {
-        this.formController?.setCommentPermission(true)
-      }
-
-      this.loadParticipants()
+      this.handleShareChange(data.shares_changed)
       return
     }
     if (data.channel_chips) {

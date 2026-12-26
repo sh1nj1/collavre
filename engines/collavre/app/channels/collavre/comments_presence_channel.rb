@@ -122,12 +122,7 @@ class CommentsPresenceChannel < ApplicationCable::Channel
     # origin for rows that only ever carried the shell's id.
     @requested_creative_id = requested.id
     @presence_subscription_id = SecureRandom.uuid
-    stream_from stream_name, coder: ActiveSupport::JSON do |payload|
-      # Keep permission change events flowing so a downgraded user's popup closes.
-      next if payload.dig("agent_status", "content") && !Creatives::PermissionChecker.current_allowed?(@creative_id, current_user, :feedback)
-
-      transmit payload
-    end
+    stream_presence
     CommentPresenceStore.add(@creative_id, current_user.id, subscription_id: @presence_subscription_id)
     Comment.broadcast_badge(creative, current_user)
     broadcast_presence
@@ -236,6 +231,15 @@ class CommentsPresenceChannel < ApplicationCable::Channel
   end
 
   private
+
+  def stream_presence
+    stream_from stream_name, coder: ActiveSupport::JSON do |payload|
+      # Keep permission change events flowing so a downgraded user's popup closes.
+      next if payload.dig("agent_status", "content") && !Creatives::PermissionChecker.current_allowed?(@creative_id, current_user, :feedback)
+
+      transmit payload
+    end
+  end
 
   def rendered_topic_ids_for(data)
     ids = data["rendered_topic_ids"] || data[:rendered_topic_ids]

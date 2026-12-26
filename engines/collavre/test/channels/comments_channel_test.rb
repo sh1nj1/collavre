@@ -16,12 +16,24 @@ module Collavre
       assert_no_streams
     end
 
+    test "read permission cannot subscribe to agent topic dispatches" do
+      channel = AgentChannel.new(connection, "agent", { topic_id: agent_topic.id })
+      channel.singleton_class.include(ActionCable::Channel::ChannelStub)
+      channel.subscribed
+      assert channel.rejected?
+    end
+
+    def agent_topic
+      @creative.topics.create!(name: "Agent dispatch", user: users(:one))
+    end
+
     # ActionCable's default test stub records stream names but drops handlers.
     # Exercise the actual delivery callback on both sides of a share change.
-    [ CommentsChannel, TopicsChannel, CommentsPresenceChannel ].each do |channel|
+    [ CommentsChannel, TopicsChannel, CommentsPresenceChannel, AgentChannel ].each do |channel|
       test "#{channel.name} stops delivering chat content after downgrade" do
         @share.update!(permission: :feedback)
-        instance = channel.new(connection, "chat", { creative_id: @creative.id })
+        params = channel == AgentChannel ? { topic_id: agent_topic.id } : { creative_id: @creative.id }
+        instance = channel.new(connection, "chat", params)
         instance.singleton_class.include(ActionCable::Channel::ChannelStub)
         handler = nil
         capture = ->(_name, callback = nil, **, &block) { handler ||= callback || block }
