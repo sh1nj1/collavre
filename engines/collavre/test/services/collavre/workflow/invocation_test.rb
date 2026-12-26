@@ -734,7 +734,7 @@ module Collavre
         error = ApprovalGatePendingError.new(tool_call: { id: "ask", name: "approval_request", arguments: {} },
           task: task, question: "Publish?", approver: approver, messages: [])
         client = AiClient.new(vendor: "openai", model: "gpt-4.1", system_prompt: nil, context: { task: task }, log_interactions: false)
-        check = -> { catch(:invalid_tool_arguments) { client.send(:check_request_version!, task, {}, recipient) } }
+        check = -> { catch(:invalid_tool_arguments) { client.send(:check_request_version!, task, {}, recipient, "retry") } }
         assert_nil check.call
         handler = AiAgent::ApprovalGateHandler.new(task: task, agent: @agent, context: row.context, creative: @creative)
         locked = record_locks(Topic, Task) { handler.handle(error) }
@@ -743,10 +743,60 @@ module Collavre
         assert_equal recipient, card.approver
         assert_predicate task.reload, :pending_approval?
         assert_equal "duplicate", check.call[:status]
+        uuid = card.approval_gate_action.fetch("request_id")
+        Comments::ApprovalGateDecision.new(card, recipient, request_id: uuid).call("denied")
+        assert TaskAdmission.start!(task)
+        replay = catch(:invalid_tool_arguments) { client.send(:check_request_version!, task, {}, recipient, "ask") }
+        assert_equal "duplicate", replay[:status]
+        assert_raises(Comments::RequestComment::Superseded) { handler.handle(error) }
+        assert_predicate task.reload, :running?
+        assert_nil check.call
+        follow_up = ApprovalGatePendingError.new(tool_call: { id: "retry", name: "approval_request", arguments: {} },
+          task: task, question: "Publish with changes?", approver: recipient, messages: [])
+        handler.handle(follow_up)
+        assert_equal 2, @creative.comments.find_by!(request_key: card.request_key).selected_version.version_number
+        assert_equal "duplicate", check.call[:status]
         configure("request" => { "version_id" => "v2" })
         new_event!
         execute
         assert_equal I18n.t("collavre.comments.approve_task_superseded"), check.call[:error]
+      end
+
+      test "a resumed workflow can request CLI approval again without admitting a duplicate event" do
+        gateway = AgentGateway.create!(name: "Test", owner: @owner, base_url: "https://gateway.example.com",
+          admin_key: "test", completion_key: "test", tenant_id: "test")
+        gateway.update!(health_status: :ok, health_checked_at: Time.current)
+        @agent.update!(agent_gateway: gateway, llm_vendor: "cli_proxy", llm_model: "codex", created_by_id: @owner.id,
+          tools: [ "approval_request" ])
+        configure("handler" => { "type" => "tool", "name" => "approval_request",
+          "arguments" => { "question" => "Merge?" } },
+          "request" => { "request_id" => "merge", "version_id" => "sha", "action" => "request" })
+        original = deliver_gate(execute)
+        task = original.pending_gate_task
+        notice = @creative.comments.create!(topic_id: task.topic_id, user: @owner, content: "notice", skip_dispatch: true)
+        InboxAttention.track!(inbox_comment: notice, recipient: @owner, kind: "approval", source_comment: original)
+        uuid = original.approval_gate_action.fetch("request_id")
+        decision = Comments::ApprovalGateDecision
+        decision.new(original, @owner, request_id: uuid).call("approved")
+        assert TaskAdmission.start!(task)
+        ask = lambda do
+          Current.set(user: @agent, agent_turn: nil) do
+            Tools::ApprovalRequestService.new.call(question: "Allow coverage exception?", task_id: task.id)
+          end
+        end
+        result = ask.call
+        assert_equal "pending", result[:status], result.inspect
+        assert_not_equal uuid, result[:request_id]
+        assert_equal result[:request_id], ask.call[:request_id]
+        card = task.async_approval_gates.sole
+        assert_not Comment.exists?(original.id)
+        assert_equal 2, card.selected_version.version_number
+        assert_equal %w[sha sha], card.comment_versions.pluck(:external_version_id)
+        assert_equal "approved", card.comment_versions.find_by!(version_number: 1).action_snapshot.dig("decision", "decision")
+        assert_equal 1, card.sourced_inbox_attentions.unresolved.count
+        assert_raises(decision::InvalidDecision) { decision.new(card, @owner, request_id: uuid).call("approved") }
+        new_event!
+        assert_equal "ignored", execute.reason
       end
 
       test "async agent approvals default to the configured recipient" do
