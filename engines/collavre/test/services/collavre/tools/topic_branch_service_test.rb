@@ -1,10 +1,13 @@
 # frozen_string_literal: true
 
 require "test_helper"
+require_relative "../../../support/comment_action_reads"
 
 module Collavre
   module Tools
     class TopicBranchServiceTest < ActiveSupport::TestCase
+      include CommentActionReads
+
       setup do
         @user = users(:one)
         @stranger = users(:two)
@@ -24,6 +27,16 @@ module Collavre
 
       def share!(user, permission)
         Collavre::CreativeShare.create!(creative: @creative, user: user, permission: permission, shared_by: @user)
+      end
+
+      test_both_reads "branch checks action state in bulk" do
+        prompt = post("Approve?", action: "approve")
+        service = ::Collavre::TopicBranchService.new(creative: @creative, user: @user, source_topic: @source)
+        assert_queries_match(/FROM "comment_actions"/, count: CommentAction.read_enabled? ? 1 : 0) do
+          assert_raises(::Collavre::TopicBranchService::BranchError) do
+            service.call(comment_ids: @comments.map(&:id) + [ prompt.id ])
+          end
+        end
       end
 
       test "branch preserves human overrides and AI run audit options" do
