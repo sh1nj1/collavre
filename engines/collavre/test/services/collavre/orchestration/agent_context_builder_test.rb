@@ -511,6 +511,20 @@ module Collavre
         assert_includes prompt, I18n.t("collavre.ai_agent.collaboration.review_rule")
       end
 
+      test "collaboration prompts omit confidence scores in both locales" do
+        Collavre::CreativeShare.create!(creative: @creative, user: @pm_agent, permission: :admin)
+
+        %i[en ko].each do |locale|
+          I18n.with_locale(locale) do
+            prompt = AgentContextBuilder.new(agent: @ai_agent, creative: @creative).to_collaboration_prompt
+
+            assert_includes prompt, I18n.t("collavre.ai_agent.collaboration.confidence_rule")
+            assert_not_includes prompt, "[confidence:"
+            assert_not InternalPrompt::TEMPLATES.key?("prompt.collaboration_confidence_format_instruction.#{locale}")
+          end
+        end
+      end
+
       test "nil policy resolver falls back to locale defaults" do
         Collavre::CreativeShare.create!(
           creative: @creative,

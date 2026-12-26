@@ -54,7 +54,6 @@ ko:
       a2a_attention_instruction: "사람의 확인 요청"
       collaboration_mention_rule: "멘션"
       collaboration_confidence_rule: "재검토"
-      collaboration_confidence_format_instruction: "확신도 형식"
       collaboration_escalation_rule: "도움 요청"
       collaboration_review_rule: "리뷰 요청"
       review_context: "응답 수정"
