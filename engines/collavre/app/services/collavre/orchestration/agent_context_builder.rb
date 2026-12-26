@@ -104,7 +104,7 @@ module Collavre
       private
 
       # Who asked, and how to answer them: A2A request context for an agent
-      # sender, a report-back instruction for a human one.
+      # sender, a topic reply for a bot, or a report-back mention for a human.
       def sender_sections(collab)
         return [] unless @sender
 
@@ -115,6 +115,8 @@ module Collavre
             collab["a2a_focus_instruction"] || InternalPrompt.fetch(:a2a_focus_instruction),
             collab["a2a_completion_instruction"] || InternalPrompt.fetch(:a2a_completion_instruction, sender_name: @sender["name"]),
             collab["a2a_followup_instruction"] || InternalPrompt.fetch(:a2a_followup_instruction) ]
+        elsif @sender["type"] == "bot"
+          [ InternalPrompt.fetch(:a2a_bot_completion_instruction) ]
         else
           [ InternalPrompt.fetch(:a2a_human_completion_instruction, sender_name: @sender["name"]) ]
         end

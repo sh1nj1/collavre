@@ -3,7 +3,7 @@ module Collavre
     self.table_name = "users"
 
     include HasInboxCreative
-    include AgentRuntime, AgentLiveness, AgentRunOptions, SystemAgentIdentity, AiCapabilities, Withdrawable, AccountLockout
+    include AgentRuntime, AgentLiveness, AgentRunOptions, SystemAgentIdentity, AiCapabilities, Withdrawable, AccountLockout, AccountKind
 
     has_many :user_themes, class_name: "Collavre::UserTheme", dependent: :destroy
 
@@ -183,10 +183,6 @@ module Collavre
       "paperclip/claude_local",
       "paperclip/codex_local"
     ].freeze
-
-    def ai_user?
-      llm_vendor.present?
-    end
 
     def cli_proxy_agent?
       llm_vendor.to_s.strip.downcase == "cli_proxy" && agent_gateway.present?

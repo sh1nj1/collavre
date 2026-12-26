@@ -50,6 +50,7 @@ ko:
       a2a_focus_instruction: "요청 집중"
       a2a_completion_instruction: "에이전트 완료 보고"
       a2a_followup_instruction: "추가 질문"
+      a2a_bot_completion_instruction: "봇 알림 답변"
       a2a_human_completion_instruction: "사용자 완료 보고"
       a2a_attention_instruction: "사람의 확인 요청"
       collaboration_mention_rule: "멘션"

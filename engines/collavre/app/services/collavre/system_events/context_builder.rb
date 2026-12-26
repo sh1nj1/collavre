@@ -41,11 +41,18 @@ module Collavre
           "name" => user.name,
           "display_name" => user.respond_to?(:display_name) ? user.display_name : user.name,
           "is_ai" => user.ai_user?,
-          "type" => user.ai_user? ? AgentTypeClassifier.classify(user) : "human",
+          "type" => sender_type(user),
           # Preferred UI language, so a prompt can answer in it ({{ sender.locale }}).
           "locale" => user.try(:locale).presence
         }
       end
+
+      def self.sender_type(user)
+        return AgentTypeClassifier.classify(user) if user.ai_user?
+
+        user.bot? ? "bot" : "human"
+      end
+      private_class_method :sender_type
 
       # The "chat" block for a comment the trigger has just been moved onto.
       #

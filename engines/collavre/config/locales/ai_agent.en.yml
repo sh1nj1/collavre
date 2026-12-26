@@ -42,6 +42,7 @@ en:
           - For a simple lookup result, no change, or a completion notice, answer without a mention and stop
           - Each @mention creates a new task for that agent. Never mention to greet, thank, or reconfirm
         followup_instruction: "- Ask the requester via @mention only when you are actually blocked"
+        bot_completion_instruction: "- Reply in this topic with an ordinary message. Do not mention the notification bot."
         human_completion_instruction: "- When done, report your results back to @%{sender_name}: via mention"
         attention_instruction: "- A report is an ordinary message. Only an explicit request reaches a person's Needs attention list: use approval_request for a decision; to ask a person a question, call topic_message_create with quoted_comment_id, review_type \"question\" and an @mention of that person"
       review:

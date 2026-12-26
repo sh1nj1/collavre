@@ -50,6 +50,7 @@ en:
       a2a_focus_instruction: "Request focus"
       a2a_completion_instruction: "Agent completion report"
       a2a_followup_instruction: "Follow-up"
+      a2a_bot_completion_instruction: "Bot notification reply"
       a2a_human_completion_instruction: "Human completion report"
       a2a_attention_instruction: "Requests for attention"
       collaboration_mention_rule: "Mentions"
