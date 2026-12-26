@@ -147,15 +147,69 @@ event. Tool rules cannot use repeat until done.
 
 ### Asking for a decision
 
+Use this rule for a squash merge approval. Replace 42 with the responding
+agent ID. The request key groups approvals for one PR and operation. The HEAD
+identifies the version shown to the approver.
+
 ```yaml
-on: github.mergeable
+"on": github.mergeable
+when:
+  source: [workflow]
+  liquid: 'pr.ci == "success" and pr.mergeable == true'
 handler:
   type: tool
   agent_ids: [42]
   name: approval_request
   arguments:
-    question: "Merge #{{ pr.number }} ({{ pr.title }}) into {{ pr.base }}?"
+    question: "Squash merge {{ pr.repository }}#{{ pr.number }} at {{ pr.head }} into {{ pr.base }}?"
+request:
+  request_id: "github:{{ pr.repository | downcase }}:pr:{{ pr.number }}:squash_merge"
+  version_id: "{{ pr.head }}"
+  action: request
 ```
+
+Apply the same CI and mergeability checks to the emitting rule as described
+below so a later change from pending to passing triggers the request.
+Before merging, verify the approved HEAD, base branch and merge requirements.
+
+To expire the previous approval while CI is still running, put this observer
+**before** the Codex Cloud Review rule. This lets a poll that first sees an
+already eligible HEAD emit the change before the approval request.
+
+```yaml
+"on": github_pr_checked
+handler:
+  type: emit
+emits: github.merge_head_observed
+transition: false_to_true
+transition_key: "{{ pr.head }}"
+when:
+  liquid: "pr.head != blank"
+```
+
+Use a separate rule to invalidate the previous approval regardless of CI.
+Keep the same handler and request identifiers.
+
+```yaml
+"on": github.merge_head_observed
+when:
+  source: [workflow]
+handler:
+  type: tool
+  agent_ids: [42]
+  name: approval_request
+  arguments:
+    question: "Squash merge {{ pr.repository }}#{{ pr.number }} at {{ pr.head }} into {{ pr.base }}?"
+request:
+  request_id: "github:{{ pr.repository | downcase }}:pr:{{ pr.number }}:squash_merge"
+  version_id: "{{ pr.head }}"
+  action: invalidate
+  reason: head_changed
+```
+
+The observer also fires on the first poll. Invalidation creates no approval
+card or task. Both routes need the same author, agent, topic and approver.
+See [Refreshing a workflow approval](approval-gates.md#refreshing-a-workflow-approval).
 
 The agent needs the `approval_request` grant. The default approver is
 the human author of the invocation, normally the creative owner for PR
@@ -211,8 +265,9 @@ results are suppressed until a false result for that rule on the monitored PR
 channel. Incomplete API reads and Liquid errors preserve the previous result.
 Omit the transition to publish on every matching poll.
 
-With `transition: false_to_true`, optionally set `transition_key: "{{ pr.head }}"`
-to treat a changed HEAD as a fresh evaluation. A matching new HEAD fires once,
+New **Codex Cloud Review** rules use `transition: false_to_true` with
+`transition_key: "{{ pr.head }}"`. Existing rules keep their settings until
+you add the same key. A matching new HEAD fires once,
 even if the previous HEAD also matched. Only the last key and result are kept.
 Adding a key starts fresh. Removing it retains the last condition result.
 The Liquid template accepts up to 500 characters. Missing variables, blank

@@ -17,7 +17,7 @@ en:
               description: "For example, a PR link goes to a reviewer"
             codex_review:
               title: "Codex Cloud Review"
-              description: "Emit github.mergeable on a Codex 👍 or a clean review comment. CI and approvals are separate."
+              description: "Recheck the Codex signal on each HEAD and emit github.mergeable when it matches. A 👍 can carry over from an earlier commit. CI is checked separately."
             pr_monitor:
               title: "When an agent posts a PR link"
               description: "Start monitoring the PR in this topic"

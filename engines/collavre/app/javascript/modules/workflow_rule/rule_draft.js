@@ -53,7 +53,7 @@ export function templateRule(key, labels = {}) {
   if (key === 'codex_review') {
     return {
       on: 'github_pr_checked', handler: { type: 'emit' },
-      emits: 'github.mergeable', transition: 'false_to_true',
+      emits: 'github.mergeable', transition: 'false_to_true', transition_key: '{{ pr.head }}',
       when: { liquid: `{% assign bot = "chatgpt-codex-connector[bot]" %}
 {% assign body = pr.last_comment.body | downcase | replace: "’", "'" %}
 {% if pr.likes contains bot %}
