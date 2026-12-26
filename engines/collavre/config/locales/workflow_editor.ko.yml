@@ -17,7 +17,7 @@ ko:
               description: "예: PR 링크 → 리뷰어"
             codex_review:
               title: "Codex Cloud Review"
-              description: "Codex의 👍 또는 이상 없음 댓글에 github.mergeable 발행. CI와 승인은 별도 조건입니다."
+              description: "HEAD마다 Codex 리뷰 조건을 다시 확인합니다. 이전 커밋의 👍 또는 이상 없음 댓글로도 github.mergeable이 발행될 수 있습니다. 리뷰 대상 커밋과 CI를 별도로 확인하세요."
             pr_monitor:
               title: "에이전트가 PR 링크를 올리면"
               description: "이 토픽에서 PR 모니터링 시작"
