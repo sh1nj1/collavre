@@ -181,6 +181,27 @@ module Collavre
         agent&.cli_proxy_agent? && agent.agent_gateway.per_user?
       end
 
+      # A keep or rule loop turn owns its comment (and a keep turn its
+      # generation), so folding or moving its anchor would remove the evidence
+      # admission and completion require.
+      def self.independent_trigger?(task)
+        KeepLoop.fenced_turn?(task.trigger_event_payload) || task.workflow? || task.trigger_event_name.in?(KeepLoop::CONTINUATION_EVENTS) || review_trigger?(task)
+      end
+
+      # A Review request is an action bound to one comment, not one more message
+      # in the burst. AiAgentService and ResponseFinalizer read review behaviour
+      # off the surviving anchor alone (Comment#review_message? plus its
+      # quoted_comment), so folding across that boundary breaks both ways: an
+      # absorbed review silently degrades into a normal reply, and a surviving
+      # review overwrites the quoted comment with text that also answers an
+      # unrelated message. Reviews therefore neither absorb nor get absorbed —
+      # they keep their own turn, which is the only shape ReviewHandler can run.
+      def self.review_trigger?(task)
+        anchor_id = (task.trigger_event_payload || {}).dig("comment", "id")
+        anchor_id.present? && Comment.own_turn_message_ids([ anchor_id ]).any?
+      end
+      private_class_method :review_trigger?
+
       def initialize(keep_task, scope: :older)
         @keep = keep_task
         @scope = scope
@@ -265,12 +286,7 @@ module Collavre
         end
       end
 
-      # A keep or rule loop turn owns its comment (and a keep turn its
-      # generation), so folding or moving its anchor would remove the evidence
-      # admission and completion require.
-      def independent_trigger?(task)
-        KeepLoop.fenced_turn?(task.trigger_event_payload) || task.workflow? || task.trigger_event_name.in?(KeepLoop::CONTINUATION_EVENTS) || review_trigger?(task)
-      end
+      def independent_trigger?(task) = self.class.independent_trigger?(task)
 
       def foldable_survivor?(task)
         task && !task.workflow? && UNSTARTED_STATUSES.include?(task.status)
@@ -308,19 +324,6 @@ module Collavre
         ).where.not(id: @keep.id)
         rel = rel.where("id < ?", @keep.id) if @scope == :older
         rel.order(:id)
-      end
-
-      # A Review request is an action bound to one comment, not one more message
-      # in the burst. AiAgentService and ResponseFinalizer read review behaviour
-      # off the surviving anchor alone (Comment#review_message? plus its
-      # quoted_comment), so folding across that boundary breaks both ways: an
-      # absorbed review silently degrades into a normal reply, and a surviving
-      # review overwrites the quoted comment with text that also answers an
-      # unrelated message. Reviews therefore neither absorb nor get absorbed —
-      # they keep their own turn, which is the only shape ReviewHandler can run.
-      def review_trigger?(task)
-        anchor_id = (task.trigger_event_payload || {}).dig("comment", "id")
-        anchor_id.present? && Comment.own_turn_message_ids([ anchor_id ]).any?
       end
 
       # One query for the whole burst rather than review_trigger? per sibling.

@@ -257,7 +257,7 @@ module Collavre
         # limited window lets a burst eat every history slot — a burst as large as
         # the limit would leave no conversation at all and mark the turn
         # first_message. Dropping them first lets older messages backfill.
-        excluded_ids = history_excluded_ids
+        excluded_ids = history_excluded_ids + reserved_comment_ids(creative_id)
         excluded_ids.any? ? scope.where.not(id: excluded_ids) : scope
       end
 
@@ -283,6 +283,13 @@ module Collavre
       def history_excluded_ids
         (merged_comment_ids + [ @context.dig("comment", "id"),
           Workflow::SourceMessage.comment_id(@context, @agent) ]).compact.map(&:to_i)
+      end
+
+      # Messages this agent answers in other waiting turns.
+      def reserved_comment_ids(creative_id)
+        Orchestration::ReservedComments.ids_for(
+          agent: @agent, creative_id: creative_id, topic_id: trigger_comment&.topic_id, except_task: @task
+        )
       end
 
       def append_trigger_message(messages)
