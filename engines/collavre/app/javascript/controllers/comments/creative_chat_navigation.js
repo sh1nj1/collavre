@@ -10,10 +10,7 @@ export function handleCreativeChatClick(popup, detail) {
     closePreviousFloatingChat(popup, targetId)
     return
   }
-  if (!creativeId && button.dataset.workspaceNavigationState === 'true' && popup.isDocked()) {
-    popup.resetDockedToEmpty()
-    return
-  }
+  if (clearUnavailableChat(popup, button, creativeId)) return
   const shouldExpand = !workspaceSync || openRequested
   if (popup.element.style.display === 'flex' && popup.element.dataset.creativeId === targetId) {
     updateCurrentChat(popup, { button, creativeId, targetId, highlightId, topicId, shouldExpand, openRequested })
@@ -21,6 +18,15 @@ export function handleCreativeChatClick(popup, detail) {
   }
   if (shouldExpand) popup.expandDocked({ scrollToBottom: !highlightId })
   openCreativeChat(popup, button, { creativeId, highlightId, topicId })
+}
+
+function clearUnavailableChat(popup, button, creativeId) {
+  const atRoot = !creativeId && button.dataset.workspaceNavigationState === 'true'
+  if (!atRoot && button.dataset.canComment !== 'false') return false
+
+  if (popup.isDocked()) popup.resetDockedToEmpty()
+  else popup.close()
+  return true
 }
 
 function closePreviousFloatingChat(popup, targetId) {

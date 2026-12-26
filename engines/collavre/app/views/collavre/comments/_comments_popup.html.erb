@@ -21,10 +21,10 @@
      data-fullscreen-label="<%= t('collavre.comments.fullscreen', default: 'Full screen') %>"
      data-exit-fullscreen-label="<%= t('collavre.comments.exit_fullscreen', default: 'Exit full screen') %>"
      <% popup_creative = creative || (@parent_creative if auto_fullscreen) %>
-     <% if (fullscreen || auto_fullscreen || docked) && popup_creative.present? %>
+     <% if (fullscreen || auto_fullscreen || docked) && popup_creative&.has_permission?(Current.user, :feedback) %>
      data-creative-id="<%= popup_creative.id %>"
      data-creative-snippet="<%= popup_creative.creative_snippet %>"
-     data-can-comment="<%= popup_creative.has_permission?(Current.user, :feedback) %>"
+     data-can-comment="true"
      <% end %>
      data-load-failed="<%= t('collavre.comments.load_failed') %>"
      data-retry-load="<%= t('collavre.comments.retry_load') %>"
