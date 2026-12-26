@@ -83,14 +83,19 @@ module Collavre
       end
 
       def obsolete?(previous, gate)
-        # Chat can have delivered this version before the first workflow event.
-        if !previous && gate && !invalidate? && !@config["reissue"]
-          return gate.comment_versions.exists?(external_version_id: @version)
-        end
-        return false unless previous
-        return true if occurred_at(@row) < occurred_at(previous)
-        return false if @config["reissue"] && !invalidate?
+        return true if previous && occurred_at(@row) < occurred_at(previous)
+        return false if !invalidate? && (@config["reissue"] || stranded_version?(gate))
+        return previous_request?(previous, gate) if previous
 
+        # Chat can have delivered this version before the first workflow event.
+        !invalidate? && gate && gate.comment_versions.exists?(external_version_id: @version)
+      end
+
+      def stranded_version?(gate)
+        gate && gate.selected_version.external_version_id == @version && gate.stranded_approval?
+      end
+
+      def previous_request?(previous, gate)
         same = previous.context["approval_version"] == @version
         return true if same && previous.rule_snapshot.dig("request", "action") == @config["action"]
         return false if invalidate? && same

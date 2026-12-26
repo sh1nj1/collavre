@@ -51,6 +51,19 @@ module Collavre
         task if task&.pending_tool_call&.dig("tool_call_id") == payload["tool_call_id"]
       end
 
+      # A completed CLI turn still receives a decision through a new turn.
+      # Never reopen an explicit human decision or a superseded version.
+      def stranded_approval?
+        payload = approval_gate_action
+        return false if action_executed_at || payload["decision"] || payload["cancelled"] || payload["invalidated_at"]
+
+        owner = Task.find_by(id: payload["task_id"], agent_id: user_id, creative_id: creative_id, topic_id: topic_id)
+        return true unless owner
+        return false if payload["mode"] == "async" && owner.done?
+
+        !owner.active?
+      end
+
       # Callers hold the lock on pending_gate_task before this comment's lock.
       def invalidate_approval!(reason)
         payload = approval_gate_action

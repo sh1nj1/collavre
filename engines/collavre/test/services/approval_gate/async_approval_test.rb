@@ -38,6 +38,20 @@ module Collavre
     def resume = AsyncApprovalResumeJob.perform_now(gate.id)
     def continuation = Task.find(gate.reload.approval_gate_action["resume_task_id"])
 
+    test "completed CLI owners keep their gate but failed owners can be replaced" do
+      args = { request_key: "deploy" }
+      first = request(**args)
+      original = @task
+      @task = @task.dup.tap(&:save!)
+      original.update!(status: "done")
+      assert_equal "duplicate", request(**args)[:status]
+      original.update!(status: "failed")
+      replacement = request(**args)
+      assert_equal "pending", replacement[:status]
+      assert_not_equal first[:request_id], replacement[:request_id]
+      assert_equal 2, gate.comment_versions.count
+    end
+
     test "only the first task owns a keyed request and revisions replace the card" do
       args = { request_key: "deploy:prod", request_version: "one" }
       first = request(**args)
@@ -47,7 +61,7 @@ module Collavre
       assert_no_difference "Comment.count" do
         duplicate = request(**args)
         assert_equal "duplicate", duplicate[:status], duplicate.inspect
-        assert_equal first[:request_id], duplicate[:request_id]
+        assert_not duplicate.key?(:request_id)
         assert_nil gate
       end
       second = request(**args.merge(request_version: "two"))

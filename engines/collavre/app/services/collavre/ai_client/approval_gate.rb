@@ -48,10 +48,35 @@ module Collavre
         task = context&.dig(:task)
         approver = gate_approver(task, args)
         return unless approver
+        check_request_version!(task, args, approver)
         raise ApprovalGatePendingError.new(
           tool_call: tool_call, task: task, question: args["question"], approver: approver,
           messages: AiAgent::ApprovalConversation.dump(@conversation.messages)
         )
+      end
+
+      def check_request_version!(task, args, approver)
+        if Workflow::ApprovalRequest.recipient_id(task)
+          execution = task.workflow_execution
+          unless Workflow::ApprovalRequest.current?(execution)
+            throw :invalid_tool_arguments, { error: I18n.t("collavre.comments.approve_task_superseded") }
+          end
+          gate = task.creative.comments.find_by(request_key: execution.context["approval_key"])
+          return unless gate && !gate.approval_gate_action["invalidated_at"]
+        else
+          return unless existing_direct_request?(task, args, approver)
+        end
+
+        throw :invalid_tool_arguments, { status: "duplicate", instruction: I18n.t("collavre.approval_gate.duplicate") }
+      rescue ArgumentError => e
+        throw :invalid_tool_arguments, { error: e.message }
+      end
+
+      def existing_direct_request?(task, args, approver)
+        key, version = args.values_at("request_key", "request_version")
+        return if key.nil? && version.nil?
+
+        Comments::RequestComment.direct(task, key, version, approver: approver, content: args["question"])
       end
 
       def gate_approver(task, args)

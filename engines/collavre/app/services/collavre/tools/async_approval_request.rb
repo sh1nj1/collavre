@@ -14,8 +14,8 @@ module Collavre
           approver = ApprovalRequestService.approver!(task, question, approver_id)
           gate = task.async_approval_gates.first if Workflow::ApprovalRequest.recipient_id(task) || (!request_key && !request_version)
           gate ||= create_gate(task, question, approver, request_key, request_version)
-          unless gate.async_approval_task_id == task.id
-            return { status: "duplicate", request_id: gate.approval_gate_action["request_id"],
+          if gate == :duplicate || gate.async_approval_task_id != task.id || gate.action_executed_at
+            return { status: "duplicate",
                      instruction: I18n.t("collavre.approval_gate.duplicate") }
           end
           return { status: "pending", request_id: gate.approval_gate_action["request_id"],

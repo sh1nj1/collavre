@@ -162,6 +162,12 @@ that workflow to change its version. For chat-only keys, omitting
 `request_version` uses a digest of the exact question. Omitting both
 fields preserves legacy behavior without cross-task deduplication.
 
+A retry can replace an unanswered card if its task failed or was stopped.
+A completed CLI task still accepts decisions through a new turn. A human
+decision (including denial or cancellation) remains final for that version.
+Use a new revision for a new decision. Invalid keys, including blank strings,
+return a tool error.
+
 Use this rule for a squash merge approval. Replace 42 with the responding
 agent ID. The request key groups approvals for one PR and operation. The HEAD
 identifies the version shown to the approver.

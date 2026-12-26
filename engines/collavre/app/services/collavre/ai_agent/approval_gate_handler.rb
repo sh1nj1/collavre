@@ -11,8 +11,8 @@ module Collavre
         result = Comments::RequestComment.serialize(@task, @request_key) do
           validate_attempt!(error)
           if @request_key
-            @card = build_gate(error)
-            unless @card.approval_gate_action.values_at("task_id", "tool_call_id") == [ @task.id, error.tool_call_id ]
+            @card = claim_gate(error)
+            if @card == :duplicate || @card.approval_gate_action["task_id"] != @task.id
               @task.cancel_if_active!
               next
             end
@@ -24,6 +24,13 @@ module Collavre
       end
 
       private
+
+      # A workflow may have taken ownership since tool validation.
+      def claim_gate(error)
+        build_gate(error)
+      rescue Comments::RequestComment::Superseded
+        :duplicate
+      end
 
       def validate_attempt!(_error)
         raise CancelledError unless @task.running?
