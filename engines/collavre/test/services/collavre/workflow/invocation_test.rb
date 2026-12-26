@@ -560,6 +560,38 @@ module Collavre
         end
       end
 
+      def chat_approval
+        task = Task.create!(name: "Chat", agent: @agent, creative: @creative, topic_id: @creative.main_topic.id,
+          status: "running", trigger_event_payload: @source.dispatch_payload)
+        args = { request_key: "publish", request_version: "first" }
+        error = ApprovalGatePendingError.new(tool_call: { id: "chat", name: "meta_tool", arguments: { arguments: args } },
+          task: task, question: "Publish?", approver: @owner, messages: [])
+        AiAgent::ApprovalGateHandler.new(task: task, agent: @agent, context: @context, creative: @creative).handle(error)
+      end
+
+      def configure_publish
+        @agent.update!(tools: [ "approval_request" ])
+        configure("handler" => { "type" => "tool", "name" => "approval_request",
+          "arguments" => { "question" => "Go live?" } },
+          "request" => { "request_id" => "publish", "version_id" => "first", "action" => "request" })
+      end
+
+      test "chat first suppresses matching workflow admission" do
+        configure_publish
+        card = chat_approval
+        assert_equal "ignored", execute.reason
+        assert_predicate card.reload.pending_gate_task, :pending_approval?
+      end
+
+      test "workflow first keeps ownership when chat asks again" do
+        configure_publish
+        card = deliver_gate(execute)
+        assert_no_difference "Comment.count" do
+          assert_raises(CancelledError) { chat_approval }
+        end
+        assert_predicate card.reload.pending_gate_task, :pending_approval?
+      end
+
       test "refreshes a keyed approval once, preserves history and fences stale decisions" do
         @agent.update!(tools: [ "approval_request" ])
         configure("handler" => { "type" => "tool", "name" => "approval_request",

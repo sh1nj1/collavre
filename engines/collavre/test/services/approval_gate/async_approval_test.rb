@@ -38,6 +38,28 @@ module Collavre
     def resume = AsyncApprovalResumeJob.perform_now(gate.id)
     def continuation = Task.find(gate.reload.approval_gate_action["resume_task_id"])
 
+    test "only the first task owns a keyed request and revisions replace the card" do
+      args = { request_key: "deploy:prod", request_version: "one" }
+      first = request(**args)
+      assert_equal "pending", first[:status], first.inspect
+      old = gate
+      @task = @task.dup.tap(&:save!)
+      assert_no_difference "Comment.count" do
+        duplicate = request(**args)
+        assert_equal "duplicate", duplicate[:status], duplicate.inspect
+        assert_equal first[:request_id], duplicate[:request_id]
+        assert_nil gate
+      end
+      second = request(**args.merge(request_version: "two"))
+      assert_equal "pending", second[:status], second.inspect
+      assert_not_equal old.id, gate.id
+      assert_not Comment.exists?(old.id)
+      assert_equal %w[one two], gate.comment_versions.order(:version_number).pluck(:external_version_id)
+      @task = @task.dup.tap(&:save!)
+      assert request(**args)[:error]
+      assert_nil gate
+    end
+
     test "keyed async decisions require the current UUID and invalidation blocks replay" do
       request
       card = gate

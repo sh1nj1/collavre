@@ -3,10 +3,24 @@
 module Collavre
   module Comments
     class RequestComment
-      def self.create!(task, **attributes)
+      # Admission and refresh always lock the topic before either task.
+      def self.serialize(task, key, &block)
+        return task.with_lock(&block) unless key || Workflow::ApprovalRequest.recipient_id(task)
+
+        topic = Topic.find_by(id: task.topic_id, creative_id: task.creative_id)
+        raise ArgumentError, I18n.t("collavre.approval_gate.invalid_task") unless topic
+
+        topic.with_lock { task.with_lock(&block) }
+      end
+
+      def self.create!(task, request_key: nil, request_version: nil, **attributes)
         execution = task.workflow_execution if task.workflow_execution_id
         key = execution&.context&.fetch("approval_key", nil)
-        return Comment.create!(attributes) unless key
+        unless key
+          return Comment.create!(attributes) if request_key.nil? && request_version.nil?
+
+          return create_direct!(task, request_key, request_version, attributes)
+        end
 
         Topic.find(task.topic_id).with_lock do
           unless Workflow::ApprovalRequest.current?(execution) && execution.context["approval_recipient"] == attributes[:approver].id
@@ -14,6 +28,27 @@ module Collavre
           end
           new(key, execution.context.fetch("approval_version"), attributes).create!
         end
+      end
+
+      def self.create_direct!(task, identifier, version, attributes)
+        author = AiAgent::TaskWorkspaceUser.resolve(task)
+        unless author && identifier.is_a?(String) && identifier.strip.size.between?(1, 1024) &&
+            (version.nil? || (version.is_a?(String) && version.strip.size.between?(1, 1024)))
+          raise ArgumentError, I18n.t("collavre.approval_gate.invalid_key")
+        end
+        key = Workflow::ApprovalRequest.key_for(task.topic_id, author.id, task.agent_id, attributes[:approver].id, identifier.strip)
+        version = version&.strip || Digest::SHA256.hexdigest(attributes[:content])
+        gates = task.creative.comments.where(topic_id: task.topic_id, request_key: key)
+        gates.first&.pending_gate_task&.lock!
+        gate = gates.lock.first
+        return gate if gate && gate.selected_version.external_version_id == version && !gate.approval_gate_action["invalidated_at"]
+
+        # An admitted workflow owns its generation even before its card exists.
+        if Workflow::ApprovalRequest.latest(key) || gate&.comment_versions&.exists?(external_version_id: version)
+          raise ArgumentError, I18n.t("collavre.comments.approve_task_superseded")
+        end
+        gate&.invalidate_approval!("superseded")
+        new(key, version, attributes).create!
       end
 
       def initialize(key, version, attributes)
