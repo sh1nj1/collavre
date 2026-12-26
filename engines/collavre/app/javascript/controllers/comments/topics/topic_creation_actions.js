@@ -42,7 +42,7 @@ export async function createTopic(controller, name, { quiet = false } = {}) {
             const topic = await response.json()
             await selectCreatedTopic(controller, topic.id)
             // Dispatch change event manually since we skipped the click handler
-            controller.dispatch("change", { detail: { topicId: topic.id, mainTopicId: controller.mainTopicId } })
+            controller.dispatch("change", { detail: { topicId: topic.id, mainTopicId: controller.mainTopicId, focusAfterCreate: true } })
             return true
         }
         if (!quiet) alertDialog(controller._i18n("create_error"))
@@ -83,7 +83,7 @@ export async function createTopicAndMoveComments(controller, commentIds, topicNa
     const result = await createTopicWithComments(controller.creativeId, name, commentIds)
     if (result.ok) {
         await selectCreatedTopic(controller, result.topic.id)
-        controller.dispatch("change", { detail: { topicId: result.topic.id, mainTopicId: controller.mainTopicId } })
+        controller.dispatch("change", { detail: { topicId: result.topic.id, mainTopicId: controller.mainTopicId, focusAfterCreate: true } })
 
         // Clear selection in list controller
         const listController = controller.application.getControllerForElementAndIdentifier(
@@ -117,7 +117,7 @@ export async function createTopicWithAgent(controller, agent) {
         if (response.ok) {
             const topic = await response.json()
             await selectCreatedTopic(controller, topic.id)
-            controller.dispatch("change", { detail: { topicId: topic.id, mainTopicId: controller.mainTopicId } })
+            controller.dispatch("change", { detail: { topicId: topic.id, mainTopicId: controller.mainTopicId, focusAfterCreate: true } })
         } else {
             await alertCreateTopicWithAgentFailure(controller, response)
         }

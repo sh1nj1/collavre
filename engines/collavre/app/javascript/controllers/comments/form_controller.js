@@ -115,6 +115,7 @@ export default class extends Controller {
     applyFormTopic(this, event.detail)
     this.updateFormVisibility()
     this._updateInboxReplyMode()
+    if (event.detail.focusAfterCreate) this.focusTextarea({ explicit: true })
   }
 
   isMentionMenuVisible() {
