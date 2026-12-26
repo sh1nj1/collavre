@@ -145,7 +145,7 @@ module Collavre
             reply_comment.content_will_change!
             reply_comment.update!(content: response_content)
             reply_comment.broadcast_update_to(
-              [ reply_comment.creative, :comments ],
+              Collavre::CommentsChannel.broadcasting_for(reply_comment.creative),
               partial: "collavre/comments/comment",
               locals: { comment: reply_comment, streaming: false }
             )

@@ -4,7 +4,7 @@ module Collavre
   module InboxAttentionsHelper
     def visible_approval_ids(attentions, user)
       sources = attentions.select { |item| item.kind == "approval" }.filter_map(&:source_comment)
-      readable = Creatives::PermissionFilter.new(user: user).readable_ids(sources.map(&:creative_id))
+      readable = Creatives::PermissionFilter.new(user: user).readable_ids(sources.map(&:creative_id), min_permission: :feedback)
       Comment.visible_to(user).where(id: sources.map(&:id), creative_id: readable).pluck(:id).to_set
     end
 

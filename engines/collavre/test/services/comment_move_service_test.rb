@@ -196,7 +196,7 @@ module Collavre
         )
       end
 
-      assert_equal [ [ @creative, :comments ] ], removed_from
+      assert_equal [ Collavre::CommentsChannel.broadcasting_for(@creative) ], removed_from
       assert_equal destination.id, comment.reload.creative_id
     end
 

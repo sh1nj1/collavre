@@ -4,7 +4,7 @@
 
 Five levels, hierarchical (ascending order):
 - `:no_access` - Explicitly blocked
-- `:read` - View content
+- `:read` - View Creative content without chat messages
 - `:feedback` - View and leave comments
 - `:write` - Edit content (includes feedback)
 - `:admin` - Manage permissions (includes write)

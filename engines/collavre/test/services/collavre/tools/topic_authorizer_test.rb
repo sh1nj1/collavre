@@ -46,7 +46,7 @@ module Collavre
       end
 
       test "permission is resolved on the origin creative, where shares live" do
-        share!(:read)
+        share!(:feedback)
         link = Collavre::Creative.create!(description: "Link", user: @member, origin: @creative)
         linked_topic = Topic.new(creative: link, user: @member, name: "Linked")
 
@@ -59,7 +59,7 @@ module Collavre
       end
 
       test "readable? answers without raising, including for a broken topic" do
-        share!(:read)
+        share!(:feedback)
 
         assert TopicAuthorizer.readable?(@topic, user: @member)
         assert_not TopicAuthorizer.readable?(@topic, user: users(:three))
@@ -69,6 +69,7 @@ module Collavre
       test "authorize_creative! gates topic creation on the creative itself" do
         share!(:read)
 
+        assert_not TopicAuthorizer.readable?(@topic, user: @member)
         assert_nil TopicAuthorizer.authorize_creative!(@creative, :read, user: @member)
         assert_raises(Collavre::Tools::PermissionDeniedError) do
           TopicAuthorizer.authorize_creative!(@creative, :write, user: @member)

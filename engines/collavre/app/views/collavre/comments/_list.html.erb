@@ -1,4 +1,4 @@
-<%= turbo_stream_from [creative, :comments] %>
+<%= tag.turbo_cable_stream_source channel: Collavre::CommentsChannel.name, data: { creative_id: creative.id } %>
 <% current_topic_id = local_assigns[:current_topic_id] %>
 <% comment_locals = { activity_log_comment_ids: local_assigns[:activity_log_comment_ids],
                        present_user_ids: present_user_ids, current_topic_id: current_topic_id, reference_comment_id: local_assigns[:reference_comment_id], reference_quote: local_assigns[:reference_quote] } %>

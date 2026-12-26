@@ -10,7 +10,7 @@ module Collavre
       def set_creative
         @requested_creative = Creative.find(params[:creative_id])
         @creative = @requested_creative.effective_origin
-        readable_ids = Creatives::PermissionFilter.new(user: Current.user).readable_ids([ @requested_creative.id ])
+        readable_ids = Creatives::PermissionFilter.new(user: Current.user).readable_ids([ @requested_creative.id ], min_permission: :feedback)
         unless readable_ids.include?(@requested_creative.id)
           render json: { error: I18n.t("collavre.creatives.errors.no_permission") }, status: :forbidden
         end

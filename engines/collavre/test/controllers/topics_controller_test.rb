@@ -181,13 +181,13 @@ class TopicsControllerTest < ActionDispatch::IntegrationTest
     task&.destroy! if task&.persisted?
   end
 
-  test "index hides cron deletion from a read-only collaborator" do
+  test "index hides cron deletion from a feedback collaborator" do
     collaborator = users(:two)
     Collavre::CreativeShare.create!(
       creative: @creative,
       user: collaborator,
       shared_by: @user,
-      permission: :read
+      permission: :feedback
     )
     task = SolidQueue::RecurringTask.create!(
       key: "cron_#{@creative.id}_#{SecureRandom.hex(4)}",
@@ -419,9 +419,9 @@ class TopicsControllerTest < ActionDispatch::IntegrationTest
     assert json["can_set_primary_agent"], "write collaborator must be able to release an assignment"
   end
 
-  test "index withholds can_set_primary_agent from a read-only collaborator" do
+  test "index withholds can_set_primary_agent from a feedback collaborator" do
     collaborator = users(:two)
-    Collavre::CreativeShare.create!(creative: @creative, user: collaborator, shared_by: @user, permission: :read)
+    Collavre::CreativeShare.create!(creative: @creative, user: collaborator, shared_by: @user, permission: :feedback)
     sign_in_as collaborator, password: "password"
 
     get collavre.creative_topics_url(@creative), as: :json

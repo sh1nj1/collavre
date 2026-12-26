@@ -146,7 +146,7 @@ module Collavre
 
     def broadcast_sub_topic_badge_removal(source = creative, topic_ids = [ id ])
       Turbo::StreamsChannel.broadcast_action_to(
-        [ source, :comments ],
+        Collavre::CommentsChannel.broadcasting_for(source),
         action: :remove,
         targets: topic_ids.map { |topic_id| ".comment-sub-topic-badge[data-topic-id='#{topic_id}']" }.join(", ")
       )

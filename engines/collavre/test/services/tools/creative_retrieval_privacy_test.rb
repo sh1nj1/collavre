@@ -90,7 +90,7 @@ module Tools
 
     test "private comment author retains search and retrieval access" do
       perform_enqueued_jobs do
-        CreativeShare.create!(user: @collaborator, creative: @inbox, permission: :read)
+        CreativeShare.create!(user: @collaborator, creative: @inbox, permission: :feedback)
       end
       Current.set(user: @collaborator) do
         assert_equal [ @child.id ], @service.call(query: "hidden-needle").pluck(:id)

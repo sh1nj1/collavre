@@ -13,7 +13,7 @@ module Collavre
         parent = source.topics.create!(name: "Plan", user: user)
         anchor = source.comments.create!(content: "Plan details", user: user, topic: parent, skip_dispatch: true)
         topic = source.topics.create!(name: "Discussion", user: user, parent_topic: parent, anchor_comment: anchor)
-        stream = Turbo::StreamsChannel.send(:stream_name_from, [ source, :comments ])
+        stream = Turbo::StreamsChannel.send(:stream_name_from, Collavre::CommentsChannel.broadcasting_for(source))
 
         messages = capture_broadcasts(stream) do
           TopicDestroy.new(topic: topic, source_creative: source).call

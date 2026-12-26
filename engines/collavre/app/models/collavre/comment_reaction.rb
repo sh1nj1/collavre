@@ -16,7 +16,7 @@ module Collavre
       end
 
       Turbo::StreamsChannel.broadcast_action_to(
-        [ creative, :comments ],
+        Collavre::CommentsChannel.broadcasting_for(creative),
         action: "update_reactions",
         target: "comment_#{comment.id}",
         attributes: { data: payload.to_json }

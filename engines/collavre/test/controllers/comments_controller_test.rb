@@ -69,12 +69,11 @@ class CommentsControllerTest < ActionDispatch::IntegrationTest
 
   private
 
-  # Helper to ensure users(:two) has at least read access to the creative
-  def grant_read_access_to_other_user(creative = @creative, user: users(:two), permission: :read)
+  def share_with_other_user(creative = @creative, user: users(:two), permission: :feedback)
     user.update!(email_verified_at: Time.current) unless user.email_verified_at?
     share = CreativeShare.find_by(creative: creative, user: user)
     if share
-      share.update!(permission: permission) if share.permission.to_s < permission.to_s
+      share.update!(permission: permission)
     else
       CreativeShare.create!(creative: creative, user: user, shared_by: @user, permission: permission)
     end
@@ -161,13 +160,13 @@ class CommentsControllerTest < ActionDispatch::IntegrationTest
     end
   end
 
-  test "History hides revert and restore controls from a read-only viewer" do
+  test "History hides revert and restore controls from a feedback viewer" do
     Collavre::Creatives::History.track(actor: @user, origin: :tool, anchor: @creative) do
       @creative.update!(progress: 0.75)
     end
     history_topic = @creative.reload.history_topic
     viewer = users(:two)
-    grant_read_access_to_other_user(@creative, user: viewer)
+    share_with_other_user(@creative, user: viewer)
     delete session_path
     post session_path, params: { email: viewer.email, password: "password" }
 
@@ -203,7 +202,7 @@ class CommentsControllerTest < ActionDispatch::IntegrationTest
     assert_select ".creative-history-revert", count: 0
   end
 
-  test "History hides draft actions from a read-only viewer" do
+  test "History hides draft actions from a feedback viewer" do
     snapshot = Collavre::Creatives::History.snapshot(@creative)
     draft = Collavre::CreativeChangeSet.create!(
       anchor_creative: @creative, anchor_source: "agent_topic", user: users(:ai_bot),
@@ -215,7 +214,7 @@ class CommentsControllerTest < ActionDispatch::IntegrationTest
     )
     history_topic = @creative.reload.history_topic
     viewer = users(:two)
-    grant_read_access_to_other_user(@creative, user: viewer)
+    share_with_other_user(@creative, user: viewer)
     delete session_path
     post session_path, params: { email: viewer.email, password: "password" }
 
@@ -364,7 +363,7 @@ class CommentsControllerTest < ActionDispatch::IntegrationTest
 
   test "topic-filtered index keeps legacy fallback receipts in the rendered topic" do
     reader = users(:two)
-    grant_read_access_to_other_user(user: reader)
+    share_with_other_user(user: reader)
     first_topic = @creative.topics.create!(name: "First receipts", user: @user)
     second_topic = @creative.topics.create!(name: "Second receipts", user: @user)
     first = @creative.comments.create!(content: "first", user: @user, topic: first_topic)
@@ -659,7 +658,7 @@ class CommentsControllerTest < ActionDispatch::IntegrationTest
   test "approver can execute private comment action" do
     approver = users(:two)
     approver.update!(email_verified_at: Time.current)
-    grant_read_access_to_other_user(user: approver, permission: :write)
+    share_with_other_user(user: approver, permission: :write)
 
     action_payload = {
       "action" => "update_creative",
@@ -979,7 +978,7 @@ class CommentsControllerTest < ActionDispatch::IntegrationTest
     # Create a third user who has only read access (not admin)
     reader = users(:three)
     reader.update!(email_verified_at: Time.current)
-    grant_read_access_to_other_user(@creative, user: reader, permission: :feedback)
+    share_with_other_user(@creative, user: reader, permission: :feedback)
 
     action_payload = {
       "action" => "update_creative",
@@ -1260,7 +1259,7 @@ class CommentsControllerTest < ActionDispatch::IntegrationTest
   test "approve returns 403 with specific message when admin approval required" do
     non_admin = users(:two)
     non_admin.update!(email_verified_at: Time.current)
-    grant_read_access_to_other_user(user: non_admin)
+    share_with_other_user(user: non_admin)
 
     # Sign in as non-admin
     delete session_path
@@ -1303,7 +1302,7 @@ class CommentsControllerTest < ActionDispatch::IntegrationTest
   test "non-approver receives 403 (not 422) for blank action payload" do
     non_approver = users(:two)
     non_approver.update!(email_verified_at: Time.current)
-    grant_read_access_to_other_user(user: non_approver)
+    share_with_other_user(user: non_approver)
 
     comment = @creative.comments.create!(
       content: "Needs approval",
@@ -1332,7 +1331,7 @@ class CommentsControllerTest < ActionDispatch::IntegrationTest
   test "approve action performs authz check before content validation" do
     non_approver = users(:two)
     non_approver.update!(email_verified_at: Time.current)
-    grant_read_access_to_other_user(user: non_approver)
+    share_with_other_user(user: non_approver)
 
     # Comment with NO action (invalid state usually, but possible via direct DB creation or bugs)
     comment = @creative.comments.create!(
@@ -1360,7 +1359,7 @@ class CommentsControllerTest < ActionDispatch::IntegrationTest
   test "non-approver receives 403 (not 422) for invalid action payload" do
     non_approver = users(:two)
     non_approver.update!(email_verified_at: Time.current)
-    grant_read_access_to_other_user(user: non_approver)
+    share_with_other_user(user: non_approver)
 
     comment = @creative.comments.create!(
       content: "Needs approval",
@@ -1389,7 +1388,7 @@ class CommentsControllerTest < ActionDispatch::IntegrationTest
   test "non-approver cannot repair invalid action" do
     non_approver = users(:two)
     non_approver.update!(email_verified_at: Time.current)
-    grant_read_access_to_other_user(user: non_approver)
+    share_with_other_user(user: non_approver)
 
     comment = @creative.comments.create!(
       content: "Broken action",
@@ -1533,7 +1532,7 @@ class CommentsControllerTest < ActionDispatch::IntegrationTest
   test "participants returns correct permission flags for non-admin shared user" do
     other = users(:two)
     other.update!(email_verified_at: Time.current)
-    grant_read_access_to_other_user(user: other, permission: :feedback)
+    share_with_other_user(user: other, permission: :feedback)
 
     # Login as the shared user
     post session_path, params: { email: other.email, password: "password" }
@@ -1549,7 +1548,7 @@ class CommentsControllerTest < ActionDispatch::IntegrationTest
   test "participants excludes read-only shared users" do
     other = users(:two)
     other.update!(email_verified_at: Time.current)
-    grant_read_access_to_other_user(user: other, permission: :read)
+    share_with_other_user(user: other, permission: :read)
 
     get participants_creative_comments_path(@creative), headers: { "Accept" => "application/json" }
 
@@ -1988,7 +1987,7 @@ class CommentsControllerTest < ActionDispatch::IntegrationTest
 
   test "index hides the add_user card for a user without admin permission" do
     non_admin = users(:two)
-    grant_read_access_to_other_user(user: non_admin, permission: :feedback)
+    share_with_other_user(user: non_admin, permission: :feedback)
     delete session_path
     post session_path, params: { email: non_admin.email, password: "password" }
 
@@ -1999,17 +1998,19 @@ class CommentsControllerTest < ActionDispatch::IntegrationTest
     assert_includes @response.body, %(data-key="slash_command")
   end
 
-  test "index hides the slash_command card for a user without feedback permission" do
+  test "read-only users cannot fetch messages or their version history" do
+    message = @creative.comments.create!(user: @user, content: "chat secret")
     read_only = users(:two)
-    grant_read_access_to_other_user(user: read_only, permission: :read)
+    share_with_other_user(user: read_only, permission: :read)
     delete session_path
     post session_path, params: { email: read_only.email, password: "password" }
 
     get creative_comments_path(@creative)
 
-    assert_response :success
-    assert_not_includes @response.body, %(data-key="slash_command")
-    assert_includes @response.body, %(data-key="topic_management")
+    assert_response :forbidden
+    refute_includes response.body, message.content
+    get creative_comment_versions_path(@creative, message), as: :json
+    assert_response :forbidden
   end
 
   test "index hides the slash_command card for an archived creative even for the owner" do

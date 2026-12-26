@@ -363,7 +363,7 @@ module Collavre
           else
             reply.update_column(:task_id, nil)
             reply.broadcast_replace_to(
-              [ reply.creative, :comments ],
+              Collavre::CommentsChannel.broadcasting_for(reply.creative),
               partial: "collavre/comments/comment",
               locals: { comment: reply, streaming: false }
             )

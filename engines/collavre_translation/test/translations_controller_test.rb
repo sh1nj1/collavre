@@ -63,7 +63,7 @@ module CollavreTranslation
 
     test "real shared append and replacement broadcasts retain inert translation templates" do
       @user.update!(auto_translation_enabled: false)
-      stream = Turbo::StreamsChannel.send(:stream_name_from, [ @comment.creative, :comments ])
+      stream = Turbo::StreamsChannel.send(:stream_name_from, Collavre::CommentsChannel.broadcasting_for(@comment.creative))
       clear_enqueued_jobs
       Collavre::Current.set(user: nil) do
         %w[create update].each do |event|

@@ -67,7 +67,7 @@ module Collavre
       end
 
       test "a message appended in real time already has its badge" do
-        broadcasts = capture_turbo_stream_broadcasts([ @creative, :comments ]) do
+        broadcasts = capture_turbo_stream_broadcasts(Collavre::CommentsChannel.broadcasting_for(@creative)) do
           perform_enqueued_jobs(only: Turbo::Streams::ActionBroadcastJob) { post_comment(source: "loop_retry") }
         end
 

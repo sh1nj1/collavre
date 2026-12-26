@@ -67,7 +67,8 @@ class CreativeReactionFilterTest < ActionDispatch::IntegrationTest
     assert_equal [ @matched.id ], JSON.parse(response.body).fetch("creatives").pluck("id")
   end
 
-  test "anonymous reaction filtering only matches public comments" do
+  test "anonymous reaction filtering requires feedback and only matches public comments" do
+    CreativeShare.create!(creative: @matched, user: nil, permission: :feedback)
     scope = Creative.where(id: @matched.id)
     pipeline = Collavre::Creatives::FilterPipeline.new(user: nil, params: { reaction_emoji: "👍" }, scope: scope)
     assert_equal [ @matched.id ], pipeline.matched_ids

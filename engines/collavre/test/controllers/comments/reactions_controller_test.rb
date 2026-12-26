@@ -98,7 +98,7 @@ module Comments
       sign_in_as(@other_user, password: "password")
       post creative_comment_reactions_url(@creative, @comment), params: { emoji: " " }, as: :json
       assert_response :forbidden
-      assert_equal I18n.t("collavre.comments.no_permission"), response.parsed_body["error"]
+      assert_equal I18n.t("collavre.creatives.errors.no_permission"), response.parsed_body["error"]
     end
   end
 end

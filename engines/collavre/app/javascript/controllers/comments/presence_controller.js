@@ -381,13 +381,13 @@ export default class extends Controller {
         return
       }
 
-      if (shareChange.can_comment_changed && typeof shareChange.can_comment === 'boolean') {
-        this.formController?.setCommentPermission(shareChange.can_comment)
-      }
-
-      if (shareChange.has_access === false) {
+      if (shareChange.has_access === false || shareChange.can_comment === false) {
         this.handleAccessRevoked()
         return
+      }
+
+      if (shareChange.can_comment_changed && shareChange.can_comment === true) {
+        this.formController?.setCommentPermission(true)
       }
 
       this.loadParticipants()

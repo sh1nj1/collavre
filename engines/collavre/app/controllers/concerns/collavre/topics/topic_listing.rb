@@ -2,6 +2,7 @@ module Collavre
   module Topics
     module TopicListing
       def index
+        return render_topic_errors(creative_permission_denied_message, status: :forbidden) unless @creative.has_permission?(Current.user, :feedback)
         return render_counts if params.key?(:count_ids)
 
         is_owner = @creative.user == Current.user

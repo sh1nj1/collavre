@@ -14,10 +14,9 @@ module Collavre
     module TopicAuthorizer
       module_function
 
-      # Reading a topic's messages exposes every participant's words, so it is
-      # gated at :read — the same level the creative's own body needs.
+      # Chat history and posting require the same permission.
       def authorize_read!(topic, user: Collavre::Current.user)
-        authorize!(topic, :read, user: user)
+        authorize_feedback!(topic, user: user)
       end
 
       # Posting a message is the topic equivalent of commenting through

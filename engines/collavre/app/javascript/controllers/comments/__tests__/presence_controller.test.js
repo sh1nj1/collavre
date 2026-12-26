@@ -85,13 +85,13 @@ describe('CommentsPresenceController', () => {
     controller.unsubscribe()
   })
 
-  test('hides comment input immediately when affected user loses comment permission', () => {
+  test('closes chat when the user keeps read access but loses feedback', () => {
     const loadParticipantsSpy = jest.spyOn(controller, 'loadParticipants').mockImplementation(() => {})
     const setCommentPermission = jest.fn()
     const close = jest.fn()
 
     jest.spyOn(controller, 'formController', 'get').mockReturnValue({ setCommentPermission })
-    jest.spyOn(controller, 'popupController', 'get').mockReturnValue({ close })
+    jest.spyOn(controller, 'popupController', 'get').mockReturnValue({ close, isDocked: () => false })
     jest.spyOn(controller, 'listController', 'get').mockReturnValue({ loadInitialComments: jest.fn() })
 
     controller.handlePresenceMessage({
@@ -105,8 +105,8 @@ describe('CommentsPresenceController', () => {
     })
 
     expect(setCommentPermission).toHaveBeenCalledWith(false)
-    expect(loadParticipantsSpy).toHaveBeenCalledWith()
-    expect(close).not.toHaveBeenCalled()
+    expect(loadParticipantsSpy).not.toHaveBeenCalled()
+    expect(close).toHaveBeenCalled()
   })
 
   test('clears docked chat and invalidates the workspace tree when access is revoked', async () => {

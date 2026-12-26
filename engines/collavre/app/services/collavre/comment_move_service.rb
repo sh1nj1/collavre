@@ -185,7 +185,7 @@ module Collavre
       return if comment.private?
 
       Turbo::StreamsChannel.broadcast_remove_to(
-        [ original_creative, :comments ],
+        Collavre::CommentsChannel.broadcasting_for(original_creative),
         target: ActionView::RecordIdentifier.dom_id(comment)
       )
     end
