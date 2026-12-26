@@ -11,7 +11,7 @@ module CollavreTranslation
       @author = users(:one)
       @author.update!(locale: "en", auto_translation_enabled: true)
       @creative = Collavre::Creative.create!(user: @author, description: "A public English document title.")
-      Collavre::CreativeShare.find_or_create_by!(creative: @creative, user: nil, permission: :read)
+      @public_share = Collavre::CreativeShare.find_or_create_by!(creative: @creative, user: nil, permission: :read)
       comment_author = users(:two)
       comment_author.update!(auto_translation_enabled: true)
       @comment = @creative.comments.create!(user: comment_author, content: "A public English comment for translation.")
@@ -70,7 +70,19 @@ module CollavreTranslation
       assert_response :forbidden
     end
 
+    test "anonymous visitors with read access cannot translate comments" do
+      assert_read_only_translation_access
+    end
+
+    test "signed-in readers with translation enabled cannot translate comments" do
+      reader = users(:three)
+      reader.update!(auto_translation_enabled: true)
+      sign_in_as reader, password: "password"
+      assert_read_only_translation_access
+    end
+
     test "anonymous readers use browser language and lang overrides for both content types" do
+      @public_share.update!(permission: :feedback)
       [ [ @creative_url, @creative ], [ @comment_url, @comment ] ].each do |url, source|
         assert_no_difference "Translation.count" do
           get url, headers: { "Accept-Language" => "ko-KR" }
@@ -105,6 +117,7 @@ module CollavreTranslation
     end
 
     test "global login policy permits authenticated readers of public translations" do
+      @public_share.update!(permission: :feedback)
       Collavre::SystemSetting.create!(key: "creatives_login_required", value: "true")
       reader = users(:three)
       reader.update!(auto_translation_enabled: true)
@@ -118,6 +131,7 @@ module CollavreTranslation
     end
 
     test "public content follows each author setting when the reader enables translation" do
+      @public_share.update!(permission: :feedback)
       reader = users(:three)
       reader.update!(locale: "ko", auto_translation_enabled: true)
       sign_in_as reader, password: "password"
@@ -143,6 +157,7 @@ module CollavreTranslation
     end
 
     test "signed-in readers who opt out cannot load or request public comment translations" do
+      @public_share.update!(permission: :feedback)
       Translation.request!(@comment, "ko").update!(status: "completed", content: "Cached")
       reader = users(:three)
       reader.update!(locale: "ko", auto_translation_enabled: false)
@@ -258,6 +273,7 @@ module CollavreTranslation
     end
 
     test "agent replies without account opt-in stay reader gated for anonymous visitors" do
+      @public_share.update!(permission: :feedback)
       @comment.user.update_columns(llm_vendor: "google", auto_translation_enabled: false)
       html = Collavre::CommentsController.render(partial: "collavre/comments/comment", locals: { comment: @comment.reload })
       assert_includes html, "data-comment-translation-template data-comment-translation-reader-gated"
@@ -266,6 +282,7 @@ module CollavreTranslation
     end
 
     test "agent replies without account opt-in follow signed-in chat preferences" do
+      @public_share.update!(permission: :feedback)
       @comment.user.update_columns(llm_vendor: "google", auto_translation_enabled: false)
       reader = users(:three)
       reader.update!(locale: "ko", auto_translation_enabled: false)
@@ -288,6 +305,7 @@ module CollavreTranslation
     end
 
     test "anonymous readers cannot translate private comments" do
+      @public_share.update!(permission: :feedback)
       @comment.update!(private: true)
       [ :get, :post ].each do |method|
         public_send(method, @comment_url)
@@ -301,6 +319,20 @@ module CollavreTranslation
       assert_response :success
       assert Translation.for_creative(@creative, "ko")
       assert_equal "en", @author.reload.locale
+    end
+
+    private
+
+    def assert_read_only_translation_access
+      Translation.request!(@comment, "ko").update!(status: "completed", content: "Cached")
+      get @creative_url, params: { lang: "ko" }
+      assert_response :ok
+      assert_no_enqueued_jobs only: TranslateJob do
+        get @comment_url, params: { lang: "ko" }
+        assert_response :forbidden
+        post @comment_url, params: { lang: "en" }
+        assert_response :forbidden
+      end
     end
   end
 end

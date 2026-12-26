@@ -160,9 +160,17 @@ module Creatives
       assert_equal [ @child1.id ].to_set, result.matched_ids
       assert_equal [ @root.id, @child1.id ].map(&:to_s).to_set, result.allowed_ids
 
-      # A readable sibling must remain visible without including denied progress.
+      # Read access alone must not reveal a sibling through reactions.
       comment = Comment.create!(creative: @child2, user: @owner, content: "Visible message")
       Collavre::CommentReaction.create!(comment: comment, user: @owner, emoji: "👍")
+      result = FilterPipeline.new(user: @shared_user, params: params, scope: scope).call
+      assert_empty result.matched_ids
+      assert_empty result.allowed_ids
+      assert_empty result.progress_map
+
+      perform_enqueued_jobs do
+        CreativeShare.create!(creative: @child2, user: @shared_user, permission: :feedback)
+      end
       result = FilterPipeline.new(user: @shared_user, params: params, scope: scope).call
       assert_equal [ @child2.id ].to_set, result.matched_ids
       assert_equal [ @root.id, @child2.id ].map(&:to_s).to_set, result.allowed_ids
