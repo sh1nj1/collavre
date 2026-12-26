@@ -284,7 +284,7 @@ export function openMoveModal(owner, event) {
     btnRect,
     (item) => {
       // onSelect — move comments to selected creative
-      owner.moveSelectedComments(item.id)
+      owner.moveSelectedComments(item)
     },
     () => {
       // onClose
@@ -294,13 +294,22 @@ export function openMoveModal(owner, event) {
   )
 }
 
-export function moveSelectedComments(owner, targetId) {
-  // ... existing logic ...
+export async function moveSelectedComments(owner, target) {
+  // Captured before asking, so the move matches what the user confirmed.
   const commentIds = Array.from(owner.selection)
-  fetch(`/creatives/${owner.creativeId}/comments/move`, {
+  const creativeId = owner.creativeId
+  const values = { '{count}': commentIds.length, '{target}': target.label }
+  const confirmText = (owner.element.dataset.moveConfirmText || 'Move {count} selected message(s) to "{target}"?')
+    .replace(/\{count\}|\{target\}/g, (key) => values[key])
+  if (!(await confirmDialog(confirmText))) {
+    owner.movingComments = false
+    return
+  }
+
+  return fetch(`/creatives/${creativeId}/comments/move`, {
     method: 'POST',
     headers: { 'X-CSRF-Token': document.querySelector('meta[name=csrf-token]').content, 'Content-Type': 'application/json', Accept: 'application/json' },
-    body: JSON.stringify({ comment_ids: commentIds, target_creative_id: targetId })
+    body: JSON.stringify({ comment_ids: commentIds, target_creative_id: target.id })
   }).then(r => r.ok ? r.json() : Promise.reject())
     .then(() => {
       owner.clearSelection()

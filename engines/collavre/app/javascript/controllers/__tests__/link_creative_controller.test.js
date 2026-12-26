@@ -795,6 +795,162 @@ describe('LinkCreativeController picker', () => {
   })
 })
 
+describe('LinkCreativeController keyboard selection while rows do not answer the typed text', () => {
+  const press = (controller, key) => {
+    const event = new KeyboardEvent('keydown', { key, cancelable: true, bubbles: true })
+    controller.inputTarget.dispatchEvent(event)
+    return event
+  }
+  const type = (controller, value) => {
+    controller.inputTarget.value = value
+    controller.inputTarget.dispatchEvent(new Event('input', { bubbles: true }))
+  }
+  const deferred = () => {
+    let resolve
+    const promise = new Promise((r) => { resolve = r })
+    return { promise, resolve }
+  }
+  let application, controller, onSelect
+
+  const openPicker = async () => {
+    ({ application, controller } = await installController())
+    onSelect = jest.fn()
+    controller.open(rect, onSelect, jest.fn())
+    await flush()
+  }
+
+  beforeEach(() => {
+    browse.mockResolvedValue([
+      { id: 1, description: 'First root', progress: 0, has_children: false },
+      { id: 2, description: 'Second root', progress: 0, has_children: false },
+    ])
+  })
+
+  afterEach(() => {
+    controller.close()
+    application.stop()
+    document.body.innerHTML = ''
+    jest.clearAllMocks()
+  })
+
+  test.each([
+    ['Enter', 'nosuchtopic'], ['Enter', 'no such topic'], ['Tab', 'nosuchtopic'],
+  ])('%s right after typing "%s" searches at once instead of picking the first tree row', async (key, query) => {
+    search.mockResolvedValue([])
+    await openPicker()
+    type(controller, query)
+
+    const event = press(controller, key)
+    await flush()
+
+    expect(event.defaultPrevented).toBe(true)
+    expect(search).toHaveBeenCalledTimes(1)
+    expect(search).toHaveBeenCalledWith(query, { simple: true })
+    expect(onSelect).not.toHaveBeenCalled()
+
+    press(controller, 'Enter')
+    expect(onSelect).not.toHaveBeenCalled()
+  })
+
+  test('Enter while the search is in flight waits, then picks a real result', async () => {
+    const response = deferred()
+    search.mockReturnValue(response.promise)
+    await openPicker()
+    type(controller, 'found')
+    press(controller, 'Enter')
+    press(controller, 'Enter')
+    expect(search).toHaveBeenCalledTimes(1)
+    expect(onSelect).not.toHaveBeenCalled()
+
+    response.resolve([{ id: 9, description: 'Found', progress: 0, path: [] }])
+    await flush()
+    expect(onSelect).not.toHaveBeenCalled()
+
+    press(controller, 'Enter')
+    expect(onSelect).toHaveBeenCalledWith({ id: 9, label: 'Found' })
+  })
+
+  test('Enter during a search the debounce already started does not repeat it', async () => {
+    search.mockReturnValue(deferred().promise)
+    await openPicker()
+    type(controller, 'nosuchtopic')
+    await new Promise((resolve) => setTimeout(resolve, 350))
+    expect(search).toHaveBeenCalledTimes(1)
+
+    press(controller, 'Enter')
+    expect(search).toHaveBeenCalledTimes(1)
+    expect(onSelect).not.toHaveBeenCalled()
+  })
+
+  test('results for an earlier query cannot be picked for newer text', async () => {
+    const response = deferred()
+    search.mockReturnValueOnce(response.promise).mockResolvedValue([])
+    await openPicker()
+    type(controller, 'old')
+    press(controller, 'Enter')
+    type(controller, 'older')
+    response.resolve([{ id: 9, description: 'Old', progress: 0, path: [] }])
+    await flush()
+
+    press(controller, 'Enter')
+    expect(onSelect).not.toHaveBeenCalled()
+    expect(search).toHaveBeenLastCalledWith('older', { simple: true })
+  })
+
+  test('a tree that loads after typing cannot be picked', async () => {
+    const response = deferred()
+    browse.mockReturnValue(response.promise)
+    search.mockResolvedValue([])
+    await openPicker()
+    type(controller, 'nosuchtopic')
+    response.resolve([{ id: 1, description: 'First root', progress: 0, has_children: false }])
+    await flush()
+
+    press(controller, 'Enter')
+    expect(onSelect).not.toHaveBeenCalled()
+  })
+
+  test('text too short to search picks a tree row only after navigating to it', async () => {
+    await openPicker()
+    type(controller, 'x')
+    press(controller, 'Enter')
+    press(controller, 'Enter')
+    expect(onSelect).not.toHaveBeenCalled()
+
+    press(controller, 'ArrowDown')
+    press(controller, 'Enter')
+    expect(onSelect).toHaveBeenCalledWith({ id: 2, label: 'Second root' })
+  })
+
+  test('a failed search leaves nothing to pick', async () => {
+    search.mockRejectedValue(new Error('offline'))
+    await openPicker()
+    type(controller, 'nosuchtopic')
+    press(controller, 'Enter')
+    await flush()
+    expect(document.querySelector('.link-popup-message').textContent).toBe('No results')
+
+    press(controller, 'Enter')
+    expect(onSelect).not.toHaveBeenCalled()
+  })
+
+  test('arrow keys still expand and collapse the highlighted tree row', async () => {
+    browse.mockResolvedValue([{ id: 1, description: 'First root', progress: 0, has_children: true }])
+    await openPicker()
+    const item = document.querySelector('.link-tree-item')
+    press(controller, 'ArrowRight')
+    expect(item.classList.contains('expanded')).toBe(true)
+    press(controller, 'ArrowLeft')
+    expect(item.classList.contains('expanded')).toBe(false)
+  })
+
+  test('Enter still picks the highlighted tree row when nothing is typed', async () => {
+    await openPicker()
+    press(controller, 'Enter')
+    expect(onSelect).toHaveBeenCalledWith({ id: 1, label: 'First root' })
+  })
+})
+
 describe('destination picker cancellation callbacks', () => {
   test.each(['close', 'Escape', 'outside', 'touch'])('%s closes and calls back exactly once', async method => {
     browse.mockResolvedValue([])
