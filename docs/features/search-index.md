@@ -87,3 +87,41 @@ to make it searchable. A comment that stops qualifying loses its entries.
 - Foreign keys delete entries with their source, even for `delete_all`.
 
 A write that skips callbacks and leaves `updated_at` unchanged is not detected.
+
+## Optional PostgreSQL bigram index
+
+For global keyword searches, `Search::Hybrid` matches escaped substrings against
+`lower(body)`. A GIN expression index can accelerate this step, including
+two-character Korean queries. Broad matches can still spend time checking
+permissions, grouping sources and sorting. Subtree searches use a different
+access path. No application flag or embedding provider is required.
+
+This is a manual database operation. Deploying the app leaves PostgreSQL and
+SQLite unchanged. Before enabling it, have the database administrator install
+[pg_bigm](https://github.com/pgbigm/pg_bigm) for the server's PostgreSQL major
+version, follow its preload instructions and run `CREATE EXTENSION pg_bigm;`
+in the target database. Keep rechecks enabled for exact LIKE semantics.
+Provision the same extension on restore targets before restoring a dump.
+
+1. In a disposable database with the extension enabled, run
+   `psql -X -d "$TEST_DATABASE_URL" -f engines/collavre/test/postgresql/search_bigm.sql`.
+   The test forces an index plan and checks escaped wildcards and Korean text.
+2. Check free disk space for the index, build files and WAL. As the table owner,
+   during low traffic, run
+   `psql -X -d "$DATABASE_URL" -f engines/collavre/db/postgresql/search_bigm.sql`.
+   Use the application search path and autocommit. Concurrent builds allow
+   writes but consume CPU and I/O and may wait for open transactions.
+3. Verify validity and size with the query below. Check representative searches
+   with `EXPLAIN (ANALYZE, BUFFERS)` in staging. The planner may still choose a
+   sequential scan for frequent terms.
+
+```sql
+SELECT indisvalid, pg_size_pretty(pg_relation_size(indexrelid))
+FROM pg_index
+WHERE indexrelid = 'index_search_entries_on_lower_body_bigm'::regclass;
+```
+
+For rollback, or to remove an invalid index after an interrupted build, run
+`DROP INDEX CONCURRENTLY IF EXISTS index_search_entries_on_lower_body_bigm;`
+outside a transaction. The extension can remain installed. Re-run the build
+after a schema reload that recreates the table.
