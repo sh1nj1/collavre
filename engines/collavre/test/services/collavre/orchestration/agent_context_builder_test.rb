@@ -439,6 +439,19 @@ module Collavre
         assert_includes prompt, I18n.t("collavre.ai_agent.collaboration.header")
       end
 
+      test "channel notifications get an ordinary topic reply without a report-back mention" do
+        sender = SystemEvents::ContextBuilder.sender_context_for(Channel.bot_user)
+        assert_equal "bot", sender["type"]
+        assert_equal false, sender["is_ai"]
+
+        builder = AgentContextBuilder.new(agent: @ai_agent, creative: @creative, sender: sender)
+        prompt = builder.to_collaboration_prompt
+
+        assert_not builder.a2a_request?
+        assert_includes prompt, I18n.t("collavre.ai_agent.a2a.bot_completion_instruction")
+        assert_not_includes prompt, "@#{sender["name"]}"
+      end
+
       test "A2A context appears even without collaborators" do
         sender = {
           "id" => @qa_agent.id,

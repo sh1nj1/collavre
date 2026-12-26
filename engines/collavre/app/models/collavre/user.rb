@@ -184,6 +184,10 @@ module Collavre
       "paperclip/codex_local"
     ].freeze
 
+    def bot?
+      email == Channel::BOT_EMAIL
+    end
+
     def ai_user?
       llm_vendor.present?
     end

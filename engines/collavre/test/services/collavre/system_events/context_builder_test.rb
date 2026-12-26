@@ -41,6 +41,11 @@ module Collavre
         assert_nil result["sender"]["locale"]
       end
 
+      test "a human named Channel is still a human" do
+        @human_user.name = Channel::BOT_NAME
+        assert_equal "human", ContextBuilder.sender_context_for(@human_user)["type"]
+      end
+
       test "sender context carries the user's locale" do
         @human_user.update!(locale: "ko")
 

@@ -64,6 +64,7 @@ module Collavre
       a2a_focus_instruction: "collavre.ai_agent.a2a.focus_instruction",
       a2a_completion_instruction: "collavre.ai_agent.a2a.completion_instruction",
       a2a_followup_instruction: "collavre.ai_agent.a2a.followup_instruction",
+      a2a_bot_completion_instruction: "collavre.ai_agent.a2a.bot_completion_instruction",
       a2a_human_completion_instruction: "collavre.ai_agent.a2a.human_completion_instruction",
       a2a_attention_instruction: "collavre.ai_agent.a2a.attention_instruction",
       collaboration_mention_rule: "collavre.ai_agent.collaboration.mention_rule",
