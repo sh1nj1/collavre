@@ -28,7 +28,9 @@ module Collavre
           .where(creative_id: @context.dig("creative", "id"), topic_id: @context.dig("topic", "id"))
         eligible = scope.where.not(user_id: [ @task.agent_id, nil ])
         eligible = eligible.or(deliberate_self_trigger(scope)) if deliberate_self_trigger_id
+        eligible = eligible.or(own_userless_anchor(scope))
         eligible = eligible.where.not(id: review_message_ids)
+        eligible = eligible.where.not(id: other_workflow_instruction_ids)
         eligible = eligible.where.not(id: other_keep_comment_id) if other_keep_comment_id
 
         TaskCoalescer.reanchor_scope_for_workspace_principal(eligible.order(id: :desc), @task)
@@ -44,6 +46,19 @@ module Collavre
         config = LoopState.fetch(@context.dig("creative", "id"), topic: @context.dig("topic", "id"))
         id = config&.dig("current_comment_id") if config&.dig("source") == "keep"
         @other_keep_comment_id = id unless id == @context.dig("comment", "id")
+      end
+
+      # A workflow instruction is posted under a person's name but belongs to the
+      # workflow task created for it, whichever agent runs that task.
+      def other_workflow_instruction_ids
+        CommentAuthorship.where(source: "workflow_start").where.not(comment_id: @context.dig("comment", "id"))
+          .select(:comment_id)
+      end
+
+      # An integration message has no user. It is never a destination, but the
+      # waiter it started must be able to stay on it.
+      def own_userless_anchor(scope)
+        scope.where(id: @context.dig("comment", "id"), user_id: nil)
       end
 
       def deliberate_self_trigger(scope)
