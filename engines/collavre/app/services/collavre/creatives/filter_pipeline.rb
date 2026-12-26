@@ -38,7 +38,7 @@ module Creatives
       # O(1) 권한 필터링
       allowed_ids = filter_by_permission(allowed_ids)
 
-      progress_map, overall = calculate_progress(allowed_ids, progress_counted_ids(matched_ids))
+      progress_map, overall = calculate_progress(allowed_ids, matched_ids)
 
       Result.new(
         matched_ids: matched_ids.to_set,
@@ -120,57 +120,35 @@ module Creatives
     def calculate_progress(allowed_ids, matched_ids)
       return [ {}, 0.0 ] if allowed_ids.empty?
 
-      # Find "leaf-most" nodes: nodes that are NOT ancestors of other nodes in matched_ids
-      # These are the relevant nodes for overall progress calculation
-      superfluous_ancestors = CreativeHierarchy
-        .where(ancestor_id: matched_ids.to_a, descendant_id: matched_ids.to_a)
+      progress = counted_progress(matched_ids & allowed_ids)
+      # Two large IN lists can cause a lookup per ancestor/descendant pair.
+      # Fetch proper ancestors once. Removing them leaves only the deepest matches.
+      relationships = CreativeHierarchy.where(descendant_id: progress.keys)
         .where("generations > 0")
-        .pluck(:ancestor_id)
-        .uniq
-
-      relevant_ids = matched_ids.to_a - superfluous_ancestors
-
-      # Get progress values for all allowed creatives
-      creatives = Creative.where(id: allowed_ids).includes(:origin)
-      progress_values = creatives.to_h do |c|
-        # Shell Creative uses origin's progress
-        progress = c.origin_id.present? ? c.origin&.progress : c.progress
-        [ c.id, progress || 0.0 ]
-      end
-
-      # Calculate overall progress from relevant (leaf-most) nodes only
-      relevant_progress = relevant_ids.map { |id| progress_values[id] || 0.0 }
-      overall = relevant_progress.any? ? relevant_progress.sum / relevant_progress.size : 0.0
-
-      # Build progress_map: for each allowed_id, calculate average of its relevant descendants
-      relationships = CreativeHierarchy
-        .where(ancestor_id: allowed_ids, descendant_id: relevant_ids)
         .pluck(:ancestor_id, :descendant_id)
+      relationships.each { |ancestor, _| progress.delete(ancestor) }
 
+      allowed = allowed_ids.to_set
       aggregation = Hash.new { |h, k| h[k] = [] }
-      relationships.each do |anc_id, desc_id|
-        val = progress_values[desc_id]
-        aggregation[anc_id] << val if val
+      relationships.each do |ancestor, descendant|
+        next unless allowed.include?(ancestor) && progress.key?(descendant)
+
+        aggregation[ancestor.to_s] << progress[descendant]
       end
 
-      progress_map = {}
-      aggregation.each do |anc_id, values|
-        progress_map[anc_id.to_s] = values.sum / values.size
-      end
-
-      # Also include nodes that are in relevant_ids themselves
-      relevant_ids.each do |id|
-        progress_map[id.to_s] ||= progress_values[id] || 0.0
-      end
-
-      [ progress_map, overall ]
+      progress_map = aggregation.transform_values { |values| values.sum / values.size }
+      overall = progress.empty? ? 0.0 : progress.values.sum / progress.size
+      [ progress_map.merge(progress.transform_keys(&:to_s)), overall ]
     end
 
-    # Rules match filters like any creative but never count toward progress.
-    def progress_counted_ids(ids)
-      matches = Creative.where(id: ids.to_a).includes(:origin)
+    # Reuse the matches and their origins loaded for sibling eligibility.
+    def counted_progress(ids)
+      matches = Creative.where(id: ids).includes(:origin)
       matches.group_by(&:parent_id).flat_map do |_, siblings|
-        ProgressService.progress_children(siblings).map(&:id)
+        ProgressService.progress_children(siblings)
+      end.to_h do |creative|
+        value = creative.origin_id ? creative.origin&.progress : creative.progress
+        [ creative.id, value || 0.0 ]
       end
     end
 
