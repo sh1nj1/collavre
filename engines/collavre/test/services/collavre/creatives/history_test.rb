@@ -254,18 +254,18 @@ module Collavre
         callbacks = []
         capture_callback = ->(&callback) { callbacks << callback }
 
-        ActiveRecord.stub(:after_all_transactions_commit, capture_callback) do
-          History.track(actor: @user, origin: :editor, anchor: @root) do
-            @child.update!(description: blob_link(first_blob))
-            @child.update!(description: blob_link(second_blob))
-          end
-        end
-
-        assert_equal [ second_blob.id ], CreativeChange.sole.history_file_attachments.pluck(:blob_id)
-        assert_equal 1, callbacks.size
         scheduled_blob_ids = []
         PurgeUnreferencedBlobJob.stub(:perform_later, ->(blob_id) { scheduled_blob_ids << blob_id }) do
-          callbacks.sole.call
+          ActiveRecord.stub(:after_all_transactions_commit, capture_callback) do
+            History.track(actor: @user, origin: :editor, anchor: @root) do
+              @child.update!(description: blob_link(first_blob))
+              @child.update!(description: blob_link(second_blob))
+            end
+          end
+
+          assert_equal [ second_blob.id ], CreativeChange.sole.history_file_attachments.pluck(:blob_id)
+          assert_empty scheduled_blob_ids
+          callbacks.each(&:call)
         end
         assert_equal [ first_blob.id ], scheduled_blob_ids
       end
@@ -275,18 +275,18 @@ module Collavre
         callbacks = []
         capture_callback = ->(&callback) { callbacks << callback }
 
-        ActiveRecord.stub(:after_all_transactions_commit, capture_callback) do
-          History.track(actor: @user, origin: :editor, anchor: @root) do
-            @child.update!(description: blob_link(blob))
-            @child.update!(description: "Child")
-          end
-        end
-
-        assert_empty CreativeChangeSet.all
-        assert_equal 1, callbacks.size
         scheduled_blob_ids = []
         PurgeUnreferencedBlobJob.stub(:perform_later, ->(blob_id) { scheduled_blob_ids << blob_id }) do
-          callbacks.sole.call
+          ActiveRecord.stub(:after_all_transactions_commit, capture_callback) do
+            History.track(actor: @user, origin: :editor, anchor: @root) do
+              @child.update!(description: blob_link(blob))
+              @child.update!(description: "Child")
+            end
+          end
+
+          assert_empty CreativeChangeSet.all
+          assert_empty scheduled_blob_ids
+          callbacks.each(&:call)
         end
         assert_equal [ blob.id ], scheduled_blob_ids
       end

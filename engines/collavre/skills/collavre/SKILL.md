@@ -220,6 +220,10 @@ commands or bypass owner approval.
 - **Primary agent**: pinning an agent to a topic is exclusive — that agent alone
   answers there. Use it for a dedicated 1:1 channel; leave it unset for a thread
   several participants should hear.
+- **Starting a child task**: use `new_task(parent_id, title, instruction, primary_agent?)`
+  to create a child and post the instruction in its Main topic. Use a single-line
+  title. The calling AI is pinned by default. Human callers must supply an agent
+  ID, email or exact name. A pending review creates only a draft.
 - **Starting topic work**: after creating and pinning a topic, call
   `topic_message_create` with its initial instruction. Agent-authored messages
   dispatch as A2A work, so one coordinating agent can start independent work in

@@ -3,6 +3,7 @@ require "test_helper"
 class McpToolCategoriesTest < ActiveSupport::TestCase
   test "key_for resolves categories by tool name prefix" do
     assert_equal :creative, Collavre::McpToolCategories.key_for("creative_retrieval_service")
+    assert_equal :creative, Collavre::McpToolCategories.key_for("new_task")
     assert_equal :topic, Collavre::McpToolCategories.key_for("topic_message_create")
     assert_equal :source, Collavre::McpToolCategories.key_for("collavre_source_read")
     assert_equal :cron, Collavre::McpToolCategories.key_for("cron_list")

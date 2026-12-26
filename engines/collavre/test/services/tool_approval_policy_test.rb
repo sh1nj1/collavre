@@ -7,6 +7,14 @@ class ToolApprovalPolicyTest < ActiveSupport::TestCase
     @agent = users(:ai_bot)
   end
 
+  test "new_task respects approvals on each operation it performs" do
+    refute Collavre::ToolApprovalPolicy.required?("new_task")
+    %w[creative_create_service topic_update topic_message_create new_task].each do |name|
+      @agent.update!(agent_conf: { "approval" => { "tools" => [ name ] } }.to_yaml)
+      assert Collavre::ToolApprovalPolicy.required?("new_task", agent: @agent)
+    end
+  end
+
   test "dynamic tools flagged for approval require it" do
     McpTool.create!(creative: Creative.create!(user: users(:one), description: "Tools"), name: "gated_tool",
                     source_code: "x", approved_at: Time.current, requires_approval: true)
