@@ -2,11 +2,8 @@ import { safeHtml } from '../lib/html_escape.js'
 import { escapeHtmlAttribute } from '../lib/html_escape'
 import CommonPopupController from './common_popup_controller'
 import creativesApi from '../lib/api/creatives'
+import { handleSelectionKey, searchQuery } from './link_creative_selection_keys'
 import { CHEVRON_COLLAPSED, CHEVRON_EXPANDED } from '../utils/chevron_icons'
-
-// Minimum characters before a text search fires. Below this the popup shows the
-// browsable mini-tree instead (empty input => tree, >= MIN_QUERY chars => search).
-const MIN_QUERY = 2
 
 export default class extends CommonPopupController {
     static targets = ['input', 'list', 'close']
@@ -23,6 +20,8 @@ export default class extends CommonPopupController {
         // Gates Tab-to-select so Tab still moves focus out of the initial browse
         // state, where the first row is auto-highlighted but unchosen.
         this._navigated = false
+        // The search query the rendered rows answer ('' for the browse tree).
+        this._rowsQuery = ''
         this.inputTarget.addEventListener('input', this._debouncedSearch.bind(this))
         this.inputTarget.addEventListener('keydown', this.handleInputKeydown.bind(this))
         this.closeTarget.addEventListener('click', () => this.close())
@@ -46,6 +45,7 @@ export default class extends CommonPopupController {
         this._mode = 'tree'
         this._rootNodes = null
         this._activeEl = null
+        this._rowsQuery = ''
         this.inputTarget.value = ''
         // Clear any CommonPopup item state; we render our own DOM into the list.
         this.popup.setItems([])
@@ -91,22 +91,7 @@ export default class extends CommonPopupController {
             return
         }
 
-        // Enter is a deliberate select key: always activate the highlighted row.
-        if (event.key === 'Enter' && this._activeEl) {
-            event.preventDefault()
-            this._activateRow(this._activeEl)
-            return
-        }
-
-        // Tab-to-select only when the choice is explicit — an actual search result
-        // or after the user has navigated the tree. In the initial browse state the
-        // first row is auto-highlighted but unchosen, so let Tab move focus instead
-        // of linking a creative the user never picked.
-        if (event.key === 'Tab' && this._activeEl && (this._mode === 'search' || this._navigated)) {
-            event.preventDefault()
-            this._activateRow(this._activeEl)
-            return
-        }
+        if (handleSelectionKey(this, event)) return
 
         if (this._mode === 'tree' && this._activeEl) {
             if (event.key === 'ArrowRight') {
@@ -125,27 +110,33 @@ export default class extends CommonPopupController {
 
     _debouncedSearch() {
         this._clearDebounce()
-        this._debounceTimer = setTimeout(() => this.search(), 300)
+        this._debounceTimer = setTimeout(() => this._flushSearch(), 300)
+    }
+
+    // Run a search still waiting on the debounce; one in flight is left alone.
+    _flushSearch() {
+        if (!this._debounceTimer) return
+        this._clearDebounce()
+        this.search()
     }
 
     search() {
-        const query = this.inputTarget.value.trim()
-        if (query.length < MIN_QUERY) {
+        const query = searchQuery(this)
+        if (!query) {
             this._searchToken++
             this._showTree()
             return
         }
 
-        this._mode = 'search'
         const token = ++this._searchToken
         creativesApi.search(query, { simple: true })
             .then((results) => {
                 // Discard stale responses if input changed since this request
                 if (token !== this._searchToken) return
-                this._renderSearchResults(Array.isArray(results) ? results : [])
+                this._renderSearchResults(results, query)
             })
             .catch(() => {
-                if (token === this._searchToken) this._renderSearchResults([])
+                if (token === this._searchToken) this._renderSearchResults([], query)
             })
     }
 
@@ -175,6 +166,7 @@ export default class extends CommonPopupController {
     }
 
     _renderTree(nodes) {
+        this._rowsQuery = ''
         this.listTarget.replaceChildren()
         if (!nodes || nodes.length === 0) {
             this._renderMessage(this._text('emptyText'))
@@ -311,9 +303,10 @@ export default class extends CommonPopupController {
 
     // --- Search (flat + breadcrumb) mode -------------------------------------
 
-    _renderSearchResults(results) {
+    _renderSearchResults(results, query) {
+        this._mode = 'search'
+        this._rowsQuery = query
         this.listTarget.replaceChildren()
-        const query = this.inputTarget.value.trim()
         const list = Array.isArray(results) ? results : []
         if (list.length === 0) this._appendMessage(this._text('noResultsText'))
 

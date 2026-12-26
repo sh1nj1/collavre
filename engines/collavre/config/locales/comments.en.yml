@@ -228,6 +228,7 @@ en:
       inbox_reply_button: Reply
       replace_button: Replace
       move_no_selection: Select at least one message to move.
+      move_confirm: 'Move {count} selected message(s) to "{target}"?'
       move_error: Unable to move messages.
       add_participant: Add user
       select_all: All

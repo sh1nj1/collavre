@@ -31,4 +31,53 @@ class CommentSelectionTest < ApplicationSystemTestCase
     assert_selector "#comment_#{second.id}.selected-for-move"
     assert_includes page.evaluate_script("window.getSelection().toString()"), "message"
   end
+
+  test "moving messages ignores Enter on an unknown name and asks before moving" do
+    user = User.create!(email: "mover@example.com", password: SystemHelpers::PASSWORD,
+                        name: "Mover", email_verified_at: Time.current, notifications_enabled: false)
+    creative = Creative.create!(user: user, description: "Move source")
+    target = Creative.create!(user: user, description: "Move destination")
+    comment = creative.comments.create!(user: user, content: "Keep me here")
+    resize_window_to
+    sign_in_via_ui(user)
+    visit collavre.creatives_path
+    # Rails omits the CSRF meta tag when forgery protection is disabled in tests.
+    page.execute_script(<<~JS)
+      const meta = document.createElement("meta")
+      meta.name = "csrf-token"
+      meta.content = "test"
+      document.head.append(meta)
+    JS
+    within("#creative-#{creative.id}") { find(".comments-btn").click }
+    find("#comment_#{comment.id} .comment-byline strong").click
+    find(".selection-action-move").click
+
+    within("#link-creative-modal") do
+      assert_selector ".link-tree-row.active"
+      find("input").send_keys("no such topic", :enter)
+      assert_selector ".link-popup-message"
+      assert_no_selector "[data-pick-row]"
+    end
+    assert_no_selector ".confirm-dialog-message"
+
+    within("#link-creative-modal") do
+      find("input").set("Move destination")
+      find(".link-result-item", text: "Move destination").click
+    end
+    confirmation = I18n.t("collavre.comments.move_confirm").sub("{count}", "1").sub("{target}", "Move destination")
+    assert_selector ".confirm-dialog-message", text: confirmation
+    find(".modal-dialog-btn-secondary").click
+    assert_no_selector ".confirm-dialog-message"
+    assert_selector "#comment_#{comment.id}.selected-for-move"
+    assert_equal creative.id, comment.reload.creative_id
+
+    find(".selection-action-move").click
+    within("#link-creative-modal") do
+      find("input").set("Move destination")
+      find(".link-result-item", text: "Move destination").click
+    end
+    find(".modal-dialog-btn-primary").click
+    assert_no_selector "#comment_#{comment.id}"
+    assert_equal target.id, comment.reload.creative_id
+  end
 end

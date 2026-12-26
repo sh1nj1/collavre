@@ -590,7 +590,7 @@ export default class extends Controller {
   editComment(button) { return actions.editComment(this, button) }
   updateCommentAction(form) { return actions.updateCommentAction(this, form) }
   openMoveModal(event) { return selectionActions.openMoveModal(this, event) }
-  moveSelectedComments(targetId) { return selectionActions.moveSelectedComments(this, targetId) }
+  moveSelectedComments(target) { return selectionActions.moveSelectedComments(this, target) }
 
   scrollToPreviousMessage() {
     return previousMessageNavigation.scrollToPreviousMessage.call(this)

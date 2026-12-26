@@ -74,8 +74,10 @@ test('move opens one picker and refreshes the list after choosing a target', asy
   expect(open).toHaveBeenCalledTimes(1)
   const [, select, close] = open.mock.calls[0]
   fetch.mockResolvedValue({ ok: true, json: async () => ({}) })
-  select({ id: 8 })
+  host.element.dataset.moveConfirmText = 'Move {count} to "{target}"?'
+  select({ id: 8, label: "Q&A $& plan" })
   await new Promise(resolve => setTimeout(resolve, 0))
+  expect(confirmDialog).toHaveBeenCalledWith('Move 2 to "Q&A $& plan"?')
   expect(JSON.parse(fetch.mock.calls[0][1].body)).toEqual({ comment_ids: ['11', '12'], target_creative_id: 8 })
   expect(host.clearSelection).toHaveBeenCalled()
   expect(host.loadInitialComments).toHaveBeenCalled()
@@ -130,9 +132,32 @@ test('a refused move is reported, keeps the selection and allows another try', a
   host.element.dataset.moveErrorText = 'Unable to move'
   host.movingComments = true
   fetch.mockResolvedValue({ ok: false })
-  host.moveSelectedComments(8)
+  host.moveSelectedComments({ id: 8, label: 'Plan' })
   await new Promise(resolve => setTimeout(resolve, 0))
   expect(alertDialog).toHaveBeenCalledWith('Unable to move')
   expect(host.clearSelection).not.toHaveBeenCalled()
   expect(host.movingComments).toBe(false)
+})
+
+test('cancelling the move confirmation sends nothing and keeps the selection', async () => {
+  confirmDialog.mockResolvedValueOnce(false)
+  host.movingComments = true
+  await host.moveSelectedComments({ id: 8, label: 'Plan' })
+  expect(confirmDialog).toHaveBeenCalledWith('Move 2 selected message(s) to "Plan"?')
+  expect(fetch).not.toHaveBeenCalled()
+  expect(host.clearSelection).not.toHaveBeenCalled()
+  expect(host.movingComments).toBe(false)
+})
+
+test('a confirmed move sends the messages and source named when it was asked', async () => {
+  let answer
+  confirmDialog.mockReturnValueOnce(new Promise(resolve => { answer = resolve }))
+  fetch.mockResolvedValue({ ok: true, json: async () => ({}) })
+  const move = host.moveSelectedComments({ id: 8, label: 'Plan' })
+  host.selection.add('13')
+  host.creativeId = '70'
+  answer(true)
+  await move
+  expect(fetch.mock.calls[0][0]).toBe('/creatives/7/comments/move')
+  expect(JSON.parse(fetch.mock.calls[0][1].body).comment_ids).toEqual(['11', '12'])
 })
