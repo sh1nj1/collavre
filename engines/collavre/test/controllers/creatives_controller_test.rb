@@ -483,6 +483,20 @@ class CreativesControllerTest < ActionDispatch::IntegrationTest
     assert_select "turbo-frame#creative-workspace-content #{creative_tree_stream_selector}", count: 0
   end
 
+  test "workspace only initializes docked chat with feedback access" do
+    creative = Creative.create!(user: users(:two), description: "Shared document")
+    share = CreativeShare.create!(creative: creative, user: users(:one), permission: :read)
+
+    get creatives_path(id: creative.id)
+    assert_response :success
+    assert_select "#comments-popup[data-docked='true']:not([data-creative-id])"
+
+    share.update!(permission: :feedback)
+    get creatives_path(id: creative.id)
+    assert_response :success
+    assert_select "#comments-popup[data-creative-id='#{creative.id}'][data-can-comment='true']"
+  end
+
   test "workspace frame exposes the engine mount path" do
     creative = creatives(:root_parent)
 

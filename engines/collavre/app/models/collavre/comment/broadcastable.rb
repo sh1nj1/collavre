@@ -42,7 +42,7 @@ module Collavre
           end
           return if tags.empty?
 
-          Turbo::StreamsChannel.broadcast_stream_to([ creative, :comments ], content: tags.join.html_safe) # rubocop:disable Rails/OutputSafety -- Concatenate generated Turbo Stream tags
+          Turbo::StreamsChannel.broadcast_stream_to(Collavre::CommentsChannel.broadcasting_for(creative), content: tags.join.html_safe) # rubocop:disable Rails/OutputSafety -- Concatenate generated Turbo Stream tags
         end
 
         def broadcast_badges(creative)
@@ -163,19 +163,19 @@ module Collavre
 
       def broadcast_create
         return if private?
-        broadcast_append_later_to([ creative, :comments ], target: "comments-list", partial: "collavre/comments/comment")
+        broadcast_append_later_to(Collavre::CommentsChannel.broadcasting_for(creative), target: "comments-list", partial: "collavre/comments/comment")
       end
 
       def broadcast_update
         return if private?
-        broadcast_replace_later_to([ creative, :comments ], partial: "collavre/comments/comment")
+        broadcast_replace_later_to(Collavre::CommentsChannel.broadcasting_for(creative), partial: "collavre/comments/comment")
       end
 
       def broadcast_destroy
         return if private? || !creative
         return Comment.current_batch_destruction.defer_removal(self) if Comment.current_batch_destruction
 
-        broadcast_remove_to([ creative, :comments ])
+        broadcast_remove_to(Collavre::CommentsChannel.broadcasting_for(creative))
       end
 
       def broadcast_sub_topic_counts
@@ -187,7 +187,7 @@ module Collavre
         Topic.where(id: topic_ids).where.not(parent_topic_id: nil).each do |topic|
           count = topic.comments.public_only.count
           Turbo::StreamsChannel.broadcast_action_to(
-            [ topic.creative, :comments ],
+            Collavre::CommentsChannel.broadcasting_for(topic.creative),
             action: :update,
             targets: ".comment-sub-topic-badge[data-topic-id='#{topic.id}'] .comment-sub-topic-count",
             html: count.to_s

@@ -102,7 +102,7 @@ module Tools
       summarize a whole large topic, follow next_cursor while keeping
       max_message_id fixed, until has_more is false.
 
-      Requires read permission on each topic's creative. Private messages you
+      Requires feedback permission on each topic's creative. Private messages you
       cannot see and approval prompts are always excluded; authorless system
       notices are excluded by default (see include_system). Unknown or
       unreadable ids are reported per topic instead of failing the call.

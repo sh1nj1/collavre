@@ -15,7 +15,7 @@ module Creatives
       # Constant SQL with bind parameters only: no interpolation of user input.
       # Mirrors Comment.visible_to, so a match never reveals a private comment.
       # A signed-out viewer binds NULL, which matches public comments only.
-      VISIBLE_COMMENT_SQL = "comments.deleting_at IS NULL AND (comments.private = :public " \
+      VISIBLE_COMMENT_SQL = "comments.creative_id IN (:chat_ids) AND comments.deleting_at IS NULL AND (comments.private = :public " \
                             "OR comments.user_id = :viewer OR comments.approver_id = :viewer)"
       CANDIDATE_IDS_SQL = "creatives.id IN (" \
                           "SELECT creatives.id FROM creatives WHERE LOWER(creatives.description) LIKE :q ESCAPE '\\' " \
@@ -45,7 +45,8 @@ module Creatives
       end
 
       def binds(word)
-        { q: like_pattern(word), public: false, viewer: user&.id }
+        chat_ids = PermissionResolver.new(user).visible(Creative.all, minimum: :feedback).select(:id)
+        { q: like_pattern(word), chat_ids: chat_ids, public: false, viewer: user&.id }
       end
 
       def like_pattern(word)

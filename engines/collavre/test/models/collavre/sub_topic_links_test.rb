@@ -157,14 +157,14 @@ module Collavre
     end
 
     def removed_badges(&block)
-      stream = Turbo::StreamsChannel.send(:stream_name_from, [ @creative, :comments ])
+      stream = Turbo::StreamsChannel.send(:stream_name_from, Collavre::CommentsChannel.broadcasting_for(@creative))
       capture_broadcasts(stream, &block).filter_map do |html|
         Nokogiri::HTML.fragment(html).at_css("turbo-stream[action='remove'][targets*='.comment-sub-topic-badge']")&.[]("targets")
       end
     end
 
     def badge_counts(&block)
-      stream = Turbo::StreamsChannel.send(:stream_name_from, [ @creative, :comments ])
+      stream = Turbo::StreamsChannel.send(:stream_name_from, Collavre::CommentsChannel.broadcasting_for(@creative))
       capture_broadcasts(stream, &block).filter_map do |html|
         update = Nokogiri::HTML.fragment(html).at_css("turbo-stream[action='update'][targets*='.comment-sub-topic-count'] template")
         update&.text

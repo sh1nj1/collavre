@@ -112,9 +112,7 @@ class CommentsPresenceChannel < ApplicationCable::Channel
 
     requested = Creative.find_by(id: params[:creative_id].to_i)
     creative = requested&.effective_origin
-    # The only gate on this channel — nothing below is re-checked per message, and
-    # active_statuses already filters the same task data by :read.
-    return reject unless creative&.has_permission?(current_user, :read)
+    return reject unless creative&.has_permission?(current_user, :feedback)
 
     @creative_id = creative.id
     # Kept for the whole subscription, not just for the replay below: comments live on
@@ -124,7 +122,7 @@ class CommentsPresenceChannel < ApplicationCable::Channel
     # origin for rows that only ever carried the shell's id.
     @requested_creative_id = requested.id
     @presence_subscription_id = SecureRandom.uuid
-    stream_from stream_name
+    stream_presence
     CommentPresenceStore.add(@creative_id, current_user.id, subscription_id: @presence_subscription_id)
     Comment.broadcast_badge(creative, current_user)
     broadcast_presence
@@ -233,6 +231,15 @@ class CommentsPresenceChannel < ApplicationCable::Channel
   end
 
   private
+
+  def stream_presence
+    stream_from stream_name, coder: ActiveSupport::JSON do |payload|
+      # Keep permission change events flowing so a downgraded user's popup closes.
+      next if payload.dig("agent_status", "content") && !Creatives::PermissionChecker.current_allowed?(@creative_id, current_user, :feedback)
+
+      transmit payload
+    end
+  end
 
   def rendered_topic_ids_for(data)
     ids = data["rendered_topic_ids"] || data[:rendered_topic_ids]

@@ -145,7 +145,7 @@ module Collavre
       if source.creative_id == @comment.creative_id
         return head :no_content if source.topic_id == @comment.topic_id
       else
-        readable = Creatives::PermissionFilter.new(user: Current.user).readable_ids([ source.creative_id ])
+        readable = Creatives::PermissionFilter.new(user: Current.user).readable_ids([ source.creative_id ], min_permission: :feedback)
         return head :not_found if readable.empty?
       end
 

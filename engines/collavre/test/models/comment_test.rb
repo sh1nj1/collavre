@@ -86,6 +86,20 @@ class CommentTest < ActiveSupport::TestCase
     ActiveJob::Base.queue_adapter = original_adapter
   end
 
+  test "a mention only includes chat content with feedback permission" do
+    creative = Creative.create!(user: users(:one), description: "Shared")
+    reader = users(:two)
+    reader.update!(searchable: true)
+    share = CreativeShare.create!(creative: creative, user: reader, permission: :read)
+    inbox = Creative.inbox_for(reader)
+    [ :read, :feedback ].each do |level|
+      share.update!(permission: level)
+      message = creative.comments.create!(user: users(:one), content: "@#{reader.name}: confidential text")
+      notice = inbox.comments.find_by!(quoted_comment: message)
+      assert_equal level == :feedback, notice.content.include?("confidential text")
+    end
+  end
+
   test "creates inbox comment for mentioned users" do
     owner = User.create!(email: "mentions-owner@example.com", password: TEST_PASSWORD, name: "Owner")
     commenter = User.create!(email: "mentions-commenter@example.com", password: TEST_PASSWORD, name: "Commenter")

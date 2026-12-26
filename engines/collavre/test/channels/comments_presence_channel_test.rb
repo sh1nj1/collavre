@@ -257,7 +257,7 @@ module Collavre
     test "running agents replays a turn dispatched on the creative in view" do
       reader = users(:two)
       linked = Creative.create!(user: reader, origin: @creative)
-      CreativeShare.create!(creative: @creative, user: reader, permission: :read)
+      CreativeShare.create!(creative: @creative, user: reader, permission: :feedback)
       task = create_task(status: "pending_approval", creative: linked, topic: @topic)
 
       stub_connection current_user: reader
@@ -466,9 +466,9 @@ module Collavre
       assert_nil agent_status_transmission
     end
 
-    test "a shared reader is admitted" do
+    test "a feedback member is admitted" do
       task = create_task(status: "pending_approval")
-      CreativeShare.create!(creative: @creative, user: users(:two), permission: :read)
+      CreativeShare.create!(creative: @creative, user: users(:two), permission: :feedback)
 
       stub_connection current_user: users(:two)
       subscribe creative_id: @creative.id
@@ -482,7 +482,7 @@ module Collavre
     test "a shared viewer opening their link gets the turn running on it" do
       reader = users(:two)
       linked = Creative.create!(user: reader, origin: @creative)
-      CreativeShare.create!(creative: @creative, user: reader, permission: :read)
+      CreativeShare.create!(creative: @creative, user: reader, permission: :feedback)
       task = create_task(status: "pending_approval", creative: linked)
 
       stub_connection current_user: reader

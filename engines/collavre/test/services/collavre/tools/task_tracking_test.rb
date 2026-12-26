@@ -167,10 +167,13 @@ module Collavre
         assert_empty TaskDescendants.children([ "parent-id" ])
       end
 
-      test "read share allows polling and listing another owners work" do
+      test "polling and listing task replies requires feedback" do
         task = make_task
-        CreativeShare.create!(creative: @creative, user: @other, permission: :read)
+        share = CreativeShare.create!(creative: @creative, user: @other, permission: :read)
         Current.user = @other
+        assert_raises(PermissionDeniedError) { TaskStatusService.new.call(comment_id: @comment.id) }
+        assert_raises(PermissionDeniedError) { TopicTasksService.new.call(topic_id: @topic.id) }
+        share.update!(permission: :feedback)
         assert_equal "in_progress", TaskStatusService.new.call(comment_id: @comment.id)[:status]
         assert_equal [ task.id ], TopicTasksService.new.call(topic_id: @topic.id)[:tasks].pluck(:task_id)
       end

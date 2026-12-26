@@ -16,6 +16,19 @@ module Tools
       end
     end
 
+    test "inherited read access returns creative content without chat excerpts or search hits" do
+      @child.comments.create!(user: @user, content: "confidentialneedle")
+      Current.set(user: @other_user) do
+        service = Tools::CreativeRetrievalService.new
+        assert_empty service.call(query: "confidentialneedle")
+        %w[markdown json].each do |format|
+          result = service.call(id: @parent.id, include_comments: true, format: format).to_s
+          assert_includes result, "Child Creative"
+          refute_includes result, "confidentialneedle"
+        end
+      end
+    end
+
     # --- A. Direct model access (no controller mocking) ---
 
     test "retrieves root creatives when no id or query given" do

@@ -23,7 +23,7 @@ module Collavre
         creatives = Creative.where(id: ids).index_by(&:id)
         triggers = visible_comments(user).where(id: tasks.filter_map(&:trigger_comment_id)).includes(:creative).index_by(&:id)
         (ids.map { |id| creatives[id] } + triggers.values.map(&:creative)).uniq.each do |creative|
-          TopicAuthorizer.authorize_creative!(creative, :read, user: user)
+          TopicAuthorizer.authorize_creative!(creative, :feedback, user: user)
         end
         tasks.each do |task|
           next if task.trigger_comment_id.nil?

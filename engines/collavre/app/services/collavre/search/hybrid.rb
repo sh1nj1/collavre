@@ -39,7 +39,7 @@ module Collavre
       # next sweep would lose results. Access is checked on the live row.
       def sources(local: false)
         comments = @user ? Comment.visible_to(@user) : Comment.public_only
-        replies = @scope.joins(:comments).merge(comments)
+        replies = Creatives::PermissionResolver.new(@user).visible(@scope, minimum: :feedback).joins(:comments).merge(comments)
         if local
           # Keep the body scan inside the subtree. OFFSET 0 prevents PostgreSQL
           # from flattening the lateral join and scanning every chunk first.

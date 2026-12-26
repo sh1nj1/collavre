@@ -294,7 +294,7 @@ module Collavre
       return unless comment
 
       comment.broadcast_replace_to(
-        [ comment.creative, :comments ],
+        Collavre::CommentsChannel.broadcasting_for(comment.creative),
         partial: "collavre/comments/comment",
         locals: { comment: comment, streaming: false }
       )
@@ -307,7 +307,7 @@ module Collavre
                     waiting_notice_scope: Comment::SuspensionNotice::SCOPE, waiting_notice_task_id: id)
              .find_each do |notice|
         notice.broadcast_replace_to(
-          [ notice.creative, :comments ],
+          Collavre::CommentsChannel.broadcasting_for(notice.creative),
           partial: "collavre/comments/comment",
           locals: { comment: notice, streaming: false }
         )

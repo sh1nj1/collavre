@@ -37,7 +37,7 @@ module Collavre
     test "broadcasts all removals in one stream and recounts badges once" do
       @comments.last.update_column(:private, true)
       streams = []
-      capture = ->(stream, content:) { streams << [ stream, content ] if stream == [ @creative, :comments ] }
+      capture = ->(stream, content:) { streams << [ stream, content ] if stream == Collavre::CommentsChannel.broadcasting_for(@creative) }
 
       Turbo::StreamsChannel.stub(:broadcast_stream_to, capture) do
         Turbo::StreamsChannel.stub(:broadcast_remove_to, ->(*, **) { flunk "per-comment remove broadcast" }) do
@@ -49,7 +49,7 @@ module Collavre
 
       assert_equal 1, streams.size
       stream, content = streams.first
-      assert_equal [ @creative, :comments ], stream
+      assert_equal Collavre::CommentsChannel.broadcasting_for(@creative), stream
       @comments.first(2).each { |comment| assert_includes content, %(target="comment_#{comment.id}") }
       assert_not_includes content, "comment_#{@comments.last.id}"
     end
@@ -58,7 +58,7 @@ module Collavre
       @comments.each { |comment| comment.update_column(:private, true) }
 
       streams = []
-      capture = ->(stream, content:) { streams << stream if stream == [ @creative, :comments ] }
+      capture = ->(stream, content:) { streams << stream if stream == Collavre::CommentsChannel.broadcasting_for(@creative) }
 
       Turbo::StreamsChannel.stub(:broadcast_stream_to, capture) do
         Comment.destroy_in_batch(@comments)

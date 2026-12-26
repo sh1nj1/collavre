@@ -44,7 +44,7 @@ class CommentsControllerBatchDestroyTest < ActionDispatch::IntegrationTest
   test "broadcasts the removal before the job runs" do
     sign_in_as(@member)
     streams = []
-    capture = ->(stream, content:) { streams << [ stream, content ] if stream == [ @creative, :comments ] }
+    capture = ->(stream, content:) { streams << [ stream, content ] if stream == Collavre::CommentsChannel.broadcasting_for(@creative) }
 
     Turbo::StreamsChannel.stub(:broadcast_stream_to, capture) do
       delete batch_destroy_creative_comments_path(@creative), params: { comment_ids: [ @mine.id ] }, as: :json

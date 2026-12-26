@@ -219,7 +219,7 @@ module Collavre
         mentioned_users(notification_content).each do |mentioned|
           notice = create_inbox_comment(
             mentioned,
-            "collavre.inbox.user_mentioned",
+            creative.has_permission?(mentioned, :feedback) ? "collavre.inbox.user_mentioned" : "collavre.inbox.mention_without_message",
             {
               user: user.display_name,
               comment: notification_content,

@@ -438,6 +438,7 @@ en:
     inbox:
       comment_added: "%{user} added \"%{comment}\" to \"%{creative}\"."
       creative_shared: "%{user} shared \"%{short_title}\"."
+      mention_without_message: "%{user} mentioned you."
       user_mentioned: "%{user} mentioned you in \"%{creative}\": \"%{comment}\""
       permission_requested: "%{user} requested access to \"%{short_title}\"."
       comment_deleted_by_admin: "%{admin_name} deleted your comment in \"%{creative_snippet}\": %{comment_content}"

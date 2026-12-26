@@ -66,7 +66,7 @@ module Collavre
 
       test "announces the topic to the creative and refreshes the anchored message" do
         topic = nil
-        comments_stream = Turbo::StreamsChannel.send(:stream_name_from, [ @creative, :comments ])
+        comments_stream = Turbo::StreamsChannel.send(:stream_name_from, Collavre::CommentsChannel.broadcasting_for(@creative))
         assert_broadcasts(TopicsChannel.broadcasting_for(@creative), 1) do
           assert_broadcasts(comments_stream, 1) { topic, = start }
         end

@@ -72,7 +72,7 @@ module Collavre
 
       # Settled cards expose only a generic notice to viewers of the reply.
       def settled_card_visible?
-        (data["replay_abandoned"] || data["replay_completed"]) && comment.creative.has_permission?(@user, :read)
+        (data["replay_abandoned"] || data["replay_completed"]) && comment.creative.has_permission?(@user, :feedback)
       end
 
       def manageable?
@@ -221,7 +221,7 @@ module Collavre
         comment = task.reply_comment
         return if !comment || comment.private?
 
-        comment.broadcast_replace_later_to([ comment.creative, :comments ], partial: "collavre/comments/comment")
+        comment.broadcast_replace_later_to(Collavre::CommentsChannel.broadcasting_for(comment.creative), partial: "collavre/comments/comment")
       end
 
       private

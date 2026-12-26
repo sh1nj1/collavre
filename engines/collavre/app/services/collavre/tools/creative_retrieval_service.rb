@@ -90,7 +90,7 @@ module Tools
                          .where("LOWER(description) LIKE ?", pattern)
                          .pluck(:id)
 
-      comment_ids = Comment.visible_to(Current.user).where(creative_id: accessible_ids)
+      comment_ids = Comment.visible_to(Current.user).where(creative_id: accessible_creative_ids(minimum: :feedback))
                            .where("LOWER(content) LIKE ?", pattern)
                            .pluck(:creative_id)
 
@@ -101,10 +101,10 @@ module Tools
               .sort_by { |c| c.description.to_s.length }
     end
 
-    def accessible_creative_ids
+    def accessible_creative_ids(minimum: :read)
       # User's own creatives + those shared
       resolver = Creatives::PermissionResolver.new(Current.user)
-      resolver.scoped(resolver.granted(Creative.all, minimum: :read, public_access: false)).select(:id)
+      resolver.scoped(resolver.granted(Creative.all, minimum: minimum, public_access: false)).select(:id)
     end
 
     def id_filter(filters)
@@ -202,6 +202,8 @@ module Tools
     end
 
     def recent_comments(creative)
+      return [] unless creative.has_permission?(Current.user, :feedback)
+
       creative.comments.visible_to(Current.user).without_approval_action.order(created_at: :desc).limit(3).map do |comment|
         {
           content: Collavre::HtmlText.plain(comment.content).strip.truncate(200),

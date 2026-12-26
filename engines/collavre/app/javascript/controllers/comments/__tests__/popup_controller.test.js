@@ -1098,6 +1098,24 @@ describe('CommentsPopupController', () => {
         })
     })
 
+    test.each([true, false])('read-only workspace navigation clears the previous chat (docked %s)', docked => {
+        const popup = document.getElementById('comments-popup')
+        popup.dataset.docked = String(docked)
+        popup.dataset.creativeId = '123'
+        popup.style.display = 'flex'
+        const state = document.createElement('div')
+        state.dataset.canComment = 'false'
+        const open = jest.spyOn(controller, 'open')
+
+        document.dispatchEvent(new CustomEvent('creative-comments-click', {
+            detail: { button: state, creativeId: '456', workspaceSync: true, openRequested: true },
+        }))
+
+        expect(open).not.toHaveBeenCalled()
+        if (docked) expect(popup.dataset.creativeId).toBe('')
+        else expect(popup.style.display).toBe('none')
+    })
+
     test('root workspace navigation resets docked chat to its empty state', () => {
         const popup = document.getElementById('comments-popup')
         popup.dataset.docked = 'true'

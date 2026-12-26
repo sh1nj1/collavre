@@ -34,7 +34,7 @@ module Tools
       estimate for image attachment markers. It is useful for relative sizing,
       not exact budgeting.
 
-      Requires read permission on each topic's creative. Unknown or unreadable
+      Requires feedback permission on each topic's creative. Unknown or unreadable
       ids come back in "errors" instead of failing the call.
     DESC
 
@@ -81,7 +81,7 @@ module Tools
     # link to it — passing a linked creative's id would otherwise list nothing.
     def topics_of(creative_id, user, include_archived)
       creative = Creative.find(creative_id).effective_origin
-      TopicAuthorizer.authorize_creative!(creative, :read, user: user)
+      TopicAuthorizer.authorize_creative!(creative, :feedback, user: user)
 
       scope = creative.topics
       scope = scope.active unless include_archived

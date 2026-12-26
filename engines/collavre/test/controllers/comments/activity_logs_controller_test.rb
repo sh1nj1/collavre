@@ -147,7 +147,7 @@ class Comments::ActivityLogsControllerTest < ActionDispatch::IntegrationTest
 
   test "hides activity logs of another user's private comment" do
     other = users(:two)
-    Collavre::CreativeShare.create!(creative: @creative, user: other, permission: :read)
+    Collavre::CreativeShare.create!(creative: @creative, user: other, permission: :feedback)
     @comment.update!(private: true)
     @comment.activity_logs.create!(activity: "llm_query", log: { messages: "secret" })
     sign_out

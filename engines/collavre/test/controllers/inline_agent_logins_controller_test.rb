@@ -317,7 +317,7 @@ class InlineAgentLoginsControllerTest < ActionDispatch::IntegrationTest
     clear_enqueued_jobs
 
     ActionCable.server.stub(:broadcast, ->(_stream, content) { broadcasts << content }) do
-      @reply.broadcast_replace_to([ @creative, :comments ], partial: "collavre/comments/comment")
+      @reply.broadcast_replace_to(Collavre::CommentsChannel.broadcasting_for(@creative), partial: "collavre/comments/comment")
       assert Nokogiri::HTML.fragment(broadcasts.last).at_css(".comment-stop-btn")
       broadcasts.clear
       @task.done!

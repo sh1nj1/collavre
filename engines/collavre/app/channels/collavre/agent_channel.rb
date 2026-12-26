@@ -144,13 +144,18 @@ module Collavre
     end
 
     def subscribe_to_topic_stream
-      @topic = Topic.find_by(id: params[:topic_id])
-      return reject unless @topic
+      topic = Topic.find_by(id: params[:topic_id])
+      return reject unless topic && topic_allowed?(topic.creative_id)
 
-      creative = @topic.creative&.effective_origin
-      return reject unless creative&.has_permission?(current_user, :read)
+      stream_from "agent:topic:#{topic.id}", coder: ActiveSupport::JSON do |payload|
+        next stop_all_streams unless topic_allowed?(topic.creative_id)
 
-      stream_from "agent:topic:#{@topic.id}"
+        transmit payload
+      end
+    end
+
+    def topic_allowed?(creative_id)
+      Creatives::PermissionChecker.current_allowed?(creative_id, current_user, :feedback)
     end
 
     def subscribe_to_agent_stream

@@ -82,9 +82,9 @@ class CommentVersionsRunOptionsTest < ActionDispatch::IntegrationTest
     assert_response :success
     assert_nil @comment.reload.agent_run_options
   end
-  test "read-only viewers can list versions but cannot select or destroy them" do
+  test "feedback viewers can list versions but cannot select or destroy them" do
     viewer = users(:two)
-    Collavre::CreativeShare.create!(creative: @creative, user: viewer, shared_by: @user, permission: :read)
+    Collavre::CreativeShare.create!(creative: @creative, user: viewer, shared_by: @user, permission: :feedback)
     sign_in_as viewer, password: "password"
     get @url, as: :json
     assert_response :success

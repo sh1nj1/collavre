@@ -114,7 +114,7 @@ module Creatives
         )
         scope_with_comment = Creative.where(id: [ comment_creative.id, @creative1.id ])
 
-        filter = SearchFilter.new(params: { search: "plan timeline" }, scope: scope_with_comment)
+        filter = SearchFilter.new(user: @owner, params: { search: "plan timeline" }, scope: scope_with_comment)
         result = filter.match
 
         # "plan" in description, "timeline" in comment — same creative matches
@@ -135,17 +135,17 @@ module Creatives
       test "single-word candidates match comments once and respect the scope" do
         Comment.create!(creative: @creative2, user: @owner, content: "Apple")
         Comment.create!(creative: @creative2, user: @owner, content: "More apple")
-        filter = SearchFilter.new(params: { search: "apple" }, scope: @scope.where.not(id: @creative3.id))
+        filter = SearchFilter.new(user: @owner, params: { search: "apple" }, scope: @scope.where.not(id: @creative3.id))
 
         assert_equal [ @creative1.id, @creative2.id ], filter.match.sort
-        refute_match(/\bJOIN\b|\bDISTINCT\b/i, filter.matched_relation.to_sql)
+        refute_match(/\bJOIN comments\b|\bDISTINCT\b/i, filter.matched_relation.to_sql)
       end
 
       test "multi-word search requires words to match within the same comment and description" do
         Comment.create!(creative: @creative2, user: @owner, content: "Timeline")
         Comment.create!(creative: @creative2, user: @owner, content: "Plan")
         Comment.create!(creative: @creative3, user: @owner, content: "Plan timeline")
-        filter = SearchFilter.new(params: { search: "plan timeline" }, scope: @scope)
+        filter = SearchFilter.new(user: @owner, params: { search: "plan timeline" }, scope: @scope)
 
         assert_equal [ @creative3.id ], filter.match
       end
@@ -154,7 +154,7 @@ module Creatives
         Comment.create!(creative: @creative1, user: @owner, content: "100%_done")
         Comment.create!(creative: @creative2, user: @owner, content: "100xyzXdone")
         @creative3.update!(description: "100%_done")
-        filter = SearchFilter.new(params: { search: "100%_done" }, scope: @scope)
+        filter = SearchFilter.new(user: @owner, params: { search: "100%_done" }, scope: @scope)
 
         assert_equal [ @creative1.id, @creative3.id ], filter.match.sort
       end
@@ -166,6 +166,7 @@ module Creatives
       test "private comments match only for people who can see them" do
         author = users(:two)
         approver = users(:three)
+        [ author, approver ].each { |user| CreativeShare.create!(creative: @creative2, user: user, permission: :feedback) }
         @creative2.comments.create!(user: author, content: "hidden zebra stripes", private: true, approver: approver)
 
         [ "zebra", "zebra stripes" ].each do |search|
@@ -177,10 +178,13 @@ module Creatives
         end
       end
 
-      test "public comments match for signed-out viewers" do
+      test "read-only shares cannot match comment content" do
         @creative2.comments.create!(user: @owner, content: "visible zebra stripes")
 
-        assert_equal [ @creative2.id ], SearchFilter.new(params: { search: "zebra stripes" }, scope: @scope).match
+        CreativeShare.create!(creative: @creative2, user: nil, permission: :read)
+        [ "zebra", "zebra stripes", "banana zebra" ].each do |query|
+          assert_empty SearchFilter.new(params: { search: query }, scope: @scope).match
+        end
       end
     end
   end

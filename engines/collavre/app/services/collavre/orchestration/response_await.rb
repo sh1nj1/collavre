@@ -110,6 +110,7 @@ module Collavre
         comment = FinalAnswer.comment_for(task)
         comment = nil unless comment && readable?(comment, await.task.agent)
         instruction = Comment.find_by(id: await.payload["comment_id"])
+        instruction = nil unless instruction && readable?(instruction, await.task.agent)
         {
           "status" => task.status, "task_id" => task.id, "topic_id" => task.topic_id,
           "agent_id" => task.agent_id, "agent" => task.agent.display_name,
@@ -118,7 +119,7 @@ module Collavre
       end
 
       def readable?(comment, agent)
-        Tools::TopicAuthorizer.authorize_creative!(comment.creative, :read, user: agent)
+        Tools::TopicAuthorizer.authorize_creative!(comment.creative, :feedback, user: agent)
         true
       rescue Tools::PermissionDeniedError
         false
