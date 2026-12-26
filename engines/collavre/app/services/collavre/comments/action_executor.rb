@@ -42,7 +42,7 @@ module Collavre
           raise ExecutionError, I18n.t(error_key)
         end
 
-        if comment.action_executed_at.present?
+        if comment.action_decided?
           raise ExecutionError, I18n.t("collavre.comments.approve_already_executed")
         end
       end

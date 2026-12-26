@@ -43,8 +43,9 @@ module Collavre
         else scope.waiting
         end
         scope = after_cursor(scope) if @params[:cursor].present?
+        source = CommentAction.read_enabled? ? { source_comment: :comment_action } : :source_comment
         scope.order(column => direction, id: direction)
-          .preload(:inbox_comment, :source_comment, :source_creative, actor: { avatar_attachment: :blob })
+          .preload(:inbox_comment, source, :source_creative, actor: { avatar_attachment: :blob })
       end
 
       def column

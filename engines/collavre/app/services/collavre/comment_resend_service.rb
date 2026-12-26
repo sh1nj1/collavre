@@ -106,7 +106,9 @@ module Collavre
       return unless request_id
 
       Comment.where(creative_id: task.creative_id, topic_id: task.topic_id,
-                    user_id: task.agent_id, action_executed_at: nil).where.not(action: [ nil, "" ]).lock.each do |prompt|
+                    user_id: task.agent_id).with_approval_action.action_undecided.lock.each do |prompt|
+        # The filter may predate a decision this lock waited for.
+        next if prompt.action_decided?
         next unless prompt.claude_channel_permission_request_id == request_id
 
         # Preserve human replies that quote the discarded permission request.

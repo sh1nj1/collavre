@@ -82,7 +82,7 @@ module Collavre
         return yield unless original_topic
 
         original_topic.with_lock do
-          self.action = self.class.where(id: id).pick(:action)
+          refresh_action
           result = yield
           withdraw_async_continuation(approval_gate_action)
           result

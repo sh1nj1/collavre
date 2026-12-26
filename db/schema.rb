@@ -284,6 +284,21 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_26_010000) do
     t.index ["translatable_type", "translatable_id", "target_locale", "source_digest"], name: "index_translations_on_source_and_locale", unique: true
   end
 
+  create_table "comment_actions", force: :cascade do |t|
+    t.integer "comment_id", null: false
+    t.text "payload"
+    t.datetime "executed_at"
+    t.integer "executed_by_id"
+    t.boolean "recovery_pending", default: false, null: false
+    t.bigint "approval_task_id"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["approval_task_id"], name: "index_comment_actions_on_approval_task_id"
+    t.index ["comment_id"], name: "index_comment_actions_on_comment_id", unique: true
+    t.index ["executed_by_id"], name: "index_comment_actions_on_executed_by_id"
+    t.index ["recovery_pending"], name: "index_comment_actions_on_pending_recovery", where: "recovery_pending"
+  end
+
   create_table "comment_authorships", force: :cascade do |t|
     t.integer "comment_id", null: false
     t.string "source", null: false
@@ -1578,6 +1593,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_26_010000) do
   add_foreign_key "collavre_loop_runs", "topics", on_delete: :cascade
   add_foreign_key "collavre_translation_chat_preferences", "creatives", on_delete: :cascade
   add_foreign_key "collavre_translation_chat_preferences", "users", on_delete: :cascade
+  add_foreign_key "comment_actions", "comments", on_delete: :cascade
+  add_foreign_key "comment_actions", "users", column: "executed_by_id", on_delete: :nullify
   add_foreign_key "comment_authorships", "comments", on_delete: :cascade
   add_foreign_key "comment_authorships", "tasks", column: "source_task_id", on_delete: :nullify
   add_foreign_key "comment_authorships", "users", column: "authored_by_id", on_delete: :nullify

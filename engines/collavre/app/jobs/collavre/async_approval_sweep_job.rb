@@ -6,7 +6,7 @@ module Collavre
     queue_as :default
 
     def perform
-      Comment.where(async_approval_recovery_pending: true).find_each do |comment|
+      Comment.async_recovery_pending.find_each do |comment|
         next unless recovery_pending?(comment)
 
         AsyncApprovalResumeJob.perform_now(comment.id)

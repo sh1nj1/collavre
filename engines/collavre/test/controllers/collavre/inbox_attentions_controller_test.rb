@@ -1,9 +1,12 @@
 # frozen_string_literal: true
 
 require "test_helper"
+require_relative "../../support/comment_action_reads"
 
 module Collavre
   class InboxAttentionsControllerTest < ActionDispatch::IntegrationTest
+    include CommentActionReads
+
     setup do
       @owner = users(:one)
       @agent = users(:two)
@@ -12,6 +15,15 @@ module Collavre
       @topic = @creative.topics.create!(name: "Work", user: @owner)
       @inbox = Creative.inbox_for(@owner)
       sign_in_as(@owner, password: "password")
+    end
+
+    test_both_reads "index reads approval actions in bulk" do
+      3.times { track("approval", source: approval_source) }
+
+      assert_queries_match(/FROM "comment_actions"/, count: CommentAction.read_enabled? ? 1 : 0) do
+        get collavre.inbox_attentions_path
+      end
+      assert_select "button.approve-comment-btn", 3
     end
 
     test "topic payload counts only waiting items in the owner inbox" do
