@@ -85,6 +85,25 @@ describe('CommentsPresenceController', () => {
     controller.unsubscribe()
   })
 
+  test('enables chat input and refreshes participants when the current user gains feedback', () => {
+    const loadParticipants = jest.spyOn(controller, 'loadParticipants').mockImplementation(() => {})
+    const setCommentPermission = jest.fn()
+    jest.spyOn(controller, 'formController', 'get').mockReturnValue({ setCommentPermission })
+
+    controller.handlePresenceMessage({
+      shares_changed: {
+        user_id: 7,
+        has_access: true,
+        has_access_changed: false,
+        can_comment: true,
+        can_comment_changed: true,
+      },
+    })
+
+    expect(setCommentPermission).toHaveBeenCalledWith(true)
+    expect(loadParticipants).toHaveBeenCalledTimes(1)
+  })
+
   test('closes chat when the user keeps read access but loses feedback', () => {
     const loadParticipantsSpy = jest.spyOn(controller, 'loadParticipants').mockImplementation(() => {})
     const setCommentPermission = jest.fn()
