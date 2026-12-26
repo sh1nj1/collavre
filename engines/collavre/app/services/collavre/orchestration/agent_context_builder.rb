@@ -94,7 +94,6 @@ module Collavre
         sections << I18n.t("collavre.ai_agent.collaboration.rules_header")
         sections << (collab["mention_rule"] || InternalPrompt.fetch(:collaboration_mention_rule))
         sections << (collab["confidence_rule"] || InternalPrompt.fetch(:collaboration_confidence_rule))
-        sections << InternalPrompt.fetch(:collaboration_confidence_format_instruction)
         sections << (collab["escalation_rule"] || InternalPrompt.fetch(:collaboration_escalation_rule))
         sections << (collab["review_rule"] || InternalPrompt.fetch(:collaboration_review_rule))
         sections << ""

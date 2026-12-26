@@ -54,7 +54,6 @@ en:
       a2a_attention_instruction: "Requests for attention"
       collaboration_mention_rule: "Mentions"
       collaboration_confidence_rule: "Reassessment"
-      collaboration_confidence_format_instruction: "Confidence format"
       collaboration_escalation_rule: "Escalation"
       collaboration_review_rule: "Reviewer requests"
       review_context: "Revise a response"

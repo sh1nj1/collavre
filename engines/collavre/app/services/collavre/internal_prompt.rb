@@ -68,7 +68,6 @@ module Collavre
       a2a_attention_instruction: "collavre.ai_agent.a2a.attention_instruction",
       collaboration_mention_rule: "collavre.ai_agent.collaboration.mention_rule",
       collaboration_confidence_rule: "collavre.ai_agent.collaboration.confidence_rule",
-      collaboration_confidence_format_instruction: "collavre.ai_agent.collaboration.confidence_format_instruction",
       collaboration_escalation_rule: "collavre.ai_agent.collaboration.escalation_rule",
       collaboration_review_rule: "collavre.ai_agent.collaboration.review_rule",
       review_context: "collavre.ai_agent.review.context",
