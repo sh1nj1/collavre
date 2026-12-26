@@ -48,14 +48,14 @@ module Collavre
         task = context&.dig(:task)
         approver = gate_approver(task, args)
         return unless approver
-        check_request_version!(task, args, approver)
+        check_request_version!(task, args, approver, tool_call.id)
         raise ApprovalGatePendingError.new(
           tool_call: tool_call, task: task, question: args["question"], approver: approver,
           messages: AiAgent::ApprovalConversation.dump(@conversation.messages)
         )
       end
 
-      def check_request_version!(task, args, approver)
+      def check_request_version!(task, args, approver, tool_call_id)
         if Workflow::ApprovalRequest.recipient_id(task)
           execution = task.workflow_execution
           unless Workflow::ApprovalRequest.current?(execution)
@@ -63,6 +63,7 @@ module Collavre
           end
           gate = task.creative.comments.find_by(request_key: execution.context["approval_key"])
           return unless gate && !gate.approval_gate_action["invalidated_at"]
+          return if Comments::RequestComment.follow_up?(gate, task, tool_call_id)
         else
           return unless existing_direct_request?(task, args, approver)
         end

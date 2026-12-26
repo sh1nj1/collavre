@@ -31,7 +31,7 @@ module Collavre
           unless Workflow::ApprovalRequest.current?(execution) && execution.context["approval_recipient"] == attributes[:approver].id
             raise Superseded, I18n.t("collavre.comments.approve_task_superseded")
           end
-          new(key, execution.context.fetch("approval_version"), attributes).create!
+          new(key, execution.context.fetch("approval_version"), attributes).create!(workflow_task: task)
         end
       end
 
@@ -79,10 +79,21 @@ module Collavre
         @old = Comment.lock.find_by(request_key: key)
       end
 
-      def create!
+      # A resumed task may ask a new question about the same external revision.
+      # Replaying the original tool call or delivering the event again must not reopen it.
+      def self.follow_up?(gate, task, tool_call_id)
+        payload = gate.approval_gate_action
+        payload["task_id"] == task.id && payload["tool_call_id"] != tool_call_id &&
+          payload.dig("decision", "decision").in?(%w[approved denied])
+      end
+
+      def create!(workflow_task: nil)
         payload = JSON.parse(@attributes.fetch(:action))
         if @old && !@old.approval_gate_action["invalidated_at"]
-          raise Superseded, I18n.t("collavre.comments.approve_task_superseded")
+          unless workflow_task && self.class.follow_up?(@old, workflow_task, payload["tool_call_id"])
+            raise Superseded, I18n.t("collavre.comments.approve_task_superseded")
+          end
+          @old.invalidate_approval!("superseded")
         end
         payload["request_id"] ||= SecureRandom.uuid
         @card = Comment.create!(@attributes.merge(action: payload.to_json, skip_create_notifications: reuse_notice?))
