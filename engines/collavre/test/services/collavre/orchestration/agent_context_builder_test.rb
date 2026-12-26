@@ -550,6 +550,35 @@ module Collavre
         assert_includes prompt, I18n.t("collavre.ai_agent.collaboration.mention_rule")
       end
 
+      test "default prompts mention agents only when they have work to do in both locales" do
+        Collavre::CreativeShare.create!(creative: @creative, user: @pm_agent, permission: :admin)
+        sender = { "id" => @qa_agent.id, "name" => "qa-agent", "is_ai" => true, "type" => "qa" }
+
+        {
+          en: {
+            unconditional: "MUST report",
+            rules: [ "Report to @qa-agent: via mention only when",
+                     "answer without a mention and stop",
+                     "Mention an AI agent only when it has specific work to do",
+                     "Never mention an AI agent for" ]
+          },
+          ko: {
+            unconditional: "반드시 @qa-agent",
+            rules: [ "작업이 있을 때만 @qa-agent: 멘션으로 보고하세요",
+                     "멘션 없이 본문으로만 답하고 종료하세요",
+                     "AI Agent 멘션은 상대가 수행할 구체적 작업이 있을 때만",
+                     "AI Agent를 멘션하지 마세요" ]
+          }
+        }.each do |locale, expected|
+          I18n.with_locale(locale) do
+            prompt = AgentContextBuilder.new(agent: @ai_agent, creative: @creative, sender: sender).to_collaboration_prompt
+
+            assert_not_includes prompt, expected[:unconditional]
+            expected[:rules].each { |rule| assert_includes prompt, rule }
+          end
+        end
+      end
+
       test "A2A completion instruction includes sender name" do
         sender = {
           "id" => @qa_agent.id,
