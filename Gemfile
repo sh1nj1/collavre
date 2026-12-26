@@ -108,7 +108,7 @@ end
 gem "doorkeeper", "~> 5.9"
 
 # Released MCP tool factory with RubyLLM 2.x support.
-gem "rails_mcp_engine", "~> 0.5.0"
+gem "rails_mcp_engine", "~> 0.5.1"
 
 # Load all local engines found in ./engines
 # Set USE_COLLAVRE_GEM=true to use installed gem instead of local path
