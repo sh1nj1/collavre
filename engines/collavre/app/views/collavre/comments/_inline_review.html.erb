@@ -1,0 +1,11 @@
+<%= tag.div(class: "creative-quote-review", data: card_data, hidden: local_assigns.fetch(:hidden, false)) do %>
+  <%= tag.details(class: "creative-history-detail", open: true, data: local_assigns.fetch(:detail_data, {})) do %>
+    <summary>
+      <%= heading %>
+      <% if local_assigns[:state] %>
+        <span class="creative-history-state"><%= state %></span>
+      <% end %>
+    </summary>
+    <%= yield %>
+  <% end %>
+<% end %>

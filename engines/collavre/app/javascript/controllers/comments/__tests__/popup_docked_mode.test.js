@@ -87,3 +87,41 @@ test('can leave the page when session storage is blocked', () => {
   jest.spyOn(Storage.prototype, 'setItem').mockImplementation(() => { throw new Error('Storage blocked') })
   expect(() => saveDockedChat(popup)).not.toThrow()
 })
+
+describe('All items', () => {
+  beforeEach(() => {
+    popup.element.setAttribute('data-comments--attention-inbox-id-value', '8')
+    popup.element.dataset.inboxMainId = '9'
+    popup.open = jest.fn().mockResolvedValue()
+    popup.openGeneration = 0
+  })
+  const main = [null, { creativeId: '8', topicId: '9', allItems: true }]
+
+  test('a reload restores Inbox Main without replacing the rendered creative', () => {
+    popup.element.setAttribute('data-all-items', '')
+    saveDockedChat(popup)
+    popup.element.removeAttribute('data-all-items')
+    popup.element.dataset.creativeId = '1'
+    enterDockedMode(popup, { restore: true })
+    jest.runAllTimers()
+    expect(popup.element.dataset.creativeId).toBe('1')
+    expect(popup.open).toHaveBeenCalledWith(...main)
+    expect(popup.openForCreative).not.toHaveBeenCalled()
+  })
+
+  test('no selected chat opens Inbox Main', () => {
+    popup.element.dataset.creativeId = ''
+    enterDockedMode(popup)
+    jest.runAllTimers()
+    expect(popup.open).toHaveBeenCalledWith(...main)
+  })
+
+  test('a chat opened while waiting is not replaced', () => {
+    popup.element.dataset.creativeId = ''
+    enterDockedMode(popup)
+    popup.openGeneration += 1
+    jest.runAllTimers()
+    expect(popup.open).not.toHaveBeenCalled()
+    expect(popup.openForCreative).not.toHaveBeenCalled()
+  })
+})

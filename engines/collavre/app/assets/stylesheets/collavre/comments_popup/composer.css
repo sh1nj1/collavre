@@ -477,3 +477,84 @@ button[data-submit-mode="edit"] > .submit-send-icon {
     padding: 4px;
   }
 }
+
+/* The Inbox composer can offer a destination without sending the draft. */
+.inbox-suggestions {
+    flex: 0 1 auto;
+    overflow-y: auto;
+    max-height: min(30dvh, 15rem);
+    margin: 0 var(--space-2) var(--space-1);
+    padding: var(--space-2);
+    font-size: 0.88rem;
+    background: var(--surface-secondary);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-2);
+}
+
+.inbox-suggestions header,
+.inbox-suggestions > div > div {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: var(--space-2);
+}
+
+.inbox-suggestions > div > div {
+    padding-block: var(--space-1);
+    border-top: 1px solid var(--color-border);
+}
+
+.inbox-suggestions > div > div > div {
+    min-width: 0;
+}
+
+.inbox-suggestions strong,
+.inbox-suggestions small {
+    display: block;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.inbox-suggestions small,
+.inbox-conclusion small {
+    color: var(--text-secondary);
+}
+
+.inbox-suggestions :is(button, a) {
+    flex: none;
+    cursor: pointer;
+    background: transparent;
+    color: var(--color-link);
+    border: 0;
+    font: inherit;
+    padding: var(--space-2);
+}
+
+#comments-popup:not([data-own-inbox]) .inbox-review,
+#comments-popup.attention-active .inbox-suggestions,
+#comments-popup.docked-collapsed .inbox-suggestions {
+    display: none;
+}
+
+.inbox-conclusion .modal-dialog-field {
+    margin-block: var(--space-2);
+}
+
+.inbox-conclusion .link-creative-list,
+.inbox-before {
+    max-height: min(14dvh, 7rem);
+    overflow: auto;
+    background: var(--surface-secondary);
+    border-radius: var(--radius-2);
+}
+
+.inbox-before {
+    margin-block: var(--space-1);
+    padding: var(--space-1) var(--space-2);
+    white-space: pre-wrap;
+}
+
+.inbox-conclusion textarea.modal-dialog-input {
+    overflow: auto;
+}

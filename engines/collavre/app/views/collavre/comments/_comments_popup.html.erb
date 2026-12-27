@@ -3,15 +3,21 @@
 <% auto_fullscreen = local_assigns.fetch(:auto_fullscreen, false) %>
 <% docked = local_assigns.fetch(:docked, false) %>
 <% creative = local_assigns[:creative] %>
-<div id="comments-popup" data-automation-labels="<%= automation_labels %>" data-controller="comments--popup comments--popup-height comments--list comments--form comments--presence comments--mention-menu comments--topics comments--contexts comments--loop-status comments--loop-run-chip comments--attention share-modal" class="popup-box"
+<% inbox = Current.user&.inbox_creative %>
+<div id="comments-popup" data-automation-labels="<%= automation_labels %>" data-controller="comments--popup comments--popup-height comments--list comments--form comments--presence comments--mention-menu comments--topics comments--contexts comments--loop-status comments--loop-run-chip comments--attention comments--inbox-chat share-modal" class="popup-box"
      data-comments--attention-url-value="<%= collavre.inbox_attentions_path %>"
-     data-comments--attention-inbox-id-value="<%= Current.user&.inbox_creative&.id %>"
+     data-comments--attention-inbox-id-value="<%= inbox&.id %>"
+     data-inbox-main-id="<%= inbox&.main_topic&.id %>"
+     data-return-to-main-label="<%= t('collavre.inbox_chat.back') %>"
+     data-all-items-title="<%= t('collavre.creatives.index.creatives') %>"
      data-comments--attention-failed-text-value="<%= t('collavre.inbox_attention.action_failed') %>"
      data-comments--attention-reply-placeholder-value="<%= t('collavre.inbox_attention.reply_placeholder') %>"
      data-fullscreen="<%= fullscreen %>"
      data-comments--loop-status-labels-value="<%= t('collavre.trigger_loop.status').to_json %>"
      data-docked="<%= docked %>"
-     data-action="keydown.ctrl+t@window->comments--topics#openTopicInputFromShortcut quote-source:load-history->comments--list#loadQuoteHistory mousedown@document->comments--list#handleTextSelectionStart mouseup@document->comments--list#handleTextSelectionEnd<% if docked %> pagehide@window->comments--popup#saveDockedChat<% end %>"
+     data-comments--inbox-chat-suggestions-value="<%= collavre.inbox_suggestions_path %>"
+     data-comments--inbox-chat-labels-value="<%= t('collavre.inbox_chat').to_json %>"
+     data-action="comments--topics:change->comments--inbox-chat#topicChanged comments-popup:closed->comments--inbox-chat#clear keydown.ctrl+t@window->comments--topics#openTopicInputFromShortcut quote-source:load-history->comments--list#loadQuoteHistory mousedown@document->comments--list#handleTextSelectionStart mouseup@document->comments--list#handleTextSelectionEnd<% if docked %> pagehide@window->comments--popup#saveDockedChat<% end %>"
      data-docked-empty-text="<%= t('collavre.creatives.workspace.select_chat') %>"
      data-default-title="<%= t('collavre.comments.comments') %>"
      data-close-label="<%= t('collavre.comments.close') %>"
@@ -154,6 +160,9 @@
       <div class="chat-nav-dropdown" data-comments--popup-target="navDropdown" style="display:none;"></div>
     </div>
     <h3 id="comments-popup-title" data-translation-label data-translation-length="24" data-creative-id="<%= fullscreen && creative.present? ? creative.id : nil %>" data-original-label="<%= fullscreen && creative.present? ? creative.creative_snippet : nil %>" data-comments--popup-target="title"><%= fullscreen && creative.present? ? creative.creative_snippet : t('collavre.comments.comments') %></h3>
+    <% if inbox %>
+      <span class="inbox-main-label"><%= t("app.inbox") %> #<%= Collavre::Creative::MAIN_TOPIC_NAME %></span>
+    <% end %>
     <span data-integration-badges class="integration-badges"></span>
     <div class="comments-popup-actions">
       <button type="button" class="comments-popup-action chat-bar-toggle" aria-expanded="false"
@@ -345,7 +354,8 @@
            data-stop-agent-text="<%= t('collavre.comments.stop_agent') %>"></div>
     </div>
   </div>
-  <form id="new-comment-form" data-comments--popup-target="form" data-comments--form-target="form" data-controller="comments--run-options" data-action="reset->comments--run-options#afterReset" style="display:none;">
+  <%= render "collavre/comments/inbox_chat" if inbox %>
+  <form id="new-comment-form" data-comments--popup-target="form" data-comments--form-target="form" data-controller="comments--run-options" data-action="reset->comments--run-options#afterReset reset->comments--inbox-chat#clear" style="display:none;">
     <input type="hidden" name="comment[quoted_comment_id]" data-comments--form-target="quotedCommentId" value="" />
     <input type="hidden" name="comment[quoted_text]" data-comments--form-target="quotedText" value="" />
     <div class="comment-quote-indicator" data-comments--form-target="quoteIndicator" style="display:none;">
@@ -353,12 +363,12 @@
       <button type="button" class="comment-quote-cancel" data-comments--form-target="quoteCancelButton" data-action="click->comments--form#cancelQuote" title="<%= t('app.cancel') %>">&times;</button>
     </div>
     <div class="review-quotes-container" data-comments--form-target="reviewQuotesContainer" style="display:none;"></div>
-    <textarea class="shared-input-surface" name="comment[content]" data-comments--form-target="textarea" data-comments--presence-target="textarea" data-comments--mention-menu-target="textarea" rows="2" enterkeyhint="send"></textarea>
+    <textarea class="shared-input-surface" name="comment[content]" data-action="input->comments--inbox-chat#suggest compositionend->comments--inbox-chat#suggest" data-comments--form-target="textarea" data-comments--presence-target="textarea" data-comments--mention-menu-target="textarea" rows="2" enterkeyhint="send"></textarea>
     <div class="comment-bottom" data-controller="comments--action-hint" data-action="click->comments--action-hint#show:capture">
-    <input type="file" id="comment-images" name="comment[images][]" accept="image/*" multiple data-comments--form-target="imageInput" style="display:none;" />
+    <input type="file" id="comment-images" data-action="change->comments--inbox-chat#clear" name="comment[images][]" accept="image/*" multiple data-comments--form-target="imageInput" style="display:none;" />
     <label class="composer-action composer-private" title="<%= t('collavre.comments.private') %>">
       <input type="hidden" name="comment[private]" value="0" />
-      <input type="checkbox" id="comment-private" data-comments--form-target="privateCheckbox" data-comments--presence-target="privateCheckbox" name="comment[private]" value="1" aria-label="<%= t('collavre.comments.private') %>" />
+      <input type="checkbox" id="comment-private" data-action="change->comments--inbox-chat#clear" data-comments--form-target="privateCheckbox" data-comments--presence-target="privateCheckbox" name="comment[private]" value="1" aria-label="<%= t('collavre.comments.private') %>" />
       <%= svg_tag 'lock-open', class: 'private-off' %>
       <%= svg_tag 'lock', class: 'private-on' %>
       <span class="composer-action-label"><%= t('collavre.comments.private') %></span>

@@ -1,3 +1,4 @@
+import { openAllItems } from './creative_chat_navigation'
 import chatHistory from '../../lib/chat_history'
 
 const LONG_PRESS_MS = 500
@@ -87,7 +88,9 @@ export async function _navigateToEntry(owner, entry, direction = 'forward') {
     const row = document.querySelector(`creative-tree-row[creative-id="${entry.creativeId}"]`)
     const button = row?.querySelector('[name="show-comments-btn"]')
 
-    if (button) {
+    if (entry.allItems) {
+      await openAllItems(owner)
+    } else if (button) {
       await owner.open(button, { creativeId: entry.creativeId })
     } else {
       // Creative not in current view — open directly via openForCreative

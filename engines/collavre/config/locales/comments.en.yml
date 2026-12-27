@@ -69,6 +69,28 @@ en:
             other: "%{count} members added."
           partial: "%{added} added, %{failed} failed."
           failed: Could not add members. Please try again.
+    inbox_chat:
+      button: Conclusion
+      length: "Shorten the conclusion to 1,200 characters or fewer."
+      back: "Return to All items chat"
+      open: "Open All items chat (Inbox #Main)"
+      related: Related discussions and creatives
+      continue: Continue
+      preview: Preview
+      dismiss: Dismiss suggestions
+      review: Preview conclusion
+      note: Only the text below will be added. The conversation stays in your Inbox.
+      search: Search writable creatives
+      target: Destination creative
+      none: No writable creatives found
+      current: Current content
+      addition: Conclusion to add
+      audience: Visible to
+      public: Anyone with access to the public page
+      apply: Add conclusion
+      applied: Conclusion added
+      conflict: The content or sharing settings changed. Select the creative again to review the changes.
+      failed: Could not complete this action. Check your access and try again.
     comments:
       load_failed: Could not load messages.
       retry_load: Try again

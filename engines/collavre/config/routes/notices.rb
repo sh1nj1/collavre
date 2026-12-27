@@ -24,3 +24,7 @@ resources :inbox_attentions, only: [ :index ] do
     patch :snooze
   end
 end
+
+# Conversation discovery and reviewed updates from the personal Inbox.
+resources :inbox_suggestions, only: :create
+resources :inbox_conclusions, only: %i[index show update]

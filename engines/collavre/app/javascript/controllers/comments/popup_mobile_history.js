@@ -1,3 +1,5 @@
+import { openAllItems } from './creative_chat_navigation'
+
 const STORAGE_KEY = 'collavre:mobile-chat-on-reload'
 const HISTORY_KEY = 'collavreMobileChat'
 
@@ -89,6 +91,7 @@ export default class PopupMobileHistory {
 
       sessionStorage.setItem(STORAGE_KEY, JSON.stringify({
         url: location.href,
+        allItems: element.hasAttribute('data-all-items'),
         userId: document.body.dataset.currentUserId,
         creativeId,
         canComment,
@@ -113,6 +116,7 @@ export default class PopupMobileHistory {
       const { creativeId, canComment, creativeSnippet, previousEntryUrl } = saved
       Object.assign(this.popup.element.dataset, { creativeId, canComment, creativeSnippet: creativeSnippet || '' })
       this.open({ previousEntryUrl })
+      if (saved.allItems && openAllItems(this.popup)) return true
       this.popup.openForCreative({ highlightId: this.popup.commentIdFromUrl() })
       return true
     } catch {

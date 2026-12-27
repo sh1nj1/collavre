@@ -1,0 +1,6 @@
+<div class="approval-decisions">
+  <%= button_tag reject_label, type: "button", class: local_assigns[:cancel] ? "cancel-comment-btn" : "deny-comment-btn",
+                 data: reject_data %>
+  <%= button_tag approve_label, type: "button", class: "approve-comment-btn",
+                 disabled: local_assigns.fetch(:disabled, false), data: approve_data %>
+</div>

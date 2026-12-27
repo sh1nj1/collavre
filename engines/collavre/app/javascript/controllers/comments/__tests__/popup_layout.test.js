@@ -102,3 +102,50 @@ test('clearing a docked chat cancels pending opens and hides editor overlap in f
     jest.useRealTimers()
   }
 })
+
+describe('closing a docked chat', () => {
+  beforeEach(() => {
+    host.isDocked = () => true
+    host.open = jest.fn().mockResolvedValue()
+    host.element.dataset.inboxMainId = '9'
+    host.element.setAttribute('data-comments--attention-inbox-id-value', '8')
+    Object.assign(host.element.dataset, { returnToMainLabel: 'Back to Inbox', collapseDockedLabel: 'Collapse' })
+    host._syncWakeLock = jest.fn()
+    const button = document.createElement('button')
+    Object.assign(host, { closeIconTarget: document.createElement('i'), expandDockedIconTarget: document.createElement('i') })
+    Object.defineProperties(host, { hasCloseButtonTarget: { value: true }, closeButtonTarget: { value: button } })
+  })
+  afterEach(() => document.getElementById('workspace-navigation-state-root')?.remove())
+
+  test('returns to Inbox Main on the root page', () => {
+    document.body.insertAdjacentHTML('beforeend', '<div id="workspace-navigation-state-root"></div>')
+    layout.syncDockedUI(host)
+    expect(host.closeButtonTarget.title).toBe('Back to Inbox')
+    layout.toggleDocked(host)
+    expect(host.open).toHaveBeenCalledWith(null, { creativeId: '8', topicId: '9', allItems: true })
+    expect(host.element.classList.contains('docked-collapsed')).toBe(false)
+  })
+
+  test('collapses inside a creative and when Main is already open', () => {
+    layout.syncDockedUI(host)
+    expect(host.closeButtonTarget.title).toBe('Collapse')
+    layout.toggleDocked(host)
+    expect(host.element.classList.contains('docked-collapsed')).toBe(true)
+
+    document.body.insertAdjacentHTML('beforeend', '<div id="workspace-navigation-state-root"></div>')
+    host.element.classList.remove('docked-collapsed')
+    host.element.setAttribute('data-all-items', '')
+    layout.toggleDocked(host)
+    expect(host.element.classList.contains('docked-collapsed')).toBe(true)
+    expect(host.open).not.toHaveBeenCalled()
+  })
+})
+
+test('a docked All items chat does not keep the display awake', () => {
+  host.isDocked = () => true
+  host.element.style.display = 'flex'
+  host.element.dataset.creativeId = '8'
+  expect(host._shouldHoldWakeLock()).toBe(true)
+  host.element.setAttribute('data-all-items', '')
+  expect(host._shouldHoldWakeLock()).toBe(false)
+})

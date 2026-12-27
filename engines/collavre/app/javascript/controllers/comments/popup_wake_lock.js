@@ -22,6 +22,8 @@ export function _shouldHoldWakeLock(owner) {
   if (owner.element.style.display !== 'flex') return false
   if (owner.isFullscreen()) return true
   if (!owner.isDocked()) return true
+  // Merely landing on the workspace should not keep the display awake.
+  if (owner.element.hasAttribute('data-all-items')) return false
 
   return Boolean(owner.element.dataset.creativeId) &&
     !owner.element.classList.contains('docked-collapsed')

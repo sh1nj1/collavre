@@ -314,19 +314,20 @@
     right: 0.2em;
     display: flex;
     gap: 0.2em;
+    max-width: calc(100% - 0.4em);
+}
+
+/* Wrapped labels would grow this row upward over the message or its inline card. */
+.comment-action-container > .comment-action-btn {
+    min-width: 0;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
 }
 
 /* Leave room for the content control and its gap even on narrow comment rows. */
 .comment-item:has(.comment-content-action-controls button:not([hidden])) > .comment-action-container {
     max-width: calc(100% - 4.5rem);
-}
-
-.comment-item:has(.comment-content-action-controls button:not([hidden])) > .comment-action-container
-    > :is(.convert-comment-btn, .edit-comment-btn, .sub-topic-comment-btn, .inbox-reply-comment-btn, .copy-comment-link-btn) {
-    min-width: 0;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
 }
 
 .comment-status-label.approval-badge {
@@ -354,6 +355,11 @@
 .approval-badge.pending-label {
     background: color-mix(in srgb, var(--color-warning) 18%, transparent);
     color: color-mix(in srgb, var(--color-warning) 50%, var(--text-primary));
+}
+
+.approval-decisions button:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
 }
 
 .approval-decisions {

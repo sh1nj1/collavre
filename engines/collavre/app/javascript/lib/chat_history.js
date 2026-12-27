@@ -35,6 +35,8 @@ class ChatNavigationHistory {
     if (existingIdx !== -1) {
       this.entries[existingIdx].snippet = entry.snippet || this.entries[existingIdx].snippet
       this.entries[existingIdx].canComment = !!entry.canComment
+      if (entry.allItems) this.entries[existingIdx].allItems = true
+      else delete this.entries[existingIdx].allItems
 
       if (existingIdx === this.currentIndex) {
         this._save()
@@ -56,6 +58,7 @@ class ChatNavigationHistory {
       creativeId: creativeId,
       snippet: entry.snippet || '',
       canComment: !!entry.canComment,
+      ...(entry.allItems && { allItems: true }),
     }
 
     if (this.entries.length === 0) {

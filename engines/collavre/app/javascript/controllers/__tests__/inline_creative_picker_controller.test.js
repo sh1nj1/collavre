@@ -54,6 +54,43 @@ test('floats below the existing input, keeps focus, and selects the shell id', a
   expect(input.getAttribute('aria-expanded')).toBe('false')
 })
 
+test('inline lookup ignores IME confirmation and discards results after dismissal', async () => {
+  let resolve
+  const lookup = jest.fn().mockResolvedValueOnce([{ id: 12, description: 'Recent' }])
+    .mockImplementationOnce(() => new Promise(done => { resolve = done }))
+  input.focus()
+  await picker.open(null, select, close, { lookup })
+  expect(list.showPopover).not.toHaveBeenCalled()
+  expect(key('Tab').defaultPrevented).toBe(false)
+  key('ArrowDown')
+  input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', isComposing: true, bubbles: true }))
+  expect(select).not.toHaveBeenCalled()
+  input.value = '글'
+  const pending = picker.search()
+  expect(lookup).toHaveBeenLastCalledWith('글')
+  key('Escape')
+  resolve([{ id: 13, description: 'Late' }])
+  await pending
+  expect(list.textContent).not.toContain('Late')
+  expect(list.hidden).toBe(true)
+  expect(browse).not.toHaveBeenCalled()
+  expect(search).not.toHaveBeenCalled()
+})
+
+test('reconnecting a moved picker keeps an aborted search from closing the new results', async () => {
+  let finish
+  const lookup = jest.fn().mockImplementationOnce(() => new Promise(done => { finish = done }))
+    .mockResolvedValueOnce([{ id: 22, description: 'Current' }])
+  const pending = picker.open(null, select, close, { lookup })
+  picker.disconnect()
+  picker.connect()
+  await picker.open(null, select, close, { lookup })
+  finish(undefined)
+  await pending
+  expect(list.hidden).toBe(false)
+  expect(list.textContent).toContain('Current')
+})
+
 test('Escape dismisses results without bubbling to the dialog, then passes through', async () => {
   await open()
   const listener = jest.fn()

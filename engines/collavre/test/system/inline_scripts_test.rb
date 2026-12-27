@@ -170,15 +170,27 @@ class InlineScriptsTest < ApplicationSystemTestCase
     assert_selector "#plans-list-area", visible: :hidden
   end
 
+  def assert_all_items_chat
+    inbox = @user.inbox_creative
+    assert_selector "#comments-popup[data-all-items][data-creative-id='#{inbox.id}'] #comments-popup-title",
+      text: I18n.t("collavre.creatives.index.creatives")
+    assert_selector "#comment-topics .topic-tag.active[data-id='#{inbox.main_topic.id}']"
+    assert_selector "#new-comment-form textarea"
+  end
+
   test "inbox button opens comments popup for inbox creative" do
     inbox = Creative.inbox_for(@user)
 
     visit root_path
 
     assert_selector "#comments-popup[data-docked='true']", visible: :visible
-    assert_text I18n.t("collavre.creatives.workspace.select_chat")
+    assert_all_items_chat
 
     find(".inbox-menu-btn", match: :first).click
+    assert_selector ".topic-attention.active"
+    find(".all-items-chat").click
+    assert_all_items_chat
+    assert_no_selector ".attention-pane", visible: true
 
     assert_selector "#comments-popup", visible: :visible, wait: 5
     assert_equal inbox.id.to_s, find("#comments-popup", visible: :visible)["data-creative-id"]
@@ -329,8 +341,7 @@ class InlineScriptsTest < ApplicationSystemTestCase
     assert_current_path collavre.creatives_path
     assert_selector "#creative-workspace-content [data-workspace-navigation-state]:not([data-creative-id])",
                     visible: :all, wait: 10
-    assert_selector "#comments-popup[data-creative-id='']", visible: :visible, wait: 10
-    assert_text I18n.t("collavre.creatives.workspace.select_chat")
+    assert_all_items_chat
   end
 
   test "workspace frame reloads the docked chat for a same-creative comment link" do
@@ -387,8 +398,7 @@ class InlineScriptsTest < ApplicationSystemTestCase
     assert_selector "#creative-workspace-content [data-workspace-navigation-state]:not([data-creative-id])",
                     visible: :all, wait: 10
     assert_no_selector ".creative-workspace-tree-link.is-current"
-    assert_selector "#comments-popup[data-creative-id='']", visible: :visible, wait: 10
-    assert_text I18n.t("collavre.creatives.workspace.select_chat")
+    assert_all_items_chat
   end
 
   test "workspace tree keeps a childless nested creative visible and selectable" do
@@ -447,11 +457,10 @@ class InlineScriptsTest < ApplicationSystemTestCase
       document.dispatchEvent(new CustomEvent('workspace-tree:invalidate'));
     JS
 
-    assert_selector "#comments-popup[data-creative-id='']", visible: :visible, wait: 10
     assert_selector ".creative-workspace-tree-link[data-creative-id='#{branch.id}']", wait: 10
     assert_no_selector ".creative-workspace-tree-link[data-creative-id='#{leaf.id}']", wait: 10
     assert_no_selector ".creative-workspace-tree-item[data-creative-id='#{branch.id}'] .creative-workspace-tree-branch-toggle", wait: 10
-    assert_text I18n.t("collavre.creatives.workspace.select_chat")
+    assert_all_items_chat
   end
 
   test "share modal opens and closes correctly" do

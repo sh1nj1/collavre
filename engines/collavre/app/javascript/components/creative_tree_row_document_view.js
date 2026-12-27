@@ -251,9 +251,10 @@ export function renderDocumentTitle(row) {
           </h1>
         </div>
         <div class="creative-row-end">
-           <h1 class="page-title" style="margin: 0; display:flex; align-items:center;">
-             <span class="creative-progress-area">${unsafeHTML(row.progressHtml || "")}</span>
-           </h1>
+          <h1 class="page-title" style="margin: 0; display:flex; align-items:center;">
+            <span class="creative-progress-area">${unsafeHTML(row.progressHtml || "")}</span>
+          </h1>
+          ${row.dataset.titleChatHtml ? unsafeHTML(row.dataset.titleChatHtml) : nothing}
         </div>
       </div>
     </div>

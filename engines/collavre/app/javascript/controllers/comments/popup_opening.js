@@ -1,4 +1,4 @@
-import { clearTopicStrip } from './creative_chat_navigation'
+import { clearTopicStrip, openAllItems } from './creative_chat_navigation'
 import { setCreativeTitle } from "collavre/lib/creative_title"
 import { clearChatActiveRow, markChatActiveRow, observeCreativeProgress } from './popup_creative_progress'
 import chatHistory from '../../lib/chat_history'
@@ -33,6 +33,7 @@ export function resetDockedToEmpty(owner) {
     owner.dockedOpenTimeout = null
   }
 
+  if (openAllItems(owner)) return
   owner.currentButton = null
   owner.element.dataset.creativeId = ''
   owner.element.dataset.canComment = 'false'
@@ -77,17 +78,26 @@ export function handleEditingStart(owner) {
   }
 }
 
-export async function open(owner, button, { creativeId, highlightId, topicId } = {}) {
+function chatTrigger(owner, button, allItems) {
+  return {
+    canComment: allItems || button.dataset.canComment === 'true',
+    label: allItems ? owner.element.dataset.allItemsTitle : button.dataset.creativeSnippet,
+    autoFocus: button ? button.dataset.autoFocusOnOpen || 'true' : 'false',
+  }
+}
+
+export async function open(owner, button, { creativeId, highlightId, topicId, allItems = false } = {}) {
   const openGeneration = ++owner.openGeneration
   if (owner.hasListTarget) owner.listTarget.classList.remove('docked-empty')
   owner.currentButton = button
   const resolvedCreativeId = creativeId || button?.dataset.creativeId
-  const canComment = button.dataset.canComment === 'true'
-  const snippet = setCreativeTitle(owner.titleTarget, button.dataset.creativeSnippet || '', resolvedCreativeId)
+  const { canComment, label, autoFocus } = chatTrigger(owner, button, allItems)
+  owner.element.toggleAttribute('data-all-items', allItems)
+  const snippet = setCreativeTitle(owner.titleTarget, label || '', resolvedCreativeId)
 
   owner.element.dataset.creativeId = resolvedCreativeId || ''
   owner.element.dataset.canComment = canComment ? 'true' : 'false'
-  owner.element.dataset.autoFocusOnOpen = button?.dataset.autoFocusOnOpen || 'true'
+  owner.element.dataset.autoFocusOnOpen = autoFocus
 
   markChatActiveRow(owner, resolvedCreativeId)
 
@@ -101,7 +111,7 @@ export async function open(owner, button, { creativeId, highlightId, topicId } =
 
   // Track in chat navigation history (skip if navigating via back/forward)
   if (!owner._isNavigating) {
-    chatHistory.push({ creativeId: resolvedCreativeId, snippet, canComment })
+    chatHistory.push({ creativeId: resolvedCreativeId, snippet, canComment, allItems })
   }
   owner._updateNavButtons()
 
@@ -111,6 +121,7 @@ export async function open(owner, button, { creativeId, highlightId, topicId } =
 export async function openForCreative(owner, { highlightId, trackHistory = true } = {}) {
   const openGeneration = ++owner.openGeneration
   if (owner.hasListTarget) owner.listTarget.classList.remove('docked-empty')
+  owner.element.removeAttribute('data-all-items')
   const resolvedCreativeId = owner.element.dataset.creativeId
   const canComment = owner.element.dataset.canComment === 'true'
   const snippet = setCreativeTitle(owner.titleTarget, owner.element.dataset.creativeSnippet || '', resolvedCreativeId)

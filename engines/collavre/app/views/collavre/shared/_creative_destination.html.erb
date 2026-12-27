@@ -1,0 +1,16 @@
+<% inline = local_assigns.fetch(:inline, false) %>
+<div class="modal-dialog-field" data-controller="inline-creative-picker"
+     data-<%= owner %>-target="picker"
+     data-action="focusout->inline-creative-picker#closeOnFocusOut keydown->inline-creative-picker#handleEscape"
+     data-link-creative-loading-text="<%= t('collavre.creatives.index.link_loading') %>"
+     data-link-creative-no-results-text="<%= local_assigns[:empty] || t('collavre.creatives.index.no_search_results') %>"
+     data-link-creative-empty-text="<%= t('collavre.creatives.index.no_sub_creatives') %>"
+     data-link-creative-expand-text="<%= t('collavre.creatives.index.link_expand') %>">
+  <label id="<%= prefix %>-destination-label" class="modal-dialog-label" for="<%= prefix %>-destination"><%= label %></label>
+  <input type="<%= inline ? "search" : "text" %>" id="<%= prefix %>-destination" class="modal-dialog-input" autocomplete="off"
+         data-<%= owner %>-target="destination" data-inline-creative-picker-target="input"
+         aria-expanded="false" aria-controls="<%= prefix %>-results" placeholder="<%= placeholder %>"
+         data-action="focus-><%= owner %>#chooseDestination click-><%= owner %>#chooseDestination input-><%= owner %>#destinationChanged input->inline-creative-picker#_debouncedSearch keydown->inline-creative-picker#handleInputKeydown">
+  <%= tag.ul id: "#{prefix}-results", class: class_names("link-creative-list", "creative-move-results": !inline),
+             data: { "inline-creative-picker-target": "list" }, popover: ("manual" unless inline), hidden: true %>
+</div>

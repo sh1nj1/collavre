@@ -1,3 +1,4 @@
+import { openAllItems } from './creative_chat_navigation'
 import { canStartDismissSwipe } from './popup_swipe'
 
 export const SIZE_STORAGE_KEY = 'commentsPopupSize'
@@ -26,6 +27,14 @@ export function handleDockedMediaChange(owner, event) {
   }
 }
 
+// Only a chat chosen on top of the root document can be deselected.
+// Inside a creative the dock is its own chat and the control still collapses it.
+function returnsToMain(owner) {
+  const el = owner.element
+  return el.dataset.inboxMainId && !el.hasAttribute('data-all-items') &&
+    document.getElementById('workspace-navigation-state-root')
+}
+
 export function toggleDocked(owner) {
   if (!owner.isDocked()) return
 
@@ -33,6 +42,8 @@ export function toggleDocked(owner) {
     owner.expandDocked()
     return
   }
+
+  if (returnsToMain(owner) && openAllItems(owner)) return
 
   owner.element.classList.add('docked-collapsed')
   owner.syncDockedUI()
@@ -64,7 +75,7 @@ export function syncDockedUI(owner) {
   const collapsed = owner.element.classList.contains('docked-collapsed')
   const label = collapsed
     ? (owner.element.dataset.expandDockedLabel || '')
-    : (owner.element.dataset.collapseDockedLabel || '')
+    : (returnsToMain(owner) ? owner.element.dataset.returnToMainLabel : owner.element.dataset.collapseDockedLabel || '')
   owner.closeIconTarget.style.display = collapsed ? 'none' : ''
   owner.expandDockedIconTarget.style.display = collapsed ? '' : 'none'
   owner.closeButtonTarget.setAttribute('aria-label', label)

@@ -365,7 +365,7 @@ export default class extends Controller {
       return
     }
     for (const decision of ['approve', 'deny', 'cancel']) {
-      if (target.classList.contains(`${decision}-comment-btn`)) {
+      if (target.matches(`.${decision}-comment-btn[data-comment-id]`)) {
         event.preventDefault()
         return this.decideComment(target, decision)
       }
