@@ -88,6 +88,24 @@ class InboxChatTest < ApplicationSystemTestCase
     assert_home
   end
 
+  test "All items opens a recreated Main and suggests related conversations there" do
+    old_id = @main.id
+    @main.destroy!
+    page.execute_script(<<~JS, old_id)
+      const popup = document.getElementById('comments-popup')
+      window.Stimulus.getControllerForElementAndIdentifier(popup, 'comments--topics').removeTopic(arguments[0])
+    JS
+    # The saved topic takes over until the user asks for All items again.
+    assert_selector ".topic-tag.active[data-id='#{@other.id}']"
+    assert_no_selector ".topic-tag[data-id='#{old_id}']"
+    find(".all-items-chat").click
+    new_id = @inbox.reload.main_topic.id
+    assert_not_equal old_id, new_id
+    assert_selector "#comments-popup[data-all-items] .topic-tag.active[data-id='#{new_id}']"
+    composer.set("Payment retries again")
+    assert_selector ".inbox-suggestions", text: @other.name
+  end
+
   test "mobile waits for the title bubble and reopens the same draft" do
     page.driver.browser.execute_cdp("Emulation.setDeviceMetricsOverride",
       width: 390, height: 844, deviceScaleFactor: 1, mobile: true)

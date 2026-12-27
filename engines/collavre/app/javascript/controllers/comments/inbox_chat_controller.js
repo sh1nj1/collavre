@@ -29,6 +29,9 @@ export default class extends Controller {
     this.clear()
     if (detail.userInitiated || !this.ownInbox) this.cancel()
     this.element.toggleAttribute('data-own-inbox', this.ownInbox)
+    // A deleted Main is recreated with a new id. Until it arrives, stay in All items.
+    if (!this.ownInbox || !detail.mainTopicId) return
+    this.element.dataset.inboxMainId = detail.mainTopicId
     if (!this.element.hasAttribute('data-all-items') || !detail.isInbox) return
     if (String(detail.topicId) === this.element.dataset.inboxMainId) return
 

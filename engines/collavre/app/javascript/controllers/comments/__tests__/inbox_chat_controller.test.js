@@ -204,13 +204,13 @@ describe('Inbox chat', () => {
     const { element } = chat
     const title = element.querySelector('#comments-popup-title')
     element.setAttribute('data-all-items', '')
-    chat.topicChanged({ detail: { topicId: 9, isInbox: true } })
+    chat.topicChanged({ detail: { topicId: 9, mainTopicId: '9', isInbox: true } })
     chat.topicChanged({ detail: { topicId: 10, isInbox: false } })
     expect(element.hasAttribute('data-all-items')).toBe(true)
     expect(element.hasAttribute('data-own-inbox')).toBe(true)
 
     document.body.insertAdjacentHTML('beforeend', '<button class="inbox-menu-btn" data-creative-snippet="Inbox"></button>')
-    chat.topicChanged({ detail: { topicId: 10, isInbox: true, userInitiated: true } })
+    chat.topicChanged({ detail: { topicId: 10, mainTopicId: '9', isInbox: true, userInitiated: true } })
     expect(element.hasAttribute('data-all-items')).toBe(false)
     expect(title.textContent).toBe('Inbox')
     expect(syncDockedUI).toHaveBeenCalledTimes(1)
@@ -218,8 +218,30 @@ describe('Inbox chat', () => {
 
     document.querySelector('.inbox-menu-btn').remove()
     element.setAttribute('data-all-items', '')
-    chat.topicChanged({ detail: { topicId: 10, isInbox: true } })
+    chat.topicChanged({ detail: { topicId: 10, mainTopicId: '9', isInbox: true } })
     expect(title.textContent).toBe('')
+  })
+
+  test('a recreated Main keeps All items open and takes over suggestions', async () => {
+    const { element } = chat
+    element.setAttribute('data-all-items', '')
+    // Deleting a reserved topic first reports no Main, then its replacement.
+    chat.topicChanged({ detail: { topicId: '', mainTopicId: null, isInbox: true } })
+    expect(element.dataset.inboxMainId).toBe('9')
+    chat.topicChanged({ detail: { topicId: '21', mainTopicId: '21', isInbox: true } })
+    expect(element.hasAttribute('data-all-items')).toBe(true)
+    expect(element.dataset.inboxMainId).toBe('21')
+
+    form.currentTopicId = '21'
+    csrfFetch.mockResolvedValueOnce(ok([]))
+    await type()
+    expect(csrfFetch).toHaveBeenCalledTimes(1)
+  })
+
+  test('the Main topic of another creative is never cached', () => {
+    chat.element.dataset.creativeId = '12'
+    chat.topicChanged({ detail: { topicId: '40', mainTopicId: '40', isInbox: false } })
+    expect(chat.element.dataset.inboxMainId).toBe('9')
   })
 
   test('reviewing, previewing and applying adds only the confirmed conclusion', async () => {
@@ -280,7 +302,7 @@ describe('Inbox chat', () => {
 
   test('a popup without the suggestion panel or dialog ignores topic changes', () => {
     chat.element.replaceChildren()
-    chat.topicChanged({ detail: { topicId: 9, isInbox: true } })
+    chat.topicChanged({ detail: { topicId: 9, mainTopicId: '9', isInbox: true } })
     expect(chat.element.hasAttribute('data-own-inbox')).toBe(false)
   })
 
