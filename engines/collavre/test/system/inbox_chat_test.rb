@@ -151,7 +151,7 @@ class InboxChatTest < ApplicationSystemTestCase
 
   test "mobile waits for the title bubble and reopens the same draft" do
     page.driver.browser.execute_cdp("Emulation.setDeviceMetricsOverride",
-      width: 390, height: 844, deviceScaleFactor: 1, mobile: true)
+      width: 320, height: 844, deviceScaleFactor: 1, mobile: true)
     visit collavre.creatives_path
     assert_no_selector "#comments-popup"
     find(".creative-row-end .all-items-chat").click
