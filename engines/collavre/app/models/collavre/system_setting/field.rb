@@ -95,6 +95,7 @@ module Collavre
         new(:ai, :jev_routing, :jev_routing_action_threshold, :probability, DEFAULT_JEV_ROUTING_ACTION_THRESHOLD, 0..1),
         new(:ai, :jev_routing, :jev_routing_timeout_ms, :strict, DEFAULT_JEV_ROUTING_TIMEOUT_MS, 100..MAX_JEV_ROUTING_TIMEOUT_MS),
         new(:ai, :jev_routing, :routing_auto_reroute, :boolean, true, nil),
+        new(:ai, :inbox_notices, :inbox_notice_judge, :policy, DEFAULT_INBOX_NOTICE_JUDGE, INBOX_NOTICE_JUDGE_MODES),
         new(:ai, :tiers, :llm_tier_light_markers, :markers, nil, nil),
         new(:ai, :tiers, :llm_tier_deep_markers, :markers, nil, nil),
         new(:ai, :agent_prompt, :ai_agent_prompt_prefix, :prompt, "", 0..MAX_AI_AGENT_PROMPT_LENGTH),

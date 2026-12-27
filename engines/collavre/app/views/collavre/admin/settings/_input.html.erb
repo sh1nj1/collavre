@@ -15,7 +15,7 @@
   <%= f.label name, t("admin.settings.#{name}") %>
   <% case field.type %>
   <% when :policy %>
-    <%= f.select name, field.range.map { |policy| [t("admin.settings.screening_error_policies.#{policy}"), policy] }, selected: value %>
+    <%= f.select name, field.range.map { |policy| [t("admin.settings.#{name.to_s.pluralize}.#{policy}"), policy] }, selected: value %>
   <% when :text, :path, :markers %>
     <%= f.text_field name, value: value %>
   <% when :prompt %>

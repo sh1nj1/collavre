@@ -351,6 +351,7 @@ ko:
         names:
           llm_query: "모델 요청"
           tool_execution: "도구 실행"
+          inbox_notice_decision: "Inbox 알림 판정"
           other: "에이전트 활동"
         duration: "수행 시간: %{duration}"
         inline_duration: "(%{duration})"

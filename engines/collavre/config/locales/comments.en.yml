@@ -354,6 +354,7 @@ en:
         names:
           llm_query: "Model request"
           tool_execution: "Tool execution"
+          inbox_notice_decision: "Inbox notice check"
           other: "Agent activity"
         duration: "Execution time: %{duration}"
         inline_duration: "(%{duration})"
