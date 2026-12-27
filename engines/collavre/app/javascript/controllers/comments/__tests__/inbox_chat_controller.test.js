@@ -155,6 +155,16 @@ describe('Inbox chat', () => {
     expect(chat.suggestionsTarget.hidden).toBe(true)
   })
 
+  test('creative links stay inside an engine mounted under a subpath', async () => {
+    document.body.insertAdjacentHTML('beforeend', '<div id="creative-workspace-content" data-collavre-mount-path="/collavre"></div>')
+    csrfFetch.mockResolvedValueOnce(ok([{ creative_id: 31, title: 'Policy' }]))
+    await type()
+    expect(chat.resultsTarget.querySelector('a').getAttribute('href')).toBe('/collavre/creatives/31')
+    chat.sourceButton = document.body.appendChild(document.createElement('button'))
+    chat.applied('31')
+    expect(document.body.lastElementChild.getAttribute('href')).toBe('/collavre/creatives/31')
+  })
+
   test('missing or read-only topics cannot be continued', () => {
     const topics = stubTopics([{ id: 10, read_only: true }])
     chat.resume(10)

@@ -1,9 +1,12 @@
 import { Controller } from '@hotwired/stimulus'
 import csrfFetch from '../../lib/api/csrf_fetch'
 import { setCreativeTitle } from '../../lib/creative_title'
+import { collavreMountPath } from '../../lib/utils/creative_link_url'
 import { refreshRow } from '../../modules/creative_row_editor/tree_refresh'
 
 const headers = { 'Content-Type': 'application/json', Accept: 'application/json' }
+
+const creativePath = id => collavreMountPath() + '/creatives/' + id
 
 // Send only a few keywords in the filtered request body, never the full draft in a URL.
 export function draftKeywords(text) {
@@ -109,7 +112,7 @@ export default class extends Controller {
       action.textContent = this.labelsValue.continue
       action.addEventListener('click', () => this.resume(row.topic_id))
     } else {
-      action.href = '/creatives/' + row.creative_id
+      action.href = creativePath(row.creative_id)
       action.target = '_blank'
       action.rel = 'noopener'
       action.textContent = this.labelsValue.preview
@@ -238,7 +241,7 @@ export default class extends Controller {
 
   applied(id) {
     const link = document.createElement('a')
-    link.href = '/creatives/' + id
+    link.href = creativePath(id)
     link.textContent = this.labelsValue.applied + ' · ' + this.destinationTarget.selectedOptions[0].textContent
     this.sourceButton.replaceWith(link)
     document.dispatchEvent(new CustomEvent('workspace-tree:invalidate'))
