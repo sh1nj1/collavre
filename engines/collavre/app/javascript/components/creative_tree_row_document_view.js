@@ -247,6 +247,7 @@ export function renderDocumentTitle(row) {
             <div class="creative-title-content">
               ${unsafeHTML(row.descriptionHtml || "")}
             </div>
+            ${row.dataset.titleChatHtml ? unsafeHTML(row.dataset.titleChatHtml) : nothing}
             ${row.originLinkHtml ? unsafeHTML(row.originLinkHtml) : nothing}
           </h1>
         </div>

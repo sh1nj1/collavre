@@ -69,6 +69,28 @@ ko:
             other: 멤버 %{count}명을 추가했습니다.
           partial: "%{added}명 추가, %{failed}명 실패."
           failed: 멤버를 추가하지 못했습니다. 다시 시도해 주세요.
+    inbox_chat:
+      length: "결론을 1,200자 이내로 줄여 주세요."
+      back: "모든 항목 채팅으로 돌아가기"
+      open: "모든 항목 채팅 열기 (Inbox #Main)"
+      related: 관련 대화와 크리에이티브
+      continue: 이어가기
+      preview: 미리보기
+      dismiss: 추천 닫기
+      review: 결론 반영 미리보기
+      note: 대화는 Inbox에 남고 아래에 작성한 결론만 추가됩니다.
+      search: 편집 가능한 크리에이티브 검색
+      target: 반영할 크리에이티브
+      choose: 크리에이티브 선택
+      none: 편집 가능한 크리에이티브가 없습니다
+      current: 현재 내용
+      addition: 추가할 결론
+      audience: 공유 대상
+      public: 공개 페이지에 접근하는 모든 사람
+      apply: 결론만 반영
+      applied: 결론을 반영했습니다
+      conflict: 내용이나 공유 대상이 바뀌었습니다. 크리에이티브를 다시 선택해 확인해 주세요.
+      failed: 처리하지 못했습니다. 권한을 확인하고 다시 시도해 주세요.
     comments:
       load_failed: 메시지를 불러오지 못했습니다.
       retry_load: 다시 시도

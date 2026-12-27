@@ -221,6 +221,9 @@
     </div>
   <% end %>
 
+  <% if comment.creative.inbox? && !inbox_system && comment.user_id && comment.content.present? && !comment_topic&.read_only_feed? && !local_assigns.fetch(:streaming, false) %>
+    <button type="button" class="inbox-review" data-action="comments--inbox-chat#review"><%= t("collavre.inbox_chat.review") %></button>
+  <% end %>
   <%= render "collavre/comments/sub_topic_badges", comment: comment %>
   <% if sub_topic_reference %>
     <div class="comment-topic-link sub-topic-reference-source">

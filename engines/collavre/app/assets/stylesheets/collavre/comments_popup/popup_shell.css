@@ -331,3 +331,14 @@ body:has(.slide-chat-page) .notice-zone__stack,
 body:has(.slide-chat-page) .creative-workspace-shell > :not(#comments-popup) {
   visibility: hidden;
 }
+
+.inbox-main-label {
+    color: var(--text-secondary);
+    font-size: 0.8rem;
+    white-space: nowrap;
+}
+
+#comments-popup:not([data-all-items]) .inbox-main-label,
+#comments-popup.attention-active .inbox-main-label {
+    display: none;
+}

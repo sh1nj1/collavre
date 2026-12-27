@@ -186,20 +186,19 @@ class CreativeTreeRow extends LitElement {
             this._setDescriptionHtml(markup);
             break;
           case "progress":
-            this.progressHtml = markup;
-            this.dataset.progressHtml = markup;
+            ensureCached("progressHtml", markup);
             break;
           case "edit-icon":
-            this.editIconHtml = markup;
-            this.dataset.editIconHtml = markup;
+            ensureCached("editIconHtml", markup);
             break;
           case "edit-off-icon":
-            this.editOffIconHtml = markup;
-            this.dataset.editOffIconHtml = markup;
+            ensureCached("editOffIconHtml", markup);
+            break;
+          case "title-chat":
+            this.dataset.titleChatHtml = markup;
             break;
           case "origin-link":
-            this.originLinkHtml = markup;
-            this.dataset.originLinkHtml = markup;
+            ensureCached("originLinkHtml", markup);
             break;
           default:
             break;

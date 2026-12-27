@@ -477,3 +477,122 @@ button[data-submit-mode="edit"] > .submit-send-icon {
     padding: 4px;
   }
 }
+
+/* The Inbox composer can offer a destination without sending the draft. */
+.inbox-suggestions {
+    flex: 0 1 auto;
+    overflow-y: auto;
+    max-height: min(30dvh, 15rem);
+    margin: 0 var(--space-2) var(--space-1);
+    padding: var(--space-2);
+    font-size: 0.88rem;
+    background: var(--surface-secondary);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-2);
+}
+
+.inbox-suggestions header,
+.inbox-suggestions > div > div,
+.inbox-conclusion footer {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: var(--space-2);
+}
+
+.inbox-suggestions > div > div {
+    padding-block: var(--space-1);
+    border-top: 1px solid var(--color-border);
+}
+
+.inbox-suggestions > div > div > div {
+    min-width: 0;
+}
+
+.inbox-suggestions strong,
+.inbox-suggestions small {
+    display: block;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.inbox-suggestions small,
+.inbox-conclusion p {
+    color: var(--text-secondary);
+}
+
+.inbox-suggestions :is(button, a),
+.inbox-review {
+    flex: none;
+    cursor: pointer;
+    background: transparent;
+    color: var(--color-link);
+    border: 0;
+    font: inherit;
+    padding: var(--space-2);
+}
+
+.inbox-review {
+    font-size: 0.85em;
+    padding-inline: 0;
+}
+
+#comments-popup:not([data-own-inbox]) .inbox-review,
+#comments-popup.attention-active .inbox-suggestions,
+#comments-popup.docked-collapsed .inbox-suggestions {
+    display: none;
+}
+
+.inbox-conclusion {
+    box-sizing: border-box;
+    width: min(32rem, 94vw);
+    max-height: 88dvh;
+    padding: 1.25rem;
+    border: 1px solid var(--color-border);
+    border-radius: 12px;
+    color: var(--text-primary);
+    background: var(--color-bg);
+    overflow-wrap: anywhere;
+}
+
+.inbox-conclusion::backdrop {
+    background: rgb(0 0 0 / 35%);
+}
+
+.inbox-conclusion h3 {
+    margin: 0;
+}
+
+.inbox-conclusion :is(label, strong) {
+    display: block;
+    margin-top: 0.8rem;
+    font-size: 0.9rem;
+    font-weight: 600;
+}
+
+.inbox-conclusion :is(input, select, textarea),
+.inbox-before {
+    box-sizing: border-box;
+    width: 100%;
+    margin-top: 0.4rem;
+    padding: 0.55rem;
+    border-radius: var(--radius-2);
+    border: 1px solid var(--color-border);
+    color: inherit;
+    background: var(--surface-secondary);
+    font-family: inherit;
+    font-size: 1rem;
+    line-height: 1.4;
+}
+
+.inbox-before {
+    max-height: 16dvh;
+    overflow: auto;
+    white-space: pre-wrap;
+}
+
+.inbox-conclusion footer {
+    justify-content: flex-end;
+    margin-top: var(--space-3);
+}

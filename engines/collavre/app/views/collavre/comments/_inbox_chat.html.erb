@@ -1,0 +1,31 @@
+<section class="inbox-suggestions" hidden data-comments--inbox-chat-target="suggestions" aria-live="polite">
+  <header>
+    <strong><%= t("collavre.inbox_chat.related") %></strong>
+    <button type="button" aria-label="<%= t("collavre.inbox_chat.dismiss") %>" data-action="comments--inbox-chat#dismiss">×</button>
+  </header>
+  <div data-comments--inbox-chat-target="results"></div>
+</section>
+<dialog class="inbox-conclusion" aria-labelledby="inbox-conclusion-heading" data-comments--inbox-chat-target="dialog"
+        data-url="<%= collavre.inbox_conclusions_path %>" data-action="close->comments--inbox-chat#closed cancel->comments--inbox-chat#preventCancelWhileSaving">
+  <h3 id="inbox-conclusion-heading"><%= t("collavre.inbox_chat.review") %></h3>
+  <p><%= t("collavre.inbox_chat.note") %></p>
+  <label for="inbox-destination"><%= t("collavre.inbox_chat.target") %></label>
+  <input type="search" aria-label="<%= t("collavre.inbox_chat.search") %>" autocomplete="off" data-action="input->comments--inbox-chat#search"
+           placeholder="<%= t("collavre.inbox_chat.search") %>" data-comments--inbox-chat-target="query">
+  <select id="inbox-destination" data-comments--inbox-chat-target="destination" data-action="change->comments--inbox-chat#preview"></select>
+  <div data-comments--inbox-chat-target="details" hidden>
+    <strong><%= t("collavre.inbox_chat.current") %></strong>
+    <div class="inbox-before" data-comments--inbox-chat-target="before"></div>
+    <strong><%= t("collavre.inbox_chat.audience") %></strong>
+    <div data-comments--inbox-chat-target="audience"></div>
+  </div>
+  <label><%= t("collavre.inbox_chat.addition") %>
+    <textarea rows="4" maxlength="1200" required data-comments--inbox-chat-target="text" data-action="input->comments--inbox-chat#validate"></textarea>
+  </label>
+  <small data-comments--inbox-chat-target="length" hidden><%= t("collavre.inbox_chat.length") %></small>
+  <div role="alert" data-comments--inbox-chat-target="error"></div>
+  <footer>
+    <button type="button" data-action="comments--inbox-chat#cancel"><%= t("app.cancel") %></button>
+    <button type="button" disabled data-comments--inbox-chat-target="apply" data-action="comments--inbox-chat#apply"><%= t("collavre.inbox_chat.apply") %></button>
+  </footer>
+</dialog>

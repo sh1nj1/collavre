@@ -1,3 +1,4 @@
+import { openAllItems } from './creative_chat_navigation'
 import { commentsRequestedFromUrl } from '../../lib/utils/workspace_chat_navigation'
 
 function storageKey() {
@@ -13,6 +14,7 @@ export function saveDockedChat(popup) {
   try {
     sessionStorage.setItem(key, JSON.stringify({
       url: window.location.href,
+      allItems: popup.element.hasAttribute('data-all-items'),
       creativeId,
       canComment,
       creativeSnippet: popup.titleTarget.dataset.originalLabel,
@@ -34,6 +36,7 @@ function restoreDockedChat(popup) {
     sessionStorage.removeItem(key)
     if (saved?.url !== url.href || !/^\d+$/.test(saved.creativeId)) return
 
+    if (saved.allItems) return true
     const { creativeId, canComment, creativeSnippet } = saved
     Object.assign(popup.element.dataset, { creativeId, canComment, creativeSnippet })
   } catch {
@@ -42,7 +45,7 @@ function restoreDockedChat(popup) {
 }
 
 export function enterDockedMode(popup, { restore = false } = {}) {
-  if (restore) restoreDockedChat(popup)
+  const home = restore ? restoreDockedChat(popup) : popup.element.hasAttribute('data-all-items')
 
   const el = popup.element
   if (popup.dockedOpenTimeout) window.clearTimeout(popup.dockedOpenTimeout)
@@ -58,19 +61,22 @@ export function enterDockedMode(popup, { restore = false } = {}) {
   delete el.dataset.resized
   popup.showPopup()
 
-  if (el.dataset.creativeId) {
-    scheduleDockedChatOpen(popup)
+  if (el.dataset.creativeId || el.dataset.inboxMainId) {
+    scheduleDockedChatOpen(popup, home || !el.dataset.creativeId)
   } else if (popup.hasListTarget) {
     popup.listTarget.classList.add('docked-empty')
     popup.listTarget.textContent = el.dataset.dockedEmptyText || ''
   }
 }
 
-function scheduleDockedChatOpen(popup) {
+function scheduleDockedChatOpen(popup, home) {
+  const generation = popup.openGeneration
   requestAnimationFrame(() => {
     popup.dockedOpenTimeout = window.setTimeout(() => {
       popup.dockedOpenTimeout = null
       if (!popup.element.isConnected || !popup.isDocked()) return
+      if (generation !== popup.openGeneration) return
+      if (home && openAllItems(popup)) return
       popup.openForCreative({ highlightId: popup.commentIdFromUrl() })
     }, 0)
   })

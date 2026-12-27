@@ -4,6 +4,10 @@ import { markChatActiveRow } from './popup_creative_progress'
 export function handleCreativeChatClick(popup, detail) {
   const { button, creativeId, highlightId, topicId, workspaceSync } = detail
   if (!button) return
+  if (button.dataset.allItemsChat) {
+    popup.expandDocked()
+    return openAllItems(popup, button)
+  }
   const openRequested = detail.openRequested === true
   const targetId = creativeId || button.dataset.creativeId
   if (workspaceSync && !popup.isDocked() && !openRequested) {
@@ -12,12 +16,27 @@ export function handleCreativeChatClick(popup, detail) {
   }
   if (clearUnavailableChat(popup, button, creativeId)) return
   const shouldExpand = !workspaceSync || openRequested
-  if (popup.element.style.display === 'flex' && popup.element.dataset.creativeId === targetId) {
+  if (isCurrentChat(popup, targetId)) {
     updateCurrentChat(popup, { button, creativeId, targetId, highlightId, topicId, shouldExpand, openRequested })
     return
   }
   if (shouldExpand) popup.expandDocked({ scrollToBottom: !highlightId })
   openCreativeChat(popup, button, { creativeId, highlightId, topicId })
+}
+
+// A home chat and the Inbox menu share a creative, but only the menu
+// should restore the last topic or Needs attention.
+function isCurrentChat(popup, targetId) {
+  const el = popup.element
+  return el.style.display === 'flex' && el.dataset.creativeId === targetId && !el.hasAttribute('data-all-items')
+}
+
+export function openAllItems(popup, button = null) {
+  const data = popup.element.dataset
+  const creativeId = popup.element.getAttribute('data-comments--attention-inbox-id-value')
+  if (!creativeId || !data.inboxMainId) return false
+
+  return popup.open(button, { creativeId, topicId: data.inboxMainId, allItems: true })
 }
 
 function clearUnavailableChat(popup, button, creativeId) {
