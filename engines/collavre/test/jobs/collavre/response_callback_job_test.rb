@@ -33,6 +33,17 @@ module Collavre
       assert_includes notice.content, @child_agent.display_name
     end
 
+    test "the automatic notice about the finished delegation notifies nobody" do
+      child = await_task(@child_agent, @work, delegate)
+      finish(child, "Option B is best")
+      finish(@parent, "Waiting for research")
+      clear_enqueued_jobs
+      ResponseCallbackJob.perform_now(the_await.id)
+
+      assert continuation
+      assert_no_enqueued_jobs(only: CommentNotificationJob)
+    end
+
     test "a child that finishes first is kept until the parent's turn ends" do
       child = await_task(@child_agent, @work, delegate)
       reply = finish(child, "Early answer")

@@ -57,7 +57,7 @@ module Collavre
                        decided_by: comment.action_executed_by&.display_name)
       comment.creative.comments.create!(
         topic_id: comment.topic_id, user: comment.user, content: content,
-        skip_default_user: true, skip_dispatch: true
+        skip_default_user: true, skip_dispatch: true, skip_create_notifications: true
       )
     end
   end

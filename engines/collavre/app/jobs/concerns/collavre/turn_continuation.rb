@@ -21,6 +21,7 @@ module Collavre
       context = notice.dispatch_payload.deep_stringify_keys
       context["chat"].merge!(SystemEvents::ContextBuilder.target_chat(origin.agent_id))
       context[Orchestration::TaskCoalescer::CONTINUED_AGENT_KEY] = origin.agent_id
+      context[InboxNotices::PersonRequest::CONTINUED_TASK_KEY] = origin.id
       context["workspace_user_id"] = AiAgent::TaskWorkspaceUser.resolve(origin)&.id
       context.merge!(extra)
       continue_trigger_loop(notice.creative, origin, context)

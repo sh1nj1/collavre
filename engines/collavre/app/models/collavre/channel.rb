@@ -33,6 +33,10 @@ module Collavre
       User.find_by(email: BOT_EMAIL) || ensure_bot_user!
     end
 
+    def self.bot?(user)
+      user&.email == BOT_EMAIL
+    end
+
     def self.ensure_bot_user!
       user = User.find_or_initialize_by(email: BOT_EMAIL)
       user.name = BOT_NAME
