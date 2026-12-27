@@ -14,15 +14,16 @@ class ChatEmptyStateThemeTest < ApplicationSystemTestCase
     row = find("#creative-#{creative.id}")
     row.hover
     row.find(".comments-btn").click
-    button = find(".chat-empty-restore-btn", text: "?")
-    button.execute_script(<<~JS)
-      this.style.transition = "none"
-      this.style.setProperty("--surface-btn", "#b93830")
-      this.style.setProperty("--text-muted", "#b93830")
-      this.style.setProperty("--text-on-btn", "#fff0e8")
+    # The list re-renders while a chat opens, first for the Inbox shown at home.
+    # Style the page, not one button, and let Capybara retry on replaced nodes.
+    page.execute_script(<<~JS)
+      document.head.insertAdjacentHTML("beforeend", `<style>.chat-empty-restore-btn {
+        transition: none !important;
+        --surface-btn: #b93830; --text-muted: #b93830; --text-on-btn: #fff0e8;
+      }</style>`)
     JS
 
-    assert_equal "rgb(185, 56, 48)", button.evaluate_script("getComputedStyle(this).backgroundColor")
-    assert_equal "rgb(255, 240, 232)", button.evaluate_script("getComputedStyle(this).color")
+    find("#comments-popup[data-creative-id='#{creative.id}'] .chat-empty-restore-btn", text: "?")
+      .assert_matches_style("background-color" => "rgba(185, 56, 48, 1)", "color" => "rgba(255, 240, 232, 1)")
   end
 end
