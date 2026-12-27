@@ -66,6 +66,8 @@ thin agent entry point that indexes into this directory.
 - [Embedding](../engines/collavre_embedding/README.md) — search by meaning, on top of the [search index](features/search-index.md)
 - [retired_integrations.md](retired_integrations.md) — Notion and Linear removal and upgrade notes.
 - [inline-agent-login.md](inline-agent-login.md)
+- [inbox_notices.md](inbox_notices.md) — which messages notify and the AI judge that
+  keeps routine agent messages out of the Inbox.
 - [prompt_injection_screening.md](prompt_injection_screening.md)
 - [agent_gateway_health.md](agent_gateway_health.md) — how optional vendor
   endpoint checks and CLI proxy readiness become an agent's online status.

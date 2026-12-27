@@ -26,6 +26,7 @@ Start at [`docs/README.md`](docs/README.md) for the full map. Quick reference:
 | Per-engine models/services/routes | [`docs/engines.md`](docs/engines.md) |
 | Creative model & closure_tree | [`docs/creative_model.md`](docs/creative_model.md) |
 | Permission system | [`docs/permissions.md`](docs/permissions.md) |
+| Inbox notices (what notifies, AI judge) | [`docs/inbox_notices.md`](docs/inbox_notices.md) |
 | Creating & extending engines | [`docs/engine_development.md`](docs/engine_development.md) |
 | Rails 8 patterns | [`docs/rails8_patterns.md`](docs/rails8_patterns.md) |
 | Test conventions (automated) | [`docs/testing.md`](docs/testing.md) |

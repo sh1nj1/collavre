@@ -61,7 +61,7 @@ module Collavre
     def create_notice(result, origin)
       locale = AiAgent::PromptLocale.locale_for(AiAgent::TaskWorkspaceUser.resolve(origin))
       origin.creative.comments.create!(
-        topic_id: origin.topic_id, user: origin.agent, skip_default_user: true, skip_dispatch: true,
+        topic_id: origin.topic_id, user: origin.agent, skip_default_user: true, skip_dispatch: true, skip_create_notifications: true,
         content: I18n.t("collavre.response_await.notice", locale: locale, agent: result["agent"], task_id: result["task_id"])
       )
     end

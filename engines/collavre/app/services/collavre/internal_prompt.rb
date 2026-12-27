@@ -24,6 +24,8 @@ module Collavre
       runtime: -> { Orchestration::RoutingJudge::RUNTIME_INSTRUCTIONS },
       screening: -> { Screening::SYSTEM_PROMPT },
       injection: -> { Screening::QUESTIONS[:injection][:instructions] },
+      inbox_notice: -> { InboxNotices::DecisionJudge::SYSTEM_PROMPT },
+      inbox_notice_question: -> { InboxNotices::DecisionJudge::QUESTION[:instructions] },
       status: -> { TriggerLoopCheckJob::LLM_FALLBACK_SYSTEM_PROMPT },
       verify: -> { TriggerLoopVerifyJob::VERIFY_SYSTEM_PROMPT },
       responder: -> { "Which agent is the best responder to the latest message? Choose none when no agent should reply." },

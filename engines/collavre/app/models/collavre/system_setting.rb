@@ -75,6 +75,11 @@ module Collavre
     DEFAULT_JEV_ROUTING_TIMEOUT_MS = 500
     MAX_JEV_ROUTING_TIMEOUT_MS = 10_000
 
+    # Whether a judge keeps routine agent messages out of the inbox
+    # (InboxNotices::Gate): never asked, asked and recorded only, or applied.
+    INBOX_NOTICE_JUDGE_MODES = %w[disabled trial enabled].freeze
+    DEFAULT_INBOX_NOTICE_JUDGE = "trial"
+
     # Upper bound for each global agent prompt slot (AiAgent::GlobalPrompt);
     # the text is added to every agent turn.
     MAX_AI_AGENT_PROMPT_LENGTH = 8000
@@ -103,7 +108,7 @@ module Collavre
         creative_history_retention_count creative_history_retention_days
         screening_enabled screening_model screening_threshold screening_block_threshold screening_owner_turns
         screening_error_policy jev_routing_high_confidence jev_routing_action_threshold jev_routing_timeout_ms
-        llm_tier_light_markers llm_tier_deep_markers routing_auto_reroute
+        llm_tier_light_markers llm_tier_deep_markers routing_auto_reroute inbox_notice_judge
       ].each { |k| Rails.cache.delete("system_setting:#{k}") }
     end
 
@@ -265,6 +270,10 @@ module Collavre
 
     def self.screening_error_policy
       cached_value("screening_error_policy").presence_in(SCREENING_ERROR_POLICIES) || DEFAULT_SCREENING_ERROR_POLICY
+    end
+
+    def self.inbox_notice_judge
+      cached_value("inbox_notice_judge").presence_in(INBOX_NOTICE_JUDGE_MODES) || DEFAULT_INBOX_NOTICE_JUDGE
     end
 
     def self.jev_routing_high_confidence

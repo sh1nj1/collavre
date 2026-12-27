@@ -46,6 +46,15 @@ module Collavre
       assert_no_difference("Task.count") { 2.times { resume } }
     end
 
+    test "the automatic decision notice notifies nobody, and the new task names the one it continues" do
+      handoff_and_decide
+      clear_enqueued_jobs
+      resume
+
+      assert_no_enqueued_jobs(only: CommentNotificationJob)
+      assert_equal @origin.id, continuation.trigger_event_payload["continued_task_id"]
+    end
+
     test "decision immediately before reply is handed off exactly once" do
       decide
       assert_no_difference("Task.count") { resume }

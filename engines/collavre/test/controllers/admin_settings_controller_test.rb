@@ -79,6 +79,21 @@ class AdminSettingsControllerTest < ActionDispatch::IntegrationTest
     assert_equal "pass", SystemSetting.screening_error_policy
   end
 
+  test "an administrator can choose how agent messages reach the inbox" do
+    sign_in_as(@admin, password: "password")
+    get collavre.admin_ai_path
+    assert_select "select[name='inbox_notice_judge'] option", 3
+    assert_select "select[name='inbox_notice_judge'] option[selected][value='trial']",
+      text: I18n.t("admin.settings.inbox_notice_judges.trial")
+
+    patch collavre.admin_ai_path, params: { inbox_notice_judge: "enabled" }
+    assert_redirected_to collavre.admin_ai_path
+    assert_equal "enabled", SystemSetting.inbox_notice_judge
+
+    patch collavre.admin_ai_path, params: { inbox_notice_judge: "sometimes" }
+    assert_equal "enabled", SystemSetting.inbox_notice_judge
+  end
+
   test "invalid screening thresholds do not change settings" do
     sign_in_as(@admin, password: "password")
     patch collavre.admin_ai_path, params: { auth_providers: [ "email" ], screening_enabled: "1",

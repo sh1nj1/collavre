@@ -57,16 +57,17 @@ module Collavre
         case kind.to_s
         when "created"
           if event["regular_notification"]
-            notify_write_users("created", notification_content)
+            # Mentions first: write users may wait for a judge.
             notify_mentions("created", notification_content)
+            notify_write_users("created", notification_content)
           end
           notify_approver("created") if event["approval_notification"]
         when "ai_completion"
           return unless user&.ai_user?
           return if private? || suppress_inbox_notification?
 
-          notify_write_users("ai_completion", notification_content)
           notify_mentions("ai_completion", notification_content)
+          notify_write_users("ai_completion", notification_content)
         else
           raise ArgumentError, "Unknown comment notification kind: #{kind}"
         end
@@ -201,18 +202,25 @@ module Collavre
       def notify_write_users(kind, notification_content)
         return unless user
 
-        notification_recipients(notification_content).each do |recipient|
-          create_inbox_comment(
-            recipient,
-            "collavre.inbox.comment_added",
-            {
-              user: user.display_name,
-              comment: notification_content,
-              creative: creative_markdown_link
-            },
-            delivery_key: notification_delivery_key(kind, "write", recipient)
-          )
+        recipients = notification_recipients(notification_content)
+        return if recipients.empty?
+
+        InboxNotices::Gate.new(self, notification_content).deliver do
+          recipients.each { |recipient| announce_comment(kind, notification_content, recipient) }
         end
+      end
+
+      def announce_comment(kind, notification_content, recipient)
+        create_inbox_comment(
+          recipient,
+          "collavre.inbox.comment_added",
+          {
+            user: user.display_name,
+            comment: notification_content,
+            creative: creative_markdown_link
+          },
+          delivery_key: notification_delivery_key(kind, "write", recipient)
+        )
       end
 
       def notify_mentions(kind, notification_content)
