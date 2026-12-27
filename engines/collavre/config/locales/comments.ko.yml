@@ -437,6 +437,7 @@ ko:
       creative_shared: "%{user} 가 \"%{short_title}\" 을 공유했습니다."
       mention_without_message: "%{user} 님이 회원님을 언급했습니다."
       user_mentioned: "%{user} 님이 \"%{creative}\" 에서 당신을 언급했습니다: \"%{comment}\""
+      question_asked: "%{user} 님이 \"%{creative}\" 에서 질문했습니다:\n\n%{comment}"
       permission_requested: "%{user} 이 크리에이티브 \"%{short_title}\" 에 대한 권한 요청을 했습니다."
       comment_deleted_by_admin: "%{admin_name} 님이 \"%{creative_snippet}\" 에서 당신의 댓글을 삭제했습니다: %{comment_content}"
       approval_requested: '%{user}님이 "%{creative}"에서 도구 "%{tool_name}" 실행 승인을 요청했습니다.'

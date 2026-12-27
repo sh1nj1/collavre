@@ -440,6 +440,7 @@ en:
       creative_shared: "%{user} shared \"%{short_title}\"."
       mention_without_message: "%{user} mentioned you."
       user_mentioned: "%{user} mentioned you in \"%{creative}\": \"%{comment}\""
+      question_asked: "%{user} asked you in \"%{creative}\":\n\n%{comment}"
       permission_requested: "%{user} requested access to \"%{short_title}\"."
       comment_deleted_by_admin: "%{admin_name} deleted your comment in \"%{creative_snippet}\": %{comment_content}"
       approval_requested: '%{user} requested approval to execute tool "%{tool_name}" in "%{creative}".'

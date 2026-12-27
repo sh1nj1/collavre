@@ -46,6 +46,21 @@ its turn and continues when the reply arrives. A native agent turn supplies its
 task; a CLI agent passes the `task_id` from its prompt. The agent needs the
 tool in its tool selection and feedback permission on the creative.
 
+## Needs attention
+
+The card also becomes a pending **question** in one person's Needs attention
+list, even if they have the topic open. `Collavre::AiAgent::TaskRequester`
+picks the first of these who can answer (a person with feedback permission):
+
+1. the person the agent works for on this task,
+2. the author of the message that started the task,
+3. a person whose request led to it, when a cron or another agent started it,
+4. the creative's owner.
+
+Any public message from that person in the card's topic, or an inbox reply to the
+notification, settles it. Other members with write access get the ordinary
+notification. If nobody qualifies, the card is posted without a request.
+
 ## Answering (person)
 
 **Answer questions** on the message opens the form over the chat, like a slash

@@ -14,7 +14,7 @@ module Collavre
         The questions are posted as one message with a slide form: one question per card, with your
         recommended answer and the alternatives. People may answer all, some or none of them, and their
         answers come back as an ordinary text message that quotes each question, possibly reworded or
-        extended by hand. The call does not wait: end your turn after posting and continue when the reply arrives.
+        extended by hand. The person you work for also finds the card in their Needs attention list. The call does not wait: end your turn after posting and continue when the reply arrives.
 
         Each question is an object:
         - question (required): the question text.
@@ -43,7 +43,8 @@ module Collavre
         authorize!(task)
         card = QuestionCard.normalize(questions: questions, title: title)
         comment = Comment.create!(creative: task.creative, topic_id: task.topic_id, user: task.agent,
-                                  content: QuestionCard.markdown(card), question_card: card)
+                                  content: QuestionCard.markdown(card), question_card: card,
+                                  question_recipient_id: AiAgent::TaskRequester.resolve(task)&.id)
         { status: "posted", comment_id: comment.id, question_count: card["questions"].size,
           instruction: I18n.t("collavre.question_card.posted") }
       rescue ArgumentError, PermissionDeniedError => e
