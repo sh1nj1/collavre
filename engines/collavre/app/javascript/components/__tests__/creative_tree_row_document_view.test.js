@@ -849,3 +849,27 @@ describe("creative-tree-row in tree view", () => {
     expect(hidden.hasAttribute("aria-label")).toBe(false);
   });
 });
+
+test("the title row renders its server templates, including the chat button, and survives a restore", async () => {
+  await import("../creative_tree_row.js");
+  const { root } = page();
+  root.insertAdjacentHTML("afterbegin", `<creative-tree-row is-title>
+    <template data-part="description"><p>All items</p></template>
+    <template data-part="progress"><i class="progress"></i></template>
+    <template data-part="edit-icon"><i class="edit"></i></template>
+    <template data-part="edit-off-icon"><i class="edit-off"></i></template>
+    <template data-part="title-chat"><button class="title-chat"></button></template>
+    <template data-part="origin-link"><a class="origin"></a></template>
+  </creative-tree-row>`);
+  const row = root.firstElementChild;
+  await row.updateComplete;
+  expect(row.editIconHtml).toBe('<i class="edit"></i>');
+  expect(row.editOffIconHtml).toBe('<i class="edit-off"></i>');
+  const parts = ["h1 .title-chat", "h1 .origin", ".creative-progress-area .progress"];
+  parts.forEach(selector => expect(row.querySelector(selector)).not.toBeNull());
+
+  const restored = row.cloneNode(true);
+  row.replaceWith(restored);
+  await restored.updateComplete;
+  parts.forEach(selector => expect(restored.querySelectorAll(selector)).toHaveLength(1));
+});

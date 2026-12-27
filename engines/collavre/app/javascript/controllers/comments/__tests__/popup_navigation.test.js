@@ -106,3 +106,11 @@ test.each(['back', 'forward'])('skips a stale chat when moving %s', async direct
   expect(host._navigateToEntry).toHaveBeenCalledWith(expect.any(Object), direction)
   expect(host._isNavigating).toBe(false)
 })
+
+test('returns to Inbox Main from an All items history entry', async () => {
+  host.element.setAttribute('data-comments--attention-inbox-id-value', '8')
+  host.element.dataset.inboxMainId = '9'
+  await PopupController.prototype._navigateToEntry.call(host, { creativeId: '8', allItems: true })
+  expect(host.open).toHaveBeenCalledWith(null, { creativeId: '8', topicId: '9', allItems: true })
+  expect(host.openForCreative).not.toHaveBeenCalled()
+})

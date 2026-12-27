@@ -286,3 +286,14 @@ test('disconnecting a replaced controller keeps the current popup registered', (
     mobile.disconnect()
   }
 })
+
+test('a reload reopens Inbox Main when All items was open', () => {
+  Object.assign(popup.element.dataset, { inboxMainId: '9' })
+  popup.element.setAttribute('data-comments--attention-inbox-id-value', '8')
+  popup.element.setAttribute('data-all-items', '')
+  popup.open = jest.fn().mockResolvedValue()
+  mobile.save()
+  expect(mobile.restore()).toBe(true)
+  expect(popup.open).toHaveBeenCalledWith(null, { creativeId: '8', topicId: '9', allItems: true })
+  expect(popup.openForCreative).not.toHaveBeenCalled()
+})
