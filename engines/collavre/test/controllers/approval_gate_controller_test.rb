@@ -23,6 +23,18 @@ class ApprovalGateControllerTest < ActionDispatch::IntegrationTest
     ActiveJob::Base.queue_adapter = @old_adapter
   end
 
+  test "starting a sub-topic on a pending gate leaves the approval pending" do
+    get creative_comments_path(@creative), params: { topic_id: @task.topic_id }
+    assert_select "#comment_#{@comment.id}[data-sub-topic-startable=true] button.sub-topic-comment-btn"
+
+    post creative_sub_topics_path(@creative), params: { comment_id: @comment.id }, as: :json
+
+    assert_response :created
+    assert_equal @comment.id, Collavre::Topic.find(response.parsed_body["id"]).anchor_comment_id
+    assert_nil @comment.reload.action_executed_at
+    assert_equal "pending_approval", @task.reload.status
+  end
+
   test "pending gate renders approve deny and optional reason without editable action" do
     get creative_comments_path(@creative), params: { topic_id: @task.topic_id }
     assert_response :success

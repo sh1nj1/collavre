@@ -4,7 +4,7 @@
 <% has_pending_action = comment.approval_action? && comment.action_executed_at.blank? %>
 <%# An inbox System message is answered in the chat it came from, so its Reply button takes the sub-topic slot. %>
 <% inbox_destination = inbox_system ? (comment.user_id ? comment.inbox_reply : comment.quoted_comment) : nil %>
-<% sub_topic_startable = comment_topic.present? && !inbox_system && !comment_topic.sub_topic? && !comment_topic.history? && !has_pending_action && !comment.private? %>
+<% sub_topic_startable = comment_topic.present? && !inbox_system && !comment_topic.sub_topic? && !comment_topic.history? && !comment.private? %>
 <% sub_topic_reference = local_assigns[:reference_comment_id].present? && local_assigns[:reference_comment_id] == comment.id %>
 <% approver_id = comment.approver_id %>
 <% has_engine_login = comment.task&.trigger_event_payload&.key?("engine_login") %>
