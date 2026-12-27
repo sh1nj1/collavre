@@ -21,6 +21,7 @@ en:
         details: |-
           The agent posts typed questions (single choice, multiple choice, text, number, yes/no) with its recommended answers.
           People page through one question per card, answer any of them, and the answers return as an ordinary message quoting each question.
+          The person the agent works for also finds the card in their Needs attention list until they answer in the topic.
       creative_attach_files_service:
         summary: Attach agent-written text (markdown, HTML, SVG) to a Creative.
         details: |-

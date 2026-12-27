@@ -9,6 +9,9 @@ module Collavre
 
       included do
         attribute :skip_create_notifications, :boolean, default: false
+        # Who a question card asks. Only the create notification needs it, so it
+        # travels in the job's event instead of a column.
+        attribute :question_recipient_id, :integer
         before_update :advance_notification_revision, if: :notification_relevant_change?
         after_create_commit :enqueue_create_notifications, if: :notification_eligible_on_create?
       end
@@ -32,6 +35,7 @@ module Collavre
           "content" => content,
           "regular_notification" => regular_notification_eligible?,
           "approval_notification" => approval_notification_eligible?,
+          "question_recipient_id" => question_recipient_id,
           "revision" => notification_revision
         }
       end
@@ -57,9 +61,10 @@ module Collavre
         case kind.to_s
         when "created"
           if event["regular_notification"]
+            asked = notify_question_recipient("created", notification_content, event["question_recipient_id"])
             # Mentions first: write users may wait for a judge.
-            notify_mentions("created", notification_content)
-            notify_write_users("created", notification_content)
+            notify_mentions("created", notification_content, except: asked)
+            notify_write_users("created", notification_content, except: asked)
           end
           notify_approver("created") if event["approval_notification"]
         when "ai_completion"
@@ -199,10 +204,27 @@ module Collavre
         recipients
       end
 
-      def notify_write_users(kind, notification_content)
+      # The person a question card asks has to act on it, so they are told even
+      # while they have the chat open. Returns them: this is their only notice.
+      # Their access may have changed while the job was queued, so check it again.
+      def notify_question_recipient(kind, notification_content, recipient_id)
+        recipient = Collavre.user_class.find_by(id: recipient_id) if recipient_id
+        return unless recipient && user && creative.has_permission?(recipient, :feedback)
+
+        notice = create_inbox_comment(
+          recipient,
+          "collavre.inbox.question_asked",
+          { user: user.display_name, comment: notification_content, creative: creative_markdown_link },
+          delivery_key: notification_delivery_key(kind, "question", recipient)
+        )
+        track_attention(notice, recipient, "question")
+        recipient
+      end
+
+      def notify_write_users(kind, notification_content, except: nil)
         return unless user
 
-        recipients = notification_recipients(notification_content)
+        recipients = notification_recipients(notification_content).without(except)
         return if recipients.empty?
 
         InboxNotices::Gate.new(self, notification_content).deliver do
@@ -223,8 +245,8 @@ module Collavre
         )
       end
 
-      def notify_mentions(kind, notification_content)
-        mentioned_users(notification_content).each do |mentioned|
+      def notify_mentions(kind, notification_content, except: nil)
+        mentioned_users(notification_content).without(except).each do |mentioned|
           notice = create_inbox_comment(
             mentioned,
             creative.has_permission?(mentioned, :feedback) ? "collavre.inbox.user_mentioned" : "collavre.inbox.mention_without_message",

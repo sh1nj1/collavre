@@ -90,6 +90,131 @@ module Collavre
         assert_equal I18n.t("collavre.question_card.errors.question_required", number: 1), result[:error]
       end
 
+      test "the card waits in the requester's Needs attention list until they answer" do
+        card = ask_and_deliver(title: "Release plan")
+
+        attention = InboxAttention.find_by!(source_comment: card)
+        assert_equal [ "question", "pending", @user, @agent ],
+          [ attention.kind, attention.state, attention.recipient, attention.actor ]
+        assert_equal [ @creative, @topic ], [ attention.source_creative, attention.source_topic ]
+        assert_equal 1, InboxAttention.waiting_count_for(@user)
+        assert_includes attention.inbox_comment.content, "Release plan"
+
+        @topic.comments.create!(creative: @creative, user: @user, content: "PostgreSQL", skip_dispatch: true)
+        assert_equal %w[done replied], attention.reload.slice(:state, :resolved_via).values
+      end
+
+      test "answering from the inbox reaches the topic and settles the card" do
+        attention = InboxAttention.find_by!(source_comment: ask_and_deliver)
+        inbox = Creative.inbox_for(@user)
+        reply = inbox.comments.build(topic: inbox.system_topic, user: @user, content: "PostgreSQL")
+
+        assert InboxReplyService.save(reply, alarm_id: attention.inbox_comment_id)
+        assert_equal "PostgreSQL", @topic.comments.order(:id).last.content
+        assert_equal "replied", attention.reload.resolved_via
+      end
+
+      test "a requester who has the topic open is still asked" do
+        CommentPresenceStore.stub(:list, [ @user.id ]) do
+          assert InboxAttention.exists?(source_comment: ask_and_deliver, recipient: @user)
+        end
+      end
+
+      test "the asked person gets one notification while other members get the ordinary one" do
+        member = share_with("Member", :write)
+        card = ask_and_deliver(questions: [ { "question" => "@#{@user.name}: which database?" } ])
+
+        notices = Comment.where(quoted_comment: card, user_id: nil)
+        assert_equal [ Creative.inbox_for(@user), Creative.inbox_for(member) ].map(&:id).sort,
+          notices.pluck(:creative_id).sort
+        assert_equal [ @user ], InboxAttention.where(source_comment: card).map(&:recipient)
+      end
+
+      test "an anchor written by an agent asks the person it works for" do
+        requester = share_with("Requester", :feedback)
+        @anchor.update_columns(user_id: @agent.id)
+        payload = @anchor.reload.dispatch_payload
+
+        @task.update!(trigger_event_payload: payload.merge(workspace_user_id: requester.id))
+        assert_equal requester, asked_person
+
+        @task.update!(trigger_event_payload: payload.merge(workspace_user_id: nil),
+                      usage_attribution: { "requester_ids" => [ requester.id ] })
+        assert_equal requester, asked_person
+      end
+
+      test "a merged turn without one principal asks the author of its trigger message" do
+        author = share_with("Author", :feedback)
+        @anchor.update_columns(user_id: author.id)
+        @task.update!(trigger_event_payload: @anchor.reload.dispatch_payload.merge(workspace_user_id: nil),
+                      usage_attribution: { "requester_ids" => [ @user.id, author.id ] })
+
+        assert_equal author, asked_person
+      end
+
+      test "falls back to the creative owner when nobody else can answer" do
+        stranger = User.create!(name: "Stranger", email: "stranger@test.test", password: "password123")
+        @anchor.update_columns(user_id: @agent.id)
+        @task.update!(trigger_event_payload: @anchor.reload.dispatch_payload, usage_attribution: {})
+        assert_equal @user, asked_person
+
+        @task.update!(usage_attribution: { "requester_ids" => [ stranger.id ] })
+        assert_equal @user, asked_person
+      end
+
+      test "a card without a person to ask is still posted" do
+        @anchor.update_columns(user_id: @agent.id)
+        @creative.update_columns(user_id: @agent.id)
+        @task.update!(trigger_event_payload: @anchor.reload.dispatch_payload, usage_attribution: {})
+
+        assert_not InboxAttention.exists?(source_comment: ask_and_deliver)
+      end
+
+      test "a requester who loses access before delivery does not receive the questions" do
+        requester = share_with("Requester", :feedback)
+        @task.update!(trigger_event_payload: @anchor.dispatch_payload.merge(workspace_user_id: requester.id))
+        share = CreativeShare.find_by!(creative: @creative, user: requester)
+
+        card = ask_and_deliver { share.destroy! }
+
+        assert_not InboxAttention.exists?(source_comment: card)
+        assert_not Comment.exists?(quoted_comment: card, creative: Creative.inbox_for(requester))
+      end
+
+      test "a requester downgraded to read before delivery is not asked" do
+        requester = share_with("Requester", :feedback)
+        @task.update!(trigger_event_payload: @anchor.dispatch_payload.merge(workspace_user_id: requester.id))
+        share = CreativeShare.find_by!(creative: @creative, user: requester)
+
+        card = ask_and_deliver { share.update!(permission: :read) }
+
+        assert_not InboxAttention.exists?(source_comment: card)
+        assert_not Comment.exists?(quoted_comment: card, creative: Creative.inbox_for(requester))
+      end
+
+      # The block runs after the card is posted, while its notification is queued.
+      def ask_and_deliver(**args)
+        previous = ActiveJob::Base.queue_adapter
+        ActiveJob::Base.queue_adapter = :test
+        result = nil
+        result = ask(**args)
+        yield if block_given?
+        perform_enqueued_jobs(only: CommentNotificationJob)
+        Comment.find(result.fetch(:comment_id))
+      ensure
+        ActiveJob::Base.queue_adapter = previous
+      end
+
+      def asked_person
+        InboxAttention.find_by(source_comment: ask_and_deliver)&.recipient
+      end
+
+      def share_with(name, permission)
+        User.create!(name: name, email: "#{name.downcase}@test.test", password: "password123").tap do |user|
+          CreativeShare.create!(creative: @creative, user: user, permission: permission)
+        end
+      end
+
       test "is discoverable and runnable through the meta tool" do
         meta = ::Tools::MetaToolService.new
         params = meta.call(action: "get", tool_name: "question_card").fetch(:tool).fetch(:params)
