@@ -22,8 +22,9 @@ The first matching rule wins.
 `InboxNotices::PersonRequest` decides whether a person asked for the work. It reads
 the messages that started the turn, including merged ones. A turn that continues
 after a delegation or an approval names the turn it continues in
-`continued_task_id`, and the search follows that chain. A message an agent wrote
-with a person's token does not count as the person's request.
+`continued_task_id`, and an automatic loop step names the previous turn as its
+source task; the search follows both. A message that an agent, a schedule or a
+workflow wrote under a person's name does not count as the person's request.
 
 ## The judge
 

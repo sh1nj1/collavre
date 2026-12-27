@@ -57,16 +57,17 @@ module Collavre
         case kind.to_s
         when "created"
           if event["regular_notification"]
-            notify_write_users("created", notification_content)
+            # Mentions first: write users may wait for a judge.
             notify_mentions("created", notification_content)
+            notify_write_users("created", notification_content)
           end
           notify_approver("created") if event["approval_notification"]
         when "ai_completion"
           return unless user&.ai_user?
           return if private? || suppress_inbox_notification?
 
-          notify_write_users("ai_completion", notification_content)
           notify_mentions("ai_completion", notification_content)
+          notify_write_users("ai_completion", notification_content)
         else
           raise ArgumentError, "Unknown comment notification kind: #{kind}"
         end

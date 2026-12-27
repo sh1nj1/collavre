@@ -21,11 +21,29 @@ module Collavre
         refute PersonRequest.started?(turn_for(@child_agent))
       end
 
-      test "a message an agent or a cron wrote under a person's name is not" do
-        %w[mcp_user_token cron].each do |source|
+      test "a message an agent, a cron or a workflow wrote under a person's name is not" do
+        %w[mcp_user_token cron workflow_start].each do |source|
           refute PersonRequest.started?(turn_for(@owner, authorship: CommentAuthorship.new(source: source))), source
         end
         assert PersonRequest.started?(turn_for(@owner, authorship: CommentAuthorship.new(source: "loop_manual_resume")))
+      end
+
+      test "an automatic loop instruction keeps the origin of the turn before it" do
+        %w[loop_continue loop_retry loop_verification_failed].each do |source|
+          by_person = turn_for(@owner, authorship: CommentAuthorship.new(source: source, source_task: @parent))
+          by_workflow = turn_for(@owner, authorship: CommentAuthorship.new(
+            source: source, source_task: turn_for(@owner, authorship: CommentAuthorship.new(source: "workflow_start"))
+          ))
+
+          assert PersonRequest.started?(by_person), source
+          refute PersonRequest.started?(by_workflow), source
+        end
+      end
+
+      test "a message written with a person's token does not take over the origin of the turn that wrote it" do
+        task = turn_for(@owner, authorship: CommentAuthorship.new(source: "mcp_user_token", source_task: @parent))
+
+        refute PersonRequest.started?(task)
       end
 
       test "a person's message merged into an agent's turn counts" do

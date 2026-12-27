@@ -121,6 +121,22 @@ module Collavre
         end
       end
 
+      test "a mention is delivered before the judge is asked" do
+        @owner.update!(searchable: true)
+        CreativeShare.create!(creative: @creative, user: users(:two), permission: :write, shared_by: @owner)
+        comment = post(@agent, "@#{@owner.name}: check this")
+        notices = Creative.inbox_for(@owner).comments.where(quoted_comment: comment)
+        seen = nil
+        judge = Object.new
+        judge.define_singleton_method(:probability) { seen = notices.count; 0.9 }
+
+        %w[created ai_completion].each_with_index do |kind, index|
+          ActivityLog.where(comment: comment).delete_all
+          DecisionJudge.stub(:new, ->(*) { judge }) { comment.deliver_notifications(kind, comment.notification_event) }
+          assert_equal index + 1, seen, kind
+        end
+      end
+
       test "nothing is judged when nobody would be notified" do
         CommentPresenceStore.add(@creative.id, @owner.id)
 
