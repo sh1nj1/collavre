@@ -314,9 +314,8 @@
         content_tag(:template, data: { part: "title-chat" }) do
           if authenticated? && params[:tags].blank?
             label = t("collavre.inbox_chat.open")
-            button_tag svg_tag("comment.svg", class: "comment-icon"),
-              type: "button", class: "comments-btn creative-action-btn all-items-chat",
-              title: label, aria: { label: label }, data: { all_items_chat: true }
+            creative_chat_button(extra_class: "all-items-chat", title: label,
+                                 aria: { label: label }, data: { all_items_chat: true })
           end
         end,
         "dom-id": "creative-markdown-block",

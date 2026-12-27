@@ -17,6 +17,9 @@ class InboxChatTest < ApplicationSystemTestCase
   end
 
   test "home shares messages and drafts with Inbox Main without overriding the menu preference" do
+    home = find(".creative-row-end .all-items-chat")
+    bubble = find("#creative-#{@inbox.id} .creative-row-end .comments-btn")
+    assert_in_delta bubble.evaluate_script("this.getBoundingClientRect().right"), home.evaluate_script("this.getBoundingClientRect().right"), 1
     composer.set("Draft in Main")
     page.refresh
     assert_home
@@ -63,13 +66,29 @@ class InboxChatTest < ApplicationSystemTestCase
     2.times do |index|
       find("#comment_#{@decision.id} .inbox-review").click
       within "#comment_#{@decision.id} .creative-quote-review .inbox-conclusion" do
-        assert_selector "option", text: "Checkout policy", visible: :all
-        find("option[value='#{@destination.id}']", visible: :all).select_option
+        assert_no_selector "select"
+        destination = find("#inbox-destination")
+        row = "#inbox-results .link-result-item[data-id='#{@destination.id}']"
+        assert_selector row, text: "Checkout policy"
+        if index.zero?
+          find(row).click
+          assert_selector ".inbox-before"
+          destination.set("Missing destination")
+          assert_no_selector ".inbox-before"
+          assert_button "Add conclusion", disabled: true
+          assert_selector "#inbox-results .link-popup-message", text: I18n.t("collavre.inbox_chat.none")
+        end
+        destination.set("Checkout")
+        assert_selector row
+        destination.send_keys(:return)
+        assert_no_selector "#inbox-results"
         assert_selector ".inbox-before", text: @destination.description
         assert_text @user.name
         assert_equal "Existing decision", find("textarea").value
         find("textarea").set("Retry three times")
-        click_button(index.zero? ? "Cancel" : "Add conclusion")
+        within ".approval-decisions" do
+          click_button(index.zero? ? "Cancel" : "Add conclusion")
+        end
       end
       assert_no_selector ".inbox-conclusion"
       assert_equal "Checkout policy", @destination.reload.description if index.zero?
@@ -78,6 +97,25 @@ class InboxChatTest < ApplicationSystemTestCase
     assert_selector "#creative-#{@destination.id}", text: "Retry three times"
     refute_includes @destination.reload.description, @decision.content
     assert_equal "Existing decision", @decision.reload.content
+  end
+
+  test "a background refresh keeps the inline review on the same message" do
+    source = "#comment_#{@decision.id}"
+    find("#{source} .inbox-review").click
+    row = "#inbox-results .link-result-item[data-id='#{@destination.id}']"
+    assert_selector row
+    refresh_messages
+    find(row).click
+    assert_selector ".inbox-before"
+    find(".inbox-conclusion textarea").set("Edited during review")
+    refresh_messages
+    within source do
+      assert_selector ".inbox-before", text: "Checkout policy"
+      assert_equal "Edited during review", find(".inbox-conclusion textarea").value
+      click_button "Add conclusion"
+      assert_selector "a", text: "Conclusion added"
+    end
+    assert_includes @destination.reload.description, "Edited during review"
   end
 
   test "dismissing a selected chat at the root returns to Main before collapsing" do
@@ -121,7 +159,9 @@ class InboxChatTest < ApplicationSystemTestCase
     item = find("#comment_#{@decision.id}")
     item.find(".comment-action-container .inbox-review").click
     within item do
-      assert_selector ".creative-quote-review input[type=search]"
+      find("#inbox-results .link-result-item[data-id='#{@destination.id}']").click
+      assert_selector ".inbox-before", text: "Checkout policy"
+      assert_no_selector "#inbox-results"
       click_button "Cancel"
     end
     assert_no_selector ".inbox-conclusion"
@@ -147,6 +187,14 @@ class InboxChatTest < ApplicationSystemTestCase
   end
 
   private
+
+  def refresh_messages
+    page.evaluate_async_script(<<~JS)
+      const done = arguments[0], popup = document.getElementById("comments-popup")
+      const list = window.Stimulus.getControllerForElementAndIdentifier(popup, "comments--list")
+      list.loadInitialComments({ keepPosition: true }).then(done)
+    JS
+  end
 
   def assert_home
     assert_selector "#comments-popup[data-all-items][data-creative-id='#{@inbox.id}']"

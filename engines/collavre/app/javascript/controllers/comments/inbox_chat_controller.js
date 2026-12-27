@@ -3,7 +3,7 @@ import chatHistory from '../../lib/chat_history'
 import csrfFetch from '../../lib/api/csrf_fetch'
 import { setCreativeTitle } from '../../lib/creative_title'
 import { collavreMountPath } from '../../lib/utils/creative_link_url'
-import { refreshRow } from '../../modules/creative_row_editor/tree_refresh'
+import { invalidateCreativeTree } from '../../lib/creative_tree_invalidation'
 
 const headers = { 'Content-Type': 'application/json', Accept: 'application/json' }
 
@@ -17,7 +17,7 @@ export function draftKeywords(text) {
 }
 
 export default class extends Controller {
-  static targets = ['suggestions', 'results', 'panel', 'query', 'destination', 'details', 'before', 'audience', 'text', 'error', 'apply', 'length']
+  static targets = ['suggestions', 'results', 'panel', 'picker', 'destination', 'details', 'before', 'audience', 'text', 'error', 'apply', 'length']
   static values = { suggestions: String, labels: Object }
 
   get form() { return this.application.getControllerForElementAndIdentifier(this.element, 'comments--form') }
@@ -142,60 +142,79 @@ export default class extends Controller {
       return
     }
     this.sourceButton = currentTarget
-    this.queryTarget.value = ''
+    this.destinationTarget.value = ''
     this.textTarget.value = item.querySelector('[data-comment-target="content"]').innerText.trim()
+    this.resetPreview()
     this.hide()
-    item.append(this.panelTarget)
     this.panelTarget.hidden = false
     this.panelTarget.querySelector('details').open = true
-    this.queryTarget.focus()
-    this.search()
+    this.attachReview(item, this.panelTarget)
+  }
+
+  attachReview(item, panel) {
+    item.append(panel)
+    // Moving the card reconnects the nested picker on the next Stimulus turn.
+    queueMicrotask(() => {
+      if (panel.hidden || !this.hasDestinationTarget || this.destinationId) return
+      if (document.activeElement === this.sourceButton || document.activeElement === document.body) this.destinationTarget.focus()
+    })
   }
 
   abortPreview() {
-    clearTimeout(this.searchTimer)
     this.read?.abort()
   }
 
   // A topic refresh can replace the whole message while the card is inline.
   panelTargetDisconnected(panel) {
     if (this.element.contains(panel) || !this.hasSuggestionsTarget) return
-    this.abortPreview()
-    panel.hidden = true
-    this.suggestionsTarget.after(panel)
+    const source = panel.closest('.comment-item')
+    const replacement = source?.id ? document.getElementById(source.id) : null
+    const button = replacement?.querySelector('.inbox-review')
+    if (button && this.ownInbox && this.element.contains(button) && replacement.dataset.topicId === source.dataset.topicId) {
+      this.sourceButton = button
+      return this.attachReview(replacement, panel)
+    }
+    this.closePanel(panel)
   }
 
   cancel() {
     if (!this.saving && this.hasPanelTarget && !this.panelTarget.hidden) this.closePanel()
   }
 
-  closePanel() {
+  closePanel(panel = this.panelTarget) {
     this.abortPreview()
-    this.panelTarget.hidden = true
-    this.suggestionsTarget.after(this.panelTarget)
+    panel.hidden = true
+    this.suggestionsTarget.after(panel)
   }
 
   resetPreview() {
     this.abortPreview()
+    this.destinationId = null
     this.version = null
     this.detailsTarget.hidden = true
     this.errorTarget.textContent = ''
     this.validate()
   }
 
-  search() {
+  chooseDestination() {
+    if (this.destinationId) return this.destinationTarget.select()
+    const picker = this.application.getControllerForElementAndIdentifier(this.pickerTarget, 'inline-creative-picker')
+    if (!picker?.listTarget.hidden) return
+    picker.open(null, item => this.preview(item), null, {
+      lookup: async query => {
+        const rows = await this.fetchPreview('?search=' + encodeURIComponent(query))
+        return rows?.map(row => ({ id: row.id, description: row.title + ' · #' + row.id }))
+      }
+    })
+  }
+
+  destinationChanged() {
     this.resetPreview()
-    this.destinationTarget.replaceChildren(new Option(this.labelsValue.choose, ''))
-    const query = this.queryTarget.value.trim()
-    this.searchTimer = setTimeout(async () => {
-      const rows = await this.fetchPreview('?search=' + encodeURIComponent(query))
-      if (!rows) return
-      if (!rows.length) this.destinationTarget.replaceChildren(new Option(this.labelsValue.none, ''))
-      for (const row of rows) this.destinationTarget.add(new Option(row.title + ' · #' + row.id, row.id))
-    }, query ? 300 : 0)
+    this.chooseDestination()
   }
 
   async fetchPreview(path) {
+    this.abortPreview()
     this.read = new AbortController()
     const { signal } = this.read
     try {
@@ -208,10 +227,10 @@ export default class extends Controller {
     }
   }
 
-  async preview() {
+  async preview({ id, label }) {
     this.resetPreview()
-    const id = this.destinationTarget.value
-    if (!id) return
+    this.destinationTarget.value = label
+    this.destinationId = id
     const data = await this.fetchPreview('/' + id)
     if (!data) return
     this.beforeTarget.textContent = data.before
@@ -230,7 +249,7 @@ export default class extends Controller {
 
   async apply() {
     if (this.applyTarget.disabled || !this.ownInbox) return
-    const id = this.destinationTarget.value
+    const id = this.destinationId
     this.setSaving(true)
     try {
       const response = await csrfFetch(this.panelTarget.dataset.url + '/' + id, {
@@ -254,17 +273,16 @@ export default class extends Controller {
 
   setSaving(saving) {
     this.saving = saving
-    this.panelTarget.querySelectorAll('input, select, textarea, button').forEach(el => { el.disabled = saving })
+    this.panelTarget.querySelectorAll('input, textarea, button').forEach(el => { el.disabled = saving })
     this.validate()
   }
 
   applied(id) {
     const link = document.createElement('a')
     link.href = creativePath(id)
-    link.textContent = this.labelsValue.applied + ' · ' + this.destinationTarget.selectedOptions[0].textContent
+    link.textContent = this.labelsValue.applied + ' · ' + this.destinationTarget.value
     this.sourceButton.closest('.comment-item').append(link)
     this.sourceButton.remove()
-    document.dispatchEvent(new CustomEvent('workspace-tree:invalidate'))
-    refreshRow(document.querySelector('.creative-tree[data-id="' + id + '"]'))
+    invalidateCreativeTree()
   }
 }

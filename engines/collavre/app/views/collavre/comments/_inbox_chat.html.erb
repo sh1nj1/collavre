@@ -11,24 +11,23 @@
                action: "keydown.esc->comments--inbox-chat#cancel:stop" }
 } do %>
   <div class="inbox-conclusion">
-    <p><%= t("collavre.inbox_chat.note") %></p>
-    <label for="inbox-destination"><%= t("collavre.inbox_chat.target") %></label>
-    <input type="search" aria-label="<%= t("collavre.inbox_chat.search") %>" autocomplete="off" data-action="input->comments--inbox-chat#search"
-             placeholder="<%= t("collavre.inbox_chat.search") %>" data-comments--inbox-chat-target="query">
-    <select id="inbox-destination" data-comments--inbox-chat-target="destination" data-action="change->comments--inbox-chat#preview"></select>
+    <small><%= t("collavre.inbox_chat.note") %></small>
+    <%= render "collavre/shared/creative_destination", owner: "comments--inbox-chat", prefix: "inbox", inline: true,
+               label: t("collavre.inbox_chat.target"), placeholder: t("collavre.inbox_chat.search"), empty: t("collavre.inbox_chat.none") %>
     <div data-comments--inbox-chat-target="details" hidden>
-      <strong><%= t("collavre.inbox_chat.current") %></strong>
+      <strong class="modal-dialog-label"><%= t("collavre.inbox_chat.current") %></strong>
       <div class="inbox-before" data-comments--inbox-chat-target="before"></div>
-      <strong><%= t("collavre.inbox_chat.audience") %></strong>
-      <div data-comments--inbox-chat-target="audience"></div>
+      <strong class="modal-dialog-label"><%= t("collavre.inbox_chat.audience") %></strong>
+      <span data-comments--inbox-chat-target="audience"></span>
     </div>
-    <label><%= t("collavre.inbox_chat.addition") %>
-      <textarea rows="4" maxlength="1200" required data-comments--inbox-chat-target="text" data-action="input->comments--inbox-chat#validate"></textarea>
+    <label class="modal-dialog-field">
+      <span class="modal-dialog-label"><%= t("collavre.inbox_chat.addition") %></span>
+      <textarea class="modal-dialog-input" rows="3" maxlength="1200" required data-comments--inbox-chat-target="text" data-action="input->comments--inbox-chat#validate"></textarea>
     </label>
     <small data-comments--inbox-chat-target="length" hidden><%= t("collavre.inbox_chat.length") %></small>
     <div role="alert" data-comments--inbox-chat-target="error"></div>
     <%= render "collavre/creative_change_sets/review_actions",
-               approve_label: t("collavre.inbox_chat.apply"), reject_label: t("app.cancel"), disabled: true,
+               approve_label: t("collavre.inbox_chat.apply"), reject_label: t("app.cancel"), cancel: true, disabled: true,
                approve_data: { action: "comments--inbox-chat#apply", "comments--inbox-chat-target": "apply" },
                reject_data: { action: "comments--inbox-chat#cancel" } %>
   </div>

@@ -2,10 +2,10 @@
 // browsable mini-tree instead (empty input => tree, >= MIN_QUERY chars => search).
 const MIN_QUERY = 2
 
-// The typed text as a search query; '' when it is too short to search.
+// Only the tree picker requires two characters. Scoped lookups accept single characters.
 export function searchQuery(picker) {
     const query = picker.inputTarget.value.trim()
-    return query.length < MIN_QUERY ? '' : query
+    return picker.lookup || query.length >= MIN_QUERY ? query : ''
 }
 
 // Enter and Tab select the highlighted row, but only a row the user can have

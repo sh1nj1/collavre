@@ -91,19 +91,21 @@ module Collavre
         badge_index.index([ origin ])
         unread_count = badge_index.unread_count_for(origin)
       end
-      classes = [ "comments-btn", "creative-action-btn" ]
-      classes << "no-comments" if comments_count.zero?
-      @creative_comment_icon ||= svg_tag("comment.svg", class: "comment-icon")
       badge_id = "comment-badge-#{origin.id}"
       stream = turbo_stream_from [ Current.user, origin, :comment_badge ]
       badge = render_comment_badge(unread_count, badge_id, comments_count)
-      stream + button_tag(
-        @creative_comment_icon + badge,
+      stream + creative_chat_button(
+        badge: badge, extra_class: ("no-comments" if comments_count.zero?),
         name: "show-comments-btn",
         aria: { label: t("collavre.comments.inbox_view_chat"), describedby: badge_id },
-        data: { creative_id: creative.id, can_comment: true, creative_snippet: creative.creative_snippet },
-        class: classes.join(" ")
+        data: { creative_id: creative.id, can_comment: true, creative_snippet: creative.creative_snippet }
       )
+    end
+
+    def creative_chat_button(extra_class:, badge: nil, **options)
+      @creative_comment_icon ||= svg_tag("comment.svg", class: "comment-icon")
+      button_tag safe_join([ @creative_comment_icon, badge ]), type: "button",
+        class: class_names("comments-btn", "creative-action-btn", extra_class), **options
     end
 
     def render_comment_badge(unread_count, badge_id, comments_count)

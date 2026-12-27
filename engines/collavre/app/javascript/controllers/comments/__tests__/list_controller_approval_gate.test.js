@@ -56,6 +56,16 @@ test.each(['approve', 'deny'])('%s buttons of a creative change set are left to 
   expect(fetch).not.toHaveBeenCalled()
 })
 
+test.each(['approve', 'cancel'])('inline review %s never submits a comment decision', action => {
+  const controller = Object.create(ListController.prototype)
+  const button = document.querySelector('button')
+  button.removeAttribute('data-comment-id')
+  button.className = `${action}-comment-btn`
+  controller.decideComment = jest.fn()
+  controller.handleClick({ target: button, preventDefault: jest.fn() })
+  expect(controller.decideComment).not.toHaveBeenCalled()
+})
+
 test('missing CSRF metadata prevents a request', () => {
   document.head.replaceChildren()
   expect(() => approvalRequestOptions(document.querySelector('button'))).toThrow('Missing CSRF meta tag')

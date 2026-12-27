@@ -6,8 +6,7 @@ import { jest } from '@jest/globals'
 
 const csrfFetch = jest.fn()
 jest.unstable_mockModule('../../../lib/api/csrf_fetch', () => ({ default: csrfFetch }))
-const refreshRow = jest.fn()
-jest.unstable_mockModule('../../../modules/creative_row_editor/tree_refresh', () => ({ refreshRow }))
+const { default: Picker } = await import('../../inline_creative_picker_controller')
 const { default: InboxChat, draftKeywords } = await import('../inbox_chat_controller')
 
 test('Korean particles, mentions and slash commands do not become search terms', () => {
@@ -23,12 +22,16 @@ describe('Inbox chat', () => {
     document.body.innerHTML = `
       <div data-controller="comments--inbox-chat" data-creative-id="8" data-inbox-main-id="9"
            data-comments--attention-inbox-id-value="8" data-comments--inbox-chat-suggestions-value="/hints"
-           data-comments--inbox-chat-labels-value='{"choose":"Pick","conflict":"Changed","failed":"Failed","none":"Nothing","continue":"Continue","preview":"Open","applied":"Added"}'>
+           data-comments--inbox-chat-labels-value='{"conflict":"Changed","failed":"Failed","continue":"Continue","preview":"Open","applied":"Added"}'>
         <h3 id="comments-popup-title">All items</h3>
         <div ${attr}="suggestions" hidden><div ${attr}="results"></div></div>
         <div ${attr}="panel" data-url="/conclusions"><details open>
-          <input ${attr}="query">
-          <select ${attr}="destination"><option value="31">Policy</option></select>
+          <div ${attr}="picker" data-controller="inline-creative-picker" data-link-creative-no-results-text="Nothing"
+               data-action="focusout->inline-creative-picker#closeOnFocusOut">
+            <input ${attr}="destination" data-inline-creative-picker-target="input" value="Policy"
+                   data-action="focus->comments--inbox-chat#chooseDestination input->comments--inbox-chat#destinationChanged input->inline-creative-picker#_debouncedSearch">
+            <ul data-inline-creative-picker-target="list" hidden></ul>
+          </div>
           <textarea ${attr}="text" maxlength="1200">Confirmed</textarea>
           <button ${attr}="apply"></button><small ${attr}="length"></small>
           <div ${attr}="details"><div ${attr}="before"></div><div ${attr}="audience"></div></div><div ${attr}="error"></div>
@@ -36,6 +39,7 @@ describe('Inbox chat', () => {
       </div>`
     app = Application.start()
     app.register('comments--inbox-chat', InboxChat)
+    app.register('inline-creative-picker', Picker)
     await new Promise(resolve => setTimeout(resolve, 0))
     chat = app.getControllerForElementAndIdentifier(document.body.firstElementChild, 'comments--inbox-chat')
     form = {
@@ -51,7 +55,6 @@ describe('Inbox chat', () => {
     document.body.replaceChildren()
     jest.useRealTimers()
     csrfFetch.mockReset()
-    refreshRow.mockReset()
   })
 
   test('skip private messages, attachments, edits and other topics', async () => {
@@ -96,11 +99,41 @@ describe('Inbox chat', () => {
     expect(chat.panelTarget.parentElement).toBe(chat.element)
   })
 
+  test('a refresh never takes focus from the composer or a different field', async () => {
+    const otherField = document.body.appendChild(document.createElement('textarea'))
+    otherField.focus()
+    const item = await openReview()
+    expect(document.activeElement).toBe(otherField)
+    item.removeAttribute('id')
+    item.remove()
+    await jest.advanceTimersByTimeAsync(0)
+    expect(chat.panelTarget.hidden).toBe(true)
+    expect(csrfFetch).not.toHaveBeenCalled()
+  })
+
+  test('a background refresh keeps edits on the original message and reconnects its button', async () => {
+    csrfFetch.mockResolvedValueOnce(ok([]))
+    const item = await openReview()
+    chat.textTarget.value = 'During review'
+    chat.destinationId = 31
+    const updated = item.cloneNode(false)
+    updated.innerHTML = '<button class="inbox-review"></button>'
+    item.replaceWith(updated)
+    await jest.advanceTimersByTimeAsync(0)
+    expect(chat.panelTarget.parentElement).toBe(updated)
+    expect(chat.sourceButton).toBe(updated.firstElementChild)
+    expect(chat.textTarget.value).toBe('During review')
+    expect(csrfFetch).toHaveBeenCalledTimes(1)
+  })
+
   test('stale versions require fresh confirmation and preserve the edited text', async () => {
+    chat.destinationId = 31
     chat.version = 'old'
     csrfFetch.mockResolvedValueOnce({ status: 409 })
     await chat.apply()
     expect(chat.errorTarget.textContent).toBe('Changed')
+    expect(chat.destinationId).toBeNull()
+    expect(chat.destinationTarget.value).toBe('')
     expect(chat.textTarget.value).toBe('Confirmed')
     expect(chat.applyTarget.disabled).toBe(true)
     expect(chat.detailsTarget.hidden).toBe(true)
@@ -122,6 +155,7 @@ describe('Inbox chat', () => {
   const openReview = async (creativeId = '8') => {
     const item = document.createElement('div')
     item.className = 'comment-item'
+    item.id = 'comment_42'
     item.dataset.creativeId = creativeId
     item.innerHTML = '<div data-comment-target="content"></div><button></button>'
     // jsdom has no layout, so innerText is not implemented.
@@ -271,20 +305,28 @@ describe('Inbox chat', () => {
     csrfFetch.mockResolvedValueOnce(ok([{ id: 31, title: 'Policy' }]))
     const item = await openReview()
     expect(chat.panelTarget.parentElement).toBe(item)
-    expect(document.activeElement).toBe(chat.queryTarget)
+    expect(document.activeElement).toBe(chat.destinationTarget)
     expect(chat.textTarget.value).toBe('Retry three times')
     expect(csrfFetch.mock.calls[0][0]).toBe('/conclusions?search=')
-    expect([...chat.destinationTarget.options].map(option => option.text)).toEqual(['Pick', 'Policy · #31'])
+    const row = chat.pickerTarget.querySelector('.link-result-item')
+    expect(row.textContent).toBe('Policy · #31')
     expect(chat.applyTarget.disabled).toBe(true)
 
-    chat.destinationTarget.value = '31'
     csrfFetch.mockResolvedValueOnce(ok({ before: 'Old', audience: 'Team', version: 'v1' }))
-    await chat.preview()
+    row.click()
+    await jest.advanceTimersByTimeAsync(0)
+    expect(chat.destinationId).toBe(31)
+    expect(chat.destinationTarget.value).toBe('Policy · #31')
+    chat.chooseDestination()
+    expect(chat.destinationTarget.selectionStart).toBe(0)
+    expect(chat.destinationTarget.selectionEnd).toBe(chat.destinationTarget.value.length)
     expect(chat.beforeTarget.textContent).toBe('Old')
     expect(chat.audienceTarget.textContent).toBe('Team')
     expect(chat.detailsTarget.hidden).toBe(false)
     expect(chat.applyTarget.disabled).toBe(false)
 
+    const refetched = jest.fn()
+    document.addEventListener('creative-sync:refetch', refetched, { once: true })
     const invalidated = jest.fn()
     document.addEventListener('workspace-tree:invalidate', invalidated, { once: true })
     csrfFetch.mockImplementationOnce(async () => {
@@ -302,7 +344,7 @@ describe('Inbox chat', () => {
     expect(item.querySelector('a').getAttribute('href')).toBe('/creatives/31')
     expect(item.querySelector('a').textContent).toBe('Added · Policy · #31')
     expect(invalidated).toHaveBeenCalledTimes(1)
-    expect(refreshRow).toHaveBeenCalledTimes(1)
+    expect(refetched).toHaveBeenCalledTimes(1)
   })
 
   test('removing the popup stops pending work and closes the review', async () => {
@@ -329,38 +371,54 @@ describe('Inbox chat', () => {
     expect(csrfFetch).not.toHaveBeenCalled()
   })
 
-  test('searching reports no matches and failures', async () => {
-    chat.queryTarget.value = ' a&b '
-    csrfFetch.mockResolvedValueOnce(ok([]))
-    chat.search()
-    await jest.advanceTimersByTimeAsync(310)
-    expect(csrfFetch.mock.calls[0][0]).toBe('/conclusions?search=a%26b')
-    expect(chat.destinationTarget.options[0].text).toBe('Nothing')
+  const changeDestination = text => {
+    chat.destinationTarget.value = text
+    chat.destinationTarget.dispatchEvent(new Event('input', { bubbles: true }))
+  }
 
+  test('searching hides stale choices immediately and reports no matches and failures', async () => {
+    csrfFetch.mockResolvedValueOnce(ok([{ id: 31, title: 'Policy' }]))
+    await openReview()
+    expect(chat.pickerTarget.textContent).toContain('Policy')
+    csrfFetch.mockResolvedValueOnce(ok([]))
+    changeDestination(' a&b ')
+    expect(chat.pickerTarget.textContent).not.toContain('Policy')
+    await jest.advanceTimersByTimeAsync(310)
+    expect(csrfFetch.mock.calls[1][0]).toBe('/conclusions?search=a%26b')
+    expect(chat.pickerTarget.textContent).toContain('Nothing')
     csrfFetch.mockResolvedValueOnce({ ok: false })
-    chat.search()
+    changeDestination('다')
     await jest.advanceTimersByTimeAsync(310)
     expect(chat.errorTarget.textContent).toBe('Failed')
   })
 
   test('an aborted read neither fills the preview nor reports an error', async () => {
     csrfFetch.mockImplementationOnce(async () => { chat.abortPreview(); return ok({ version: 'v1' }) })
-    await chat.preview()
+    await chat.preview({ id: 31, label: 'Policy' })
     csrfFetch.mockImplementationOnce(async () => { chat.abortPreview(); throw new Error('aborted') })
-    await chat.preview()
+    await chat.preview({ id: 31, label: 'Policy' })
     expect(chat.version).toBeNull()
     expect(chat.detailsTarget.hidden).toBe(true)
     expect(chat.errorTarget.textContent).toBe('')
   })
 
-  test('clearing the destination hides the preview without a request', async () => {
-    chat.destinationTarget.replaceChildren(new Option('Pick', ''))
-    await chat.preview()
-    expect(csrfFetch).not.toHaveBeenCalled()
+  test('changing the destination drops its version and ignores a late preview', async () => {
+    let resolve
+    csrfFetch.mockImplementationOnce(() => new Promise(done => { resolve = done }))
+    const pending = chat.preview({ id: 31, label: 'Policy' })
+    changeDestination('다른 문서')
+    resolve(ok({ before: 'Stale', audience: 'Team', version: 'old' }))
+    await pending
+    expect(chat.destinationId).toBeNull()
+    expect(chat.version).toBeNull()
     expect(chat.detailsTarget.hidden).toBe(true)
+    expect(chat.applyTarget.disabled).toBe(true)
+    expect(chat.destinationTarget.value).toBe('다른 문서')
+    expect(csrfFetch).toHaveBeenCalledTimes(1)
   })
 
   test('blank or overlong conclusions cannot be applied and a failed save can be retried', async () => {
+    chat.destinationId = 31
     chat.version = 'v1'
     chat.textTarget.value = 'x'.repeat(1201)
     chat.validate()

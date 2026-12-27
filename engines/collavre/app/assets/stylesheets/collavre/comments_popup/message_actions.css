@@ -356,6 +356,11 @@
     color: color-mix(in srgb, var(--color-warning) 50%, var(--text-primary));
 }
 
+.approval-decisions button:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+}
+
 .approval-decisions {
     display: flex;
     justify-content: flex-end;
