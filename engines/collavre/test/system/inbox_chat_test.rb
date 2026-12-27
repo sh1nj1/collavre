@@ -167,13 +167,19 @@ class InboxChatTest < ApplicationSystemTestCase
     item = find("#comment_#{@decision.id}")
     item.find(".comment-action-container .inbox-review").click
     within item do
-      find("#inbox-results .link-result-item[data-id='#{@destination.id}']").click
+      destination = find("#inbox-results .link-result-item[data-id='#{@destination.id}']")
+      wait_for_list_bottom
+      destination.click
       assert_selector ".inbox-before", text: "Checkout policy"
       assert_no_selector "#inbox-results"
+      wait_for_list_bottom
       cancel = find_button("Cancel")
-      actions = find(".comment-action-container")
-      assert_operator cancel.evaluate_script("this.getBoundingClientRect().bottom"), :<=,
-        actions.evaluate_script("this.getBoundingClientRect().top")
+      # Read both edges in one call so a scroll cannot land between them.
+      gap = cancel.evaluate_script(<<~JS)
+        this.closest(".comment-item").querySelector(".comment-action-container").getBoundingClientRect().top -
+          this.getBoundingClientRect().bottom
+      JS
+      assert_operator gap, :>=, 0
       cancel.click
     end
     assert_no_selector ".inbox-conclusion"
@@ -191,6 +197,17 @@ class InboxChatTest < ApplicationSystemTestCase
   end
 
   private
+
+  # The list follows its newest message a moment after the inline card grows.
+  # Clicking or measuring before that scroll lands on the wrong coordinates.
+  def wait_for_list_bottom
+    page.document.synchronize do
+      at_bottom = page.evaluate_script(<<~JS)
+        (list => list.scrollHeight - list.clientHeight - list.scrollTop <= 1)(document.getElementById("comments-list"))
+      JS
+      raise Capybara::ExpectationNotMet, "the chat did not scroll to its newest message" unless at_bottom
+    end
+  end
 
   def refresh_messages
     page.evaluate_async_script(<<~JS)
