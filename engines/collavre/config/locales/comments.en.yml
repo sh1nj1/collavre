@@ -70,6 +70,7 @@ en:
           partial: "%{added} added, %{failed} failed."
           failed: Could not add members. Please try again.
     inbox_chat:
+      button: Conclusion
       length: "Shorten the conclusion to 1,200 characters or fewer."
       back: "Return to All items chat"
       open: "Open All items chat (Inbox #Main)"

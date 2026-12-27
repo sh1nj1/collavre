@@ -82,6 +82,9 @@
       <button class="<%= ['convert-comment-btn', 'comment-action-btn', ('comment-owner-only' unless can_convert_comment)].compact.join(' ') %>" data-comment-target="ownerButton" data-comment-id="<%= comment.id %>" title="<%= t('collavre.comments.convert_to_creative') %>">
         <%= t('collavre.comments.convert_button') %>
       </button>
+      <% if comment.creative.inbox? && !inbox_system && comment.user_id && comment.content.present? && !comment_topic&.read_only_feed? && !local_assigns.fetch(:streaming, false) %>
+        <button type="button" class="inbox-review comment-action-btn" title="<%= t("collavre.inbox_chat.review") %>" data-action="comments--inbox-chat#review"><%= t("collavre.inbox_chat.button") %></button>
+      <% end %>
       <% if has_pending_action && !comment.approval_gate? && !comment.claude_channel_approval_request? %>
         <button class="approve-comment-btn comment-approve-hidden" data-comment-target="approveButton" data-comment-id="<%= comment.id %>" title="<%= t('collavre.comments.approve_button') %>">
           <%= t('collavre.comments.approve_button') %>
@@ -221,9 +224,6 @@
     </div>
   <% end %>
 
-  <% if comment.creative.inbox? && !inbox_system && comment.user_id && comment.content.present? && !comment_topic&.read_only_feed? && !local_assigns.fetch(:streaming, false) %>
-    <button type="button" class="inbox-review" data-action="comments--inbox-chat#review"><%= t("collavre.inbox_chat.review") %></button>
-  <% end %>
   <%= render "collavre/comments/sub_topic_badges", comment: comment %>
   <% if sub_topic_reference %>
     <div class="comment-topic-link sub-topic-reference-source">

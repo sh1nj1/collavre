@@ -23,7 +23,7 @@ class InboxChatTest < ApplicationSystemTestCase
     assert_equal "Draft in Main", composer.value
     find("#inbox-menu-btn").click
     assert_selector ".topic-tag.active[data-id='#{@other.id}']"
-    find(".all-items-chat").click
+    find(".creative-row-end .all-items-chat").click
     assert_home
     assert_equal "Draft in Main", composer.value
     count = @inbox.topics.count
@@ -45,6 +45,11 @@ class InboxChatTest < ApplicationSystemTestCase
     assert_no_selector ".inbox-suggestions"
     assert_equal count, @inbox.comments.count
     assert_equal "Payment retries again", composer.value
+    find("#creative-#{@destination.id}").hover.find(".comments-btn").click
+    assert_selector "#comments-popup[data-creative-id='#{@destination.id}'] .topic-tag.active"
+    find('[data-comments--popup-target="navBack"]').click
+    assert_selector ".topic-tag.active[data-id='#{@other.id}']"
+    assert_equal "Payment retries again", composer.value
     composer.send_keys(:enter)
     assert_selector "#comments-list .comment-item", text: "Payment retries again"
     assert_equal @other.id, @inbox.comments.find_by!(content: "Payment retries again").topic_id
@@ -57,7 +62,7 @@ class InboxChatTest < ApplicationSystemTestCase
     assert_no_selector ".inbox-suggestions"
     2.times do |index|
       find("#comment_#{@decision.id} .inbox-review").click
-      within "dialog.inbox-conclusion" do
+      within "#comment_#{@decision.id} .creative-quote-review .inbox-conclusion" do
         assert_selector "option", text: "Checkout policy", visible: :all
         find("option[value='#{@destination.id}']", visible: :all).select_option
         assert_selector ".inbox-before", text: @destination.description
@@ -66,7 +71,7 @@ class InboxChatTest < ApplicationSystemTestCase
         find("textarea").set("Retry three times")
         click_button(index.zero? ? "Cancel" : "Add conclusion")
       end
-      assert_no_selector "dialog.inbox-conclusion"
+      assert_no_selector ".inbox-conclusion"
       assert_equal "Checkout policy", @destination.reload.description if index.zero?
     end
     assert_selector "#comment_#{@decision.id} a", text: "Conclusion added"
@@ -84,7 +89,7 @@ class InboxChatTest < ApplicationSystemTestCase
     assert_equal "Unsent at home", composer.value
     find("#close-comments-btn").click
     assert_selector "#comments-popup.docked-collapsed"
-    find(".all-items-chat").click
+    find(".creative-row-end .all-items-chat").click
     assert_home
   end
 
@@ -98,7 +103,7 @@ class InboxChatTest < ApplicationSystemTestCase
     # The saved topic takes over until the user asks for All items again.
     assert_selector ".topic-tag.active[data-id='#{@other.id}']"
     assert_no_selector ".topic-tag[data-id='#{old_id}']"
-    find(".all-items-chat").click
+    find(".creative-row-end .all-items-chat").click
     new_id = @inbox.reload.main_topic.id
     assert_not_equal old_id, new_id
     assert_selector "#comments-popup[data-all-items] .topic-tag.active[data-id='#{new_id}']"
@@ -111,8 +116,15 @@ class InboxChatTest < ApplicationSystemTestCase
       width: 390, height: 844, deviceScaleFactor: 1, mobile: true)
     visit collavre.creatives_path
     assert_no_selector "#comments-popup"
-    find(".all-items-chat").click
+    find(".creative-row-end .all-items-chat").click
     assert_home
+    item = find("#comment_#{@decision.id}")
+    item.find(".comment-action-container .inbox-review").click
+    within item do
+      assert_selector ".creative-quote-review input[type=search]"
+      click_button "Cancel"
+    end
+    assert_no_selector ".inbox-conclusion"
     composer.set("Mobile draft")
     # The close button is still moving during the phone's slide-in transition.
     page.evaluate_async_script(<<~JS)
@@ -124,7 +136,7 @@ class InboxChatTest < ApplicationSystemTestCase
     JS
     find("#close-comments-btn").click
     assert_no_selector "#comments-popup"
-    find(".all-items-chat").click
+    find(".creative-row-end .all-items-chat").click
     assert_home
     assert_equal "Mobile draft", composer.value
     page.refresh

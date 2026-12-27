@@ -1,4 +1,5 @@
 import { Controller } from '@hotwired/stimulus'
+import chatHistory from '../../lib/chat_history'
 import csrfFetch from '../../lib/api/csrf_fetch'
 import { setCreativeTitle } from '../../lib/creative_title'
 import { collavreMountPath } from '../../lib/utils/creative_link_url'
@@ -16,7 +17,7 @@ export function draftKeywords(text) {
 }
 
 export default class extends Controller {
-  static targets = ['suggestions', 'results', 'dialog', 'query', 'destination', 'details', 'before', 'audience', 'text', 'error', 'apply', 'length']
+  static targets = ['suggestions', 'results', 'panel', 'query', 'destination', 'details', 'before', 'audience', 'text', 'error', 'apply', 'length']
   static values = { suggestions: String, labels: Object }
 
   get form() { return this.application.getControllerForElementAndIdentifier(this.element, 'comments--form') }
@@ -24,7 +25,6 @@ export default class extends Controller {
 
   disconnect() {
     this.clear()
-    this.closed()
     this.cancel()
   }
 
@@ -40,12 +40,14 @@ export default class extends Controller {
 
     this.element.removeAttribute('data-all-items')
     const label = document.querySelector('.inbox-menu-btn')?.dataset.creativeSnippet
-    setCreativeTitle(this.element.querySelector('#comments-popup-title'), label || '', this.element.dataset.creativeId)
+    const snippet = setCreativeTitle(this.element.querySelector('#comments-popup-title'), label || '', this.element.dataset.creativeId)
+    this.element.dataset.creativeSnippet = snippet
+    chatHistory.push({ creativeId: this.element.dataset.creativeId, snippet, canComment: true })
     this.application.getControllerForElementAndIdentifier(this.element, 'comments--popup')?.syncDockedUI()
   }
 
   get ownInbox() {
-    return this.hasDialogTarget && this.element.dataset.creativeId === this.element.getAttribute('data-comments--attention-inbox-id-value')
+    return this.hasSuggestionsTarget && this.element.dataset.creativeId === this.element.getAttribute('data-comments--attention-inbox-id-value')
   }
 
   get canSuggest() {
@@ -134,30 +136,47 @@ export default class extends Controller {
   review({ currentTarget }) {
     const item = currentTarget.closest('.comment-item')
     if (!this.ownInbox || item.dataset.creativeId !== this.element.dataset.creativeId || this.saving) return
+    if (currentTarget === this.sourceButton && !this.panelTarget.hidden) {
+      this.panelTarget.querySelector('details').open = true
+      this.textTarget.focus()
+      return
+    }
     this.sourceButton = currentTarget
     this.queryTarget.value = ''
     this.textTarget.value = item.querySelector('[data-comment-target="content"]').innerText.trim()
-    this.dialogTarget.showModal()
+    this.hide()
+    item.append(this.panelTarget)
+    this.panelTarget.hidden = false
+    this.panelTarget.querySelector('details').open = true
+    this.queryTarget.focus()
     this.search()
   }
 
-  closed(event) {
-    // Native close events are queued. A second review may already be open.
-    if (event && this.dialogTarget.open) return
+  abortPreview() {
     clearTimeout(this.searchTimer)
     this.read?.abort()
   }
 
-  preventCancelWhileSaving(event) {
-    if (this.saving) event.preventDefault()
+  // A topic refresh can replace the whole message while the card is inline.
+  panelTargetDisconnected(panel) {
+    if (this.element.contains(panel) || !this.hasSuggestionsTarget) return
+    this.abortPreview()
+    panel.hidden = true
+    this.suggestionsTarget.after(panel)
   }
 
   cancel() {
-    if (this.hasDialogTarget && this.dialogTarget.open && !this.saving) this.dialogTarget.close()
+    if (!this.saving && this.hasPanelTarget && !this.panelTarget.hidden) this.closePanel()
+  }
+
+  closePanel() {
+    this.abortPreview()
+    this.panelTarget.hidden = true
+    this.suggestionsTarget.after(this.panelTarget)
   }
 
   resetPreview() {
-    this.closed()
+    this.abortPreview()
     this.version = null
     this.detailsTarget.hidden = true
     this.errorTarget.textContent = ''
@@ -180,7 +199,7 @@ export default class extends Controller {
     this.read = new AbortController()
     const { signal } = this.read
     try {
-      const response = await csrfFetch(this.dialogTarget.dataset.url + path, { signal, headers })
+      const response = await csrfFetch(this.panelTarget.dataset.url + path, { signal, headers })
       if (!response.ok) throw new Error()
       const result = await response.json()
       if (!signal.aborted) return result
@@ -214,7 +233,7 @@ export default class extends Controller {
     const id = this.destinationTarget.value
     this.setSaving(true)
     try {
-      const response = await csrfFetch(this.dialogTarget.dataset.url + '/' + id, {
+      const response = await csrfFetch(this.panelTarget.dataset.url + '/' + id, {
         method: 'PATCH', headers, body: JSON.stringify({ conclusion: this.textTarget.value, version: this.version })
       })
       if (response.status === 409) {
@@ -224,7 +243,7 @@ export default class extends Controller {
         return
       }
       if (!response.ok) throw new Error()
-      this.dialogTarget.close()
+      this.closePanel()
       this.applied(id)
     } catch {
       this.errorTarget.textContent = this.labelsValue.failed
@@ -235,7 +254,7 @@ export default class extends Controller {
 
   setSaving(saving) {
     this.saving = saving
-    this.dialogTarget.querySelectorAll('input, select, textarea, button').forEach(el => { el.disabled = saving })
+    this.panelTarget.querySelectorAll('input, select, textarea, button').forEach(el => { el.disabled = saving })
     this.validate()
   }
 
@@ -243,7 +262,8 @@ export default class extends Controller {
     const link = document.createElement('a')
     link.href = creativePath(id)
     link.textContent = this.labelsValue.applied + ' · ' + this.destinationTarget.selectedOptions[0].textContent
-    this.sourceButton.replaceWith(link)
+    this.sourceButton.closest('.comment-item').append(link)
+    this.sourceButton.remove()
     document.dispatchEvent(new CustomEvent('workspace-tree:invalidate'))
     refreshRow(document.querySelector('.creative-tree[data-id="' + id + '"]'))
   }

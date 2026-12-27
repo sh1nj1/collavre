@@ -865,7 +865,7 @@ test("the title row renders its server templates, including the chat button, and
   await row.updateComplete;
   expect(row.editIconHtml).toBe('<i class="edit"></i>');
   expect(row.editOffIconHtml).toBe('<i class="edit-off"></i>');
-  const parts = ["h1 .title-chat", "h1 .origin", ".creative-progress-area .progress"];
+  const parts = [".creative-row-end > .title-chat", "h1 .origin", ".creative-progress-area .progress"];
   parts.forEach(selector => expect(row.querySelector(selector)).not.toBeNull());
 
   const restored = row.cloneNode(true);

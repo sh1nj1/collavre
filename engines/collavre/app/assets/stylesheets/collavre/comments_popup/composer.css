@@ -492,8 +492,7 @@ button[data-submit-mode="edit"] > .submit-send-icon {
 }
 
 .inbox-suggestions header,
-.inbox-suggestions > div > div,
-.inbox-conclusion footer {
+.inbox-suggestions > div > div {
     display: flex;
     justify-content: space-between;
     align-items: center;
@@ -522,8 +521,7 @@ button[data-submit-mode="edit"] > .submit-send-icon {
     color: var(--text-secondary);
 }
 
-.inbox-suggestions :is(button, a),
-.inbox-review {
+.inbox-suggestions :is(button, a) {
     flex: none;
     cursor: pointer;
     background: transparent;
@@ -533,35 +531,10 @@ button[data-submit-mode="edit"] > .submit-send-icon {
     padding: var(--space-2);
 }
 
-.inbox-review {
-    font-size: 0.85em;
-    padding-inline: 0;
-}
-
 #comments-popup:not([data-own-inbox]) .inbox-review,
 #comments-popup.attention-active .inbox-suggestions,
 #comments-popup.docked-collapsed .inbox-suggestions {
     display: none;
-}
-
-.inbox-conclusion {
-    box-sizing: border-box;
-    width: min(32rem, 94vw);
-    max-height: 88dvh;
-    padding: 1.25rem;
-    border: 1px solid var(--color-border);
-    border-radius: 12px;
-    color: var(--text-primary);
-    background: var(--color-bg);
-    overflow-wrap: anywhere;
-}
-
-.inbox-conclusion::backdrop {
-    background: rgb(0 0 0 / 35%);
-}
-
-.inbox-conclusion h3 {
-    margin: 0;
 }
 
 .inbox-conclusion :is(label, strong) {
@@ -590,9 +563,4 @@ button[data-submit-mode="edit"] > .submit-send-icon {
     max-height: 16dvh;
     overflow: auto;
     white-space: pre-wrap;
-}
-
-.inbox-conclusion footer {
-    justify-content: flex-end;
-    margin-top: var(--space-3);
 }

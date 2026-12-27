@@ -26,19 +26,18 @@ describe('Inbox chat', () => {
            data-comments--inbox-chat-labels-value='{"choose":"Pick","conflict":"Changed","failed":"Failed","none":"Nothing","continue":"Continue","preview":"Open","applied":"Added"}'>
         <h3 id="comments-popup-title">All items</h3>
         <div ${attr}="suggestions" hidden><div ${attr}="results"></div></div>
-        <dialog ${attr}="dialog" data-url="/conclusions" open>
+        <div ${attr}="panel" data-url="/conclusions"><details open>
           <input ${attr}="query">
           <select ${attr}="destination"><option value="31">Policy</option></select>
           <textarea ${attr}="text" maxlength="1200">Confirmed</textarea>
           <button ${attr}="apply"></button><small ${attr}="length"></small>
           <div ${attr}="details"><div ${attr}="before"></div><div ${attr}="audience"></div></div><div ${attr}="error"></div>
-        </dialog>
+        </details></div>
       </div>`
     app = Application.start()
     app.register('comments--inbox-chat', InboxChat)
     await new Promise(resolve => setTimeout(resolve, 0))
     chat = app.getControllerForElementAndIdentifier(document.body.firstElementChild, 'comments--inbox-chat')
-    chat.dialogTarget.close = jest.fn()
     form = {
       canComment: true, currentTopicId: '9', privateCheckboxTarget: {}, _reviewStore: {},
       quotedCommentIdTarget: {}, currentImageFiles: () => [], textareaTarget: { value: 'payment' },
@@ -87,13 +86,14 @@ describe('Inbox chat', () => {
     expect(form.textareaTarget.value).toBe('payment')
   })
 
-  test('a queued close from the previous dialog does not cancel a fresh preview', () => {
+  test('replacing a message aborts its preview and recovers the inline card', async () => {
+    const item = await openReview()
     chat.read = new AbortController()
-    chat.closed(new Event('close'))
-    expect(chat.read.signal.aborted).toBe(false)
-    chat.dialogTarget.removeAttribute('open')
-    chat.closed(new Event('close'))
+    item.remove()
+    await jest.advanceTimersByTimeAsync(0)
     expect(chat.read.signal.aborted).toBe(true)
+    expect(chat.panelTarget.hidden).toBe(true)
+    expect(chat.panelTarget.parentElement).toBe(chat.element)
   })
 
   test('stale versions require fresh confirmation and preserve the edited text', async () => {
@@ -104,7 +104,7 @@ describe('Inbox chat', () => {
     expect(chat.textTarget.value).toBe('Confirmed')
     expect(chat.applyTarget.disabled).toBe(true)
     expect(chat.detailsTarget.hidden).toBe(true)
-    expect(chat.dialogTarget.close).not.toHaveBeenCalled()
+    expect(chat.panelTarget.hidden).toBe(false)
   })
 
   const ok = body => ({ ok: true, status: 200, json: async () => body })
@@ -126,8 +126,8 @@ describe('Inbox chat', () => {
     item.innerHTML = '<div data-comment-target="content"></div><button></button>'
     // jsdom has no layout, so innerText is not implemented.
     item.firstChild.innerText = ' Retry three times '
-    document.body.append(item)
-    chat.dialogTarget.showModal = jest.fn()
+    chat.element.append(item)
+    chat.panelTarget.hidden = true
     chat.review({ currentTarget: item.lastChild })
     await jest.advanceTimersByTimeAsync(0)
     return item
@@ -160,9 +160,11 @@ describe('Inbox chat', () => {
     csrfFetch.mockResolvedValueOnce(ok([{ creative_id: 31, title: 'Policy' }]))
     await type()
     expect(chat.resultsTarget.querySelector('a').getAttribute('href')).toBe('/collavre/creatives/31')
-    chat.sourceButton = document.body.appendChild(document.createElement('button'))
+    const item = document.body.appendChild(document.createElement('div'))
+    item.className = 'comment-item'
+    chat.sourceButton = item.appendChild(document.createElement('button'))
     chat.applied('31')
-    expect(document.body.lastElementChild.getAttribute('href')).toBe('/collavre/creatives/31')
+    expect(item.querySelector('a').getAttribute('href')).toBe('/collavre/creatives/31')
   })
 
   test('missing or read-only topics cannot be continued', () => {
@@ -224,7 +226,7 @@ describe('Inbox chat', () => {
     expect(element.hasAttribute('data-all-items')).toBe(false)
     expect(title.textContent).toBe('Inbox')
     expect(syncDockedUI).toHaveBeenCalledTimes(1)
-    expect(chat.dialogTarget.close).toHaveBeenCalled()
+    expect(chat.panelTarget.hidden).toBe(true)
 
     document.querySelector('.inbox-menu-btn').remove()
     element.setAttribute('data-all-items', '')
@@ -254,10 +256,22 @@ describe('Inbox chat', () => {
     expect(chat.element.dataset.inboxMainId).toBe('9')
   })
 
+  test('reopening a collapsed review preserves edits', async () => {
+    csrfFetch.mockResolvedValueOnce(ok([]))
+    const item = await openReview()
+    chat.textTarget.value = 'Keep this edit'
+    item.querySelector('details').open = false
+    chat.review({ currentTarget: item.querySelector('button') })
+    expect(item.querySelector('details').open).toBe(true)
+    expect(chat.textTarget.value).toBe('Keep this edit')
+    expect(document.activeElement).toBe(chat.textTarget)
+  })
+
   test('reviewing, previewing and applying adds only the confirmed conclusion', async () => {
     csrfFetch.mockResolvedValueOnce(ok([{ id: 31, title: 'Policy' }]))
     const item = await openReview()
-    expect(chat.dialogTarget.showModal).toHaveBeenCalledTimes(1)
+    expect(chat.panelTarget.parentElement).toBe(item)
+    expect(document.activeElement).toBe(chat.queryTarget)
     expect(chat.textTarget.value).toBe('Retry three times')
     expect(csrfFetch.mock.calls[0][0]).toBe('/conclusions?search=')
     expect([...chat.destinationTarget.options].map(option => option.text)).toEqual(['Pick', 'Policy · #31'])
@@ -274,43 +288,36 @@ describe('Inbox chat', () => {
     const invalidated = jest.fn()
     document.addEventListener('workspace-tree:invalidate', invalidated, { once: true })
     csrfFetch.mockImplementationOnce(async () => {
-      // A second click or Escape while saving must not interrupt the request.
-      const cancel = new Event('cancel', { cancelable: true })
-      chat.preventCancelWhileSaving(cancel)
-      expect(cancel.defaultPrevented).toBe(true)
       expect(chat.applyTarget.disabled).toBe(true)
       chat.cancel()
-      expect(chat.dialogTarget.close).not.toHaveBeenCalled()
+      expect(chat.panelTarget.hidden).toBe(false)
       return ok({})
     })
     await chat.apply()
     expect(csrfFetch).toHaveBeenLastCalledWith('/conclusions/31', expect.objectContaining({
       method: 'PATCH', body: JSON.stringify({ conclusion: 'Retry three times', version: 'v1' })
     }))
-    expect(chat.dialogTarget.close).toHaveBeenCalledTimes(1)
+    expect(chat.panelTarget.hidden).toBe(true)
     expect(item.querySelector('button')).toBeNull()
     expect(item.querySelector('a').getAttribute('href')).toBe('/creatives/31')
     expect(item.querySelector('a').textContent).toBe('Added · Policy · #31')
     expect(invalidated).toHaveBeenCalledTimes(1)
     expect(refreshRow).toHaveBeenCalledTimes(1)
-    const cancel = new Event('cancel', { cancelable: true })
-    chat.preventCancelWhileSaving(cancel)
-    expect(cancel.defaultPrevented).toBe(false)
   })
 
   test('removing the popup stops pending work and closes the review', async () => {
     chat.suggest({ target: form.textareaTarget })
     chat.read = new AbortController()
     const { signal } = chat.read
-    const { dialogTarget } = chat
+    const { panelTarget } = chat
     chat.element.remove()
     await jest.advanceTimersByTimeAsync(600)
     expect(csrfFetch).not.toHaveBeenCalled()
     expect(signal.aborted).toBe(true)
-    expect(dialogTarget.close).toHaveBeenCalledTimes(1)
+    expect(panelTarget.hidden).toBe(true)
   })
 
-  test('a popup without the suggestion panel or dialog ignores topic changes', () => {
+  test('a popup without the suggestion panel or review ignores topic changes', () => {
     chat.element.replaceChildren()
     chat.topicChanged({ detail: { topicId: 9, mainTopicId: '9', isInbox: true } })
     expect(chat.element.hasAttribute('data-own-inbox')).toBe(false)
@@ -318,7 +325,7 @@ describe('Inbox chat', () => {
 
   test('messages of another creative cannot be reviewed', async () => {
     await openReview('12')
-    expect(chat.dialogTarget.showModal).not.toHaveBeenCalled()
+    expect(chat.panelTarget.hidden).toBe(true)
     expect(csrfFetch).not.toHaveBeenCalled()
   })
 
@@ -337,9 +344,9 @@ describe('Inbox chat', () => {
   })
 
   test('an aborted read neither fills the preview nor reports an error', async () => {
-    csrfFetch.mockImplementationOnce(async () => { chat.closed(); return ok({ version: 'v1' }) })
+    csrfFetch.mockImplementationOnce(async () => { chat.abortPreview(); return ok({ version: 'v1' }) })
     await chat.preview()
-    csrfFetch.mockImplementationOnce(async () => { chat.closed(); throw new Error('aborted') })
+    csrfFetch.mockImplementationOnce(async () => { chat.abortPreview(); throw new Error('aborted') })
     await chat.preview()
     expect(chat.version).toBeNull()
     expect(chat.detailsTarget.hidden).toBe(true)
@@ -370,7 +377,7 @@ describe('Inbox chat', () => {
     await chat.apply()
     expect(chat.errorTarget.textContent).toBe('Failed')
     expect(chat.applyTarget.disabled).toBe(false)
-    expect(chat.dialogTarget.close).not.toHaveBeenCalled()
+    expect(chat.panelTarget.hidden).toBe(false)
   })
 })
 

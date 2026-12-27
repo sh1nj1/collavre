@@ -1,0 +1,3 @@
+<%= button_tag approve_label, type: "button", class: "approve-comment-btn",
+               disabled: local_assigns.fetch(:disabled, false), data: approve_data %>
+<%= button_tag reject_label, type: "button", class: "deny-comment-btn", data: reject_data %>

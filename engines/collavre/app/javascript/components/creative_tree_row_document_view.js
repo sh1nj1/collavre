@@ -247,11 +247,11 @@ export function renderDocumentTitle(row) {
             <div class="creative-title-content">
               ${unsafeHTML(row.descriptionHtml || "")}
             </div>
-            ${row.dataset.titleChatHtml ? unsafeHTML(row.dataset.titleChatHtml) : nothing}
             ${row.originLinkHtml ? unsafeHTML(row.originLinkHtml) : nothing}
           </h1>
         </div>
         <div class="creative-row-end">
+            ${row.dataset.titleChatHtml ? unsafeHTML(row.dataset.titleChatHtml) : nothing}
            <h1 class="page-title" style="margin: 0; display:flex; align-items:center;">
              <span class="creative-progress-area">${unsafeHTML(row.progressHtml || "")}</span>
            </h1>

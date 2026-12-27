@@ -36,25 +36,20 @@
 <% end %>
 
 <% if change_set.status == "draft" && (creative.has_permission?(Current.user, :write) || removal_draft_accessible) %>
-  <button type="button"
-          class="approve-comment-btn"
-          data-action="creative-history#revert"
-          data-url="<%= creative_apply_change_set_path(creative, change_set) %>"
-          data-mode="approve"
-          data-confirm="<%= t("collavre.creative_history.approve_confirm") %>"
-          data-conflict="<%= t("collavre.creative_history.approve_conflict_choice") %>"
-          data-force="<%= t("collavre.creative_history.force_apply") %>"
-          data-skip="<%= t("collavre.creative_history.skip") %>">
-    <%= t("collavre.creative_history.approve") %>
-  </button>
-  <button type="button"
-          class="deny-comment-btn"
-          data-action="creative-history#revert"
-          data-url="<%= creative_apply_change_set_path(creative, change_set) %>"
-          data-mode="reject"
-          data-confirm="<%= t("collavre.creative_history.reject_confirm") %>">
-    <%= t("collavre.creative_history.reject") %>
-  </button>
+  <% endpoint = creative_apply_change_set_path(creative, change_set) %>
+  <%= render "collavre/creative_change_sets/review_actions",
+             approve_label: t("collavre.creative_history.approve"),
+             reject_label: t("collavre.creative_history.reject"),
+             approve_data: {
+               action: "creative-history#revert", url: endpoint, mode: "approve",
+               confirm: t("collavre.creative_history.approve_confirm"),
+               conflict: t("collavre.creative_history.approve_conflict_choice"),
+               force: t("collavre.creative_history.force_apply"), skip: t("collavre.creative_history.skip")
+             },
+             reject_data: {
+               action: "creative-history#revert", url: endpoint, mode: "reject",
+               confirm: t("collavre.creative_history.reject_confirm")
+             } %>
 <% elsif change_set.status == "draft" %>
   <span class="creative-history-state"><%= t("collavre.creative_history.pending_review") %></span>
 <% elsif change_set.status == "applied" && diff.revertible? && diff.writable? %>

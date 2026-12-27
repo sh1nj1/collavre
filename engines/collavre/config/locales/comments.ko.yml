@@ -70,6 +70,7 @@ ko:
           partial: "%{added}명 추가, %{failed}명 실패."
           failed: 멤버를 추가하지 못했습니다. 다시 시도해 주세요.
     inbox_chat:
+      button: 결론
       length: "결론을 1,200자 이내로 줄여 주세요."
       back: "모든 항목 채팅으로 돌아가기"
       open: "모든 항목 채팅 열기 (Inbox #Main)"

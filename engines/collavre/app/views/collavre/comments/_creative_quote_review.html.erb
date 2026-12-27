@@ -3,22 +3,24 @@
 <% scope_creative = review.scope_creative %>
 <% if scope_creative %>
   <% out_of_scope = review.out_of_scope_ids %>
-  <div class="creative-quote-review" data-controller="creative-history comments--creative-quote-review"
-       data-action="creative-history:applied->comments--creative-quote-review#applied"
-       data-comments--creative-quote-review-reject-placeholder-value="<%= t('collavre.comments.creative_quote.reject_reason_placeholder') %>">
-    <details class="creative-history-detail" open data-controller="creative-history-detail"
-             data-action="toggle->creative-history-detail#load"
-             data-creative-history-detail-url-value="<%= collavre.creative_change_set_path(scope_creative, review.change_set) %>">
-      <summary>
-        <%= t("collavre.comments.creative_quote.proposed_change") %>
-        <span class="creative-history-state"><%= t("collavre.creative_history.states.#{review.change_set.status}") %></span>
-      </summary>
-      <% if out_of_scope.any? %>
-        <p class="creative-quote-review-warning" role="note">
-          ⚠️ <%= t("collavre.comments.creative_quote.out_of_scope", ids: out_of_scope.map { |id| "##{id}" }.join(", ")) %>
-        </p>
-      <% end %>
-      <%= render 'collavre/creative_change_sets/detail_status' %>
-    </details>
-  </div>
+  <%= render layout: "collavre/comments/inline_review", locals: {
+    heading: t("collavre.comments.creative_quote.proposed_change"),
+    state: t("collavre.creative_history.states.#{review.change_set.status}"),
+    card_data: {
+      controller: "creative-history comments--creative-quote-review",
+      action: "creative-history:applied->comments--creative-quote-review#applied",
+      "comments--creative-quote-review-reject-placeholder-value": t("collavre.comments.creative_quote.reject_reason_placeholder")
+    },
+    detail_data: {
+      controller: "creative-history-detail", action: "toggle->creative-history-detail#load",
+      "creative-history-detail-url-value": collavre.creative_change_set_path(scope_creative, review.change_set)
+    }
+  } do %>
+    <% if out_of_scope.any? %>
+      <p class="creative-quote-review-warning" role="note">
+        ⚠️ <%= t("collavre.comments.creative_quote.out_of_scope", ids: out_of_scope.map { |id| "##{id}" }.join(", ")) %>
+      </p>
+    <% end %>
+    <%= render 'collavre/creative_change_sets/detail_status' %>
+  <% end %>
 <% end %>
