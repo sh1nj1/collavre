@@ -156,17 +156,7 @@ class InboxChatTest < ApplicationSystemTestCase
     assert_no_selector "#comments-popup"
     find(".creative-row-end .all-items-chat").click
     assert_home
-    item = find("#comment_#{@decision.id}")
-    item.find(".comment-action-container .inbox-review").click
-    within item do
-      find("#inbox-results .link-result-item[data-id='#{@destination.id}']").click
-      assert_selector ".inbox-before", text: "Checkout policy"
-      assert_no_selector "#inbox-results"
-      click_button "Cancel"
-    end
-    assert_no_selector ".inbox-conclusion"
-    composer.set("Mobile draft")
-    # The close button is still moving during the phone's slide-in transition.
+    # Wait for the mobile slide-in before clicking any controls inside the popup.
     page.evaluate_async_script(<<~JS)
       const done = arguments[0], popup = document.getElementById('comments-popup')
       requestAnimationFrame(async () => {
@@ -174,6 +164,20 @@ class InboxChatTest < ApplicationSystemTestCase
         done(true)
       })
     JS
+    item = find("#comment_#{@decision.id}")
+    item.find(".comment-action-container .inbox-review").click
+    within item do
+      find("#inbox-results .link-result-item[data-id='#{@destination.id}']").click
+      assert_selector ".inbox-before", text: "Checkout policy"
+      assert_no_selector "#inbox-results"
+      cancel = find_button("Cancel")
+      actions = find(".comment-action-container")
+      assert_operator cancel.evaluate_script("this.getBoundingClientRect().bottom"), :<=,
+        actions.evaluate_script("this.getBoundingClientRect().top")
+      cancel.click
+    end
+    assert_no_selector ".inbox-conclusion"
+    composer.set("Mobile draft")
     find("#close-comments-btn").click
     assert_no_selector "#comments-popup"
     find(".creative-row-end .all-items-chat").click
