@@ -170,11 +170,36 @@ module Collavre
         assert_not InboxAttention.exists?(source_comment: ask_and_deliver)
       end
 
+      test "a requester who loses access before delivery does not receive the questions" do
+        requester = share_with("Requester", :feedback)
+        @task.update!(trigger_event_payload: @anchor.dispatch_payload.merge(workspace_user_id: requester.id))
+        share = CreativeShare.find_by!(creative: @creative, user: requester)
+
+        card = ask_and_deliver { share.destroy! }
+
+        assert_not InboxAttention.exists?(source_comment: card)
+        assert_not Comment.exists?(quoted_comment: card, creative: Creative.inbox_for(requester))
+      end
+
+      test "a requester downgraded to read before delivery is not asked" do
+        requester = share_with("Requester", :feedback)
+        @task.update!(trigger_event_payload: @anchor.dispatch_payload.merge(workspace_user_id: requester.id))
+        share = CreativeShare.find_by!(creative: @creative, user: requester)
+
+        card = ask_and_deliver { share.update!(permission: :read) }
+
+        assert_not InboxAttention.exists?(source_comment: card)
+        assert_not Comment.exists?(quoted_comment: card, creative: Creative.inbox_for(requester))
+      end
+
+      # The block runs after the card is posted, while its notification is queued.
       def ask_and_deliver(**args)
         previous = ActiveJob::Base.queue_adapter
         ActiveJob::Base.queue_adapter = :test
         result = nil
-        perform_enqueued_jobs(only: CommentNotificationJob) { result = ask(**args) }
+        result = ask(**args)
+        yield if block_given?
+        perform_enqueued_jobs(only: CommentNotificationJob)
         Comment.find(result.fetch(:comment_id))
       ensure
         ActiveJob::Base.queue_adapter = previous

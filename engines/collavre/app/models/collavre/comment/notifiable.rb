@@ -205,9 +205,10 @@ module Collavre
 
       # The person a question card asks has to act on it, so they are told even
       # while they have the chat open. Returns them: this is their only notice.
+      # Their access may have changed while the job was queued, so check it again.
       def notify_question_recipient(kind, notification_content, recipient_id)
         recipient = Collavre.user_class.find_by(id: recipient_id) if recipient_id
-        return unless recipient && user
+        return unless recipient && user && creative.has_permission?(recipient, :feedback)
 
         notice = create_inbox_comment(
           recipient,
