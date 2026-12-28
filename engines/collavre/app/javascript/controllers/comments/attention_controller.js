@@ -12,6 +12,8 @@ import { beginAttentionReply, endAttentionReply } from "./attention_reply"
 
 // While set, the chat composer is shown under the list to write a reply.
 const REPLYING = "attention-replying"
+// The composer's menus, pickers and dialogs are rendered outside its form.
+const REPLY_AREA = '#new-comment-form, .common-popup, .modal-dialog, .modal-dialog-overlay, [data-attention-action="reply"]'
 
 // The read-only attention topic keeps the chat selection underneath it so
 // replies, drafts and read pointers still belong to their original topics.
@@ -30,8 +32,7 @@ export default class extends Controller {
         this.onTopicChipClick = (event) => this.topicChipClicked(event)
         this.onStreamRender = (event) => badgeStreamed(this, event.target)
         this.onOutsideClick = (event) => {
-            if (!this.replying || event.target.closest('#new-comment-form, [data-attention-action="reply"]')) return
-            this.cancelReply()
+            if (this.replying && !event.target.closest(REPLY_AREA)) this.cancelReply()
         }
         document.addEventListener("click", this.onOutsideClick, true)
         this.onNoticeUpdated = () => { if (this.isOpen) this.load() }

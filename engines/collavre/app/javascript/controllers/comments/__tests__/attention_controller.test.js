@@ -161,6 +161,8 @@ describe('comments--attention', () => {
 
   afterEach(() => {
     localStorage.clear()
+    // Stopping the application leaves document listeners of the last popup behind.
+    application.getControllerForElementAndIdentifier(popup, 'comments--attention')?.disconnect()
     application.stop()
     document.body.innerHTML = ''
   })
@@ -860,6 +862,24 @@ describe('comments--attention', () => {
     q('.plain').click()
     expect(popup.classList.contains('attention-replying')).toBe(false)
     expect(endAttentionReply).toHaveBeenCalledTimes(1)
+  })
+
+  test.each([
+    ['a mention or command menu', '<div class="common-popup"><button class="hit"></button></div>'],
+    ['a dialog', '<dialog class="modal-dialog"><button class="hit"></button></dialog>'],
+    ['a dialog backdrop', '<div class="modal-dialog-overlay hit"></div>'],
+  ])('a click on %s keeps the reply', async (_name, html) => {
+    useComposer()
+    await enterInbox()
+    chip().click()
+    frameLoad(ROWS(2))
+    replyButton().click()
+    // The composer's popups are rendered outside its form.
+    document.body.insertAdjacentHTML('beforeend', html)
+
+    document.querySelector('.hit').click()
+    expect(popup.classList.contains('attention-replying')).toBe(true)
+    expect(endAttentionReply).not.toHaveBeenCalled()
   })
 
   test('an edited notice reloads the list only while the pane is open', async () => {

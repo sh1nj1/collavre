@@ -86,6 +86,19 @@ class InboxAttentionTest < ApplicationSystemTestCase
     assert_no_selector ".notice-heading [data-attention-action='delete']"
   end
 
+  test "choosing a mention suggestion keeps the reply being written" do
+    visit collavre.creatives_path
+    ensure_csrf_meta
+    find("#inbox-menu-btn").click
+    notice = find(".inbox-notice", text: "benchmark report is done")
+    notice.hover
+    notice.find(".inbox-reply-comment-btn").click
+    find("#new-comment-form textarea").send_keys("Thanks @Ast")
+    find("#mention-menu li", text: "Astra").click
+    assert_selector "#new-comment-form .comment-quote-indicator", text: "Astra mentioned you"
+    assert_match(/\AThanks @Astra/, find("#new-comment-form textarea").value)
+  end
+
   test "shared actions work on notices and editing keeps the sent reply in its topic" do
     visit collavre.creatives_path
     ensure_csrf_meta
