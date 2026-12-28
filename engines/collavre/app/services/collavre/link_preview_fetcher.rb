@@ -31,7 +31,7 @@ module Collavre
 
     # Minimal HTTP result the fetcher reasons about. `body` is only populated for
     # successful (2xx) responses; redirects carry a `location` instead.
-    Response = Struct.new(:code, :content_type, :body, :location, keyword_init: true)
+    Response = Struct.new(:code, :content_type, :charset, :body, :location, keyword_init: true)
 
     def self.fetch(url)
       new(url).fetch
@@ -47,10 +47,11 @@ module Collavre
       uri = parse_http_uri(@url)
       return {} unless uri
 
-      html, base_uri = read_html(uri)
-      return {} if html.blank?
+      response, base_uri = read_html(uri)
+      return {} if response&.body.blank?
 
-      document = Nokogiri::HTML(html)
+      charset = response.charset.presence || Nokogiri::HTML4::EncodingReader.detect_encoding(response.body.byteslice(0, 1024))
+      document = Nokogiri::HTML(response.body, nil, charset.presence || "UTF-8")
       build_metadata(document, base_uri)
     rescue StandardError => e
       @logger&.warn("Link preview fetch failed for #{@url}: #{e.class} #{e.message}")
@@ -89,7 +90,7 @@ module Collavre
         return [ nil, nil ]
       end
 
-      [ response.body, uri ]
+      [ response, uri ]
     rescue SocketError, IOError, SystemCallError, Net::OpenTimeout, Net::ReadTimeout,
            OpenSSL::SSL::SSLError, URI::InvalidURIError => e
       @logger&.info("Link preview fetch skipped for #{@url}: #{e.class} #{e.message}")
@@ -293,6 +294,7 @@ module Collavre
             response_struct = Response.new(
               code: response.code.to_i,
               content_type: response.content_type,
+              charset: Rack::MediaType.params(response["content-type"])["charset"],
               body: body,
               location: response["location"]
             )
