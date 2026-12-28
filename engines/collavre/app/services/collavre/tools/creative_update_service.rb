@@ -88,12 +88,28 @@ module Tools
       template_type?(creative_type, base.creative_type) || !rule.nil? || rule_conversion?(creative_type) || base.workflow_rule? || creative.workflow_rule?
     end
 
-    # A workflow rule is excluded from progress, so converting a leaf
-    # recalculates its ancestors just like a progress update does. Compare the
-    # normalized spelling TypeTransition will store, so "Workflow_Rule " counts.
     def rule_conversion?(creative_type)
-      creative_type.is_a?(String) && creative_type.valid_encoding? &&
-        Creatives::TypeTransition.normalize(creative_type) == RULE_TYPE
+      normalized_type(creative_type) == RULE_TYPE
+    end
+
+    # The spelling TypeTransition will store, so "Workflow_Rule " counts too.
+    # Nil when the type is omitted or unreadable.
+    def normalized_type(creative_type)
+      Creatives::TypeTransition.normalize(creative_type) if creative_type.is_a?(String) && creative_type.valid_encoding?
+    end
+
+    # Some types (rules, templates) are excluded from progress and attachments
+    # only fill in for missing work, so switching between these roles
+    # recalculates the ancestors just like a progress update does.
+    def progress_role_change?(base, creative_type)
+      target = normalized_type(creative_type)
+      !target.nil? && progress_role(target) != progress_role(base.creative_type)
+    end
+
+    def progress_role(type)
+      return :attachment if type == Creatives::AttachmentChild::TYPE
+
+      CreativeTypes.counts_toward_progress?(type) ? :work : :none
     end
 
     # Editing an approved slide's body resets its progress (SlideApproval),
@@ -103,7 +119,7 @@ module Tools
     end
 
     def content_affects_progress?(base, shape, creative_type, description)
-      shape&.body.present? || rule_conversion?(creative_type) || reopens_slide?(base, description)
+      shape&.body.present? || progress_role_change?(base, creative_type) || reopens_slide?(base, description)
     end
 
     def review_targets(creative, base, destination, affects_progress, parent_id)
