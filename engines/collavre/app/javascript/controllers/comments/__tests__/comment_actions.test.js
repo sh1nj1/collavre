@@ -99,7 +99,7 @@ test('editing passes content and privacy through to the composer', () => {
   host.formController = { startEditing: jest.fn() }
   Object.assign(button.dataset, { commentContent: 'Body', commentPrivate: 'true' })
   host.editComment(button)
-  expect(host.formController.startEditing).toHaveBeenCalledWith({ id: '2', content: 'Body', private: true })
+  expect(host.formController.startEditing).toHaveBeenCalledWith({ id: '2', content: 'Body', private: true, notice: false })
 })
 
 test('the action editor restores the original controls and submits the edited JSON', async () => {

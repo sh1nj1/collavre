@@ -12,6 +12,8 @@ export function fetchCommentRequest(url, { method, body }) {
 }
 
 export function appendCommentDestination(formData, controller, editingId) {
+  // An edit in the notices pane must never move the message to the underlying chat.
+  if (editingId && controller.editingNotice) return
   // A reply written from the Needs attention pane names its own notification.
   const reply = editingId ? null : controller._attentionReply
   if (reply) {

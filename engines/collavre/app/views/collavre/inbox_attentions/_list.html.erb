@@ -1,7 +1,7 @@
 <turbo-frame id="<%= frame_id %>">
   <%# Turbo copies a frame's children, not its attributes, so the count rides on a child. %>
   <div class="attention-rows" <%= tag.attributes(data: { attention_count: count }) %>>
-  <% if attentions.empty? && params[:cursor].blank? %>
+  <% if !notices && attentions.empty? && params[:cursor].blank? %>
     <% if state == "pending" && !filtered %>
       <div class="attention-empty attention-all-clear" role="status">
         <svg class="attention-all-clear-icon" aria-hidden="true" width="28" height="28" viewBox="0 0 24 24" fill="none"
@@ -21,6 +21,9 @@
           visible_ids: visible_approval_ids(attentions, Current.user) } %>
   <% end %>
   </div>
+  <% if notices %>
+    <%= render "collavre/inbox_attentions/notices", notices: notices, before: nil %>
+  <% end %>
   <% if next_cursor %>
     <turbo-frame id="attention-after-<%= attentions.last.id %>" loading="lazy" target="_top"
                  style="display:block;min-height:1px"

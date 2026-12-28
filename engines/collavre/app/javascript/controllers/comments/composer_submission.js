@@ -150,9 +150,11 @@ export function applySubmission(form, submission, reply, html) {
   if (state.switchedChats) form._flushDraftSave()
   clearTimeout(form._drafts._draftSaveTimer)
   form._drafts._draftSaveTimer = null
+  const editedNotice = form.editingNotice
   form.resetForm({ afterSubmission: true })
   if (submittedEditingId) {
     form._restoreDraft()
+    if (editedNotice) return form.dispatch("notice-updated")
     form.renderCommentHtml(html, { replaceExisting: true })
     return
   }

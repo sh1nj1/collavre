@@ -264,6 +264,11 @@ module Collavre
       assert_response :created
       assert_equal "Go with nine", @topic.comments.order(:id).last.content
       assert_equal %w[done replied], attention.reload.slice(:state, :resolved_via).values
+
+      get collavre.inbox_attentions_path(state: "all")
+      assert_select ".inbox-notice .inbox-reply-sent", text: /#{I18n.t("collavre.comments.inbox_reply_sent")}/
+      assert_select ".inbox-notice .inbox-chat-links a[href*='comment_id=#{@topic.comments.order(:id).last.id}']"
+      assert_select ".inbox-notice .inbox-reply-comment-btn[data-attention-action=reply]"
     end
 
     test "another user's attention is not reachable" do
@@ -334,6 +339,52 @@ module Collavre
           assert_select ".attention-outcome", I18n.l(item.resolved_at.in_time_zone, format: :chat_timestamp)
         end
       end
+    end
+
+    test "visible notices are read individually in the current inbox only" do
+      request = track("question")
+      older, latest = 2.times.map do |i|
+        @inbox.comments.create!(topic: @inbox.system_topic, content: "News #{i}", skip_default_user: true)
+      end
+      other = approval_source
+      2.times do
+        post collavre.read_visible_inbox_attentions_path, params: {
+          comment_ids: [ latest.id, request.inbox_comment_id, other.id ]
+        }, as: :json
+        assert_equal 1, response.parsed_body.fetch("remaining")
+      end
+      assert_equal [ latest.id ], InboxNoticeRead.where(user_id: @owner.id).pluck(:comment_id)
+      get collavre.inbox_attentions_path(state: "all")
+      assert_select "#notice-#{latest.id}.unread", 0
+      assert_select "#notice-#{older.id}.unread", 1
+      assert_select ".notice-heading [data-attention-action=delete][hidden]"
+      assert_select ".notice-heading [data-attention-action=read]"
+      assert request.reload.waiting?
+    end
+
+    test "all shows requests once followed by paged ordinary notices without reading other topics" do
+      request = track("question")
+      track("review").resolve!(via: :manual)
+      track("handoff").snooze!(1.hour.from_now)
+      rows = 21.times.map do |i|
+        @inbox.comments.create!(topic: @inbox.system_topic, content: "News #{i}", skip_default_user: true)
+      end
+      get collavre.inbox_attentions_path(state: "all")
+      assert_select ".attention-item", 1
+      assert_select ".inbox-notice.unread", 20
+      assert_operator response.body.index(dom_id(request)), :<, response.body.index("notice-#{rows.last.id}")
+      assert_equal "notice-#{rows.last.id}", css_select(".inbox-notice").first["id"]
+      get css_select("turbo-frame[loading=lazy]").first["src"]
+      assert_select ".inbox-notice", 1
+      assert_select "#notice-#{rows.first.id}"
+      assert_equal 21, Comments::InboxNoticesPage.new(@inbox, @owner).unread_count
+      post "/comment_read_pointers/update", params: { creative_id: @inbox.id,
+        topic_watermarks: { @inbox.system_topic.id => rows.last.id } }, as: :json
+      assert_response :success
+      assert_equal 0, Comments::InboxNoticesPage.new(@inbox, @owner).unread_count
+      assert request.reload.waiting?
+      get collavre.inbox_attentions_path(state: "all", kind: "question")
+      assert_select ".inbox-notice", 0
     end
 
     private

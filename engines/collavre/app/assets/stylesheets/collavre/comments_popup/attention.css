@@ -34,7 +34,7 @@
    composer comes back only to write a reply to one of the rows. */
 #comments-popup.attention-active .comments-split,
 #comments-popup.attention-active #typing-indicator-row,
-#comments-popup.attention-active:not(.attention-replying) #new-comment-form,
+#comments-popup.attention-active:not(.attention-replying) #new-comment-form:not(:has([data-submit-mode="edit"])),
 #comments-popup.attention-active .sub-topic-crumb,
 #comments-popup.attention-active .loop-run-chip {
     display: none !important;
@@ -349,4 +349,32 @@
 
 .attention-snooze-menu span {
     color: var(--text-muted);
+}
+
+.notice-heading strong {
+    margin-right: auto;
+}
+
+.notice-heading {
+    position: sticky;
+    top: 0;
+    z-index: 3;
+    gap: var(--space-2);
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: var(--space-2);
+    background: var(--surface-secondary);
+    font-size: var(--text-sm);
+}
+
+.inbox-notice.unread .comment-byline::before {
+    content: "";
+    display: inline-block;
+    margin-right: var(--space-1);
+    vertical-align: middle;
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: var(--color-badge-bg, red);
 }

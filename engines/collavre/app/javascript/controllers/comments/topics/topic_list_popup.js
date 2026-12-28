@@ -12,7 +12,8 @@ export function topicListData(controller) {
     const { dataset } = controller.element
     return {
         // Sub-topics are listed behind their topic's "↳ N" badge instead.
-        topics: groupSubTopics(controller.topics || []).roots,
+        topics: groupSubTopics(controller.topics || []).roots.filter(topic =>
+            !controller.attentionTopicId || String(topic.id) !== String(controller.systemTopicId)),
         archivedTopics: controller.archiveDeferred ? [] : controller.archivedTopics || [],
         mainTopicId: controller.mainTopicId,
         allMessagesLabel: allMessagesLabel(controller),

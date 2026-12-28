@@ -126,7 +126,7 @@ export function topicStripHtml(controller, topics, { canManage, canSetPrimaryAge
     const familyHtml = topic => topicChipHtml(controller, topic, chipOptions, children.get(String(topic.id)) || [])
 
     let html = ''
-    if (systemTopic) html += familyHtml(systemTopic)
+    if (systemTopic && !controller.attentionTopicId) html += familyHtml(systemTopic)
     if (mainTopic) html += familyHtml(mainTopic)
     const limit = controller.isInbox ? (controller.topicLimit || TOPIC_BATCH_SIZE) : otherTopics.length
     otherTopics.slice(0, limit).forEach(topic => { html += familyHtml(topic) })

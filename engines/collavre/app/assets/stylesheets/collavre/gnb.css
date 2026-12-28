@@ -188,10 +188,21 @@ nav .popup-menu-item a:hover {
     vertical-align: middle;
 }
 
-/* Needs attention: stays until handled, so it is told apart from unread. */
 .badge.badge-attention {
     background: var(--color-warning);
     color: var(--text-on-warning);
+}
+
+.inbox-menu-btn .badge-attention:not([data-count="0"]) + .badge {
+    display: none !important;
+}
+
+.inbox-menu-btn .badge-attention + .badge {
+    min-width: 0;
+    width: 8px;
+    height: 8px;
+    padding: 0;
+    font-size: 0;
 }
 
 /* Responsive visibility helpers */

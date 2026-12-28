@@ -20,7 +20,7 @@ module Collavre
         {
           partial: "collavre/inbox_attentions/list",
           locals: {
-            attentions: items, state: @state, filtered: @kind.present?,
+            notices: ordinary_notices(more), attentions: items, state: @state, filtered: @kind.present?,
             count: waiting_count, frame_id: frame_id,
             next_cursor: more ? cursor_for(items.last) : nil
           }
@@ -28,6 +28,12 @@ module Collavre
       end
 
       private
+
+      def ordinary_notices(more)
+        return unless @params[:state] == "all" && !more && !@kind
+
+        InboxNoticesPage.new(@creative, @user)
+      end
 
       # The topic snapshot supplies the total and badge streams keep it current.
       def waiting_count

@@ -99,7 +99,13 @@
         <%= t('collavre.comments.edit_button') %>
       </button>
       <% if inbox_destination %>
-        <button type="button" class="inbox-reply-comment-btn comment-action-btn" data-action="click->comment#replyInInbox" title="<%= t('collavre.comments.inbox_reply_button') %>">
+        <button type="button" class="inbox-reply-comment-btn comment-action-btn"
+                <% if local_assigns[:attention_reply] %>
+                  data-attention-action="reply" data-alarm-id="<%= comment.id %>" data-topic-id="<%= comment.topic_id %>"
+                <% else %>
+                  data-action="click->comment#replyInInbox"
+                <% end %>
+                title="<%= t('collavre.comments.inbox_reply_button') %>">
           <%= t('collavre.comments.inbox_reply_button') %>
         </button>
       <% elsif sub_topic_startable %>

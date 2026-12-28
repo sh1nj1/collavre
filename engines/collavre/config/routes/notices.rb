@@ -17,6 +17,8 @@ resource :onboarding_replay, only: :create
 
 # What in the inbox still needs the signed-in user: list, count and settling.
 resources :inbox_attentions, only: [ :index ] do
+  post :read_visible, on: :collection
+  get :ordinary, on: :collection
   get :count, on: :collection
   member do
     patch :resolve
