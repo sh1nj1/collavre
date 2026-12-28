@@ -14,7 +14,7 @@ module CollavreTranslation
     end
 
     def self.digest(content)
-      Digest::SHA256.hexdigest(content.to_s)
+      Glossary.digest(content.to_s)
     end
 
     def self.source(record)

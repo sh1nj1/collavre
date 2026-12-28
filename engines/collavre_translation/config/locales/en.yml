@@ -1,5 +1,15 @@
 en:
   collavre_translation:
+    terms:
+      title: Translation glossary
+      help: English and Korean terms are applied in both directions to chats and creatives. Changes take effect on the next translation request.
+      ko: Korean
+      en: English
+      add: Add
+      save: Save
+      delete: Delete
+      confirm: 'Delete the translation pair for “%{term}”?'
+      invalid: Enter a unique term in each language, up to 100 characters per term.
     chat:
       label: "Auto-translate"
       inherit: "Inherit (%{state})"

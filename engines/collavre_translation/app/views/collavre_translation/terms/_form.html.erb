@@ -1,0 +1,21 @@
+<% scope = "collavre_translation.terms" %>
+<% path = term.persisted? ? collavre_translation.term_path(term) : collavre_translation.terms_path %>
+<div id="<%= dom_id(term) %>" class="translation-term">
+  <%= form_with model: term, scope: :term, namespace: dom_id(term), url: path,
+                class: "term-fields" do |form| %>
+    <% %i[ko en].each do |locale| %>
+      <div>
+        <%= form.label locale, t("#{scope}.#{locale}") %>
+        <%= form.text_field locale, required: true, maxlength: 100 %>
+      </div>
+    <% end %>
+    <%= form.submit t("#{scope}.#{term.persisted? ? 'save' : 'add'}"), class: "primary-action-button" %>
+  <% end %>
+  <% if term.persisted? %>
+    <%= button_to t("#{scope}.delete"), path, method: :delete,
+                  form: { data: { turbo_confirm: t("#{scope}.confirm", term: term.ko) } } %>
+  <% end %>
+  <% if @invalid_term.equal?(term) %>
+    <span role="alert" class="flash-alert"><%= t("#{scope}.invalid") %></span>
+  <% end %>
+</div>

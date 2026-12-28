@@ -1,0 +1,13 @@
+<% content_for :head do %>
+  <%= stylesheet_link_tag "collavre_translation/terms" %>
+<% end %>
+<h1 class="no-top-margin"><%= t("admin.title") %></h1>
+<%= render "admin/shared/tabs" %>
+
+<section class="tab-panel active">
+  <p class="setting-hint"><%= t("collavre_translation.terms.help") %></p>
+  <%= render "form", term: @invalid_term&.new_record? ? @invalid_term : CollavreTranslation::Term.new %>
+  <% @terms.each do |term| %>
+    <%= render "form", term: @invalid_term == term ? @invalid_term : term %>
+  <% end %>
+</section>

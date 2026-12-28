@@ -1,5 +1,15 @@
 ko:
   collavre_translation:
+    terms:
+      title: 번역 용어집
+      help: 채팅과 크리에이티브의 한영 양방향 번역에 적용됩니다. 변경 사항은 다음 번역 요청부터 반영됩니다.
+      ko: 한국어
+      en: 영어
+      add: 추가
+      save: 저장
+      delete: 삭제
+      confirm: '‘%{term}’ 번역 쌍을 삭제할까요?'
+      invalid: 각 언어에 중복되지 않는 용어를 100자 이내로 입력하세요.
     chat:
       label: "자동 번역"
       inherit: "상위 설정 따르기 (%{state})"

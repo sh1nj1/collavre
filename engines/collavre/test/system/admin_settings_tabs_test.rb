@@ -6,7 +6,7 @@ class AdminSettingsTabsTest < ApplicationSystemTestCase
     admin.update!(password: SystemHelpers::PASSWORD, email_verified_at: Time.current)
     sign_in_via_ui(admin)
     visit collavre.admin_settings_path
-    assert_selector ".tab-list .tab-button", count: 8
+    assert_selector ".tab-list .tab-button", count: 8 + Collavre::ViewExtensions.for_slot(:admin_tabs).size
     find(".tab-list a[href='#{collavre.admin_prompts_path}']").click
     within("details[id='prompt.agent']") do
       find("summary").click
