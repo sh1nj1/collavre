@@ -678,6 +678,52 @@ describe('comments--attention', () => {
     expect(target('count').textContent).toBe('2')
   })
 
+  test('a notice arriving during a selection is shown once the selection is cleared', async () => {
+    document.body.insertAdjacentHTML('beforeend', '<span id="desktop-inbox-badge" data-count="2"></span>')
+    const badge = (count) => {
+      const element = document.createElement('turbo-stream')
+      element.setAttribute('target', 'desktop-inbox-badge')
+      element.innerHTML = `<template><span data-count="${count}"></span></template>`
+      document.body.appendChild(element)
+      element.dispatchEvent(new CustomEvent('turbo:before-stream-render', { bubbles: true }))
+    }
+    const notices = `<button hidden data-attention-action="delete"><span></span></button>
+      <div class="inbox-notice"><input class="comment-select-checkbox" type="checkbox" value="12">
+      <input class="comment-select-checkbox" type="checkbox" value="13"></div>`
+    const boxes = () => list().querySelectorAll('input')
+    await enterInbox()
+    chip().click()
+    frameLoad(notices)
+    jest.useFakeTimers()
+    try {
+      // Reading elsewhere only lowers the count: nothing to catch up on.
+      boxes()[0].click()
+      badge(1)
+      boxes()[0].click()
+      jest.advanceTimersByTime(150)
+      expect(list().reload).not.toHaveBeenCalled()
+
+      boxes()[0].click()
+      boxes()[1].click()
+      badge(3)
+      boxes()[0].click()
+      jest.advanceTimersByTime(150)
+      expect(list().reload).not.toHaveBeenCalled()
+      boxes()[1].click()
+      jest.advanceTimersByTime(150)
+      expect(list().reload).toHaveBeenCalledTimes(1)
+
+      // The refreshed list has caught up.
+      frameLoad(notices)
+      boxes()[0].click()
+      boxes()[0].click()
+      jest.advanceTimersByTime(150)
+      expect(list().reload).toHaveBeenCalledTimes(1)
+    } finally {
+      jest.useRealTimers()
+    }
+  })
+
   test('read all only advances the displayed notice topic to its rendered watermark', async () => {
     await enterInbox()
     chip().click()

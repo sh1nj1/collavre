@@ -1,6 +1,6 @@
 import { positionSnoozeMenu } from "./attention_snooze"
 import { responseError } from "../../lib/api/response_error"
-import { badgeStreamed } from "./attention_badges"
+import { badgeStreamed, refreshDeferred } from "./attention_badges"
 import { noticeSelection, deleteNotices } from "./notice_selection"
 import NoticeReads from "./notice_reads"
 import { alertDialog } from '../../lib/utils/dialog'
@@ -258,6 +258,7 @@ export default class extends Controller {
     formatFrame(target) {
         renderMarkdownInContainer(target)
         if (target === this.listTarget) {
+            this.refreshPending = false
             this.reads?.stop()
             this.reads = null
         }
@@ -298,7 +299,7 @@ export default class extends Controller {
         positionSnoozeMenu(this.listTarget, currentTarget)
     }
 
-    noticeSelection(event) { noticeSelection(this, event) }
+    noticeSelection(event) { noticeSelection(this, event); refreshDeferred(this) }
 
     act(event) {
         const button = event.target.closest("[data-attention-action]")

@@ -44,6 +44,13 @@ function skipRefresh(pane, target, badge, ordinary) {
     // restart pagination while a reader is scrolling through the list.
     const previous = document.getElementById(target)?.dataset.count
     if (badge && !badge.dataset.changedId && previous === badge.dataset.count) return true
-    if (ordinary && (Number(badge?.dataset.count) < Number(previous) || selectedNotices(pane).length)) return true
-    return false
+    if (!ordinary) return false
+    if (Number(badge?.dataset.count) < Number(previous)) return true
+    // A refresh would drop the selection, so it waits until that is cleared.
+    pane.refreshPending = selectedNotices(pane).length > 0
+    return pane.refreshPending
+}
+
+export function refreshDeferred(pane) {
+    if (pane.refreshPending && !selectedNotices(pane).length) scheduleRefresh(pane)
 }
