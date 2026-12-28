@@ -76,6 +76,32 @@ module Collavre
       assert_select ".toc a[href=?]", "#c-#{@section.id}", "Account docs"
     end
 
+    test "task states, videos and merged cells survive while other inputs are removed" do
+      @last.update!(content_type_input: "markdown", markdown_source: "- [x] Done\n- [ ] Todo")
+      get path(@last)
+      assert_select "main li input[type=checkbox][disabled]", count: 2
+      assert_select "main li input[checked]", count: 1
+      assert_select "main li:has(input[checked])", /Done/
+      @last.update!(content_type_input: "html", description: "<video controls src='/clip.mp4' poster='/clip.png'></video><table><tr><td colspan='2'>Wide</td></tr></table>")
+      get path(@last)
+      assert_select "main video[controls][src='/clip.mp4'][poster='/clip.png']"
+      assert_select "main td[colspan='2']", "Wide"
+      publish(@template)
+      @template.update!(description: "<pre><code>&lt;main&gt;{{ current.label }}&lt;input type='password'&gt;&lt;input type='checkbox'&gt;&lt;input type='checkbox' disabled onclick='bad()'&gt;&lt;/main&gt;</code></pre>")
+      get path(@last)
+      assert_select "main input", count: 1
+      assert_select "main input[type=checkbox][disabled]:not([onclick])", count: 1
+    end
+
+    test "a single checkbox or video is not reduced to its label" do
+      @last.update!(description: "<p><input type='checkbox' disabled checked> Shipped</p>")
+      get path(@last)
+      assert_select "main p input[checked]"
+      @last.update!(description: "<p>Demo</p><video src='/clip.mp4'></video>")
+      get path(@last)
+      assert_select "main video[src='/clip.mp4']"
+    end
+
     test "denied and archived rows do not appear or create headings" do
       @nested.update!(archived_at: Time.current)
       denied = block("Hidden", @section)

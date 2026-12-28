@@ -9,7 +9,7 @@ module Collavre
       MAX_DEPTH = 32
       BLOCKS = "p, div, h1, h2, h3, h4, h5, h6"
       # Content a plain-text label drops.
-      RICH = "a, img, pre, code, table, ul, ol, blockquote, figure, details, br, hr"
+      RICH = "a, img, pre, code, table, ul, ol, blockquote, figure, details, br, hr, input, video"
 
       def initialize(site, view)
         @site, @view = site, view

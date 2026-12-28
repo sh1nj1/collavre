@@ -27,7 +27,8 @@ the visible outline in reading order. Rows include `id`, `level`, `label`,
 `rich` is true when that would lose text, structure, links or media, so
 render `description` instead, as the Docs template does.
 Use `escape` for text. The supported tags are if, unless, for, raw and
-comment. Output is sanitized. Invalid templates fall back to Default.
+comment. Output is sanitized; disabled task-list checkboxes are the only
+inputs kept. Invalid templates fall back to Default.
 
 A details element with `data-action="loadCreativeTree"` and a page ID in
 `data-id` fetches the linked page on first expansion and copies its

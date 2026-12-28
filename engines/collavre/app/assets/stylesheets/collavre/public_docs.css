@@ -63,7 +63,7 @@ summary {
   cursor: pointer;
   font-weight: 700;
 }
-input {
+input[type="search"] {
   width: 100%;
   padding: 10px 12px;
   border-radius: 8px;
@@ -138,7 +138,11 @@ section:target {
 }
 section { color: var(--color-docs-text); }
 h2, h3 { color: var(--color-docs-ink); }
-img { max-width: 100%; }
+img, video {
+  max-width: 100%;
+  height: auto;
+}
+li:has(> input[type="checkbox"], > p > input[type="checkbox"]) { list-style: none; }
 pre, table {
   display: block;
   overflow: auto;
