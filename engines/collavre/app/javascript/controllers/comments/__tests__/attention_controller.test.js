@@ -740,6 +740,30 @@ describe('comments--attention', () => {
     expect(list().reload).toHaveBeenCalledTimes(1)
   })
 
+  test('only a click outside the composer ends a reply', async () => {
+    useComposer()
+    await enterInbox()
+    chip().click()
+    frameLoad(ROWS(2))
+    popup.insertAdjacentHTML('beforeend', '<form id="new-comment-form"><textarea></textarea></form>')
+    replyButton().click()
+
+    q('#new-comment-form textarea').click()
+    expect(popup.classList.contains('attention-replying')).toBe(true)
+    q('.plain').click()
+    expect(popup.classList.contains('attention-replying')).toBe(false)
+    expect(endAttentionReply).toHaveBeenCalledTimes(1)
+  })
+
+  test('an edited notice reloads the list only while the pane is open', async () => {
+    await enterInbox()
+    fire('comments--form:notice-updated')
+    expect(list().reload).not.toHaveBeenCalled()
+    chip().click()
+    fire('comments--form:notice-updated')
+    expect(list().reload).toHaveBeenCalledTimes(1)
+  })
+
   test('leaving the pane hands the composer back', async () => {
     useComposer()
     await enterInbox()

@@ -294,6 +294,30 @@ describe('choosing which inbox System message the composer answers', () => {
     })
   })
 
+  test('editing a notice keeps its topic and hides the composer again once saved', async () => {
+    global.fetch = jest.fn(async () => ({ ok: true, headers: new Headers(), text: async () => '<div></div>' }))
+    const updated = jest.fn()
+    popup.addEventListener('comments--form:notice-updated', updated)
+    const renderHtml = jest.spyOn(form, 'renderCommentHtml')
+    topicChange({ topicId: 12, isInbox: true, systemTopicId: 12, readOnly: true })
+    form.updateFormVisibility()
+    expect(form.formTarget.style.display).toBe('none')
+
+    form.startEditing({ id: '85', content: 'Corrected answer', notice: true })
+    expect(form.formTarget.style.display).toBe('')
+    form.handleSend(new Event('click', { cancelable: true }))
+    await settle()
+
+    const [url, { method, body }] = global.fetch.mock.calls[0]
+    expect([url, method]).toEqual(['/creatives/7/comments/85', 'PATCH'])
+    expect(body.get('comment[content]')).toBe('Corrected answer')
+    expect(body.has('comment[topic_id]')).toBe(false)
+    expect(updated).toHaveBeenCalledTimes(1)
+    expect(renderHtml).not.toHaveBeenCalled()
+    expect(form.editingNotice).toBe(false)
+    expect(form.formTarget.style.display).toBe('none')
+  })
+
   test('a quoted question goes to the pinned message, not the latest notification', () => {
     const fetchMock = jest.fn(() => new Promise(() => {}))
     global.fetch = fetchMock
