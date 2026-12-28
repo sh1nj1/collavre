@@ -1,5 +1,13 @@
 en:
   collavre:
+    public_docs:
+      menu: Documentation
+      toc: On this page
+      previous: Previous
+      next: Next
+      search: Search page titles
+      expand: Expand outline
+      retry: Could not load. Reopen to retry.
     creatives:
       types:
         cancel: Cancel type change
@@ -8,6 +16,7 @@ en:
         inbox: Inbox
         workflow_rule: Workflow rule
         prompt: Prompt
+        template: Template
         deck: Deck
         slide: Slide
         pdd_template: PDD template

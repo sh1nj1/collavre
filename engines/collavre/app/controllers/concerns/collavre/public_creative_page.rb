@@ -4,7 +4,7 @@ module Collavre
   # /p/:public_id/:slug — the stable, indexable address of a publicly shared
   # creative, for search engines and shared links.
   #
-  # The body is the regular client-rendered creative view a signed-out reader
+  # A Template context opts into server rendering. Otherwise the body is the view a reader
   # already gets at /creatives?id=, so there is a single renderer for creative
   # content. The server adds only what crawlers and link unfurlers read before
   # any JavaScript runs: title, description, canonical and Open Graph tags (see
@@ -40,6 +40,10 @@ module Collavre
     end
 
     def render_public_page(creative)
+      site = PublicDocs::Site.resolve(creative)
+      @document, @page_urls = PublicDocs::Renderer.render(site, view_context) if site
+      return render_document(site, creative) if @document
+
       # The index template and its client-side tree fetch are keyed on params[:id].
       params[:id] = creative.id.to_s
       @public_creative = creative
@@ -47,6 +51,16 @@ module Collavre
       @creatives = []
       @shared_list = creative.all_shared_users
       render :index
+    end
+
+    def render_document(site, creative)
+      if site.page != creative
+        return redirect_to public_creative_path(public_id: site.page.ensure_public_id!, slug: site.page.public_slug.presence,
+          lang: params[:lang].presence, locale: params[:locale].presence, anchor: "c-#{creative.id}")
+      end
+
+      @public_creative = creative
+      render :document, layout: false
     end
   end
 end

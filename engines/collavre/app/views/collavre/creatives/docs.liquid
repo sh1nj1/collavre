@@ -1,0 +1,52 @@
+<header class="mast"><a href="{{ root.url | escape }}">{{ root.label | escape }}</a></header>
+<div class="layout">
+  <nav class="menu" aria-label="{{ labels.menu }}">
+    <details open>
+      <summary>{{ labels.menu }}</summary>
+      <div data-action="searchCreatives" aria-label="{{ labels.search }}"></div>
+      {% for item in pages %}
+        <div class="entry">
+          <a href="{{ item.url | escape }}" {% if current.id == item.id %}aria-current="page"{% endif %}>{{ item.label | escape }}</a>
+          {% if item.has_children %}
+            <details data-action="loadCreativeTree" data-id="{{ item.id }}">
+              <summary aria-label="{{ labels.expand }} · {{ item.label | escape }}"></summary>
+            </details>
+          {% endif %}
+        </div>
+      {% endfor %}
+    </details>
+  </nav>
+  <main>
+    <h1>{{ current.label | escape }}</h1>
+    {% if current.level == 0 %}
+      <div class="directory">
+        {% for item in pages %}
+          <a href="{{ item.url | escape }}"><small>{{ forloop.index }}</small>{{ item.label | escape }}</a>
+        {% endfor %}
+      </div>
+    {% else %}
+      {% for item in sections %}
+        <section id="c-{{ item.id }}">
+          {% if item.has_children %}
+            {% if item.level == 2 %}<h2>{{ item.label | escape }}</h2>
+            {% else %}<h3>{{ item.label | escape }}</h3>{% endif %}
+          {% else %}
+            {{ item.description }}
+          {% endif %}
+        </section>
+      {% endfor %}
+    {% endif %}
+    <footer>
+      {% if previous %}<a href="{{ previous.url | escape }}"><small>← {{ labels.previous }}</small>{{ previous.label | escape }}</a>{% endif %}
+      {% if next %}<a href="{{ next.url | escape }}"><small>{{ labels.next }} →</small>{{ next.label | escape }}</a>{% endif %}
+    </footer>
+  </main>
+  {% if current.level > 0 and toc.size > 0 %}
+    <aside class="toc">
+      <strong>{{ labels.toc }}</strong>
+      {% for item in toc %}
+        <a class="level-{{ item.level }}" href="{{ item.url }}">{{ item.label | escape }}</a>
+      {% endfor %}
+    </aside>
+  {% endif %}
+</div>
