@@ -56,9 +56,31 @@ module CollavreTranslation
             locals: { comment: @comment })
           assert_includes html, "data-comment-translation-template"
           refute_includes html, 'data-controller="comment-translation"'
-          assert_includes html, Translation.digest(content)
+          assert_includes html, Translation.source_identity(content)
         end
       end
+    end
+
+    test "glossary edits after render retranslate without changing the client source digest" do
+      term = Term.find_or_create_by!(ko: "콜라브", en: "Collavre")
+      @comment.update!(content: "Collavre keeps every conversation close to the work.")
+      html = Collavre::ApplicationController.render(partial: "collavre_translation/comments/translation",
+        locals: { comment: @comment })
+      rendered = Nokogiri::HTML5.fragment(html).at_css("template").inner_html[/digest-value="([^"]+)"/, 1]
+      url = "/translation/comments/#{@comment.id}/translation"
+      Translation.request!(@comment, "ko").update!(status: "completed", content: "이전 번역")
+
+      term.update!(ko: "새이름")
+      get url
+      assert_equal "missing", response.parsed_body["status"]
+      assert_equal rendered, response.parsed_body["source_digest"]
+      post url
+      assert_equal "processing", response.parsed_body["status"]
+      assert_equal rendered, response.parsed_body["source_digest"]
+
+      @comment.update!(content: "Collavre changed.")
+      get url
+      assert_not_equal rendered, response.parsed_body["source_digest"]
     end
 
     test "real shared append and replacement broadcasts retain inert translation templates" do

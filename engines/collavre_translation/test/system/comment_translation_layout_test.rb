@@ -17,7 +17,7 @@ class CommentTranslationLayoutTest < ApplicationSystemTestCase
       end
       [ 320, 240 ].each do |width|
         %w[completed skipped failed].each do |terminal_status|
-          page.execute_script(<<~JS, html, width, terminal_status, CollavreTranslation::Translation.digest(comment.content))
+          page.execute_script(<<~JS, html, width, terminal_status, CollavreTranslation::Translation.source_identity(comment.content))
             window.layoutFetch ||= window.fetch;
             window.layoutStatus = 'processing';
             window.fetch = (url, options) => String(url).includes('/translation/comments/') ?

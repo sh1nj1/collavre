@@ -21,6 +21,12 @@ module CollavreTranslation
       Glossary.digest(source(record).to_s, html: record.is_a?(Collavre::Creative))
     end
 
+    # Identifies the source a page rendered. Unlike the cache key, it must not
+    # change with the glossary, or open pages would reject the new translation.
+    def self.source_identity(content)
+      Digest::SHA256.hexdigest(content.to_s)
+    end
+
     def self.source(record)
       record.is_a?(Collavre::Creative) ? record.effective_description : record.content
     end
