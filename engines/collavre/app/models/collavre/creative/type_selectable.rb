@@ -15,6 +15,15 @@ module Collavre
         data.is_a?(Hash) ? data.fetch("kind", "") : ""
       end
 
+      # The part of the description that names the creative. A template also
+      # stores its layout code there, which is not part of its name.
+      def title_html
+        origin = effective_origin
+        return origin.description.to_s unless origin.creative_type == "template"
+
+        PublicDocs::TemplateSource.title_html(origin)
+      end
+
       # Linked creatives take their origin's type.
       def counts_toward_progress?
         CreativeTypes.counts_toward_progress?(effective_origin(Set.new).creative_type)

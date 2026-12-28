@@ -7,7 +7,7 @@ module Collavre
         {
           content_id: origin.id,
           content_version: origin.updated_at.utc.iso8601(6),
-          label: Collavre::HtmlText.label(origin.effective_description),
+          label: Collavre::HtmlText.label(origin.title_html),
           snippet: origin.creative_snippet
         }
       end

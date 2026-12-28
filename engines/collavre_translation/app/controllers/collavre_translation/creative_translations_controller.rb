@@ -51,8 +51,9 @@ module CollavreTranslation
     # Workspace tree labels are built from the stored description, so they need
     # the source before YouTube anchors (and their text) become empty iframes.
     def original_html
-      source = Translation.source(@creative)
-      params[:embed] == "0" ? source : helpers.embed_youtube_iframe(source)
+      return @creative.title_html if params[:embed] == "0"
+
+      helpers.embed_youtube_iframe(Translation.source(@creative))
     end
   end
 end

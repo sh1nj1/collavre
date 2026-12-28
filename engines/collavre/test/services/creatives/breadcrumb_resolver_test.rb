@@ -21,6 +21,14 @@ module Creatives
       assert_equal "Mid", path.last[:description]
     end
 
+    test "names a template ancestor without its layout code" do
+      @root.update!(description: "<p>Reading</p><pre><code>&lt;main&gt;&lt;p&gt;{{ current.label }}&lt;/p&gt;&lt;/main&gt;</code></pre>", data: { "kind" => "template" })
+
+      result = Collavre::Creatives::BreadcrumbResolver.new([ @leaf.id ], user: @owner).call
+
+      assert_equal "Reading", result[@leaf.id].first[:description]
+    end
+
     test "masks ancestors the user cannot read" do
       result = Collavre::Creatives::BreadcrumbResolver.new([ @leaf.id ], user: @other).call
 

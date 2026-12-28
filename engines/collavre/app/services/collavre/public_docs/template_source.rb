@@ -25,9 +25,15 @@ module Collavre
 
       # What to call the template in a menu: the text around its code block.
       def label(template)
+        HtmlText.truncated_label(title_html(template), 40)
+      end
+
+      def title_html(template)
         content = fragment(template)
         content.css("pre").remove
-        content.text.squish.truncate(40).presence || I18n.t("collavre.public_docs.preview.unnamed")
+        return content.to_html if content.text.present?
+
+        ERB::Util.html_escape(I18n.t("collavre.public_docs.preview.unnamed")).to_s
       end
 
       def name(template)

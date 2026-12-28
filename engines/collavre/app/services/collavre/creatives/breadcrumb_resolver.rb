@@ -84,7 +84,7 @@ module Creatives
     end
 
     def ancestor_label(creative)
-      Collavre::HtmlText.label(creative.effective_description(nil, true))
+      Collavre::HtmlText.label(creative.title_html)
     end
   end
 end
