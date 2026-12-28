@@ -77,6 +77,14 @@ module Collavre
       assert_equal [ [ @last.id, nil ] ], search("zebra").map { |row| row.values_at("page", "section") }
     end
 
+    test "matches in hidden branches do not use up the result limit" do
+      hidden = block("Hidden", @page)
+      Creatives::IndexQuery::SIMPLE_SEARCH_LIMIT.times { block("walrus", hidden) }
+      hidden.update!(archived_at: Time.current)
+      shown = block("<p>A much longer visible walrus</p>", @section)
+      assert_equal [ shown.id ], search("walrus").pluck("section")
+    end
+
     test "only public guides can be searched, whoever is signed in" do
       private_root = block("Private zebra")
       block("zebra child", private_root)
