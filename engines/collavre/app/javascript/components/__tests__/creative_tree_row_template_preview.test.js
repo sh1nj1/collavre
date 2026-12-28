@@ -79,3 +79,17 @@ test("a row outside the page container still renders", async () => {
   await el.updateComplete;
   expect(el.querySelector("iframe").hasAttribute("title")).toBe(false);
 });
+
+test("the address keeps the path the engine is mounted under", async () => {
+  const page = document.getElementById("page");
+  page.dataset.templatePreviewLabels = JSON.stringify({ title: "Preview", open: "Open", base: "/collavre/creatives" });
+  const props = { creativeId: "7", isTitle: true, creativeType: "template", descriptionHtml: "" };
+  const el = await mountRow(props);
+  expect(el.querySelector("iframe").getAttribute("src")).toMatch(/^\/collavre\/creatives\/7\/template_preview\?v=/);
+  expect(el.querySelector(".template-preview a").getAttribute("href")).toBe("/collavre/creatives/7/template_preview");
+
+  delete page.dataset.templatePreviewLabels;
+  page.insertAdjacentHTML("beforebegin", '<div id="creative-workspace-content" data-collavre-mount-path="/docs"></div>');
+  const other = await mountRow(props);
+  expect(other.querySelector("iframe").getAttribute("src")).toMatch(/^\/docs\/creatives\/7\//);
+});

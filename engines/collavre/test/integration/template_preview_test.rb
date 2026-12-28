@@ -115,5 +115,11 @@ module Collavre
         assert_equal copy(:open), JSON.parse(nodes.first["data-template-preview-labels"])["open"]
       end
     end
+
+    test "the workspace tells the viewer where the engine is mounted" do
+      get "/creatives", env: { "SCRIPT_NAME" => "/collavre" }
+      labels = JSON.parse(css_select("[data-template-preview-labels]").first["data-template-preview-labels"])
+      assert_equal "/collavre/creatives", labels["base"]
+    end
   end
 end

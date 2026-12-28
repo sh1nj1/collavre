@@ -1,7 +1,8 @@
 import { html, nothing } from "lit";
+import { collavreMountPath } from "../lib/utils/creative_link_url";
 
 // A Template creative is judged by the page it produces, so its row shows that
-// page. Labels live on the page container (creatives/index.html.erb).
+// page. Labels and the mounted address live on the page container (creatives/index.html.erb).
 const LABELS_SELECTOR = "[data-template-preview-labels]";
 
 function labels(row) {
@@ -21,8 +22,8 @@ function version(text) {
 // server sanitizes the page the same way as the public one.
 export function renderTemplatePreview(row, onClick = nothing) {
   if (row.creativeType !== "template" || !row.creativeId) return nothing;
-  const url = `/creatives/${encodeURIComponent(row.creativeId)}/template_preview`;
-  const { title, open } = labels(row);
+  const { title, open, base = `${collavreMountPath()}/creatives` } = labels(row);
+  const url = `${base}/${encodeURIComponent(row.creativeId)}/template_preview`;
   return html`
     <div class="template-preview" @click=${onClick}>
       <div class="template-preview-screen">
