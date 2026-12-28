@@ -13,6 +13,16 @@
  * Usage: padding, margin, gap
  * ============================================================================ */
 :root {
+  /* Public documentation */
+  --color-docs-ink: #18263c;
+  --color-docs-muted: #52617a;
+  --color-docs-accent: #126c60;
+  --color-docs-line: #e1e7ec;
+  --color-docs-wash: #edf7f4;
+  --color-docs-mark: #41b79d;
+  --color-docs-text: #34445a;
+  --color-docs-code: #f3f6fa;
+
   /* -- Color scheme -- */
   --color-scheme: light;             /* light | dark — used by native controls */
 
