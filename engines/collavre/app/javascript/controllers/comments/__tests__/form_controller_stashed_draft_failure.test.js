@@ -91,6 +91,32 @@ describe('CommentsFormController stashed draft across a send failure', () => {
     alertDialog.mockReset().mockResolvedValue()
   })
 
+  test.each([true, false])('confirms feedback once and sends only on acceptance (%s)', async (accept) => {
+    const { controller, textarea } = buildController()
+    controller.focusTextarea = jest.fn()
+    confirmDialog.mockReset().mockResolvedValue(accept)
+    global.fetch.mockResolvedValueOnce({
+      status: 428, json: async () => ({ message: 'Share?', feedback_ids: '2,3' }),
+    }).mockResolvedValueOnce({ ok: true, text: async () => '<div></div>' })
+    textarea.value = '@Two: @Three: hello'
+    controller.handleSend(new Event('submit'))
+    await flush()
+
+    expect(confirmDialog).toHaveBeenCalledTimes(1)
+    expect(confirmDialog).toHaveBeenCalledWith('Share?')
+    expect(alertDialog).not.toHaveBeenCalled()
+    expect(global.fetch.mock.calls[0][1].body.get('check_feedback')).toBe('1')
+    if (accept) {
+      expect(global.fetch).toHaveBeenCalledTimes(2)
+      expect(global.fetch.mock.calls[1][1].body.get('confirmed_feedback_ids')).toBe('2,3')
+      expect(controller.resetForm).toHaveBeenCalledTimes(1)
+    } else {
+      expect(global.fetch).toHaveBeenCalledTimes(1)
+      expect(textarea.value).toBe('@Two: @Three: hello')
+      expect(controller.focusTextarea).toHaveBeenCalledWith({ explicit: true })
+    }
+  })
+
   test('restores the draft over the command text a failed send left behind', async () => {
     const { controller, textarea } = buildController()
     global.fetch.mockResolvedValue(failedResponse())
