@@ -27,8 +27,10 @@ module Creatives
       keyword_init: true
     )
 
-    def initialize(user:, params: {})
+    # +scope+ replaces the rows a search or filter covers.
+    def initialize(user:, params: {}, scope: nil)
       @user = user
+      @scope = scope
       @params = params.with_indifferent_access
     end
 
@@ -72,7 +74,7 @@ module Creatives
     end
 
     def handle_filtered_query
-      scope = determine_scope
+      scope = @scope || determine_scope
       return hybrid_results(scope) if hybrid_search?
 
       pipeline = FilterPipeline.new(user: user, params: params, scope: scope)

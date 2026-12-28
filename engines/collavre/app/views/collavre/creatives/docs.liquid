@@ -1,6 +1,12 @@
 <header class="mast">
   <a href="{{ root.url | escape }}">{{ root.label | escape }}</a>
-  <div data-action="searchCreatives" aria-label="{{ labels.search }}"></div>
+  <div class="tools">
+    <div class="search" data-action="searchCreatives" aria-label="{{ labels.search }}"></div>
+    {% for item in languages %}
+      {% unless item.current %}<a href="{{ item.url | escape }}" lang="{{ item.code }}" hreflang="{{ item.code }}">{{ item.label }}</a>{% endunless %}
+    {% endfor %}
+    <div data-action="toggleTheme" aria-label="{{ labels.theme }}"></div>
+  </div>
 </header>
 <div class="layout">
   <nav class="menu" aria-label="{{ labels.menu }}">

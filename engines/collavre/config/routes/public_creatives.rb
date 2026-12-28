@@ -7,6 +7,9 @@ get "features/:key", to: "features#show", as: :feature, constraints: { key: Coll
 # Indexable addresses for publicly shared creatives (Collavre::PublicCreativePage)
 get "p/:public_id(/:slug)", to: "creatives#public_page", as: :public_creative,
     constraints: { public_id: Collavre::Creative::Publishable::PUBLIC_ID_FORMAT }, format: false
+# Three segments, so it can never be mistaken for a slug.
+get "p/:public_id/-/search", to: "creatives#public_page_search", as: :public_creative_search,
+    constraints: { public_id: Collavre::Creative::Publishable::PUBLIC_ID_FORMAT }, format: false
 
 get "robots.txt", to: "seo#robots", as: :robots, format: false
 get "sitemap.xml", to: "seo#sitemap", as: :sitemap, format: false, defaults: { format: :xml }

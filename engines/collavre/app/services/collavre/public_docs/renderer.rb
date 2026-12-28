@@ -8,7 +8,7 @@ module Collavre
                 table thead tbody tfoot tr th td figure figcaption kbd mark sub sup
                 input video source].freeze
       ATTRIBUTES = %w[class id href src alt title aria-label aria-current open data-action data-id
-                      type disabled checked colspan rowspan controls preload poster width height].freeze
+                      type lang hreflang disabled checked colspan rowspan controls preload poster width height].freeze
       module Filters
         def escape(value)
           CGI.escapeHTML(value.to_s)
@@ -25,21 +25,29 @@ module Collavre
 
       def self.render(site, view)
         source = site.source
-        assigns = Page.new(site, view).assigns if source.present?
-        render_source(source, assigns, view) if assigns
+        render_page(source, Page.new(site, view), view) if source.present?
       rescue Liquid::Error, Page::TooLarge => error
         Rails.logger.warn("Public template #{site.template.id} skipped: #{error.class}")
         nil
       end
 
-      # [ sanitized HTML, page addresses by id ], or nil without any output.
+      def self.render_page(source, page, view)
+        assigns = page.assigns
+        document = render_source(source, assigns, view) if assigns
+        document&.tap { document.search_url, document.translating = page.search_url, page.translating }
+      end
+
+      # A sanitized Document, or nil without any output.
       def self.render_source(source, assigns, view)
         return if source.bytesize > 64.kilobytes
 
         template = Liquid::Template.parse(source, environment: ENVIRONMENT)
-        html = template.render!(assigns, strict_variables: true, strict_filters: true)
+        html = template.render!(assigns.merge("languages" => Languages.links(view)), strict_variables: true, strict_filters: true)
         content = view.sanitize(strip_inputs(html), tags: TAGS, attributes: ATTRIBUTES).presence
-        [ content, assigns["pages"].to_h { |row| [ row["id"], row["url"] ] } ] if content
+        return unless content
+
+        Document.new(html: content, title: assigns["current"]["label"], translating: 0,
+          page_urls: assigns["pages"].to_h { |row| [ row["id"], row["url"] ] })
       end
 
       # Stored descriptions only carry disabled task-list checkboxes; hold

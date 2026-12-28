@@ -62,14 +62,66 @@ class PublicDocsSystemTest < ApplicationSystemTestCase
     assert_selector ".toc button", text: I18n.t("collavre.public_docs.copy")
   end
 
-  test "header search opens the collapsed mobile menu and filters it without overflow" do
+  test "search lists matching blocks and opens one by keyboard" do
+    search = find(".mast input[type=search]")
+    search.set("billing line 11")
+    assert_selector ".results a", count: 1, text: "Billing line 11"
+    search.send_keys(:down)
+    assert_equal "Billing line 11", page.evaluate_script("document.activeElement.querySelector('small').textContent")
+    page.driver.browser.switch_to.active_element.send_keys(:enter)
+    assert_no_selector ".results"
+    assert_match(/#c-\d+\z/, page.current_url)
+    search.set("no such words")
+    assert_selector ".results [role=status]", text: I18n.t("collavre.public_docs.no_results")
+    search.send_keys(:escape)
+    assert_no_selector ".results"
+    search.set("finish")
+    assert_selector ".results a", text: "Finish"
+    search.send_keys(:enter)
+    assert_selector "main h1", text: "Finish"
+  end
+
+  test "a failed search says so" do
+    page.execute_script("window.fetch = async () => ({ ok: false })")
+    find(".mast input[type=search]").set("finish")
+    assert_selector ".results [role=status]", text: I18n.t("collavre.public_docs.search_failed")
+  end
+
+  test "the theme switch overrides the system and survives navigation" do
+    background = -> { page.evaluate_script("getComputedStyle(document.body).backgroundColor") }
+    before = background.call
+    find(".theme").click
+    switched = background.call
+    assert_not_equal before, switched
+    click_link "Finish", match: :first
+    assert_selector "main h1", text: "Finish"
+    assert_equal switched, background.call
+    find(".theme").click
+    assert_equal before, background.call
+  end
+
+  test "the language switch keeps the page and section" do
+    visit "#{page.current_path}?locale=en#c-#{@second.id}"
+    click_link "한국어"
+    assert_selector "html[lang=ko]"
+    assert page.current_url.end_with?("?locale=ko#c-#{@second.id}"), page.current_url
+    click_link "Finish", match: :first
+    assert_selector "main h1", text: "Finish"
+    assert_selector "html[lang=ko]"
+  end
+
+  test "header tools and results fit a phone" do
     page.current_window.resize_to(500, 900)
+    page.driver.browser.execute_cdp("Emulation.setDeviceMetricsOverride", width: 375, height: 800, deviceScaleFactor: 1, mobile: true)
     visit page.current_path
-    assert_no_selector ".entry"
-    find(".mast input[type=search]").set("fin")
-    assert_selector ".entry", count: 1, text: "Finish"
     assert_selector ".page-tools button"
     assert_no_selector ".toc"
-    assert page.evaluate_script("document.documentElement.scrollWidth <= document.documentElement.clientWidth")
+    find(".mast input[type=search]").set("finish")
+    assert_selector ".results a", text: "Finish"
+    assert page.evaluate_script("document.documentElement.scrollWidth <= 375")
+    box = page.evaluate_script("(({ left, right }) => [left, right])(document.querySelector('.results').getBoundingClientRect())")
+    assert box.first >= 0 && box.last <= 375, box.inspect
+  ensure
+    page.driver.browser.execute_cdp("Emulation.clearDeviceMetricsOverride")
   end
 end

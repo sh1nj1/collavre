@@ -13,14 +13,14 @@
  * Usage: padding, margin, gap
  * ============================================================================ */
 :root {
-  /* Public documentation */
-  --color-docs-bg: #ffffff;
-  --color-docs-ink: #181818;
-  --color-docs-text: #282828;
-  --color-docs-muted: #6b6b6b;
-  --color-docs-line: #e8e8e8;
-  --color-docs-wash: #ececec;
-  --color-docs-code: #f7f7f7;
+  /* Public documentation: follows the color-scheme of the page, which readers can switch */
+  --color-docs-bg: light-dark(#ffffff, #000000);
+  --color-docs-ink: light-dark(#181818, #f3f3f3);
+  --color-docs-text: light-dark(#282828, #dcdcdc);
+  --color-docs-muted: light-dark(#6b6b6b, #a0a0a0);
+  --color-docs-line: light-dark(#e8e8e8, #2a2a2a);
+  --color-docs-wash: light-dark(#ececec, #242424);
+  --color-docs-code: light-dark(#f7f7f7, #181818);
 
   /* -- Color scheme -- */
   --color-scheme: light;             /* light | dark — used by native controls */
@@ -292,19 +292,6 @@ body.dark-mode {
   /* -- Effects -- */
   --hover-brightness: 110%;
 
-}
-
-/* Public documentation pages have no theme toggle; they follow the system. */
-@media (prefers-color-scheme: dark) {
-  :root {
-    --color-docs-bg: #000000;
-    --color-docs-ink: #f3f3f3;
-    --color-docs-text: #dcdcdc;
-    --color-docs-muted: #a0a0a0;
-    --color-docs-line: #2a2a2a;
-    --color-docs-wash: #242424;
-    --color-docs-code: #181818;
-  }
 }
 
 /* ============================================================================

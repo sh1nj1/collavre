@@ -5,14 +5,15 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="robots" content="noindex">
   <title><%= t("collavre.public_docs.preview.title") %></title>
-  <%= stylesheet_link_tag "collavre/design_tokens", "collavre/public_docs" %>
-  <%= javascript_include_tag "collavre/public_docs", defer: true if @preview.document %>
-</head>
-<body data-preview data-pages="<%= @preview.page_urls.to_json %>" data-retry="<%= t('collavre.public_docs.retry') %>" data-copied="<%= t('collavre.public_docs.copied') %>">
   <% if @preview.document %>
-    <%= @preview.document %>
+    <%= render "collavre/creatives/document_assets" %>
   <% else %>
-    <p class="preview-message" role="status"><%= @preview.message %></p>
+    <%= stylesheet_link_tag "collavre/design_tokens", "collavre/public_docs" %>
   <% end %>
-</body>
+</head>
+<% if @preview.document %>
+  <%= render "collavre/creatives/document_body", document: @preview.document, data: { preview: true } %>
+<% else %>
+  <body><p class="preview-message" role="status"><%= @preview.message %></p></body>
+<% end %>
 </html>

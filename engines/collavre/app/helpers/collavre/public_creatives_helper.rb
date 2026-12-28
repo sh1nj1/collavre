@@ -14,8 +14,18 @@ module Collavre
     PUBLIC_TEXT_BREAK_SELECTOR = "p, div, li, dt, dd, br, tr, td, th, h1, h2, h3, h4, h5, h6, pre, blockquote"
 
     def public_creative_title(creative)
-      public_creative_text(creative.description).truncate(PUBLIC_TITLE_MAX_LENGTH).presence ||
+      public_html_title(creative.description)
+    end
+
+    def public_html_title(html)
+      public_html_text(html).truncate(PUBLIC_TITLE_MAX_LENGTH).presence ||
         t("collavre.public_creatives.show.untitled")
+    end
+
+    # What public_docs.js reads from the page body.
+    def public_docs_data(document)
+      labels = t("collavre.public_docs").slice(:retry, :copied, :searching, :no_results, :search_failed)
+      { pages: document.page_urls, search: document.search_url, translating: document.translating, **labels }
     end
 
     # The outline under the title, in reading order: the first anonymous-readable
@@ -27,15 +37,13 @@ module Collavre
       readable = Creatives::PermissionFilter.new(user: nil).readable_ids(candidates.map(&:id)).to_set
       texts = candidates.lazy
         .select { |child| readable.include?(child.id) }
-        .map { |child| public_creative_text(child.effective_description) }
+        .map { |child| public_html_text(child.effective_description) }
         .first(PUBLIC_DESCRIPTION_CHILD_LIMIT)
-      text = texts.join(" ").squish.presence || public_creative_text(creative.description)
+      text = texts.join(" ").squish.presence || public_html_text(creative.description)
       text.truncate(PUBLIC_DESCRIPTION_MAX_LENGTH)
     end
 
-    private
-
-    def public_creative_text(html)
+    def public_html_text(html)
       fragment = Nokogiri::HTML5.fragment(html.to_s)
       fragment.css(PUBLIC_TEXT_BREAK_SELECTOR).each { |node| node.add_next_sibling(" ") }
       Collavre::HtmlText.label(fragment.to_html)

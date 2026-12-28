@@ -3,20 +3,132 @@
   const menu = document.querySelector('.menu > details')
   if (menu && matchMedia('(max-width: 860px)').matches) menu.open = false
 
-  for (const target of document.querySelectorAll('[data-action="searchCreatives"]')) {
+  // Results name a page and block. Only addresses the server listed for this
+  // page are linked, and everything from the response is inserted as text.
+  const resultLink = ({ page, section, title, text }) => {
+    const path = pages.get(String(page))
+    if (!path) return []
+    const link = document.createElement('a')
+    link.href = path + (section ? `#c-${Number(section)}` : '')
+    link.textContent = title
+    if (text !== title) {
+      const detail = document.createElement('small')
+      detail.textContent = text
+      link.append(detail)
+    }
+    return [link]
+  }
+
+  const findResults = async (query, signal) => {
+    const url = new URL(document.body.dataset.search, location.origin)
+    url.searchParams.set('q', query)
+    const response = await fetch(url, { signal, headers: { Accept: 'application/json' } })
+    if (!response.ok) throw new Error()
+    return (await response.json()).results.flatMap(resultLink)
+  }
+
+  const moveInResults = (event, input, panel) => {
+    // Enter and arrows belong to the input method while it composes Hangul.
+    if (event.isComposing) return
+    const stops = [input, ...panel.querySelectorAll('a')]
+    const at = stops.indexOf(document.activeElement)
+    if (event.key === 'Escape') {
+      input.focus()
+      panel.hidden = true
+    } else if (event.key === 'Enter' && at === 0) stops[1]?.click()
+    else if (event.key === 'ArrowDown') stops[at + 1]?.focus()
+    else if (event.key === 'ArrowUp') stops[at - 1]?.focus()
+    else return
+    event.preventDefault()
+  }
+
+  const addSearch = (target) => {
+    const { searching, noResults, searchFailed } = document.body.dataset
     const input = document.createElement('input')
+    const panel = document.createElement('div')
+    let timer
+    let request
     input.type = 'search'
     input.placeholder = target.getAttribute('aria-label')
     input.setAttribute('aria-label', input.placeholder)
+    input.disabled = !document.body.dataset.search
+    panel.className = 'results'
+    panel.hidden = true
+
+    const say = (text) => {
+      const line = document.createElement('p')
+      line.setAttribute('role', 'status')
+      line.textContent = text
+      panel.replaceChildren(line)
+    }
+    const run = async () => {
+      const { signal } = request = new AbortController()
+      try {
+        const links = await findResults(input.value.trim(), signal)
+        if (signal.aborted) return
+        if (links.length) panel.replaceChildren(...links)
+        else say(noResults)
+      } catch {
+        if (!signal.aborted) say(searchFailed)
+      }
+    }
     input.addEventListener('input', () => {
-      const query = input.value.trim().toLowerCase()
-      if (menu && query) menu.open = true
-      for (const entry of document.querySelectorAll('.entry')) {
-        entry.hidden = !entry.querySelector('a')?.textContent.toLowerCase().includes(query)
+      clearTimeout(timer)
+      request?.abort()
+      panel.hidden = !input.value.trim()
+      if (panel.hidden) return
+      say(searching)
+      timer = setTimeout(run, 250)
+    })
+    input.addEventListener('focus', () => { panel.hidden = !input.value.trim() })
+    target.addEventListener('focusout', (event) => {
+      if (event.relatedTarget && !target.contains(event.relatedTarget)) panel.hidden = true
+    })
+    document.addEventListener('click', (event) => { if (!target.contains(event.target)) panel.hidden = true })
+    panel.addEventListener('click', (event) => { if (event.target.closest('a')) panel.hidden = true })
+    target.addEventListener('keydown', (event) => moveInResults(event, input, panel))
+    target.append(input, panel)
+  }
+  document.querySelectorAll('[data-action="searchCreatives"]').forEach(addSearch)
+
+  for (const target of document.querySelectorAll('[data-action="toggleTheme"]')) {
+    const button = document.createElement('button')
+    button.type = 'button'
+    button.className = 'theme'
+    button.title = target.getAttribute('aria-label')
+    button.setAttribute('aria-label', button.title)
+    button.addEventListener('click', () => {
+      const root = document.documentElement
+      const current = root.dataset.theme || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light')
+      root.dataset.theme = current === 'dark' ? 'light' : 'dark'
+      try {
+        localStorage.setItem('public-docs-theme', root.dataset.theme)
+      } catch {
+        // Storage is blocked: the choice lasts for this page.
       }
     })
-    target.append(input)
+    target.append(button)
   }
+
+  // Switching language keeps the reader at the same section.
+  for (const link of document.querySelectorAll('a[hreflang]')) {
+    link.addEventListener('click', () => { link.hash = location.hash })
+  }
+
+  // Reload once the missing translations are ready, or give up quietly and
+  // leave the original text when none arrive.
+  const waiting = Number(document.body.dataset.translating)
+  const awaitTranslation = async (delay) => {
+    await new Promise((resolve) => { setTimeout(resolve, delay) })
+    const response = await fetch(location.href).catch(() => null)
+    const page = response?.ok && new DOMParser().parseFromString(await response.text(), 'text/html')
+    const left = page ? Number(page.body.dataset.translating) : waiting
+    const last = delay > 15000
+    if (left === 0 || (last && left < waiting)) location.reload()
+    else if (last) document.querySelector('.translating')?.remove()
+    else awaitTranslation(delay * 1.5)
+  }
+  if (waiting) awaitTranslation(3000)
 
   // The clipboard API is missing on plain HTTP, where only a selection can be copied.
   const copy = async (text) => {

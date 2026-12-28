@@ -2,6 +2,8 @@
   color-scheme: light dark;
   scroll-padding-top: 88px;
 }
+:root[data-theme="light"] { color-scheme: light; }
+:root[data-theme="dark"] { color-scheme: dark; }
 * { box-sizing: border-box; }
 body {
   margin: 0;
@@ -32,7 +34,7 @@ a {
   background: var(--color-docs-bg);
   border-bottom: 1px solid var(--color-docs-line);
 }
-.mast a {
+.mast > a {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -53,6 +55,78 @@ input[type="search"] {
   border-radius: 18px;
 }
 input[type="search"]::placeholder { color: var(--color-docs-muted); }
+.tools {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 8px;
+}
+.tools > a {
+  padding: 6px 8px;
+  font-size: 14px;
+  white-space: nowrap;
+  text-decoration: none;
+  border-radius: 8px;
+}
+.tools > a:hover { background: var(--color-docs-wash); }
+.theme {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border-color: transparent;
+}
+.theme::before {
+  content: "";
+  width: 16px;
+  height: 16px;
+  background: linear-gradient(90deg, currentcolor 50%, transparent 50%);
+  border: 1.5px solid;
+  border-radius: 50%;
+}
+
+/* Search results */
+.search { position: relative; }
+.results {
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 0;
+  width: min(480px, calc(100vw - 32px));
+  max-height: min(480px, calc(100dvh - 88px));
+  overflow: auto;
+  padding: 8px;
+  font-size: 14px;
+  line-height: 20px;
+  background: var(--color-docs-bg);
+  border: 1px solid var(--color-docs-line);
+  border-radius: 12px;
+  box-shadow: 0 8px 24px rgb(0 0 0 / 16%);
+}
+.results a {
+  display: block;
+  padding: 8px 12px;
+  text-decoration: none;
+  border-radius: 8px;
+}
+.results a:hover, .results a:focus-visible { background: var(--color-docs-wash); }
+.results p {
+  margin: 0;
+  padding: 8px 12px;
+  color: var(--color-docs-muted);
+}
+.translating {
+  position: fixed;
+  right: 16px;
+  bottom: 16px;
+  max-width: calc(100vw - 32px);
+  margin: 0;
+  padding: 8px 16px;
+  font-size: 13px;
+  color: var(--color-docs-bg);
+  background: var(--color-docs-ink);
+  border-radius: 18px;
+}
 
 /* Columns */
 .layout {
@@ -287,10 +361,16 @@ small {
     gap: 12px;
     padding: 0 16px;
   }
-  .mast a { font-size: 16px; }
+  .mast > a { font-size: 16px; }
   input[type="search"] {
-    width: 160px;
+    width: 120px;
     padding: 0 12px;
+  }
+  .tools { gap: 2px; }
+  .results {
+    position: fixed;
+    top: 72px;
+    right: 16px;
   }
   .layout {
     display: block;

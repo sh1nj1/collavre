@@ -4,12 +4,9 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title><%= content_for :title %></title>
+  <title><%= "#{@document.title} — #{t('app.name')}" %></title>
   <%= content_for :head %>
-  <%= stylesheet_link_tag "collavre/design_tokens", "collavre/public_docs" %>
-  <%= javascript_include_tag "collavre/public_docs", defer: true %>
+  <%= render "collavre/creatives/document_assets" %>
 </head>
-<body data-pages="<%= @page_urls.to_json %>" data-retry="<%= t('collavre.public_docs.retry') %>" data-copied="<%= t('collavre.public_docs.copied') %>">
-  <%= @document %>
-</body>
+<%= render "collavre/creatives/document_body", document: @document %>
 </html>

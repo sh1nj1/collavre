@@ -23,6 +23,29 @@ module CollavreTranslation
       end.to_json
     end
 
+    # The server-side counterpart of the reader's in-place text replacement.
+    def self.apply(html, pairs)
+      translated = pairs.to_h { |pair| pair.values_at("original", "translated") }
+      fragment = Nokogiri::HTML.fragment(html)
+      kept = fragment.css(PROTECTED).flat_map { |node| node.xpath(".//text()").map(&:pointer_id) }.to_set
+      before = ""
+      fragment.xpath(".//text()").each do |node|
+        if translated.key?(node.text) && !kept.include?(node.pointer_id)
+          node.content = spaced(before, node.text, translated[node.text])
+        end
+        before = node.text
+      end
+      fragment.to_html
+    end
+
+    # A Korean particle follows its word directly, also after a closing tag;
+    # the English that replaces it needs a space there.
+    def self.spaced(before, original, translated)
+      particle = original.match?(/\A\p{Hangul}/) && translated.match?(/\A[A-Za-z0-9]/)
+      particle && before.match?(/[A-Za-z0-9]\z/) ? " #{translated}" : translated
+    end
+    private_class_method :spaced
+
     def self.preserve_whitespace(original, translated)
       "#{original[/\A\s*/]}#{translated.strip}#{original[/\s*\z/]}"
     end

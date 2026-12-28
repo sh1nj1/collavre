@@ -25,7 +25,7 @@ module Collavre
 
       slug = creative.public_slug
       if params[:slug].to_s != slug
-        redirect_to public_creative_path(public_id: creative.public_id, slug: slug.presence, lang: params[:lang].presence), status: :moved_permanently
+        redirect_to public_creative_path(public_id: creative.public_id, slug: slug.presence, **public_page_language), status: :moved_permanently
       elsif Current.user
         redirect_to creatives_path(id: creative.id, lang: params[:lang].presence)
       else
@@ -33,7 +33,20 @@ module Collavre
       end
     end
 
+    # Always searches as a signed-out reader, also from a template preview.
+    def public_page_search
+      root = Creative.find_by!(public_id: params[:public_id])
+      raise ActiveRecord::RecordNotFound unless PublicDocs::Site.public_path?([ root ])
+
+      response.headers["Cache-Control"] = "private, no-store"
+      render json: { results: PublicDocs::Search.new(root, view_context).call(params[:q]) }
+    end
+
     private
+
+    def public_page_language
+      { lang: params[:lang].presence, locale: params[:locale].presence }
+    end
 
     def public_page_visible?(creative)
       creative.origin_id.nil? && creative.publicly_readable? && creative.has_permission?(Current.user, :read)
@@ -41,7 +54,7 @@ module Collavre
 
     def render_public_page(creative)
       site = PublicDocs::Site.resolve(creative)
-      @document, @page_urls = PublicDocs::Renderer.render(site, view_context) if site
+      @document = PublicDocs::Renderer.render(site, view_context) if site
       return render_document(site, creative) if @document
 
       # The index template and its client-side tree fetch are keyed on params[:id].
@@ -56,7 +69,7 @@ module Collavre
     def render_document(site, creative)
       if site.page != creative
         return redirect_to public_creative_path(public_id: site.page.ensure_public_id!, slug: site.page.public_slug.presence,
-          lang: params[:lang].presence, locale: params[:locale].presence, anchor: "c-#{creative.id}")
+          **public_page_language, anchor: "c-#{creative.id}")
       end
 
       @public_creative = creative

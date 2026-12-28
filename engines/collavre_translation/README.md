@@ -55,6 +55,8 @@ Explicit manual requests by signed-in readers still require read access. Public 
 Agent replies without account opt-in use the signed-in reader’s chat preferences and remain unavailable for anonymous translation.
 If the final broadcast precedes task completion, readers retry a translation conflict up to five times with exponential backoff, then offer manual retry. Signed-in readers must enable
 automatic translation to see any chat message translated.
+Public documentation pages (`docs/features/public-docs.md`) render these cached translations on the server,
+under the same owner setting, and request missing ones when a page is opened.
 Private content retains the reader preference gate; private comments remain inaccessible
 to anonymous readers. Read permissions, linked-origin permissions and explicit denials
 are checked before cache reads or enqueueing. Reader pages mount translation controllers whenever the engine is enabled,

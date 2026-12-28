@@ -30,9 +30,20 @@ module Collavre
         @link = link || method(:public_url)
         @remaining = MAX_ROWS
         @children = {}
+        @texts = {}
+        @locale = Languages.target(view)
+        @translating = 0
+      end
+
+      # Blocks of the composed page whose translation is not ready yet.
+      attr_reader :translating
+
+      def search_url
+        @view.public_creative_search_path(public_id: @site.root.ensure_public_id!, **language_params)
       end
 
       def assigns
+        localize([ @site.root ])
         root = page_link(@site.root)
         pages = navigation
         index = [ root, *pages ].index { |item| item["id"] == @site.page.id }
@@ -56,8 +67,19 @@ module Collavre
         @remaining -= rows.size
         raise TooLarge if @remaining.negative?
 
+        localize(rows)
         @children.merge!(rows.group_by(&:parent_id))
         rows
+      end
+
+      def localize(rows)
+        texts, waiting = Translations.translate(rows, @locale)
+        @texts.merge!(texts)
+        @translating += waiting
+      end
+
+      def html(row)
+        @texts.fetch(row.id, row.description)
       end
 
       def outline
@@ -78,11 +100,11 @@ module Collavre
       end
 
       def summary(row, level)
-        { "id" => row.id, "label" => @view.public_creative_title(row), "level" => level }
+        { "id" => row.id, "label" => @view.public_html_title(html(row)), "level" => level }
       end
 
       def content(row)
-        { "description" => row.description, "rich" => rich?(row.description) }
+        { "description" => html(row), "rich" => rich?(html(row)) }
       end
 
       # Whether showing only the label would lose text, structure or media.
@@ -98,8 +120,11 @@ module Collavre
       end
 
       def public_url(row)
-        @view.public_creative_path(public_id: row.ensure_public_id!, slug: row.public_slug.presence,
-          lang: @view.params[:lang].presence, locale: @view.params[:locale].presence)
+        @view.public_creative_path(public_id: row.ensure_public_id!, slug: row.public_slug.presence, **language_params)
+      end
+
+      def language_params
+        { lang: @view.params[:lang].presence, locale: @view.params[:locale].presence }
       end
     end
   end

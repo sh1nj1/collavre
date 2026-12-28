@@ -7,7 +7,7 @@ module Collavre
     class Preview
       GUIDE_CANDIDATES = 20
 
-      attr_reader :document, :page_urls, :message
+      attr_reader :document, :message
 
       def initialize(template, view, user:, page_id: nil)
         @template, @view, @user, @page_id = template, view, user, page_id
@@ -20,7 +20,7 @@ module Collavre
         source = TemplateSource.read(@template) { true }
         return @message = missing_source_message if source.blank?
 
-        @document, @page_urls = Renderer.render_source(source, guide_assigns || sample_assigns, @view)
+        @document = guide_document(source) || Renderer.render_source(source, sample_assigns, @view)
         @message = text(:empty) unless @document
       rescue Liquid::Error => error
         @message = text(:invalid, error: error.message)
@@ -34,9 +34,10 @@ module Collavre
         I18n.t("collavre.public_docs.preview.#{key}", **options)
       end
 
-      def guide_assigns
-        root = guide
-        Page.new(Site.new(root, page_of(root), @template), @view, link: ->(row) { link(row.id) }).assigns if root
+      def guide_document(source)
+        root = guide or return
+        page = Page.new(Site.new(root, page_of(root), @template), @view, link: ->(row) { link(row.id) })
+        Renderer.render_page(source, page, @view)
       rescue Page::TooLarge
         nil
       end
@@ -46,7 +47,7 @@ module Collavre
       end
 
       def link(id)
-        @view.creative_template_preview_path(@template, page: id)
+        @view.creative_template_preview_path(@template, page: id, locale: @view.params[:locale].presence)
       end
 
       # Limited to the guides of the template's owner and the viewer.

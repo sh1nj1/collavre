@@ -8,6 +8,7 @@ module Collavre
       allow_unauthenticated_access
       before_action :resume_session
       before_action :enforce_creatives_login_policy
+      around_action :use_requested_locale
 
       def show
         template = Creative.find(params[:creative_id]).effective_origin
@@ -20,6 +21,11 @@ module Collavre
       end
 
       private
+
+      # The page's language switch wins over the viewer's own setting here.
+      def use_requested_locale(&action)
+        I18n.with_locale(params[:locale].presence_in(PublicDocs::Languages::CODES) || I18n.locale, &action)
+      end
 
       def enforce_creatives_login_policy
         require_authentication if SystemSetting.creatives_login_required?

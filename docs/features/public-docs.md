@@ -26,8 +26,8 @@ Liquid code block. A context link does not make private source public.
 {% endfor %}
 ```
 
-Use `root`, `pages`, `current`, `previous`, `next`, `sections`, `toc` and
-`labels`. At the root, sections are page links. On a page they contain
+Use `root`, `pages`, `current`, `previous`, `next`, `sections`, `toc`,
+`labels` and `languages`. At the root, sections are page links. On a page they contain
 the visible outline in reading order. Rows include `id`, `level`, `label`,
 `url` and `has_children`. `current` and body rows additionally expose
 `description` and `rich`. `label` is plain text shortened to 70 characters;
@@ -40,10 +40,29 @@ inputs kept. Invalid templates fall back to Default.
 A details element with `data-action="loadCreativeTree"` and a page ID in
 `data-id` fetches the linked page on first expansion and copies its
 `.toc a` fragment links. The server supplies eligible page URLs.
-A container with `data-action="searchCreatives"` filters the first
-link text of each `.entry` on the current page.
+A container with `data-action="searchCreatives"` gets a search field, named by
+its `aria-label`, over the whole guide. It uses the same search as the app
+(keywords, and meaning when an embedding engine is indexed), always as a
+signed-out reader, and links each match to its block. Rows the pages do not
+show are never listed. The endpoint is `GET /p/:public_id/-/search?q=`.
+A container with `data-action="toggleTheme"` gets a light and dark switch.
 A container with `data-action="copyPage"` gets a button, named by its
 `aria-label`, that copies the text of the `h1` and `section` elements directly
 inside `main`. Links inside `.toc` that point at a section on the page receive
 `aria-current="location"` as the reader scrolls. Docs pages follow the
-reader's system light or dark setting.
+reader's system light or dark setting until they use the switch, which is
+remembered in that browser.
+
+## Languages
+
+`languages` lists Korean and English with `code`, `label`, `url` and `current`.
+The Docs template links the other one. The choice travels in `?locale=`, so it
+survives navigation and sharing. Without it the browser language applies.
+A request that states no language, such as a crawler, gets the original text.
+
+Menus always switch. Page text switches when the translation engine is
+installed and the guide owner has automatic translation on, in their profile
+or on the guide. Opening a page starts the translations it lacks, shows the
+original meanwhile, and refreshes once they are ready. Each revision of a block
+is translated once per language. Search also matches translated text.
+Engines register through `Collavre::PublicDocs::Translations`.

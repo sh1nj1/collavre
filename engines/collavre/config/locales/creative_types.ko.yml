@@ -6,7 +6,13 @@ ko:
       toc: 이 페이지의 목차
       previous: 이전
       next: 다음
-      search: 문서 제목 검색
+      search: 문서 검색
+      searching: 검색 중…
+      no_results: 검색 결과가 없습니다
+      search_failed: 검색하지 못했습니다. 다시 시도해 주세요.
+      language: 한국어
+      theme: 라이트/다크 테마 전환
+      translating: 번역하고 있습니다. 완료되면 자동으로 새로고침됩니다.
       expand: 목차 펼치기
       copy: 페이지 복사
       copied: 복사했습니다

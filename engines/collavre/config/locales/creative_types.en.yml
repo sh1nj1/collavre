@@ -6,7 +6,13 @@ en:
       toc: On this page
       previous: Previous
       next: Next
-      search: Search page titles
+      search: Search docs
+      searching: Searching…
+      no_results: No results
+      search_failed: Search failed. Try again.
+      language: English
+      theme: Switch between light and dark
+      translating: Translating this page. It refreshes when ready.
       expand: Expand outline
       copy: Copy page
       copied: Copied
