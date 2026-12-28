@@ -26,7 +26,7 @@ export function shouldAutoFocusOnOpen(owner) {
 }
 
 export function updateFormVisibility(owner) {
-  const writable = !owner.readOnlyTopic || owner._attentionReply
+  const writable = !owner.readOnlyTopic || owner._attentionReply || owner.editingNotice
   owner.formTarget.style.display = owner.canComment && writable ? '' : 'none'
 }
 
@@ -34,10 +34,12 @@ export function focusTextarea(owner, options) {
   focusWhenAvailable(owner.textareaTarget, options)
 }
 
-export function startEditing(owner, { id, content, private: isPrivate }) {
+export function startEditing(owner, { id, content, private: isPrivate, notice = false }) {
   owner._flushDraftSave()
   exitResend(owner, true)
   owner.editingId = id
+  owner.editingNotice = notice
+  if (notice) owner.updateFormVisibility()
   owner.textareaTarget.value = content || ''
   if (owner.privateCheckboxTarget) {
     owner.privateCheckboxTarget.checked = !!isPrivate
@@ -54,6 +56,10 @@ export function resetForm(owner, options) {
   exitResend(owner, true)
   owner.formTarget.reset()
   owner.editingId = null
+  if (owner.editingNotice) {
+    owner.editingNotice = false
+    owner.updateFormVisibility()
+  }
   setSubmitMode(owner.submitTarget, null)
   owner.submitTarget.disabled = false
   if (owner.cancelTarget) owner.cancelTarget.style.display = 'none'

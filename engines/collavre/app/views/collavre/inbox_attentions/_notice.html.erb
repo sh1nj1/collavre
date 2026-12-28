@@ -1,4 +1,5 @@
-<div class="<%= class_names('inbox-notice', unread: unread_ids.include?(notice.id)) %>" id="notice-<%= notice.id %>">
+<div data-action="click->comments--list#handleClick submit->comments--list#handleSubmit"
+     class="<%= class_names('inbox-notice', unread: unread_ids.include?(notice.id)) %>" id="notice-<%= notice.id %>">
   <%= render "collavre/comments/comment", comment: notice, current_topic_id: notice.topic_id,
              activity_log_comment_ids: activity_log_comment_ids, attention_reply: true %>
 </div>

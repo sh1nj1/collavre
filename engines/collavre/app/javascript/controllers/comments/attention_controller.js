@@ -1,14 +1,15 @@
+import { positionSnoozeMenu } from "./attention_snooze"
 import { responseError } from "../../lib/api/response_error"
-import { toggleSelectionFromMessage } from "./message_selection"
+import { badgeStreamed } from "./attention_badges"
+import { noticeSelection, deleteNotices } from "./notice_selection"
 import NoticeReads from "./notice_reads"
-import { alertDialog, confirmDialog } from '../../lib/utils/dialog'
+import { alertDialog } from '../../lib/utils/dialog'
 import AttentionSelection from "./attention_selection"
 import { Controller } from "@hotwired/stimulus"
 import { renderMarkdownInContainer } from "../../lib/utils/markdown"
 import csrfFetch from "../../lib/api/csrf_fetch"
 import { beginAttentionReply, endAttentionReply } from "./attention_reply"
 
-const BADGE_ID = "desktop-inbox-attention-badge"
 // While set, the chat composer is shown under the list to write a reply.
 const REPLYING = "attention-replying"
 
@@ -27,12 +28,14 @@ export default class extends Controller {
         this.onPopupClosed = () => this.popupClosed()
         this.onChatClick = (event) => { this.enterOnOpen = Boolean(event.detail?.button?.classList?.contains("inbox-menu-btn")) }
         this.onTopicChipClick = (event) => this.topicChipClicked(event)
-        this.onStreamRender = (event) => this.badgeStreamed(event.target)
+        this.onStreamRender = (event) => badgeStreamed(this, event.target)
         this.onOutsideClick = (event) => {
             if (!this.replying || event.target.closest('#new-comment-form, [data-attention-action="reply"]')) return
             this.cancelReply()
         }
         document.addEventListener("click", this.onOutsideClick, true)
+        this.onNoticeUpdated = () => { if (this.isOpen) this.load() }
+        this.element.addEventListener("comments--form:notice-updated", this.onNoticeUpdated)
         this.onReplyEnded = (event) => this.replyEnded(event.detail || {})
         this.element.addEventListener("comments--form:attention-reply-ended", this.onReplyEnded)
         this.element.addEventListener("comments--topics:change", this.onTopicChange)
@@ -48,6 +51,7 @@ export default class extends Controller {
         this.reads = null
         clearTimeout(this.refreshTimer)
         document.removeEventListener("click", this.onOutsideClick, true)
+        this.element.removeEventListener("comments--form:notice-updated", this.onNoticeUpdated)
         this.element.removeEventListener("comments--form:attention-reply-ended", this.onReplyEnded)
         this.element.removeEventListener("comments--topics:change", this.onTopicChange)
         this.element.removeEventListener("comments-popup:opened", this.onPopupOpened)
@@ -267,42 +271,6 @@ export default class extends Controller {
         this.listTarget.scrollTop = 0
     }
 
-    // The server replaces the navigation badge whenever an attention changes
-    // (a new request, a decision made elsewhere). Follow it: same count on the
-    // chip, and a fresh list unless a reply is being written.
-    badgeStreamed(stream) {
-        if (!this.available) return
-        const target = stream?.getAttribute?.("target")
-        const ordinary = target === "desktop-inbox-badge" && this.state === "all"
-        if (target !== BADGE_ID && !ordinary) return
-
-        const badge = stream.querySelector("template")?.content.querySelector("[data-count]")
-        // Presence and reconnects also replay unchanged snapshots. Do not
-        // restart pagination while a reader is scrolling through the list.
-        const previous = document.getElementById(target)?.dataset.count
-        if (badge && !badge.dataset.changedId && previous === badge.dataset.count) return
-        if (ordinary && (Number(badge?.dataset.count) < Number(previous) || this.selectedNotices.length)) return
-        if (!ordinary && badge) this.showCount(Number(badge.dataset.count))
-        if (!this.isOpen || this.replying) return
-
-        if (this.removeSettledRow(badge)) return
-        clearTimeout(this.refreshTimer)
-        this.refreshTimer = setTimeout(() => {
-            if (this.isOpen && !this.replying) this.listTarget.reload()
-        }, 150)
-    }
-
-    removeSettledRow(badge) {
-        // A notice leaving this filter can be removed without disturbing the
-        // scroll position or invalidating the next keyset cursor.
-        if (badge?.dataset.changedId && badge.dataset.changedState !== (this.state === "all" ? "pending" : this.state)) {
-            this.listTarget.querySelector(`[data-attention-id="${badge.dataset.changedId}"]`)?.remove()
-            return this.listTarget.querySelector(".attention-item") && !this.listTarget.querySelector("turbo-frame[busy]") &&
-                !this.listTarget.hasAttribute("busy")
-        }
-        return false
-    }
-
     // --- The count on the chip
 
     async refreshCount() {
@@ -327,66 +295,17 @@ export default class extends Controller {
     // --- Row actions
 
     showSnoozeOptions({ currentTarget }) {
-        if (!currentTarget.open) return
-
-        const menu = currentTarget.querySelector(".attention-snooze-menu")
-        const list = this.listTarget.getBoundingClientRect()
-        const trigger = currentTarget.getBoundingClientRect()
-        const gap = 4
-        const below = Math.min(list.bottom, window.innerHeight) - trigger.bottom - gap
-        const above = trigger.top - Math.max(list.top, 0) - gap
-
-        // Measure unconstrained height again when reopening after a scroll.
-        menu.style.maxHeight = ""
-        menu.style.maxWidth = `${list.right - list.left}px`
-        const { height, width } = menu.getBoundingClientRect()
-        const openAbove = height > below && above > below
-        menu.classList.toggle("opens-above", openAbove)
-        menu.style.maxHeight = `${Math.max(0, openAbove ? above : below)}px`
-        menu.style.right = `${Math.min(0, trigger.right - list.left - width)}px`
+        positionSnoozeMenu(this.listTarget, currentTarget)
     }
 
-    get selectedNotices() {
-        return this.listTarget.querySelectorAll(".inbox-notice .comment-select-checkbox:checked")
-    }
-
-    noticeSelection(event) {
-        if (!event.target.matches(".inbox-notice .comment-select-checkbox")) return
-        event.target.closest(".comment-item")?.classList.toggle("selected-for-move", event.target.checked)
-        const button = this.listTarget.querySelector('[data-attention-action="delete"]')
-        const count = this.selectedNotices.length
-        button.hidden = !count
-        button.querySelector("span").textContent = `(${count})`
-    }
-
-    async deleteNotices(button) {
-        const ids = Array.from(this.selectedNotices, box => box.value)
-        if (!ids.length || !await confirmDialog(this.element.dataset.batchDeleteConfirmText, { danger: true })) return
-        if (!button.isConnected) return
-        button.disabled = true
-        try {
-            while (ids.length) {
-                const response = await csrfFetch(`/creatives/${this.inboxIdValue}/comments/batch_destroy`, {
-                    method: "DELETE", headers: { "Content-Type": "application/json" },
-                    body: JSON.stringify({ comment_ids: ids.splice(0, 100) }),
-                })
-                if (!response.ok) throw new Error(await responseError(response, this.failedTextValue))
-            }
-        } catch (error) {
-            alertDialog(error.message || this.failedTextValue)
-        } finally {
-            button.disabled = false
-            if (this.isOpen && button.isConnected) this.load()
-        }
-    }
+    noticeSelection(event) { noticeSelection(this, event) }
 
     act(event) {
-        if (event.target.closest(".inbox-notice")) toggleSelectionFromMessage(event, event.target)
         const button = event.target.closest("[data-attention-action]")
         if (!button) return
 
         const row = button.closest(".attention-item, .inbox-notice")
-        if (button.dataset.attentionAction === "delete") return this.deleteNotices(button)
+        if (button.dataset.attentionAction === "delete") return deleteNotices(this, button)
         if (button.dataset.attentionAction === "read") {
             return this.request("/comment_read_pointers/update", "POST", button, {
                 creative_id: this.inboxIdValue,

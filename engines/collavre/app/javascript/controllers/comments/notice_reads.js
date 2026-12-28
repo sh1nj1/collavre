@@ -38,14 +38,19 @@ export default class NoticeReads {
         document.removeEventListener("visibilitychange", this.visibilityChanged)
     }
 
-    async save() {
-        if (document.hidden) return
+    dueLines() {
         const lines = []
         for (const [line, due] of this.visible) {
             if (!this.list.contains(line)) this.visible.delete(line)
             else if (due <= Date.now()) lines.push(line)
             if (lines.length === 100) break
         }
+        return lines
+    }
+
+    async save() {
+        if (document.hidden) return
+        const lines = this.dueLines()
         if (!lines.length) return this.schedule()
         this.saving = true
         try {

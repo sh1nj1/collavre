@@ -116,7 +116,7 @@ export function editComment(owner, button) {
   const commentId = button.getAttribute('data-comment-id')
   const content = button.getAttribute('data-comment-content')
   const isPrivate = button.getAttribute('data-comment-private') === 'true'
-  owner.formController?.startEditing({ id: commentId, content, private: isPrivate })
+  owner.formController?.startEditing({ id: commentId, content, private: isPrivate, notice: !!button.closest(".inbox-notice") })
 }
 
 export function updateCommentAction(owner, form) {

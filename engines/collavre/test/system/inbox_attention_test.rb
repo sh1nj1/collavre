@@ -86,6 +86,33 @@ class InboxAttentionTest < ApplicationSystemTestCase
     assert_no_selector ".notice-heading [data-attention-action='delete']"
   end
 
+  test "shared actions work on notices and editing keeps the sent reply in its topic" do
+    visit collavre.creatives_path
+    ensure_csrf_meta
+    find("#inbox-menu-btn").click
+    notice = find(".inbox-notice", text: "benchmark report is done")
+    notice.hover
+    notice.find(".copy-comment-link-btn").click
+    assert_selector ".inbox-notice .comment-copy-notice"
+    notice.find(".inbox-reply-comment-btn").click
+    find("#new-comment-form textarea").set("Thanks for the report")
+    find("#new-comment-form button[type='submit']").click
+    sent = find(".inbox-notice", text: "Thanks for the report")
+    reply = Comment.find(sent.find(".comment-item")["data-comment-id"])
+    topic_id = reply.topic_id
+    sent.hover
+    sent.find(".convert-comment-btn").click
+    find("dialog .modal-dialog-btn-secondary").click
+    sent.hover
+    sent.find(".edit-comment-btn").click
+    assert_field "comment[content]", with: "Thanks for the report"
+    find("#new-comment-form textarea").set("Thanks for the update")
+    find("#new-comment-form button[type='submit']").click
+    assert_no_selector "#new-comment-form"
+    assert_selector ".inbox-notice", text: "Thanks for the update"
+    assert_equal topic_id, reply.reload.topic_id
+  end
+
   test "the inbox opens on what needs attention and settles it in place" do
     visit collavre.creatives_path
     ensure_csrf_meta
@@ -147,7 +174,8 @@ class InboxAttentionTest < ApplicationSystemTestCase
     find(".inbox-notice .inbox-reply-sent").ancestor(".comment-item").find(".inbox-reply-comment-btn").click
     assert_selector "#new-comment-form .comment-quote-indicator", text: "Go with nine"
     find("#new-comment-form .comment-quote-cancel").click
-    find(".notice-heading button").click
+    # The last visible notice clears automatically, including the read-all control.
+    assert_no_selector ".notice-heading [data-attention-action=read]"
     assert_no_selector ".inbox-notice.unread"
     assert_no_selector "#desktop-inbox-badge", visible: true
     find(".topic-attention").click

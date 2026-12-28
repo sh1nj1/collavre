@@ -34,7 +34,7 @@
    composer comes back only to write a reply to one of the rows. */
 #comments-popup.attention-active .comments-split,
 #comments-popup.attention-active #typing-indicator-row,
-#comments-popup.attention-active:not(.attention-replying) #new-comment-form,
+#comments-popup.attention-active:not(.attention-replying) #new-comment-form:not(:has([data-submit-mode="edit"])),
 #comments-popup.attention-active .sub-topic-crumb,
 #comments-popup.attention-active .loop-run-chip {
     display: none !important;
