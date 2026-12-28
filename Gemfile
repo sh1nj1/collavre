@@ -68,7 +68,7 @@ gem "omniauth-google-oauth2"
 gem "omniauth-rails_csrf_protection"
 gem "omniauth-github"
 gem "octokit"
-gem "ruby_llm", "~> 2.2.3"
+gem "ruby_llm", "~> 2.3.0"
 gem "liquid"
 
 # :desktop too — config/boot.rb requires "dotenv" unconditionally, and the
