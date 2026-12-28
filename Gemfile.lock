@@ -1,16 +1,16 @@
 PATH
-  remote: engines/collavre_embedding
-  specs:
-    collavre_embedding (0.1.0)
-      collavre
-      rails (>= 8.0)
-
-PATH
   remote: engines/collavre_completion_api
   specs:
     collavre_completion_api (0.2.5)
       collavre
       doorkeeper
+      rails (>= 8.0)
+
+PATH
+  remote: engines/collavre_embedding
+  specs:
+    collavre_embedding (0.1.0)
+      collavre
       rails (>= 8.0)
 
 PATH
@@ -712,10 +712,10 @@ GEM
       railties (>= 6.0.0)
     strscan (3.2.0)
     thor (1.5.0)
-    thruster (0.1.29)
-    thruster (0.1.29-aarch64-linux)
-    thruster (0.1.29-arm64-darwin)
-    thruster (0.1.29-x86_64-linux)
+    thruster (0.1.30)
+    thruster (0.1.30-aarch64-linux)
+    thruster (0.1.30-arm64-darwin)
+    thruster (0.1.30-x86_64-linux)
     timeout (0.6.1)
     tpm-key_attestation (0.14.2)
       bindata (~> 2.4)
