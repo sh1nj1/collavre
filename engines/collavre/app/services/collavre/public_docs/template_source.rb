@@ -3,16 +3,18 @@
 module Collavre
   module PublicDocs
     # What a Template Creative's description selects: the standard view, the
-    # built-in Docs layout, or its own Liquid code block.
+    # built-in Docs or Reading layout, or its own Liquid code block.
     module TemplateSource
+      BUILT_IN = %w[docs reading].freeze
+
       module_function
 
       # The Liquid to render, or nil. The block decides whether the reader may
       # see custom code.
       def read(template)
-        case name(template)
+        case name = name(template)
         when "default" then nil
-        when "docs" then Collavre::Engine.root.join("app/views/collavre/creatives/docs.liquid").read
+        when *BUILT_IN then Collavre::Engine.root.join("app/views/collavre/creatives/#{name}.liquid").read
         else fragment(template).at_css("pre code, pre")&.text if yield
         end
       end

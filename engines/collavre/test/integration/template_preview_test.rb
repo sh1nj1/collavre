@@ -13,71 +13,101 @@ module Collavre
       Creative.create!(user: @user, parent: parent, description: description, data: data)
     end
 
-    def guide(**data)
-      root = block("Guide", context_ids: [ @template.id ], **data)
-      @page = block("Start", root)
-      block("<p>Real body</p>", block("Account", @page))
-      @last = block("Last", root)
-      perform_enqueued_jobs { CreativeShare.create!(creative: root, user: nil, permission: :read) }
-      root
-    end
-
     def copy(key, **options) = I18n.t("collavre.public_docs.preview.#{key}", **options)
 
     def custom(source)
       @template.update!(description: "<pre><code>#{ERB::Util.html_escape(source)}</code></pre>")
     end
 
-    test "a template no guide uses renders sample pages that link to each other" do
+    def sample(title = "Coffee guide", body: "Intro\n\n## Origin\n\n| Bean | Taste |\n|---|---|\n| Kenya | Bright |\n\n### Roast\n\n```sh\nroast --light\n```")
+      { "title" => title, "pages" => [ { "title" => "Choosing beans", "body" => body }, { "title" => "Brewing", "body" => "Pour **slowly**." } ] }
+    end
+
+    def store(value) = @template.update!(data: @template.data.merge("template_sample" => value))
+
+    def built_in_page = copy("sample.pages").first[:title]
+
+    test "a template without its own sample renders built-in pages that link to each other" do
       get creative_template_preview_path(@template)
       assert_response :success
       assert_equal "no-store", response.headers["Cache-Control"][/no-store/]
       assert_select "body[data-preview]"
-      assert_select "main h1", copy("sample.pages").first
-      assert_select ".toc a", count: copy("sample.sections").size
-      assert_select "main section p", text: copy("sample.text")
+      assert_select "main h1", built_in_page
+      assert_select "main pre code"
+      assert_select "main table td"
+      assert_select "main ul li"
       assert_select ".entry a[href=?]", creative_template_preview_path(@template, page: 2)
       get creative_template_preview_path(@template, page: 0)
       assert_select "main h1", copy("sample.title")
       assert_select ".directory a", count: copy("sample.pages").size
       get creative_template_preview_path(@template, page: "99")
-      assert_select "main h1", copy("sample.pages").first
+      assert_select "main h1", built_in_page
     end
 
-    test "a public guide using the template is shown as anonymous readers see it" do
-      root = guide
-      denied = block("Hidden", root)
-      CreativeShare.create!(creative: denied, user: nil, permission: :no_access)
-      get creative_template_preview_path(@template)
-      assert_select "main h1", "Start"
-      assert_select "main p", "Real body"
-      assert_no_match "Hidden", response.body
-      assert_select ".entry a[href=?]", creative_template_preview_path(@template, page: @last.id)
-      get creative_template_preview_path(@template, page: @last.id)
-      assert_select "main h1", "Last"
-      get creative_template_preview_path(@template, page: root.id)
-      assert_select "main h1", "Guide"
-      get creative_template_preview_path(@template, page: denied.id)
-      assert_select "main h1", "Start"
+    test "the built-in sample follows the page language" do
+      %w[en ko].each do |code|
+        get creative_template_preview_path(@template, locale: code)
+        assert_select "main h1", I18n.t("collavre.public_docs.preview.sample.pages", locale: code).first[:title]
+      end
     end
 
-    test "private, disabled and oversized guides leave the sample in place" do
-      block("Private guide", context_ids: [ @template.id ])
+    test "the template's own sample is laid out as pages, headings and blocks" do
+      store(sample)
       get creative_template_preview_path(@template)
-      assert_select "main h1", copy("sample.pages").first
-      root = guide(disabled_context_ids: [ @template.id ])
+      assert_select ".mast > a", "Coffee guide"
+      assert_select "main h1", "Choosing beans"
+      assert_select "main section p", "Intro"
+      assert_select "main section h2", "Origin"
+      assert_select "main section h3", "Roast"
+      assert_select "main td", "Kenya"
+      assert_select "main pre code", /roast --light/
+      assert_select ".toc a", count: 2
+      assert_select ".toc a.level-2", "Origin"
+      href = css_select(".toc a.level-2").first["href"]
+      assert_select "section#{href} h2", "Origin"
+      get creative_template_preview_path(@template, page: 2)
+      assert_select "main strong", "slowly"
+      assert_select "footer a[href=?]", creative_template_preview_path(@template, page: 1)
+    end
+
+    test "a sample stored per language follows the page language" do
+      store("en" => sample("Coffee"), "ko" => sample("커피"))
+      get creative_template_preview_path(@template, locale: "ko")
+      assert_select ".mast > a", "커피"
+      get creative_template_preview_path(@template, locale: "en")
+      assert_select ".mast > a", "Coffee"
+      store("ko" => sample("커피"))
+      get creative_template_preview_path(@template, locale: "en")
+      assert_select ".mast > a", "커피"
+    end
+
+    test "sample markup is sanitized and a malformed sample falls back" do
+      store(sample(body: "<p onclick='bad()'>Hi</p><script>bad()</script>"))
       get creative_template_preview_path(@template)
-      assert_select "main h1", copy("sample.pages").first
-      root.update!(data: { context_ids: [ @template.id ] })
-      raises = ->(*, **) { raise PublicDocs::Page::TooLarge }
-      PublicDocs::Page.stub(:new, raises) { get creative_template_preview_path(@template) }
-      assert_select "main h1", copy("sample.pages").first
+      assert_select "main p", "Hi"
+      assert_select "main [onclick], main script", count: 0
+      [ "text", { "title" => "No pages" }, sample(body: "![x](data:image/png;base64,iVBORw0KGgo=)") ].each do |bad|
+        store(bad)
+        assert_no_difference -> { ActiveStorage::Blob.count } do
+          get creative_template_preview_path(@template)
+        end
+        assert_select "main h1", built_in_page
+      end
+    end
+
+    test "a public guide using the template never replaces the sample" do
+      root = block("Guide", context_ids: [ @template.id ])
+      page = block("Start", root)
+      perform_enqueued_jobs { CreativeShare.create!(creative: root, user: nil, permission: :read) }
+      get creative_template_preview_path(@template, page: page.id)
+      assert_select "main h1", built_in_page
+      assert_select ".mast > a", copy("sample.title")
     end
 
     test "unpublished custom source renders for its reader and reports mistakes" do
       custom("<main onclick='bad()'>{{ current.label | escape }}<script></script></main>")
       get creative_template_preview_path(@template)
-      assert_select "main", copy("sample.pages").first
+      assert_select "main", built_in_page
       assert_select "main script, main[onclick]", count: 0
       custom("{{ nope }}")
       get creative_template_preview_path(@template)

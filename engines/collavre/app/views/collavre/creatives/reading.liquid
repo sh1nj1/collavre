@@ -1,0 +1,8 @@
+<main class="reading">
+  <p><a href="{{ root.url | escape }}">{{ root.label | escape }}</a></p>
+  {% if current.rich %}{{ current.description }}{% else %}<h1>{{ current.label | escape }}</h1>{% endif %}
+  {% for item in sections %}
+    {% if current.level == 0 %}<p><a href="{{ item.url | escape }}">{{ item.label | escape }}</a></p>
+    {% else %}<section id="c-{{ item.id }}">{{ item.description }}</section>{% endif %}
+  {% endfor %}
+</main>

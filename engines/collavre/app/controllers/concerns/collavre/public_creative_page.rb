@@ -33,7 +33,7 @@ module Collavre
       end
     end
 
-    # Always searches as a signed-out reader, also from a template preview.
+    # Always searches as a signed-out reader.
     def public_page_search
       root = Creative.find_by!(public_id: params[:public_id])
       raise ActiveRecord::RecordNotFound unless PublicDocs::Site.public_path?([ root ])

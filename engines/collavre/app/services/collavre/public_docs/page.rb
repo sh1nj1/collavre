@@ -24,8 +24,16 @@ module Collavre
         }
       end
 
+      # Whether showing only the label would lose text, structure or media.
+      def self.rich?(html)
+        fragment = Nokogiri::HTML5.fragment(html.to_s)
+        fragment.text.squish.length > PublicCreativesHelper::PUBLIC_TITLE_MAX_LENGTH ||
+          fragment.at_css(RICH).present? ||
+          fragment.css(BLOCKS).count { |node| node.text.present? && node.at_css(BLOCKS).nil? } > 1
+      end
+
       # +link+ and +search_url+ override the public addresses, e.g. to stay
-      # inside a preview.
+      # inside a template view.
       def initialize(site, view, link: nil, search_url: nil)
         @site, @view = site, view
         @link = link || method(:public_url)
@@ -108,15 +116,7 @@ module Collavre
       end
 
       def content(row)
-        { "description" => html(row), "rich" => rich?(html(row)) }
-      end
-
-      # Whether showing only the label would lose text, structure or media.
-      def rich?(html)
-        fragment = Nokogiri::HTML5.fragment(html.to_s)
-        fragment.text.squish.length > PublicCreativesHelper::PUBLIC_TITLE_MAX_LENGTH ||
-          fragment.at_css(RICH).present? ||
-          fragment.css(BLOCKS).count { |node| node.text.present? && node.at_css(BLOCKS).nil? } > 1
+        { "description" => html(row), "rich" => self.class.rich?(html(row)) }
       end
 
       def page_link(row)

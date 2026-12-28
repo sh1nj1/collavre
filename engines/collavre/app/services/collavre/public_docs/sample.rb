@@ -2,45 +2,52 @@
 
 module Collavre
   module PublicDocs
-    # A made-up guide that shows a template no public guide uses yet.
+    # Lays out sample data the way Page lays out a real guide.
     class Sample
-      def self.assigns(page_id, link)
-        new(link).assigns(page_id)
-      end
+      HEADING = /\Ah([1-6])\z/
 
-      def initialize(link)
-        @link = link
-        @copy = I18n.t("collavre.public_docs.preview.sample")
+      def initialize(data, link, view)
+        @data, @link, @view = data, link, view
       end
 
       # Page 0 is the root. Anything unknown opens the first page.
       def assigns(page_id)
-        pages = @copy[:pages].each_with_index.map { |label, index| page(index + 1, label, 1) }
-        index = page_id.to_s.match?(/\A[0-#{pages.size}]\z/) ? page_id.to_i : 1
-        label = [ @copy[:title], *@copy[:pages] ][index]
-        Page.compose(page(0, @copy[:title], 0), pages, index, sections, body(label))
+        titles = [ @data["title"], *@data["pages"].pluck("title") ]
+        root, *pages = titles.each_with_index.map { |title, id| page(id, title) }
+        index = page_id.to_s.match?(/\A\d{1,2}\z/) && titles[page_id.to_i] ? page_id.to_i : 1
+        content = { "description" => "<p>#{ERB::Util.html_escape(titles[index])}</p>", "rich" => false }
+        Page.compose(root, pages, index, index.zero? ? [] : sections(@data["pages"][index - 1]["body"]), content)
       end
 
       private
 
-      def page(id, label, level)
-        { "id" => id, "label" => label, "level" => level, "url" => @link.call(id), "has_children" => true }
+      def page(id, title)
+        { "id" => id, "label" => title, "level" => id.zero? ? 0 : 1, "url" => @link.call(id), "has_children" => true }
       end
 
-      def sections
-        @copy[:sections].each_with_index.flat_map do |label, index|
-          id = 100 + (index * 2)
-          [ section(id, label, 2, true), section(id + 1, @copy[:text], 3, false) ]
+      # Each heading opens a section; the blocks up to the next one are its content.
+      def sections(markdown)
+        level = 1
+        chunks(markdown).each_with_index.map do |nodes, index|
+          heading = heading_level(nodes.first)
+          level = heading if heading
+          section(100 + index, nodes.map(&:to_html).join, heading || (level + 1), heading.present?)
         end
       end
 
-      def section(id, label, level, has_children)
-        { "id" => id, "label" => label, "level" => level, "url" => "#c-#{id}",
-          "has_children" => has_children, **body(label) }
+      def chunks(markdown)
+        nodes = Nokogiri::HTML5.fragment(MarkdownConverter.markdown_to_html(markdown)).children.reject(&:blank?)
+        nodes.chunk_while { |before, after| !heading_level(before) && !heading_level(after) }
       end
 
-      def body(text)
-        { "description" => "<p>#{ERB::Util.html_escape(text)}</p>", "rich" => false }
+      # The page title is level 1, so sections start at 2.
+      def heading_level(node)
+        node.name[HEADING, 1]&.to_i&.clamp(2, 6)
+      end
+
+      def section(id, html, level, has_children)
+        { "id" => id, "label" => @view.public_html_title(html), "level" => level, "url" => "#c-#{id}",
+          "has_children" => has_children, "description" => html, "rich" => Page.rich?(html) }
       end
     end
   end

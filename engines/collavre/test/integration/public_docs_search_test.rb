@@ -157,17 +157,14 @@ module Collavre
       assert_equal 2, search("zebra", locale: "en").size
     end
 
-    test "a template preview searches its guide and switches language over the viewer's setting" do
+    test "a template preview has no search and switches language over the viewer's setting" do
       users(:one).update!(locale: "en")
       sign_in_as users(:one), password: "password"
       get creative_template_preview_path(@template, locale: "ko")
       assert_select "html[lang=ko]"
-      assert_select "body[data-preview][data-search=?]", public_creative_search_path(public_id: @root.public_id, locale: "ko")
-      assert_select ".tools a[hreflang=en]"
-      assert_select "a.home[href=?]", creative_template_preview_path(@template, page: @root.id, locale: "ko")
-      @root.update!(data: {})
-      get creative_template_preview_path(@template)
       assert_select "body[data-preview]:not([data-search])"
+      assert_select ".tools a[hreflang=en]"
+      assert_select "a.home[href=?]", creative_template_preview_path(@template, page: 0, locale: "ko")
     end
   end
 end

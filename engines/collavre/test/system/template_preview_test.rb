@@ -6,12 +6,11 @@ class TemplatePreviewSystemTest < ApplicationSystemTestCase
     @user = User.create!(email: "template-preview@example.com", password: SystemHelpers::PASSWORD,
       name: "Template author", email_verified_at: Time.current, notifications_enabled: false)
     @folder = block("Templates")
-    @template = block("Docs", @folder, kind: "template")
-    root = block("Guide", context_ids: [ @template.id ])
-    start = block("Start", root)
-    block("<p>Real body <a href='https://example.com/x'>elsewhere</a></p>", block("Account", start))
-    block("Finish", root)
-    perform_enqueued_jobs { Collavre::CreativeShare.create!(creative: root, user: nil, permission: :read) }
+    sample = { title: "Guide", pages: [
+      { title: "Start", body: "## Account\n\nReal body <a href='https://example.com/x'>elsewhere</a>" },
+      { title: "Finish", body: "Done" }
+    ] }
+    @template = block("Docs", @folder, kind: "template", template_sample: sample)
     page.current_window.resize_to(1440, 1000)
     sign_in_via_ui @user
   end

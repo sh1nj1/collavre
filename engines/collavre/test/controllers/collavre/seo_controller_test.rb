@@ -56,6 +56,17 @@ module Collavre
       assert_empty Nokogiri::XML(response.body).remove_namespaces!.xpath("//lastmod")
     end
 
+    test "sitemap leaves public templates out" do
+      template = publish("Docs")
+      template.update!(data: { "kind" => "template" })
+      note = publish("Note")
+      note.update!(data: { "kind" => "project" })
+
+      get "/sitemap.xml"
+
+      assert_equal [ "http://www.example.com/p/#{note.public_id}/note" ], sitemap_locs
+    end
+
     test "sitemap URLs use request host and mount prefix without route defaults" do
       root = publish("Root")
       defaults = Collavre::Engine.routes.default_url_options.dup

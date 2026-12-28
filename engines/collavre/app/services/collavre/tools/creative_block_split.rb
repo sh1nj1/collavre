@@ -15,8 +15,8 @@ module Collavre
         "characters or fewer, plain text or a heading) stays as this Creative's title and the rest is filed under " \
         "it as child Creatives (headings nest, each table or code block stays one block, plain lines become one " \
         "block each); the response lists them under `children`. A first line that is not a short title is refused. " \
-        "One table or one code block on its own, raw HTML such as a slide, a Ruby tool definition and a " \
-        "workflow_rule are stored whole."
+        "One table or one code block on its own, raw HTML such as a slide, a Ruby tool definition, a " \
+        "workflow_rule and a template are stored whole."
 
       private
 
