@@ -2,7 +2,7 @@
 
 module Collavre
   module PublicDocs
-    # Collavre search within one public guide, as a signed-out reader. Results
+    # Collavre search within one guide, by default as a signed-out reader. Results
     # name the page and block that show the match, so only rows the pages
     # render count: no archived, denied or linked branches.
     class Search
@@ -10,8 +10,8 @@ module Collavre
       MAX_QUERY = 100
       EXCERPT_RADIUS = 50
 
-      def initialize(root, view)
-        @root, @view = root, view
+      def initialize(root, view, user: nil)
+        @root, @view, @user = root, view, user
         @locale = Languages.target(view)
       end
 
@@ -29,7 +29,7 @@ module Collavre
       # Matches in the language being read come before those in the original.
       def matches
         scope = Creative.where(id: rendered_ids)
-        found = Creatives::IndexQuery.new(user: nil, scope: scope,
+        found = Creatives::IndexQuery.new(user: @user, scope: scope,
           params: { id: @root.id, search: @query, simple: true }).call.creatives.map(&:id)
         Translations.search(scope, @query, @locale) | found
       end
@@ -52,7 +52,7 @@ module Collavre
       end
 
       def visible(scope)
-        Creatives::PermissionResolver.new(nil).visible(scope)
+        Creatives::PermissionResolver.new(@user).visible(scope)
       end
 
       def result(row, page)

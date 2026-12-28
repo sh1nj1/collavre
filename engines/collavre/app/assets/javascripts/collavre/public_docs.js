@@ -192,7 +192,7 @@
       node.dataset.loading = 'true'
       node.querySelector('small')?.remove()
       try {
-        const response = await fetch(url, { credentials: 'preview' in document.body.dataset ? 'same-origin' : 'omit', redirect: 'error' })
+        const response = await fetch(url, { credentials: document.body.dataset.credentials || 'omit', redirect: 'error' })
         if (!response.ok) throw new Error()
         const page = new DOMParser().parseFromString(await response.text(), 'text/html')
         const tree = document.createElement('nav')

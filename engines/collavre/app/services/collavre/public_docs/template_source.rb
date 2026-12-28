@@ -21,6 +21,13 @@ module Collavre
         name(template) == "default"
       end
 
+      # What to call the template in a menu: the text around its code block.
+      def label(template)
+        content = fragment(template)
+        content.css("pre").remove
+        content.text.squish.truncate(40).presence || I18n.t("collavre.public_docs.preview.unnamed")
+      end
+
       def name(template)
         fragment(template).text.strip.downcase
       end

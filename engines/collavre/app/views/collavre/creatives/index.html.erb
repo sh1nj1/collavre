@@ -155,6 +155,7 @@
           <%= button_to slide_view_creative_path(@parent_creative), method: :get, class: 'popup-menu-item', form: { data: { turbo_frame: '_top' } } do %>
             <span aria-hidden="true"><%= svg_tag 'slide.svg', width: 16, height: 16 %></span> <%= t('collavre.creatives.index.slide_view') %>
           <% end %>
+          <%= render "template_view_items", creative: @parent_creative %>
         <% end %>
         <div class="creative-overflow-divider"></div>
         <% if can_add %>

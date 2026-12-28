@@ -24,10 +24,12 @@ module Collavre
         }
       end
 
-      # +link+ overrides the address of a page, e.g. to stay inside a preview.
-      def initialize(site, view, link: nil)
+      # +link+ and +search_url+ override the public addresses, e.g. to stay
+      # inside a preview.
+      def initialize(site, view, link: nil, search_url: nil)
         @site, @view = site, view
         @link = link || method(:public_url)
+        @search_url = search_url
         @remaining = MAX_ROWS
         @children = {}
         @texts = {}
@@ -39,7 +41,7 @@ module Collavre
       attr_reader :translating
 
       def search_url
-        @view.public_creative_search_path(public_id: @site.root.ensure_public_id!, **language_params)
+        @search_url || @view.public_creative_search_path(public_id: @site.root.ensure_public_id!, **language_params)
       end
 
       def assigns
@@ -56,14 +58,14 @@ module Collavre
 
       def navigation
         rows = children([ @site.root ])
-        branches = Creatives::ChildrenIndex.new(user: nil, show_archived: false)
+        branches = Creatives::ChildrenIndex.new(user: @site.user, show_archived: false)
         branches.index_presence(rows)
         rows.map { |row| page_link(row).merge("has_children" => branches.has_children?(row)) }
       end
 
       def children(parents)
         scope = Creative.active.where(parent_id: parents.map(&:id), origin_id: nil).order(:sequence, :id)
-        rows = Creatives::PermissionResolver.new(nil).visible(scope).limit(@remaining + 1).to_a
+        rows = Creatives::PermissionResolver.new(@site.user).visible(scope).limit(@remaining + 1).to_a
         @remaining -= rows.size
         raise TooLarge if @remaining.negative?
 
@@ -72,8 +74,10 @@ module Collavre
         rows
       end
 
+      # A signed-in reader may be looking at private text, so only translations
+      # that exist already are shown to them.
       def localize(rows)
-        texts, waiting = Translations.translate(rows, @locale)
+        texts, waiting = Translations.translate(rows, @locale, request: @site.user.nil?)
         @texts.merge!(texts)
         @translating += waiting
       end
