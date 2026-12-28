@@ -145,7 +145,6 @@ module Collavre
     def self.routing_text(text)
       without_code(text.to_s.gsub(QUOTED_LINE, ""))
     end
-    private_class_method :routing_text
 
     # Escapes, delimiter lengths and list nesting all decide where code ends, so
     # ask the Markdown parser: a wrong guess silently drops a real call.

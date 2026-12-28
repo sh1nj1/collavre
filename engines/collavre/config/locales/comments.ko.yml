@@ -150,6 +150,7 @@ ko:
       not_owner: 댓글 소유자만 수정할 수 있습니다.
       github_synced_readonly: GitHub에서 동기화된 콘텐츠로 수정할 수 없습니다.
       no_permission: 댓글을 추가할 권한이 없습니다.
+      confirm_feedback: "%{names} 님에게 피드백 권한을 추가하고 전송할까요? 기존 채팅을 볼 수 있으며 하위 크리에이티브에도 권한이 상속될 수 있습니다."
       archived_creative: 아카이브된 크리에이티브입니다. 채팅이 비활성화되었습니다.
       convert_not_allowed: 댓글 소유자 또는 크리에이티브 관리자만 이 메시지를 전환할 수 있습니다.
       convert_button: 전환

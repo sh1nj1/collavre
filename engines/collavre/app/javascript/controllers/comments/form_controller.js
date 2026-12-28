@@ -4,11 +4,10 @@ import { exitResend } from './resend_prefill'
 import { registerMessageLinkDrop } from './message_link_drop'
 import { Controller } from '@hotwired/stimulus'
 import { renderMarkdownInContainer } from '../../lib/utils/markdown'
-import { appendCommentDestination, buildCommentRequest, parseCommentRequestResponse } from './comment_form_request'
+import { appendCommentDestination, buildCommentRequest, showSubmissionError, parseCommentRequestResponse } from './comment_form_request'
 import ReviewQuotesStore from './review_quotes_store'
 import FormDraftManager from './form_draft_manager'
 import { appendRunOptions } from './run_options_controller'
-import { alertDialog } from '../../lib/utils/dialog'
 import chatDrafts from '../../lib/chat_drafts'
 import { applyQuoteTarget, creativeQuoteSource, scrollToQuoteSource } from '../../lib/creative_quote'
 import { placeComment } from './sub_topic_source'
@@ -291,8 +290,7 @@ export default class extends Controller {
           this._updateSubmitButton()
         }
         this._persistFailedSubmissionDraft(submittedDraft)
-        // Settles as true once dismissed: listeners learn the submission failed.
-        settlementUi = Promise.allSettled([ alertDialog(error?.message || 'Failed to submit comment') ]).then(() => true)
+        settlementUi = showSubmissionError(this, error, 'Failed to submit comment')
       })
       .finally(() => {
         this._drafts._pendingDraftSubmissions.delete(submittedDraft)
@@ -414,7 +412,7 @@ export default class extends Controller {
       })
       .catch((error) => {
         if (sendKey === sendKeyFor(this.creativeId)) quotes.returnFailedQuestion(this, quote)
-        alertDialog(error?.message || 'Failed to send question')
+        showSubmissionError(this, error, 'Failed to send question')
       })
       .finally(() => {
         inFlightSends.delete(sendKey)

@@ -1,3 +1,4 @@
+import { alertDialog, confirmDialog } from '../../lib/utils/dialog'
 import csrfFetch, { refreshCsrfToken } from '../../lib/api/csrf_fetch'
 
 function parseCommentResponse(response) {
@@ -41,11 +42,31 @@ function refreshInboxReplyTarget(controller) {
   controller._updateInboxReplyMode()
 }
 
+class FeedbackCancelled extends Error {}
+
+export async function showSubmissionError(controller, error, fallback) {
+  if (error instanceof FeedbackCancelled) controller.focusTextarea({ explicit: true })
+  else await Promise.allSettled([ alertDialog(error?.message || fallback) ])
+  return true
+}
+
 export function buildCommentRequest(creativeId, body, editingId) {
   const collectionUrl = `/creatives/${creativeId}/comments`
   const url = editingId ? `${collectionUrl}/${editingId}` : collectionUrl
   const method = editingId ? 'PATCH' : 'POST'
-  return () => fetchCommentRequest(url, { method, body })
+  const send = () => fetchCommentRequest(url, { method, body })
+  if (editingId || !body.get('comment[content]')?.includes('@')) return send
+
+  body.set('check_feedback', '1')
+  return async () => {
+    const response = await send()
+    if (response.status !== 428 || body.has('confirmed_feedback_ids')) return response
+
+    const { message, feedback_ids } = await response.json()
+    if (!await confirmDialog(message)) throw new FeedbackCancelled()
+    body.set('confirmed_feedback_ids', feedback_ids)
+    return send()
+  }
 }
 
 // The controller owns the existing retry flag and resets it when its UI settles.
