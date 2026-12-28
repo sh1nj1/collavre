@@ -1,6 +1,11 @@
 ko:
   collavre:
     inbox_attention:
+      notifications: 알림
+      ordinary: 일반 알림
+      delete_selected: 선택 삭제
+      mark_read: 모두 읽음
+      no_notices: 새 알림이 없습니다.
       push_title: 새 알림
       read_only: 확인 필요 토픽은 읽기 전용입니다.
       title: 확인 필요
@@ -11,6 +16,7 @@ ko:
         newest: 최신순
       done_short: 완료
       state:
+        all: 전체
         pending: 대기
         snoozed: 나중에
         done: 확인 완료

@@ -1,6 +1,11 @@
 en:
   collavre:
     inbox_attention:
+      notifications: Notifications
+      ordinary: Other notifications
+      delete_selected: Delete selected
+      mark_read: Mark all read
+      no_notices: No notifications.
       push_title: New notification
       read_only: The Needs attention topic is read-only.
       title: Needs attention
@@ -11,6 +16,7 @@ en:
         newest: Newest first
       done_short: Done
       state:
+        all: All
         pending: Waiting
         snoozed: Later
         done: Done

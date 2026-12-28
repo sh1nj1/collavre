@@ -47,6 +47,9 @@ module Collavre
       def broadcast_badge
         return unless recipient
 
+        if previously_new_record? || destroyed?
+          Comment.broadcast_inbox_badge(Creative.inbox_for(recipient), recipient)
+        end
         changed_state = waiting? ? "pending" : state
         changed_state = "removed" if destroyed?
         self.class.broadcast_badge_to(recipient, changed_id: id, changed_state: changed_state)

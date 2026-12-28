@@ -1,0 +1,25 @@
+<% rows = notices.page(before) %>
+<% more = rows.size > Collavre::Comments::ListResponse::LIMIT %>
+<% rows.pop if more %>
+<turbo-frame style="display:block" id="ordinary-notices-<%= before || 'first' %>" target="_top">
+  <% unless before %>
+    <div class="notice-heading">
+      <strong><%= t("collavre.inbox_attention.ordinary") %></strong>
+      <button class="attention-btn" type="button" hidden data-attention-action="delete"><%= t("collavre.inbox_attention.delete_selected") %> <span></span></button>
+      <% if rows.first && notices.unread.exists? %>
+        <button class="attention-btn" type="button" data-attention-action="read"
+                data-topic-id="<%= notices.topic_id %>" data-last-id="<%= rows.first.id %>"><%= t("collavre.inbox_attention.mark_read") %></button>
+      <% end %>
+    </div>
+    <% if rows.empty? %>
+      <div class="attention-empty"><%= t("collavre.inbox_attention.no_notices") %></div>
+    <% end %>
+  <% end %>
+  <%= render partial: "collavre/inbox_attentions/notice", collection: rows, locals: {
+    unread_ids: notices.unread_ids(rows), activity_log_comment_ids: Collavre::ActivityLog.where(comment_id: rows.map(&:id)).distinct.pluck(:comment_id).to_set
+  } %>
+  <% if more %>
+    <turbo-frame id="ordinary-notices-<%= rows.last.id %>" loading="lazy" target="_top" style="display:block;min-height:1px"
+                 src="<%= collavre.ordinary_inbox_attentions_path(before: rows.last.id) %>"></turbo-frame>
+  <% end %>
+</turbo-frame>

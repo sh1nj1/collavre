@@ -350,3 +350,31 @@
 .attention-snooze-menu span {
     color: var(--text-muted);
 }
+
+.notice-heading strong {
+    margin-right: auto;
+}
+
+.notice-heading {
+    position: sticky;
+    top: 0;
+    z-index: 3;
+    gap: var(--space-2);
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: var(--space-2);
+    background: var(--surface-secondary);
+    font-size: var(--text-sm);
+}
+
+.inbox-notice.unread .comment-byline::before {
+    content: "";
+    display: inline-block;
+    margin-right: var(--space-1);
+    vertical-align: middle;
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: var(--color-badge-bg, red);
+}

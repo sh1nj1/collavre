@@ -1,5 +1,7 @@
 import { responseError } from "../../lib/api/response_error"
-import { alertDialog } from '../../lib/utils/dialog'
+import { toggleSelectionFromMessage } from "./message_selection"
+import NoticeReads from "./notice_reads"
+import { alertDialog, confirmDialog } from '../../lib/utils/dialog'
 import AttentionSelection from "./attention_selection"
 import { Controller } from "@hotwired/stimulus"
 import { renderMarkdownInContainer } from "../../lib/utils/markdown"
@@ -17,7 +19,7 @@ export default class extends Controller {
     static values = { url: String, inboxId: String, failedText: String, replyPlaceholder: String }
 
     connect() {
-        this.state = "pending"
+        this.state = "all"
         this.topicId = ""
         this.selection = new AttentionSelection(this.inboxIdValue)
         this.onTopicChange = (event) => this.topicChanged(event.detail || {})
@@ -26,6 +28,11 @@ export default class extends Controller {
         this.onChatClick = (event) => { this.enterOnOpen = Boolean(event.detail?.button?.classList?.contains("inbox-menu-btn")) }
         this.onTopicChipClick = (event) => this.topicChipClicked(event)
         this.onStreamRender = (event) => this.badgeStreamed(event.target)
+        this.onOutsideClick = (event) => {
+            if (!this.replying || event.target.closest('#new-comment-form, [data-attention-action="reply"]')) return
+            this.cancelReply()
+        }
+        document.addEventListener("click", this.onOutsideClick, true)
         this.onReplyEnded = (event) => this.replyEnded(event.detail || {})
         this.element.addEventListener("comments--form:attention-reply-ended", this.onReplyEnded)
         this.element.addEventListener("comments--topics:change", this.onTopicChange)
@@ -37,7 +44,10 @@ export default class extends Controller {
     }
 
     disconnect() {
+        this.reads?.stop()
+        this.reads = null
         clearTimeout(this.refreshTimer)
+        document.removeEventListener("click", this.onOutsideClick, true)
         this.element.removeEventListener("comments--form:attention-reply-ended", this.onReplyEnded)
         this.element.removeEventListener("comments--topics:change", this.onTopicChange)
         this.element.removeEventListener("comments-popup:opened", this.onPopupOpened)
@@ -132,7 +142,7 @@ export default class extends Controller {
         if (enter && this.inboxFallback) this.selection.remember(this.topicId)
         else if (!this.selection.matches(this.topicId)) return
 
-        this.state = "pending"
+        this.state = "all"
         this.kindTarget.value = ""
         this.open()
     }
@@ -192,6 +202,8 @@ export default class extends Controller {
     }
 
     close({ resume = false, reportPresence = resume } = {}) {
+        this.reads?.stop()
+        this.reads = null
         this.previewingSelection = false
         clearTimeout(this.refreshTimer)
         this.cancelReply()
@@ -211,13 +223,15 @@ export default class extends Controller {
     }
 
     load() {
+        this.reads?.stop()
+        this.reads = null
         clearTimeout(this.refreshTimer)
         this.cancelReply()
         this.stateTargets.forEach((button) => {
             button.setAttribute("aria-pressed", String(button.dataset.state === this.state))
         })
         const query = new URLSearchParams({ state: this.state })
-        this.sortTarget.hidden = this.state !== "pending"
+        this.sortTarget.hidden = !["pending", "all"].includes(this.state)
         if (!this.sortTarget.hidden && this.sortTarget.value === "newest") query.set("sort", "newest")
         if (this.kindTarget.value) query.set("kind", this.kindTarget.value)
         if (this.attentionTopicId) query.set("topic_id", this.attentionTopicId)
@@ -239,6 +253,14 @@ export default class extends Controller {
 
     formatFrame(target) {
         renderMarkdownInContainer(target)
+        if (target === this.listTarget) {
+            this.reads?.stop()
+            this.reads = null
+        }
+        if (this.isOpen && window.IntersectionObserver && target.querySelector(".inbox-notice.unread")) {
+            this.reads ||= new NoticeReads(this.listTarget, `${this.urlValue}/read_visible`)
+            this.reads.observe(target)
+        }
         if (target !== this.listTarget) return
         const rows = this.listTarget.querySelector("[data-attention-count]")
         if (rows) this.showCount(Number(rows.dataset.attentionCount))
@@ -249,10 +271,18 @@ export default class extends Controller {
     // (a new request, a decision made elsewhere). Follow it: same count on the
     // chip, and a fresh list unless a reply is being written.
     badgeStreamed(stream) {
-        if (stream?.getAttribute?.("target") !== BADGE_ID || !this.available) return
+        if (!this.available) return
+        const target = stream?.getAttribute?.("target")
+        const ordinary = target === "desktop-inbox-badge" && this.state === "all"
+        if (target !== BADGE_ID && !ordinary) return
 
         const badge = stream.querySelector("template")?.content.querySelector("[data-count]")
-        if (badge) this.showCount(Number(badge.dataset.count))
+        // Presence and reconnects also replay unchanged snapshots. Do not
+        // restart pagination while a reader is scrolling through the list.
+        const previous = document.getElementById(target)?.dataset.count
+        if (badge && !badge.dataset.changedId && previous === badge.dataset.count) return
+        if (ordinary && (Number(badge?.dataset.count) < Number(previous) || this.selectedNotices.length)) return
+        if (!ordinary && badge) this.showCount(Number(badge.dataset.count))
         if (!this.isOpen || this.replying) return
 
         if (this.removeSettledRow(badge)) return
@@ -265,7 +295,7 @@ export default class extends Controller {
     removeSettledRow(badge) {
         // A notice leaving this filter can be removed without disturbing the
         // scroll position or invalidating the next keyset cursor.
-        if (badge?.dataset.changedId && badge.dataset.changedState !== this.state) {
+        if (badge?.dataset.changedId && badge.dataset.changedState !== (this.state === "all" ? "pending" : this.state)) {
             this.listTarget.querySelector(`[data-attention-id="${badge.dataset.changedId}"]`)?.remove()
             return this.listTarget.querySelector(".attention-item") && !this.listTarget.querySelector("turbo-frame[busy]") &&
                 !this.listTarget.hasAttribute("busy")
@@ -316,11 +346,53 @@ export default class extends Controller {
         menu.style.right = `${Math.min(0, trigger.right - list.left - width)}px`
     }
 
+    get selectedNotices() {
+        return this.listTarget.querySelectorAll(".inbox-notice .comment-select-checkbox:checked")
+    }
+
+    noticeSelection(event) {
+        if (!event.target.matches(".inbox-notice .comment-select-checkbox")) return
+        event.target.closest(".comment-item")?.classList.toggle("selected-for-move", event.target.checked)
+        const button = this.listTarget.querySelector('[data-attention-action="delete"]')
+        const count = this.selectedNotices.length
+        button.hidden = !count
+        button.querySelector("span").textContent = `(${count})`
+    }
+
+    async deleteNotices(button) {
+        const ids = Array.from(this.selectedNotices, box => box.value)
+        if (!ids.length || !await confirmDialog(this.element.dataset.batchDeleteConfirmText, { danger: true })) return
+        if (!button.isConnected) return
+        button.disabled = true
+        try {
+            while (ids.length) {
+                const response = await csrfFetch(`/creatives/${this.inboxIdValue}/comments/batch_destroy`, {
+                    method: "DELETE", headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({ comment_ids: ids.splice(0, 100) }),
+                })
+                if (!response.ok) throw new Error(await responseError(response, this.failedTextValue))
+            }
+        } catch (error) {
+            alertDialog(error.message || this.failedTextValue)
+        } finally {
+            button.disabled = false
+            if (this.isOpen && button.isConnected) this.load()
+        }
+    }
+
     act(event) {
+        if (event.target.closest(".inbox-notice")) toggleSelectionFromMessage(event, event.target)
         const button = event.target.closest("[data-attention-action]")
         if (!button) return
 
-        const row = button.closest(".attention-item")
+        const row = button.closest(".attention-item, .inbox-notice")
+        if (button.dataset.attentionAction === "delete") return this.deleteNotices(button)
+        if (button.dataset.attentionAction === "read") {
+            return this.request("/comment_read_pointers/update", "POST", button, {
+                creative_id: this.inboxIdValue,
+                topic_watermarks: { [button.dataset.topicId]: button.dataset.lastId },
+            })
+        }
         if (button.dataset.attentionAction === "reply") this.startReply(button, row)
         else this.request(button.dataset.url, button.dataset.attentionAction === "decide" ? "POST" : "PATCH", button)
     }
@@ -352,14 +424,14 @@ export default class extends Controller {
         if (sent) this.load()
     }
 
-    async request(url, method, button) {
+    async request(url, method, button, payload) {
         button.disabled = true
         try {
             const reason = method === "POST" ? button.closest(".attention-item")?.querySelector("[data-approval-reason]")?.value : undefined
             const response = await csrfFetch(url, {
                 method,
                 headers: { "Content-Type": "application/json", Accept: "text/html, application/json" },
-                body: JSON.stringify({ reason, request_id: button.dataset.requestId }),
+                body: JSON.stringify(payload || { reason, request_id: button.dataset.requestId }),
             })
             if (!response.ok) throw new Error(await responseError(response, this.failedTextValue))
             this.load()

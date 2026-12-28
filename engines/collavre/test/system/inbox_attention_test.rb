@@ -26,7 +26,7 @@ class InboxAttentionTest < ApplicationSystemTestCase
       width: 375, height: 812, deviceScaleFactor: 1, mobile: true)
     visit collavre.creatives_path
     ensure_csrf_meta
-    find(".mobile-only .inbox-menu-btn").click
+    find(".mobile-only .inbox-menu-btn", text: "Inbox").click
     assert_selector ".attention-picker svg", count: 2
     assert_selector ".attention-short-label", text: "Done"
     assert_no_selector ".attention-full-label"
@@ -66,10 +66,30 @@ class InboxAttentionTest < ApplicationSystemTestCase
     page.driver.browser.execute_cdp("Emulation.clearDeviceMetricsOverride")
   end
 
-  test "the inbox opens on what needs attention and settles it in place" do
+  test "notice headers toggle selection and clicking outside dismisses the reply" do
     visit collavre.creatives_path
     ensure_csrf_meta
     find("#inbox-menu-btn").click
+    notice = find(".inbox-notice", text: "benchmark report is done")
+    header = notice.find(".comment-byline")
+    header.click
+    assert_selector ".notice-heading [data-attention-action='delete']", text: "(1)"
+    header.click
+    assert_no_selector ".notice-heading [data-attention-action='delete']"
+
+    notice.hover
+    notice.find(".inbox-reply-comment-btn").click
+    find("#new-comment-form .comment-quote-indicator-text").click
+    assert_selector "#new-comment-form"
+    find(".notice-heading strong").click
+    assert_no_selector "#new-comment-form"
+    assert_no_selector ".notice-heading [data-attention-action='delete']"
+  end
+
+  test "the inbox opens on what needs attention and settles it in place" do
+    visit collavre.creatives_path
+    ensure_csrf_meta
+    find("#inbox-menu-btn", text: "Inbox").click
 
     assert_selector ".topic-attention.active .topic-unread-badge", text: "2"
     assert_selector ".attention-pane .attention-item", count: 2
@@ -118,12 +138,23 @@ class InboxAttentionTest < ApplicationSystemTestCase
     assert_no_selector "#desktop-inbox-attention-badge", visible: true
     assert @topic.comments.exists?(user: @user, content: "Go with nine")
 
-    find("#comment-topics .topic-tag", text: "System").click
+    assert_no_selector "#comment-topics .topic-tag", text: "System"
+    assert_selector "#desktop-inbox-badge", visible: true
+    find(".attention-filter[data-state='all']").click
+    assert_selector ".inbox-notice.unread", text: "benchmark report is done"
+    assert_selector ".inbox-notice .inbox-reply-sent", text: "Sent"
+    find(".inbox-notice", text: "Go with nine").hover
+    find(".inbox-notice .inbox-reply-sent").ancestor(".comment-item").find(".inbox-reply-comment-btn").click
+    assert_selector "#new-comment-form .comment-quote-indicator", text: "Go with nine"
+    find("#new-comment-form .comment-quote-cancel").click
+    find(".notice-heading button").click
+    assert_no_selector ".inbox-notice.unread"
+    assert_no_selector "#desktop-inbox-badge", visible: true
+    find(".topic-attention").click
     assert_no_selector ".attention-pane", visible: true
     assert_selector "#comment-private:enabled"
     assert_selector "#search-comments-btn:enabled"
     assert_equal toolbar_layout, reply_layout
-    assert_selector "#comments-list .comment-item", text: "benchmark report is done"
   end
 
   test "scrolling the attention topic appends the next page without moving back to the top" do

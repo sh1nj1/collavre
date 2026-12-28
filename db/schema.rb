@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_26_010000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_28_010000) do
   create_table "active_storage_attachments", force: :cascade do |t|
     t.bigint "blob_id", null: false
     t.datetime "created_at", null: false
@@ -642,6 +642,13 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_26_010000) do
     t.index ["recipient_id", "state", "created_at"], name: "index_inbox_attentions_on_recipient_state_created"
     t.index ["source_comment_id"], name: "index_inbox_attentions_on_source_comment_id"
     t.index ["source_creative_id", "recipient_id", "state"], name: "index_inbox_attentions_on_source_creative_recipient_state"
+  end
+
+  create_table "inbox_notice_reads", force: :cascade do |t|
+    t.integer "user_id", null: false
+    t.integer "comment_id", null: false
+    t.index ["comment_id"], name: "index_inbox_notice_reads_on_comment_id"
+    t.index ["user_id", "comment_id"], name: "index_inbox_notice_reads_on_user_id_and_comment_id", unique: true
   end
 
   create_table "integration_settings", force: :cascade do |t|
@@ -1622,6 +1629,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_26_010000) do
   add_foreign_key "inbox_attentions", "topics", column: "source_topic_id", on_delete: :nullify
   add_foreign_key "inbox_attentions", "users", column: "actor_id", on_delete: :nullify
   add_foreign_key "inbox_attentions", "users", column: "recipient_id", on_delete: :cascade
+  add_foreign_key "inbox_notice_reads", "comments", on_delete: :cascade
+  add_foreign_key "inbox_notice_reads", "users", on_delete: :cascade
   add_foreign_key "invitations", "creatives"
   add_foreign_key "invitations", "users", column: "inviter_id"
   add_foreign_key "labels", "creatives"

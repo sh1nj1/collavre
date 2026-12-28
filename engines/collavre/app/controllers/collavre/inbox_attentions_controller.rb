@@ -11,6 +11,20 @@ module Collavre
         user: Current.user, params: params).render_options)
     end
 
+    def ordinary
+      notices = Comments::InboxNoticesPage.new(Creative.inbox_for(Current.user), Current.user)
+      render partial: "collavre/inbox_attentions/notices", locals: { notices: notices, before: params[:before].to_i }
+    end
+
+    def read_visible
+      inbox = Creative.inbox_for(Current.user)
+      notices = Comments::InboxNoticesPage.new(inbox, Current.user)
+      notices.mark_read(Array(params[:comment_ids]).first(100))
+      remaining = notices.unread_count
+      Comment.broadcast_inbox_badge(inbox, Current.user)
+      render json: { remaining: remaining }
+    end
+
     # The badge number: everything waiting, whatever the list is filtered to.
     def count
       render json: { count: waiting_count }

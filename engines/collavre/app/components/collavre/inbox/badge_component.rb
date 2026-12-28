@@ -22,9 +22,7 @@ module Collavre
       private
 
       def unread_count_for_creative
-        badge_index = Creatives::CommentBadgeIndex.new(user: @user)
-        badge_index.index([ @creative.effective_origin ])
-        badge_index.unread_count_for(@creative.effective_origin)
+        Comments::InboxNoticesPage.new(@creative, @user).unread_count
       end
     end
   end

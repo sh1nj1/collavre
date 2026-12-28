@@ -2,8 +2,9 @@
  * @jest-environment jsdom
  */
 import { jest } from '@jest/globals'
+const confirmDialog = jest.fn()
 const alertDialog = jest.fn()
-jest.unstable_mockModule('../../../lib/utils/dialog', () => ({ alertDialog, confirmDialog: jest.fn(), promptDialog: jest.fn() }))
+jest.unstable_mockModule('../../../lib/utils/dialog', () => ({ alertDialog, confirmDialog, promptDialog: jest.fn() }))
 
 const csrfFetch = jest.fn()
 const renderMarkdownInContainer = jest.fn()
@@ -30,7 +31,7 @@ const FIXTURE = `
       <span class="topic-tag" data-id="12">System</span>
     </div>
     <section hidden ${T}="pane">
-      ${['pending', 'snoozed', 'done'].map((state) => `
+      ${['all', 'pending', 'snoozed', 'done'].map((state) => `
         <button data-state="${state}" aria-pressed="${state === 'pending'}" ${T}="state"
                 data-action="click->comments--attention#pickState">${state}
           ${state === 'pending' ? `<span ${T}="pendingCount"></span>` : ''}</button>`).join('')}
@@ -40,7 +41,7 @@ const FIXTURE = `
       <select ${T}="kind" data-action="change->comments--attention#load">
         <option value=""></option><option value="approval">Approval</option></select>
       <turbo-frame id="inbox-attention-list" ${T}="list"
-                   data-action="turbo:before-frame-render->comments--attention#beforeFrameRender click->comments--attention#act"></turbo-frame>
+                   data-action="change->comments--attention#noticeSelection turbo:before-frame-render->comments--attention#beforeFrameRender click->comments--attention#act"></turbo-frame>
     </section>
   </div>
   <button class="inbox-menu-btn"></button>`
@@ -106,6 +107,56 @@ describe('comments--attention', () => {
     application = Application.start()
     application.register('comments--attention', AttentionController)
     await tick()
+  })
+
+  test('only selected notices are deleted after confirmation', async () => {
+    await enterInbox()
+    chip().click()
+    frameLoad(`<button hidden data-attention-action="delete"><span></span></button>
+      <div class="inbox-notice"><input class="comment-select-checkbox" type="checkbox" value="12">
+      <input class="comment-select-checkbox" type="checkbox" value="13"></div>`)
+    const button = q('[data-attention-action="delete"]')
+    q('input').click()
+    expect(button.hidden).toBe(false)
+    expect(button.textContent).toBe('(1)')
+    confirmDialog.mockResolvedValueOnce(false).mockResolvedValueOnce(true)
+    button.click()
+    await tick()
+    expect(csrfFetch).not.toHaveBeenCalled()
+    button.click()
+    await tick()
+    expect(csrfFetch).toHaveBeenCalledWith('/creatives/7/comments/batch_destroy',
+      expect.objectContaining({ method: 'DELETE', body: JSON.stringify({ comment_ids: ['12'] }) }))
+    q('input').click()
+    expect(button.hidden).toBe(true)
+  })
+
+  test('only bylines still visible after the delay lose their dots', async () => {
+    await enterInbox()
+    chip().click()
+    let notify
+    window.IntersectionObserver = class {
+      constructor(callback) { notify = callback }
+      observe() {}
+      unobserve() {}
+      disconnect() {}
+    }
+    jest.useFakeTimers()
+    try {
+      frameLoad([1, 2].map(id => `<div class="inbox-notice unread" data-comment-id="${id}"><div class="comment-byline"></div></div>`).join(''))
+      const [first, second] = list().querySelectorAll('.comment-byline')
+      notify([first, second].map(target => ({ target, intersectionRatio: 1 })))
+      notify([{ target: second, intersectionRatio: 0 }])
+      csrfFetch.mockResolvedValueOnce({ ok: true, json: async () => ({ remaining: 1 }) })
+      await jest.advanceTimersByTimeAsync(600)
+      expect(csrfFetch).toHaveBeenCalledWith('/inbox_attentions/read_visible',
+        expect.objectContaining({ body: JSON.stringify({ comment_ids: ['1'] }) }))
+      expect(first.closest('.unread')).toBeNull()
+      expect(second.closest('.unread')).toBeTruthy()
+    } finally {
+      jest.useRealTimers()
+      delete window.IntersectionObserver
+    }
   })
 
   afterEach(() => {
@@ -201,7 +252,7 @@ describe('comments--attention', () => {
     expect(pane().hidden).toBe(false)
     expect(popup.classList.contains('attention-active')).toBe(true)
     expect(chip().getAttribute('aria-pressed')).toBe('true')
-    expect(list().getAttribute('src')).toBe('/inbox_attentions?state=pending')
+    expect(list().getAttribute('src')).toBe('/inbox_attentions?state=all')
 
     chip().click()
     expect(pane().hidden).toBe(true)
@@ -215,7 +266,7 @@ describe('comments--attention', () => {
     const sort = target('sort')
     sort.value = 'newest'
     sort.dispatchEvent(new Event('change'))
-    expect(list().getAttribute('src')).toBe('/inbox_attentions?state=pending&sort=newest')
+    expect(list().getAttribute('src')).toBe('/inbox_attentions?state=all&sort=newest')
     target('kind').value = 'approval'
     target('kind').dispatchEvent(new Event('change'))
     for (const state of ['snoozed', 'done']) {
@@ -256,7 +307,7 @@ describe('comments--attention', () => {
     fire('comments-popup:opened')
     await tick()
     expect(target('kind').value).toBe('')
-    expect(list().getAttribute('src')).toBe('/inbox_attentions?state=pending')
+    expect(list().getAttribute('src')).toBe('/inbox_attentions?state=all')
   })
 
   test.each(['11', '12', ''])('a restored inbox selection (%s) wins over pending items', async (topicId) => {
@@ -404,7 +455,7 @@ describe('comments--attention', () => {
   test('uses the attention topic and removes a settled row without a reload', async () => {
     topicChange({ topicId: 11, isInbox: true, attentionTopicId: 99, attentionCount: 4 })
     chip().click()
-    expect(list().getAttribute('src')).toBe('/creatives/7/comments?state=pending&topic_id=99')
+    expect(list().getAttribute('src')).toBe('/creatives/7/comments?state=all&topic_id=99')
     expect(global.fetch).not.toHaveBeenCalled()
     expect(target('count').textContent).toBe('4')
     frameLoad('<div class="attention-item" data-attention-id="1"></div><div class="attention-item"></div>')
@@ -625,6 +676,19 @@ describe('comments--attention', () => {
 
     document.dispatchEvent(new CustomEvent('turbo:before-stream-render'))
     expect(target('count').textContent).toBe('2')
+  })
+
+  test('read all only advances the displayed notice topic to its rendered watermark', async () => {
+    await enterInbox()
+    chip().click()
+    frameLoad('<button data-attention-action="read" data-topic-id="12" data-last-id="93">Read</button>')
+    list().querySelector('button').click()
+    await tick()
+    expect(csrfFetch).toHaveBeenCalledWith('/comment_read_pointers/update', expect.objectContaining({
+      method: 'POST',
+      body: JSON.stringify({ creative_id: '7', topic_watermarks: { 12: '93' } }),
+    }))
+    expect(list().reload).toHaveBeenCalledTimes(1)
   })
 
   test('decide posts and update patches, then the list reloads', async () => {
