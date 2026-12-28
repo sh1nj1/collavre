@@ -316,3 +316,11 @@ small {
   }
   .directory { grid-template-columns: 1fr; }
 }
+
+.preview-message {
+  max-width: 640px;
+  margin: 20vh auto;
+  padding: 0 24px;
+  font-size: 24px;
+  text-align: center;
+}

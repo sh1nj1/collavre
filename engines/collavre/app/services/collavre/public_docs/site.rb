@@ -31,15 +31,9 @@ module Collavre
         @root, @page, @template = root, page, template
       end
 
+      # A context link alone never publishes private template content.
       def source
-        text = Nokogiri::HTML5.fragment(template.description.to_s)
-        case text.text.strip.downcase
-        when "default" then nil
-        when "docs" then Collavre::Engine.root.join("app/views/collavre/creatives/docs.liquid").read
-        else
-          # A context link alone never publishes private template content.
-          text.at_css("pre code, pre")&.text if template.publicly_readable?
-        end
+        TemplateSource.read(@template) { @template.publicly_readable? }
       end
     end
   end

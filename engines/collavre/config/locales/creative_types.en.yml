@@ -11,6 +11,18 @@ en:
       copy: Copy page
       copied: Copied
       retry: Could not load. Reopen to retry.
+      preview:
+        title: Template preview
+        open: Open in new window
+        default: This is the Default template. Public pages use the standard Collavre view.
+        missing: Nothing to render. Enter "Docs" or add a Liquid code block.
+        empty: The template is too large or produces no content.
+        invalid: "The template has an error. %{error}"
+        sample:
+          title: Sample guide
+          pages: [Getting started, Features, FAQ]
+          sections: [Introduction, How to use it, Next steps]
+          text: No public guide uses this template yet, so this is sample content. Link the template as Context on a guide to see the real pages here.
     creatives:
       types:
         cancel: Cancel type change

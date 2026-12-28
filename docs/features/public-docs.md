@@ -5,6 +5,13 @@ Link it as Context on a publicly shared guide. Visit its public link while
 signed out. **Default** selects the standard app view, including when it
 overrides a template further up the tree. A disabled context is ignored.
 
+In the app, a Template shows the page it produces instead of its source: a
+thumbnail in the tree, and a live viewer with a full-size link once opened.
+The viewer renders a public guide that uses the template, limited to guides
+owned by the template's owner or the viewer, exactly as signed-out readers see
+it. Without one it renders sample content. Liquid errors appear in the viewer.
+Edit the Creative to see or change the source.
+
 The root is a directory and every immediate child is a page. Deeper links
 open their containing page at the requested block. Only visible branches
 appear in the outline. Archived, denied and linked placements are omitted.

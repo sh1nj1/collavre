@@ -11,6 +11,18 @@ ko:
       copy: 페이지 복사
       copied: 복사했습니다
       retry: 불러오지 못했습니다. 다시 펼쳐 주세요.
+      preview:
+        title: 템플릿 미리보기
+        open: 새 창에서 열기
+        default: 기본(Default) 템플릿입니다. 공개 페이지를 콜라브 기본 화면으로 표시합니다.
+        missing: 표시할 템플릿이 없습니다. "Docs"라고 입력하거나 Liquid 코드 블록을 추가하세요.
+        empty: 템플릿이 너무 크거나 표시할 내용이 없습니다.
+        invalid: "템플릿에 오류가 있습니다. %{error}"
+        sample:
+          title: 예시 가이드
+          pages: [시작하기, 주요 기능, 자주 묻는 질문]
+          sections: [소개, 사용 방법, 다음 단계]
+          text: 이 템플릿을 사용하는 공개 가이드가 아직 없어 예시 내용을 표시합니다. 가이드의 컨텍스트에 이 템플릿을 연결하면 실제 문서가 여기에 나타납니다.
     creatives:
       types:
         cancel: 타입 변경 취소

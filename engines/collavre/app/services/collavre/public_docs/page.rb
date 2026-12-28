@@ -11,8 +11,23 @@ module Collavre
       # Content a plain-text label drops.
       RICH = "a, img, pre, code, table, ul, ol, blockquote, figure, details, br, hr, input, video"
 
-      def initialize(site, view)
+      # Everything a template can read. +pages+ exclude the root, whose own
+      # sections are the page links.
+      def self.compose(root, pages, index, sections, content)
+        all = [ root, *pages ]
+        sections = pages if index.zero?
+        {
+          "root" => root, "pages" => pages, "current" => all[index].merge(content),
+          "previous" => index.positive? ? all[index - 1] : nil, "next" => all[index + 1],
+          "sections" => sections, "toc" => sections.select { |row| row["has_children"] },
+          "labels" => I18n.t("collavre.public_docs").except(:preview).stringify_keys
+        }
+      end
+
+      # +link+ overrides the address of a page, e.g. to stay inside a preview.
+      def initialize(site, view, link: nil)
         @site, @view = site, view
+        @link = link || method(:public_url)
         @remaining = MAX_ROWS
         @children = {}
       end
@@ -20,17 +35,10 @@ module Collavre
       def assigns
         root = page_link(@site.root)
         pages = navigation
-        all = [ root, *pages ]
-        index = all.index { |item| item["id"] == @site.page.id }
+        index = [ root, *pages ].index { |item| item["id"] == @site.page.id }
         return unless index
 
-        sections = index.zero? ? pages : outline
-        {
-          "root" => root, "pages" => pages, "current" => all[index].merge(content(@site.page)),
-          "previous" => index.positive? ? all[index - 1] : nil, "next" => all[index + 1],
-          "sections" => sections, "toc" => sections.select { |row| row["has_children"] },
-          "labels" => I18n.t("collavre.public_docs").stringify_keys
-        }
+        self.class.compose(root, pages, index, index.zero? ? [] : outline, content(@site.page))
       end
 
       private
@@ -86,9 +94,12 @@ module Collavre
       end
 
       def page_link(row)
-        url = @view.public_creative_path(public_id: row.ensure_public_id!, slug: row.public_slug.presence,
+        summary(row, row == @site.root ? 0 : 1).merge("url" => @link.call(row), "has_children" => true)
+      end
+
+      def public_url(row)
+        @view.public_creative_path(public_id: row.ensure_public_id!, slug: row.public_slug.presence,
           lang: @view.params[:lang].presence, locale: @view.params[:locale].presence)
-        summary(row, row == @site.root ? 0 : 1).merge("url" => url, "has_children" => true)
       end
     end
   end

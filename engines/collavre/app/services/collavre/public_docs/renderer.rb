@@ -25,20 +25,21 @@ module Collavre
 
       def self.render(site, view)
         source = site.source
-        return if source.blank? || source.bytesize > 64.kilobytes
+        assigns = Page.new(site, view).assigns if source.present?
+        render_source(source, assigns, view) if assigns
+      rescue Liquid::Error, Page::TooLarge => error
+        Rails.logger.warn("Public template #{site.template.id} skipped: #{error.class}")
+        nil
+      end
 
-        assigns = Page.new(site, view).assigns
-        return unless assigns
+      # [ sanitized HTML, page addresses by id ], or nil without any output.
+      def self.render_source(source, assigns, view)
+        return if source.bytesize > 64.kilobytes
 
         template = Liquid::Template.parse(source, environment: ENVIRONMENT)
         html = template.render!(assigns, strict_variables: true, strict_filters: true)
         content = view.sanitize(strip_inputs(html), tags: TAGS, attributes: ATTRIBUTES).presence
-        return unless content
-
-        [ content, assigns["pages"].to_h { |row| [ row["id"], row["url"] ] } ]
-      rescue Liquid::Error, Page::TooLarge => error
-        Rails.logger.warn("Public template #{site.template.id} skipped: #{error.class}")
-        nil
+        [ content, assigns["pages"].to_h { |row| [ row["id"], row["url"] ] } ] if content
       end
 
       # Stored descriptions only carry disabled task-list checkboxes; hold

@@ -1,4 +1,4 @@
-(() => {
+{
   const pages = new Map(Object.entries(JSON.parse(document.body.dataset.pages)))
   const menu = document.querySelector('.menu > details')
   if (menu && matchMedia('(max-width: 860px)').matches) menu.open = false
@@ -80,7 +80,7 @@
       node.dataset.loading = 'true'
       node.querySelector('small')?.remove()
       try {
-        const response = await fetch(url, { credentials: 'omit', redirect: 'error' })
+        const response = await fetch(url, { credentials: 'preview' in document.body.dataset ? 'same-origin' : 'omit', redirect: 'error' })
         if (!response.ok) throw new Error()
         const page = new DOMParser().parseFromString(await response.text(), 'text/html')
         const tree = document.createElement('nav')
@@ -103,4 +103,15 @@
       }
     })
   }
-})()
+}
+
+// A template preview navigates between its own pages only.
+if ('preview' in document.body.dataset) {
+  const paths = Object.values(JSON.parse(document.body.dataset.pages))
+  const own = new Set(paths.map((path) => new URL(path, location.origin).pathname))
+  for (const link of document.querySelectorAll('a[href]')) {
+    if (link.origin === location.origin && own.has(link.pathname)) continue
+    link.target = '_blank'
+    link.rel = 'noopener'
+  }
+}

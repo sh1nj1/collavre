@@ -1,0 +1,48 @@
+/* The page a Template creative produces, drawn at desktop width and scaled to
+   the space it gets, so the layout reads the same at every size. */
+.template-preview {
+    --template-preview-width: 1280px;
+
+    max-width: 480px;
+    margin: var(--space-1, 4px) 0 var(--space-2, 8px) 48px;
+}
+
+.template-preview-screen {
+    container-type: inline-size;
+    position: relative;
+    aspect-ratio: 16 / 10;
+    overflow: hidden;
+    border: 1px solid var(--border-color);
+    border-radius: var(--radius-2);
+}
+
+.template-preview iframe {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: var(--template-preview-width);
+    height: calc(var(--template-preview-width) * 10 / 16);
+    border: 0;
+    transform: scale(tan(atan2(100cqw, var(--template-preview-width))));
+    transform-origin: 0 0;
+}
+
+.creative-tree:not(.creative-tree-title) > .template-preview {
+    cursor: pointer;
+}
+
+.template-preview > a {
+    display: inline-block;
+    margin-top: var(--space-2, 8px);
+    font-size: 0.875rem;
+}
+
+.creative-tree-title > .template-preview {
+    max-width: none;
+    margin-left: 0;
+}
+
+/* The viewer replaces the Liquid source, which the editor still shows. */
+.creative-tree:has(> .template-preview) > .creative-row pre {
+    display: none;
+}

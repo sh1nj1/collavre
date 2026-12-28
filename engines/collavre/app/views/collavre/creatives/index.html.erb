@@ -64,6 +64,7 @@
      data-drag-handle-hint="<%= t('collavre.dnd.document_drag_handle_hint') %>"
      data-edit-label="<%= t('collavre.creatives.edit_title') %>"
      data-automation-labels="<%= automation_labels %>"
+     data-template-preview-labels="<%= t('collavre.public_docs.preview').slice(:title, :open).to_json %>"
      data-action="click->creative-image-lightbox#open:capture keydown->creative-image-lightbox#openFromKeyboard:capture"
      data-creative-image-lightbox-i18n-open-value="<%= t('collavre.comments.lightbox.open_image') %>"
      data-creative-image-lightbox-i18n-close-value="<%= t('collavre.comments.lightbox.close') %>"
@@ -292,7 +293,8 @@
         "data-origin-id": @parent_creative.origin_id,
         "data-content-type": title_content_type,
         "data-markdown-source": title_markdown_source,
-        "data-markdown-editor": title_markdown_editor
+        "data-markdown-editor": title_markdown_editor,
+        "data-creative-type": title_effective_origin.creative_type.presence
       ) %>
 <% else %>
   <%= content_tag(

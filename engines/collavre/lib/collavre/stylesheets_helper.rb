@@ -80,6 +80,7 @@ module Collavre
         collavre/creatives/empty_state
         collavre/creatives/presentation
         collavre/creatives/document
+        collavre/creatives/template_preview
       ].freeze,
       "collavre/comments_popup" => %w[
         collavre/comments_popup/popup_shell
