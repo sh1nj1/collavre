@@ -34,7 +34,11 @@ module Collavre
       assert_select ".entry details[data-action=loadCreativeTree]", count: 1
       assert_select ".directory a[href=?]", path(@last)
       assert_no_match "Click", response.body
+      assert_select ".menu a.home[aria-current=page][href=?]", path(@root)
+      assert_select "main footer, [data-action=copyPage]", count: 0
       get path(@last)
+      assert_select ".menu a.home:not([aria-current])"
+      assert_select ".page-tools[data-action=copyPage]", count: 1
       assert_select "main h1", "Last"
       assert_select ".toc", count: 0
     end

@@ -1,9 +1,12 @@
-<header class="mast"><a href="{{ root.url | escape }}">{{ root.label | escape }}</a></header>
+<header class="mast">
+  <a href="{{ root.url | escape }}">{{ root.label | escape }}</a>
+  <div data-action="searchCreatives" aria-label="{{ labels.search }}"></div>
+</header>
 <div class="layout">
   <nav class="menu" aria-label="{{ labels.menu }}">
     <details open>
       <summary>{{ labels.menu }}</summary>
-      <div data-action="searchCreatives" aria-label="{{ labels.search }}"></div>
+      <a class="home" href="{{ root.url | escape }}" {% if current.level == 0 %}aria-current="page"{% endif %}>{{ labels.home }}</a>
       {% for item in pages %}
         <div class="entry">
           <a href="{{ item.url | escape }}" {% if current.id == item.id %}aria-current="page"{% endif %}>{{ item.label | escape }}</a>
@@ -17,12 +20,13 @@
     </details>
   </nav>
   <main>
+    {% if current.level > 0 %}<div class="page-tools" data-action="copyPage" aria-label="{{ labels.copy }}"></div>{% endif %}
     {% if current.rich %}<section>{{ current.description }}</section>
     {% else %}<h1>{{ current.label | escape }}</h1>{% endif %}
     {% if current.level == 0 %}
       <div class="directory">
         {% for item in pages %}
-          <a href="{{ item.url | escape }}"><small>{{ forloop.index }}</small>{{ item.label | escape }}</a>
+          <a href="{{ item.url | escape }}">{{ item.label | escape }}</a>
         {% endfor %}
       </div>
     {% else %}
@@ -37,17 +41,21 @@
         </section>
       {% endfor %}
     {% endif %}
+    {% if current.level > 0 %}
     <footer>
       {% if previous %}<a href="{{ previous.url | escape }}"><small>← {{ labels.previous }}</small>{{ previous.label | escape }}</a>{% endif %}
       {% if next %}<a href="{{ next.url | escape }}"><small>{{ labels.next }} →</small>{{ next.label | escape }}</a>{% endif %}
     </footer>
+    {% endif %}
   </main>
   {% if current.level > 0 and toc.size > 0 %}
-    <aside class="toc">
-      <strong>{{ labels.toc }}</strong>
+    <aside class="toc" aria-label="{{ labels.toc }}">
+      <nav>
       {% for item in toc %}
-        <a class="level-{{ item.level }}" href="{{ item.url }}">{{ item.label | escape }}</a>
+        <a class="level-{{ item.level }}" href="{{ item.url }}"><span>{{ item.label | escape }}</span></a>
       {% endfor %}
+      </nav>
+      <div data-action="copyPage" aria-label="{{ labels.copy }}"></div>
     </aside>
   {% endif %}
 </div>

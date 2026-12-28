@@ -9,7 +9,7 @@
   <%= stylesheet_link_tag "collavre/design_tokens", "collavre/public_docs" %>
   <%= javascript_include_tag "collavre/public_docs", defer: true %>
 </head>
-<body data-pages="<%= @page_urls.to_json %>" data-retry="<%= t('collavre.public_docs.retry') %>">
+<body data-pages="<%= @page_urls.to_json %>" data-retry="<%= t('collavre.public_docs.retry') %>" data-copied="<%= t('collavre.public_docs.copied') %>">
   <%= @document %>
 </body>
 </html>

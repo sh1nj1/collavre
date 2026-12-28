@@ -1,12 +1,15 @@
 ko:
   collavre:
     public_docs:
+      home: 홈
       menu: 문서
       toc: 이 페이지의 목차
       previous: 이전
       next: 다음
       search: 문서 제목 검색
       expand: 목차 펼치기
+      copy: 페이지 복사
+      copied: 복사했습니다
       retry: 불러오지 못했습니다. 다시 펼쳐 주세요.
     creatives:
       types:

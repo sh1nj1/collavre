@@ -35,3 +35,8 @@ A details element with `data-action="loadCreativeTree"` and a page ID in
 `.toc a` fragment links. The server supplies eligible page URLs.
 A container with `data-action="searchCreatives"` filters the first
 link text of each `.entry` on the current page.
+A container with `data-action="copyPage"` gets a button, named by its
+`aria-label`, that copies the text of the `h1` and `section` elements directly
+inside `main`. Links inside `.toc` that point at a section on the page receive
+`aria-current="location"` as the reader scrolls. Docs pages follow the
+reader's system light or dark setting.
