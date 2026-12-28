@@ -91,6 +91,15 @@ module CollavreTranslation
       assert_empty @provider.search(scope, "button", "en")
     end
 
+    test "outdated translations do not crowd out current search matches" do
+      old = { translatable: @page, target_locale: "en", status: "completed",
+        content: [ { original: "옛", translated: "walrus" } ].to_json }
+      PublicDocsTranslations::SEARCH_BATCH.times { |index| Translation.create!(**old, source_digest: "old-#{index}") }
+      translated(@body, { "버튼을 " => "The walrus " })
+      scope = Collavre::Creative.where(id: [ @page.id, @body.id ])
+      assert_equal [ @body.id ], @provider.search(scope, "walrus", "en")
+    end
+
     test "a particle after a tag becomes a separate word, other joins stay" do
       pairs = [ [ "회원가입", "Sign up" ], [ "을 누르세요", "and continue" ], [ "끝", "!" ] ]
         .map { |original, text| { "original" => original, "translated" => text } }
