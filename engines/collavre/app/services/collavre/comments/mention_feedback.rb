@@ -36,7 +36,16 @@ module Collavre
         return [] unless comment.content.to_s.include?("@") && creative.has_permission?(sender, :admin)
 
         text = MentionParser.routing_text(comment.content)
-        comment.mentioned_users(text).order(:id).reject { |user| creative.has_permission?(user, :feedback) }
+        identified_users(comment, text).reject { |user| creative.has_permission?(user, :feedback) }
+      end
+
+      # Names are not unique. Notifying every namesake is harmless, but granting
+      # access is not, so a shared name counts only when an email settles it.
+      def identified_users(comment, text)
+        emails = comment.mentioned_emails(text)
+        mentioned = comment.mentioned_users(text).order(:id).to_a
+        namesakes = mentioned.group_by { |user| user.name.downcase }
+        mentioned.select { |user| emails.include?(user.email) || namesakes[user.name.downcase].one? }
       end
 
       def grant(user)

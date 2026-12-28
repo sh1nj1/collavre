@@ -7,6 +7,8 @@ module Collavre
         action approver_id content creative_id private topic_id user_id
       ].freeze
 
+      MENTION_EMAIL = /[\w.\-+]+@[a-zA-Z0-9\-.]+\.[a-zA-Z]{2,}/
+
       included do
         attribute :skip_create_notifications, :boolean, default: false
         # Who a question card asks. Only the create notification needs it, so it
@@ -27,6 +29,16 @@ module Collavre
         scope = scope.or(mentionable_users.where(email: emails)) if emails.any?
         scope = scope.or(mentionable_users.where("LOWER(name) IN (?)", names)) if names.any?
         scope
+      end
+
+      def mentioned_emails(notification_content = content)
+        return [] unless notification_content
+
+        notification_content
+          .scan(/@(#{MENTION_EMAIL})/)
+          .flatten
+          .map(&:downcase)
+          .uniq
       end
 
       def notification_event
@@ -166,18 +178,6 @@ module Collavre
 
       def streaming_placeholder?
         user&.ai_user? && content == STREAMING_PLACEHOLDER_CONTENT
-      end
-
-      MENTION_EMAIL = /[\w.\-+]+@[a-zA-Z0-9\-.]+\.[a-zA-Z]{2,}/
-
-      def mentioned_emails(notification_content = content)
-        return [] unless notification_content
-
-        notification_content
-          .scan(/@(#{MENTION_EMAIL})/)
-          .flatten
-          .map(&:downcase)
-          .uniq
       end
 
       def mentioned_names(notification_content = content)

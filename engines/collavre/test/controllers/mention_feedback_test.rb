@@ -48,6 +48,27 @@ class MentionFeedbackTest < ActionDispatch::IntegrationTest
     assert_mixed_mentions("@Three: @#{@two.email} hello")
   end
 
+  test "an ambiguous name never grants access, even with confirmed ids" do
+    @three.update!(name: @two.name.upcase)
+    [ nil, [ @two.id, @three.id ].sort.join(",") ].each do |ids|
+      send_message("@Two: hi", ids)
+      assert_response :created
+      assert_empty CreativeShare.where(creative: @creative)
+    end
+  end
+
+  test "an email identifies one user among namesakes" do
+    @three.update!(name: @two.name)
+    content = "@Two: @#{@three.email} hi"
+    send_message(content)
+    assert_response 428
+    assert_equal @three.id.to_s, response.parsed_body["feedback_ids"]
+    send_message(content, @three.id.to_s)
+    assert_response :created
+    assert @creative.has_permission?(@three, :feedback)
+    assert_not @creative.has_permission?(@two, :feedback)
+  end
+
   test "ignores quotes, code and users with inherited write access" do
     parent = Creative.create!(user: @owner, description: "Parent")
     @creative.update!(parent: parent)
