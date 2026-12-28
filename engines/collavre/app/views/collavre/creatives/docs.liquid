@@ -17,7 +17,8 @@
     </details>
   </nav>
   <main>
-    <h1>{{ current.label | escape }}</h1>
+    {% if current.rich %}<section>{{ current.description }}</section>
+    {% else %}<h1>{{ current.label | escape }}</h1>{% endif %}
     {% if current.level == 0 %}
       <div class="directory">
         {% for item in pages %}
@@ -27,7 +28,7 @@
     {% else %}
       {% for item in sections %}
         <section id="c-{{ item.id }}">
-          {% if item.has_children %}
+          {% if item.has_children and item.rich == false %}
             {% if item.level == 2 %}<h2>{{ item.label | escape }}</h2>
             {% else %}<h3>{{ item.label | escape }}</h3>{% endif %}
           {% else %}

@@ -52,6 +52,30 @@ module Collavre
       assert_select "footer a[href=?]", path(@root)
     end
 
+    test "a leaf page renders its whole description instead of the shortened label" do
+      long = "Long paragraph " * 10
+      @last.update!(description: "<h1>Last</h1><p>#{long}<a href='https://example.com/x'>link</a></p><img src='/x.png' alt='shot'>")
+      get path(@last)
+      assert_select "main h1", text: "Last", count: 1
+      assert_select "main p", /#{long.strip}/
+      assert_select "main a[href=?]", "https://example.com/x", "link"
+      assert_select "main img[alt=shot]"
+      @last.update!(description: "<p>One</p><p>Two</p>")
+      get path(@last)
+      assert_select "main p", count: 2
+    end
+
+    test "pages and sections with children keep content their label cannot carry" do
+      long = "Detailed heading " * 10
+      @page.update!(description: "<p>#{long}</p>")
+      @section.update!(description: "<p>Account <a href='https://example.com/y'>docs</a></p>")
+      get path(@page)
+      assert_select "main p", long.strip
+      assert_select "section#c-#{@section.id} a[href=?]", "https://example.com/y", "docs"
+      assert_select "section#c-#{@nested.id} h3", "Setup"
+      assert_select ".toc a[href=?]", "#c-#{@section.id}", "Account docs"
+    end
+
     test "denied and archived rows do not appear or create headings" do
       @nested.update!(archived_at: Time.current)
       denied = block("Hidden", @section)

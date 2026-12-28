@@ -7,6 +7,9 @@ module Collavre
 
       MAX_ROWS = 1500
       MAX_DEPTH = 32
+      BLOCKS = "p, div, h1, h2, h3, h4, h5, h6"
+      # Content a plain-text label drops.
+      RICH = "a, img, pre, code, table, ul, ol, blockquote, figure, details, br, hr"
 
       def initialize(site, view)
         @site, @view = site, view
@@ -23,7 +26,7 @@ module Collavre
 
         sections = index.zero? ? pages : outline
         {
-          "root" => root, "pages" => pages, "current" => all[index],
+          "root" => root, "pages" => pages, "current" => all[index].merge(content(@site.page)),
           "previous" => index.positive? ? all[index - 1] : nil, "next" => all[index + 1],
           "sections" => sections, "toc" => sections.select { |row| row["has_children"] },
           "labels" => I18n.t("collavre.public_docs").stringify_keys
@@ -61,13 +64,25 @@ module Collavre
       def flatten(parent, level)
         @children.fetch(parent.id, []).flat_map do |row|
           item = summary(row, level).merge("has_children" => @children.key?(row.id),
-            "description" => row.description, "url" => "#c-#{row.id}")
+            "url" => "#c-#{row.id}", **content(row))
           [ item, *flatten(row, level + 1) ]
         end
       end
 
       def summary(row, level)
         { "id" => row.id, "label" => @view.public_creative_title(row), "level" => level }
+      end
+
+      def content(row)
+        { "description" => row.description, "rich" => rich?(row.description) }
+      end
+
+      # Whether showing only the label would lose text, structure or media.
+      def rich?(html)
+        fragment = Nokogiri::HTML5.fragment(html.to_s)
+        fragment.text.squish.length > PublicCreativesHelper::PUBLIC_TITLE_MAX_LENGTH ||
+          fragment.at_css(RICH).present? ||
+          fragment.css(BLOCKS).count { |node| node.text.present? && node.at_css(BLOCKS).nil? } > 1
       end
 
       def page_link(row)

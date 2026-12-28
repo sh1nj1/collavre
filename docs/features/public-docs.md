@@ -13,7 +13,7 @@ For a custom layout, use a publicly readable Template containing a single
 Liquid code block. A context link does not make private source public.
 
 ```liquid
-<h1>{{ current.label | escape }}</h1>
+{% if current.rich %}{{ current.description }}{% else %}<h1>{{ current.label | escape }}</h1>{% endif %}
 {% for item in sections %}
   <section id="c-{{ item.id }}">{{ item.description }}</section>
 {% endfor %}
@@ -22,7 +22,10 @@ Liquid code block. A context link does not make private source public.
 Use `root`, `pages`, `current`, `previous`, `next`, `sections`, `toc` and
 `labels`. At the root, sections are page links. On a page they contain
 the visible outline in reading order. Rows include `id`, `level`, `label`,
-`url` and `has_children`. Body rows additionally expose `description`.
+`url` and `has_children`. `current` and body rows additionally expose
+`description` and `rich`. `label` is plain text shortened to 70 characters;
+`rich` is true when that would lose text, structure, links or media, so
+render `description` instead, as the Docs template does.
 Use `escape` for text. The supported tags are if, unless, for, raw and
 comment. Output is sanitized. Invalid templates fall back to Default.
 
