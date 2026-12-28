@@ -1,4 +1,5 @@
 require "test_helper"
+require "webmock/minitest"
 
 class LinkPreviewFetcherTest < ActiveSupport::TestCase
   Response = Collavre::LinkPreviewFetcher::Response
@@ -93,6 +94,27 @@ class LinkPreviewFetcherTest < ActiveSupport::TestCase
     end
 
     assert_equal "Fallback Title", metadata[:title]
+  end
+
+  def fetch_title(body, content_type: "text/html")
+    url = "https://example.com/article"
+    stub_request(:get, url).to_return(body: body.b, headers: { "Content-Type" => content_type })
+    fetcher = Collavre::LinkPreviewFetcher.new(url, logger: NullLogger.new)
+    stub_addresses(fetcher, "example.com" => [ "93.184.216.34" ]) { fetcher.fetch[:title] }
+  end
+
+  test "defaults to UTF-8 for binary HTML without a charset" do
+    assert_equal "콜라브 사용자·관리자 가이드", fetch_title("<title>콜라브 사용자·관리자 가이드</title>")
+  end
+
+  test "uses the HTTP charset before a conflicting meta charset" do
+    html = '<meta charset="utf-8"><meta property="og:title" content="한글 제목">'
+    assert_equal "한글 제목", fetch_title(html.encode("EUC-KR"), content_type: 'text/html; Charset="EUC-KR"')
+  end
+
+  test "honors the HTML charset without an HTTP charset" do
+    html = '<meta charset="EUC-KR"><title>한글 제목</title>'
+    assert_equal "한글 제목", fetch_title(html.encode("EUC-KR"))
   end
 
   test "returns empty metadata when content type not html" do

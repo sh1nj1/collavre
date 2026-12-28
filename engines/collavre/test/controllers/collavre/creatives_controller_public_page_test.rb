@@ -42,6 +42,7 @@ module Collavre
       get public_creative_path(public_id: public_id, slug: "public-plan")
 
       assert_response :success
+      assert_select 'head > meta[charset="utf-8"] + title'
       assert_select "title", "Public Plan — #{I18n.t('app.name')}"
       assert_select "meta[name=description][content=?]", "First step Details"
       assert_select "link[rel=canonical][href=?]", canonical
