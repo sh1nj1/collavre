@@ -44,6 +44,47 @@ module CollavreTranslation
       restore_translation_queue
     end
 
+    test "restoring a term retries work discarded while queued" do
+      use_translation_test_queue
+      comment = creatives(:tshirt).comments.create!(user: users(:one), content: "Collavre")
+      queued = Translation.request!(comment, "ko")
+      @term.update!(ko: "변경")
+      TranslateJob.perform_now(queued.id)
+
+      @term.update!(ko: "콜라브")
+      retry_record = Translation.request!(comment, "ko")
+      assert_equal queued.source_digest, retry_record.source_digest
+      assert_equal "processing", retry_record.status
+      TranslateJob.perform_now(retry_record.id)
+      assert_equal "콜라브", retry_record.reload.content
+    ensure
+      restore_translation_queue
+    end
+
+    test "protected comment terms leave the digest unchanged" do
+      sources = [ "`Collavre`", "~~~
+Collavre
+~~~", "@Collavre", "https://example.org/Collavre",
+        "[Collavre](https://example.org)", "@Collavre & `Collavre`" ]
+      sources.each do |source|
+        assert_equal Digest::SHA256.hexdigest(source), Translation.digest(source), source
+      end
+      mixed = "`Collavre`Collavre"
+      assert_not_equal Digest::SHA256.hexdigest(mixed), Translation.digest(mixed)
+    end
+
+    test "creative keys use only decoded prose outside protected subtrees" do
+      use_translation_test_queue
+      creative = creatives(:tshirt)
+      creative.update!(description: '<code>Collavre</code><span class="mention">Collavre</span><p>Other</p>')
+      record = Translation.request!(creative, "ko")
+      assert_equal Digest::SHA256.hexdigest(Translation.source(creative)), record.source_digest
+      creative.update!(description: "<p>Collavr&#101;</p>")
+      assert_not_equal Digest::SHA256.hexdigest(Translation.source(creative)), Translation.request!(creative, "ko").source_digest
+    ensure
+      restore_translation_queue
+    end
+
     test "only affected source keys change on edit and deletion" do
       original = Translation.digest("콜라브는")
       english = Translation.digest("<p>Collavre</p>")

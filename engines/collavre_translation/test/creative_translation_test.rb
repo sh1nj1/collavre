@@ -133,13 +133,13 @@ module CollavreTranslation
       HtmlTranslator.stub :call, ->(*) { @creative.update!(description: "Changed source"); "[]" } do
         TranslateJob.perform_now(record.id)
       end
-      assert_equal "skipped", record.reload.status
-      assert_nil record.content
-      record.update!(status: "processing")
+      assert_not Translation.exists?(record.id)
+      record = Translation.request!(@creative, "ko")
+      @creative.update!(description: "Changed again")
       HtmlTranslator.stub :call, ->(*) { flunk "stale source must not be translated" } do
         TranslateJob.perform_now(record.id)
       end
-      assert_equal "skipped", record.reload.status
+      assert_not Translation.exists?(record.id)
     end
 
     test "linked creatives share the origin cache and deletion cleans it" do

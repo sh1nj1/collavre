@@ -38,7 +38,7 @@ module CollavreTranslation
     def translate(record)
       comment = record.translatable
       return owned_claim(record).destroy_all unless comment
-      return update_claim(record, status: "skipped") unless current_source?(record, comment)
+      return owned_claim(record).destroy_all unless current_source?(record, comment)
 
       source = Translation.source(comment)
       prose = comment.is_a?(Collavre::Creative) ? HtmlTranslator.texts(source).join(" ") : source
@@ -53,7 +53,7 @@ module CollavreTranslation
       translator = comment.is_a?(Collavre::Creative) ? HtmlTranslator : Translator
       content = translator.call(source, record.target_locale, vendor: vendor, model: model)
       # Never publish a result for a source edited while the provider was running.
-      return update_claim(record, status: "skipped") unless current_source?(record, comment.reload)
+      return owned_claim(record).destroy_all unless current_source?(record, comment.reload)
 
       update_claim(record, content: content, status: "completed",
         llm_vendor: vendor, llm_model: model)
@@ -68,7 +68,7 @@ module CollavreTranslation
     end
 
     def current_source?(record, comment)
-      Translation.digest(Translation.source(comment)) == record.source_digest
+      Translation.digest_for(comment) == record.source_digest
     end
   end
 end

@@ -44,7 +44,7 @@ module CollavreTranslation
     def render_translation(record)
       response.headers["Cache-Control"] = "no-store"
       render json: { status: record&.status || "missing", content: record&.content,
-        source_digest: Translation.digest(Translation.source(@creative)),
+        source_digest: Translation.digest_for(@creative),
         original_html: original_html }
     end
 

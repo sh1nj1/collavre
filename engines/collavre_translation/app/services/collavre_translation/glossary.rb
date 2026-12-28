@@ -18,11 +18,15 @@ module CollavreTranslation
       matchers[locale] ||= Matcher.new(locale == "ko" ? pairs.map(&:reverse) : pairs, locale)
     end
 
-    def self.digest(content)
+    def self.digest(content, html: false)
       return Digest::SHA256.hexdigest(content) if pairs.empty?
 
-      text = content.include?("&") ? [ content, *HtmlTranslator.texts(content) ].join("\n") : content
-      matches = %w[ko en].flat_map { |locale| for_target(locale).matches(text) }
+      text = html ? HtmlTranslator.segmented_text(HtmlTranslator.texts(content)).first : content
+      parts = ProtectedContent.new(text).prose_parts
+      matches = %w[ko en].flat_map do |locale|
+        matcher = for_target(locale)
+        parts.flat_map { |part| matcher.matches(part) }.uniq
+      end
       Digest::SHA256.hexdigest(matches.empty? ? content : [ content, matches ].to_json)
     end
 

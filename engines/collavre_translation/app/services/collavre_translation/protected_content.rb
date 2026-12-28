@@ -5,7 +5,12 @@ module CollavreTranslation
     TOKENS = /COLLAVRE_TOKEN_[A-Za-z0-9_]*|https?:\/\/[^\s<>)]*|@[^@:\n]{1,255}:(?!\/\/)|@\[[^\]]+\]|@[\p{L}\p{N}_.-]+:?|!?\[[^\]]*\]\([^)]*\)|<[^>]+>/
     CODE_SPANS = /(?<!`)(?<delimiter>`+)(?!`).*?(?<!`)\k<delimiter>(?!`)/m
     PATTERN = Regexp.union(FENCES, CODE_SPANS, TOKENS)
+    PLACEHOLDER = /COLLAVRE_TOKEN_\d+_END/
     attr_reader :masked
+
+    def prose_parts
+      @masked.split(PLACEHOLDER)
+    end
 
     def initialize(content, locale: nil)
       @tokens = []
@@ -13,7 +18,7 @@ module CollavreTranslation
       return unless locale
 
       matcher = Glossary.for_target(locale)
-      @masked = @masked.split(/(COLLAVRE_TOKEN_\d+_END)/).each_with_index.map do |part, index|
+      @masked = @masked.split(/(#{PLACEHOLDER})/).each_with_index.map do |part, index|
         next part if index.odd?
 
         matcher.replace(part) do |translation|
