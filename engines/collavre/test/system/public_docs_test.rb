@@ -110,6 +110,27 @@ class PublicDocsSystemTest < ApplicationSystemTestCase
     assert_selector "html[lang=ko]"
   end
 
+  test "the header lines up with the columns at every desktop width" do
+    [ 1000, 1440, 2560 ].each do |width|
+      page.driver.browser.execute_cdp("Emulation.setDeviceMetricsOverride", width: width, height: 900, deviceScaleFactor: 1, mobile: false)
+      edges = page.evaluate_script(<<~JS)
+        (() => {
+          const box = (selector) => document.querySelector(selector).getBoundingClientRect()
+          const inset = (selector) => parseFloat(getComputedStyle(document.querySelector(selector)).paddingLeft)
+          return {
+            brand: box(".mast > a").left, menu: box(".menu summary").left + inset(".menu summary"),
+            tools: box(".tools").right, columns: box(".layout").right, bar: box(".mast").width, page: document.documentElement.clientWidth
+          }
+        })()
+      JS
+      assert_in_delta edges["menu"], edges["brand"], 1, "left edge at #{width}px"
+      assert_in_delta edges["columns"] - 24, edges["tools"], 1, "right edge at #{width}px"
+      assert_equal edges["page"], edges["bar"], "the bar still spans the page at #{width}px"
+    end
+  ensure
+    page.driver.browser.execute_cdp("Emulation.clearDeviceMetricsOverride")
+  end
+
   test "header tools and results fit a phone" do
     page.current_window.resize_to(500, 900)
     page.driver.browser.execute_cdp("Emulation.setDeviceMetricsOverride", width: 375, height: 800, deviceScaleFactor: 1, mobile: true)
