@@ -10,8 +10,9 @@ module Collavre
         @user = user
       end
 
+      # Looked up rather than created: counting the badge must not add a topic.
       def topic_id
-        @topic_id ||= @inbox.system_topic.id
+        @topic_id ||= @inbox.topics.where(name: Creative::SYSTEM_TOPIC_NAME).pick(:id)
       end
 
       def watermark
@@ -51,6 +52,8 @@ module Collavre
       private
 
       def scope
+        return @inbox.comments.none unless topic_id
+
         requests = InboxAttention.for_recipient(@user).select(:inbox_comment_id)
         @inbox.comments.visible_to(@user).where(topic_id: topic_id).where.not(id: requests)
       end
