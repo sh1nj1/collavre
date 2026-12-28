@@ -29,6 +29,25 @@ class MentionFeedbackTest < ActionDispatch::IntegrationTest
     assert_equal 1, @creative.comments.where(content: content).count
   end
 
+  test "private messages skip confirmation and grants even with confirmed ids" do
+    [ nil, @two.id.to_s ].each do |ids|
+      post creative_comments_path(@creative), params: {
+        check_feedback: "1", confirmed_feedback_ids: ids, comment: { content: "@Two: secret", private: true }
+      }
+      assert_response :created
+      assert @creative.comments.last.private?
+      assert_empty CreativeShare.where(creative: @creative)
+    end
+  end
+
+  test "email before name includes both users in confirmation" do
+    assert_mixed_mentions("@#{@two.email} @Three: hello")
+  end
+
+  test "name before email includes both users in confirmation" do
+    assert_mixed_mentions("@Three: @#{@two.email} hello")
+  end
+
   test "ignores quotes, code and users with inherited write access" do
     parent = Creative.create!(user: @owner, description: "Parent")
     @creative.update!(parent: parent)
@@ -70,6 +89,16 @@ class MentionFeedbackTest < ActionDispatch::IntegrationTest
   end
 
   private
+
+  def assert_mixed_mentions(content)
+    send_message(content)
+    assert_response 428
+    ids = [ @two.id, @three.id ].sort.join(",")
+    assert_equal ids, response.parsed_body["feedback_ids"]
+    send_message(content, ids)
+    assert_response :created
+    [ @two, @three ].each { |user| assert @creative.has_permission?(user, :feedback) }
+  end
 
   def send_message(content, ids = nil)
     post creative_comments_path(@creative), params: {

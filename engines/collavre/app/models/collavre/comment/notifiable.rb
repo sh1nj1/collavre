@@ -168,11 +168,13 @@ module Collavre
         user&.ai_user? && content == STREAMING_PLACEHOLDER_CONTENT
       end
 
+      MENTION_EMAIL = /[\w.\-+]+@[a-zA-Z0-9\-.]+\.[a-zA-Z]{2,}/
+
       def mentioned_emails(notification_content = content)
         return [] unless notification_content
 
         notification_content
-          .scan(/@([\w.\-+]+@[a-zA-Z0-9\-.]+\.[a-zA-Z]{2,})/)
+          .scan(/@(#{MENTION_EMAIL})/)
           .flatten
           .map(&:downcase)
           .uniq
@@ -181,9 +183,10 @@ module Collavre
       def mentioned_names(notification_content = content)
         return [] unless notification_content
 
+        # Consume email mentions before matching a later @name: on the same line.
         notification_content
-          .scan(/@([^:]+):/)
-          .flatten
+          .scan(/@#{MENTION_EMAIL}|@(#{MentionParser::MENTION_NAME}):/)
+          .flatten.compact
           .map(&:downcase)
           .uniq
       end

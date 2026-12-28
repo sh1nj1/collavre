@@ -32,6 +32,7 @@ module Collavre
       end
 
       def candidates(comment)
+        return [] if comment.private?
         return [] unless comment.content.to_s.include?("@") && creative.has_permission?(sender, :admin)
 
         text = MentionParser.routing_text(comment.content)
