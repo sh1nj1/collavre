@@ -230,6 +230,7 @@ export default class extends Controller {
         this.reads?.stop()
         this.reads = null
         clearTimeout(this.refreshTimer)
+        this.refreshPending = false
         this.cancelReply()
         this.stateTargets.forEach((button) => {
             button.setAttribute("aria-pressed", String(button.dataset.state === this.state))
@@ -342,6 +343,7 @@ export default class extends Controller {
     replyEnded({ sent }) {
         this.element.classList.remove(REPLYING)
         if (sent) this.load()
+        else refreshDeferred(this)
     }
 
     async request(url, method, button, payload) {

@@ -724,6 +724,67 @@ describe('comments--attention', () => {
     }
   })
 
+  test('a notice arriving during a reply is shown once the reply ends', async () => {
+    document.body.insertAdjacentHTML('beforeend', '<span id="desktop-inbox-badge" data-count="2"></span>')
+    const badge = (count) => {
+      const element = document.createElement('turbo-stream')
+      element.setAttribute('target', 'desktop-inbox-badge')
+      element.innerHTML = `<template><span data-count="${count}"></span></template>`
+      document.body.appendChild(element)
+      element.dispatchEvent(new CustomEvent('turbo:before-stream-render', { bubbles: true }))
+    }
+    const rows = `<button hidden data-attention-action="delete"><span></span></button>
+      <div class="inbox-notice"><input class="comment-select-checkbox" type="checkbox" value="12">
+      <button data-attention-action="reply" data-alarm-id="41" data-topic-id="12">Reply</button></div>`
+    const reply = () => list().querySelector('[data-attention-action="reply"]').click()
+    const settle = () => jest.advanceTimersByTime(150)
+    useComposer()
+    endAttentionReply.mockImplementation(() => fire('comments--form:attention-reply-ended', { sent: false }))
+    await enterInbox()
+    chip().click()
+    frameLoad(rows)
+    jest.useFakeTimers()
+    try {
+      // Cancelling with nothing new leaves the list alone.
+      reply()
+      document.body.click()
+      settle()
+      expect(list().reload).not.toHaveBeenCalled()
+
+      reply()
+      badge(3)
+      settle()
+      expect(list().reload).not.toHaveBeenCalled()
+      document.body.click()
+      settle()
+      expect(list().reload).toHaveBeenCalledTimes(1)
+
+      // The click that cancels the reply may also select a notice.
+      frameLoad(rows)
+      reply()
+      badge(4)
+      settle()
+      list().querySelector('input').click()
+      settle()
+      expect(list().reload).toHaveBeenCalledTimes(1)
+      list().querySelector('input').click()
+      settle()
+      expect(list().reload).toHaveBeenCalledTimes(2)
+
+      // Loading the list by hand already catches up.
+      frameLoad(rows)
+      reply()
+      badge(5)
+      settle()
+      target('sort').dispatchEvent(new Event('change', { bubbles: true }))
+      expect(list().reload).toHaveBeenCalledTimes(3)
+      settle()
+      expect(list().reload).toHaveBeenCalledTimes(3)
+    } finally {
+      jest.useRealTimers()
+    }
+  })
+
   test('read all only advances the displayed notice topic to its rendered watermark', async () => {
     await enterInbox()
     chip().click()
