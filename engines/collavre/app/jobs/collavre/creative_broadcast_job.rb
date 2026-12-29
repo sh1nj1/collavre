@@ -5,6 +5,8 @@ module Collavre
   # Offloads per-user payload building and WebSocket delivery from the request cycle.
   class CreativeBroadcastJob < ApplicationJob
     queue_as :default
+    # The job skips a Creative it cannot find, so never run it before commit.
+    self.enqueue_after_transaction_commit = true
     retry_on StandardError, wait: 1.second, attempts: 3
     discard_on ActiveRecord::RecordNotFound
 

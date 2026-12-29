@@ -15,6 +15,97 @@ module Collavre
 
       teardown { Current.reset }
 
+      test "new_task routes the child Main instruction back to the calling agent" do
+        agent = create_agent("Builder", creator: @owner)
+        share!(agent, :write)
+        Current.user = agent
+        Current.agent_turn = { user: @owner, task: running_task(agent, @topic) }
+        selected = []
+        result = SystemEvents::Dispatcher.stub(:dispatch, ->(_event, _payload, **options) {
+          selected.concat(options.fetch(:selection).agents)
+        }) do
+          NewTaskService.new.call(parent_id: @creative.id, title: "Build", instruction: "Start here")
+        end
+
+        child = @creative.children.find(result.fetch(:creative_id))
+        assert_equal "Build", Collavre::HtmlText.plain(child.description)
+        topic = child.topics.find(result.fetch(:topic_id))
+        assert_equal Creative::MAIN_TOPIC_NAME, topic.name
+        assert_equal agent, topic.primary_agent
+        assert_equal "Start here", topic.comments.find(result.fetch(:comment_id)).content
+        assert_equal [ agent ], selected
+      end
+
+      test "new_task enqueues work only after the child is committed" do
+        agent = create_agent("Committed Builder", creator: @owner)
+        share!(agent, :write)
+        Current.user = agent
+        Current.agent_turn = { user: @owner, task: running_task(agent, @topic) }
+        open_at_enqueue = Hash.new { |hash, key| hash[key] = [] }
+        subscriber = ActiveSupport::Notifications.subscribe("enqueue.active_job") do |*, payload|
+          open_at_enqueue[payload[:job].class] << ActiveRecord::Base.connection.current_transaction.joinable?
+        end
+
+        original_adapter = ActiveJob::Base.queue_adapter
+        ActiveJob::Base.queue_adapter = :test
+        NewTaskService.new.call(parent_id: @creative.id, title: "Build", instruction: "Start here")
+
+        assert_equal [ false ], open_at_enqueue[AiAgentJob]
+        assert_equal [ false ], open_at_enqueue[CreativeBroadcastJob].uniq
+      ensure
+        ActiveSupport::Notifications.unsubscribe(subscriber) if subscriber
+        ActiveJob::Base.queue_adapter = original_adapter if original_adapter
+      end
+
+      test "an agent message rolled back by its caller dispatches nothing" do
+        agent = create_agent("Rolled Back", creator: @owner)
+        share!(agent, :feedback)
+        Current.user = agent
+        dispatched = false
+
+        SystemEvents::Dispatcher.stub(:dispatch, ->(*, **) { dispatched = true }) do
+          Comment.transaction(requires_new: true) do
+            service.call(topic_id: @topic.id, content: "Never happened")
+            raise ActiveRecord::Rollback
+          end
+        end
+
+        assert_not dispatched
+        assert_not Comment.exists?(content: "Never happened")
+      end
+
+      test "new_task lets a human delegate to a shared agent" do
+        agent = create_agent("Worker", creator: @owner)
+        share!(agent, :feedback)
+        result = NewTaskService.new.call(parent_id: @creative.id, title: "Check",
+          instruction: "Review this", primary_agent: agent.name)
+        assert_equal agent, Topic.find(result.fetch(:topic_id)).primary_agent
+      end
+
+      test "new_task rejects invalid requests without leaving a child" do
+        args = { parent_id: @creative.id, title: "Build", instruction: "Start" }
+        assert_no_difference [ "Creative.count", "Topic.count", "Comment.count" ] do
+          [ {}, { title: "a\nb" }, { instruction: " " }, { primary_agent: "none" },
+            { primary_agent: "Missing agent" } ].each do |overrides|
+            assert_raises(ArgumentError) { NewTaskService.new.call(**args.merge(overrides)) }
+          end
+          Current.user = @reader
+          assert NewTaskService.new.call(**args)[:error]
+        end
+      end
+
+      test "new_task leaves review-only writes as drafts without an instruction" do
+        @creative.update!(data: @creative.data.merge("ai_write_policy" => "review"))
+        agent = create_agent("Writer", creator: @owner)
+        share!(agent, :write)
+        Current.user = agent
+        Current.agent_turn = { user: @owner, task: running_task(agent, @topic) }
+        assert_no_difference [ "Creative.count", "Comment.count" ] do
+          result = NewTaskService.new.call(parent_id: @creative.id, title: "Draft", instruction: "Start")
+          assert result[:pending_review]
+        end
+      end
+
       test "posts a public message and returns its identity" do
         result = service.call(topic_id: @topic.id, content: "Start with the API contract.")
         assert_equal result[:id], result[:comment_id]
