@@ -5,7 +5,7 @@ module Collavre
       INITIAL_ROW_TARGET = 40
       CONTINUATION_ROW_TARGET = 200
 
-      attr_reader :remaining, :branch_filters
+      attr_reader :remaining
 
       # Bound materialization before the batched level reads. Deeper branches
       # can still displace siblings during the final depth-first walk.
@@ -23,7 +23,6 @@ module Collavre
 
       def initialize(pagination, root_count, children_index, params)
         continuing = params["cursor"].present? || params.key?("tree_root_id")
-        @branch_filters = params.slice(*FilterState::FILTER_KEYS.map(&:to_s), "search_mode")
         @children_index = children_index
         @pagination = pagination
         @root_count = root_count

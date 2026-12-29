@@ -97,6 +97,103 @@ class CreativesHasChildrenParityTest < ActionDispatch::IntegrationTest
     end
   end
 
+  test "a collapsed progress branch opens with the filter, permissions, order and roll-up of its page" do
+    branch = Creative.create!(user: @user, parent: @root, description: "Branch", sequence: 1)
+    later, nested = [ 2, 1 ].map { |i| Creative.create!(user: @user, parent: branch, description: "Row", sequence: i) }
+    leaf = Creative.create!(user: @user, parent: nested, description: "Leaf", progress: 0.4)
+    Creative.create!(user: @user, parent: nested, description: "Done", progress: 1.0)
+    Creative.create!(user: @user, parent: branch, description: "Done", progress: 1.0, sequence: 3)
+    Creative.create!(user: @other, parent: branch, description: "Hidden", sequence: 4)
+
+    [ @root.id, nil ].each do |id|
+      rows = filtered_rows(id: id)
+      row = rows.find { |node| node["id"] == (id ? branch.id : @root.id) }
+      refute row.dig("children_container", "loaded")
+      assert_empty row.dig("children_container", "nodes")
+      row = open_branch(row).sole unless id
+
+      children = open_branch(row)
+      assert_equal [ nested.id, later.id ], children.pluck("id")
+      assert_equal [ row["level"] + 1 ], children.pluck("level").uniq
+      assert_equal [ true, false ], children.pluck("has_children")
+      assert_includes children.first.dig("templates", "progress_html"), "70%"
+      assert_equal [ leaf.id ], open_branch(children.first).pluck("id")
+    end
+  end
+
+  test "an opened progress branch pages through every match once" do
+    branch = Creative.create!(user: @user, parent: @root, description: "Branch")
+    ids = insert_children(branch, 120) { |i| { sequence: 1, progress: i.even? ? 0.0 : 1.0 } }
+    open_ids = Creative.where(id: ids, progress: 0.0).order(:id).pluck(:id)
+
+    url = filtered_rows(id: @root.id).sole.dig("children_container", "load_url")
+    get url, headers: { "X-Tree-Page" => "1" }, as: :json
+    first = response.parsed_body
+    # The "more" button follows the cursor without the page header.
+    get url, params: { cursor: first.fetch("next_cursor") }, as: :json
+    assert_equal open_ids, (first.fetch("creatives") + response.parsed_body.fetch("creatives")).pluck("id")
+    refute response.parsed_body.key?("next_cursor")
+  end
+
+  test "opening a branch keeps the search scope of the page it was rendered on" do
+    inner_origin = Creative.create!(user: @user, description: "Inner origin")
+    Creative.create!(user: @user, parent: inner_origin, description: "Beyond the page scope")
+    origin = Creative.create!(user: @user, description: "Origin")
+    inner = Creative.create!(user: @user, parent: origin, origin: inner_origin, description: "Inner link")
+    shell = Creative.create!(user: @user, parent: @root, origin: origin, description: "Link")
+
+    # Searching from the link itself reaches one link further than the page did.
+    row = filtered_rows(id: @root.id).find { |node| node["id"] == shell.id }
+    child = open_branch(row).sole
+    assert_equal inner.id, child["id"]
+    refute child["has_children"]
+  end
+
+  test "opening a filtered branch requires access to the page it was rendered on" do
+    branch = Creative.create!(user: @user, parent: @root, description: "Branch")
+    Creative.create!(user: @user, parent: branch, description: "Task")
+    hidden = Creative.create!(user: @other, description: "Hidden")
+
+    get collavre.children_creative_path(branch, format: :json, max_progress: "0.99", filter_root_id: hidden.id)
+    assert_response :forbidden
+  end
+
+  test "a visitor opens a branch of a global progress search" do
+    child = Creative.create!(user: @user, parent: @root, description: "Child")
+    leaf = Creative.create!(user: @user, parent: child, description: "Leaf")
+    CreativeShare.create!(creative: child, user: nil, permission: :read)
+    sign_out
+
+    url = collavre.children_creative_path(child, format: :json, max_progress: "0.99", filter_root_id: "")
+    get url, headers: { "X-Tree-Page" => "1" }
+    assert_response :success
+    assert_equal [ leaf.id ], response.parsed_body.fetch("creatives").pluck("id")
+  end
+
+  test "a branch opened by hand returns saved expansions whole" do
+    branch = Creative.create!(user: @user, parent: @root, description: "Branch")
+    nested = Creative.create!(user: @user, parent: branch, description: "Nested")
+    count = Collavre::Creatives::ChildPage::CONTINUATION_ROW_TARGET + 1
+    insert_children(nested, count) { |i| { sequence: i } }
+
+    [ @root.id, nil ].each do |id|
+      UserCreativePreference.create!(user: @user, creative_id: id, expanded_status: { nested.id.to_s => true })
+      row = filtered_rows(id: id).find { |node| node["id"] == (id ? branch.id : @root.id) }
+      row = open_branch(row).sole unless id
+      # The expansion control resumes only its own list, never a nested one.
+      assert_equal count, open_branch(row).sole.dig("children_container", "nodes").size
+      refute response.parsed_body.key?("branches")
+    end
+  end
+
+  test "collapsed matches do not use up the first progress page" do
+    branches = Array.new(3) { |i| Creative.create!(user: @user, parent: @root, description: "Branch", sequence: i) }
+    branches.each { |branch| insert_children(branch, 60) { |i| { sequence: i } } }
+
+    assert_equal branches.map(&:id), filtered_rows(id: @root.id).pluck("id")
+    refute response.parsed_body.dig("pagination", "has_more")
+  end
+
   test "global progress continuations recheck permissions and membership" do
     branch = Creative.create!(user: @user, parent: @root, description: "Branch")
     task = Creative.create!(user: @user, parent: branch, description: "Task", progress: 0.0)
@@ -124,6 +221,7 @@ class CreativesHasChildrenParityTest < ActionDispatch::IntegrationTest
     Creative.create!(user: @user, parent: branch, description: "Open", progress: 0.0, sequence: 43)
     Creative.create!(user: @other, parent: branch, description: "Hidden", progress: 1.0, sequence: 44)
     sibling = Creative.create!(user: @user, parent: @root, description: "Sibling", progress: 1.0, sequence: 2)
+    UserCreativePreference.create!(user: @user, creative: @root, expanded_status: { branch.id.to_s => true })
     path = collavre.creatives_path(format: :json, id: @root.id, min_progress: 1, max_progress: 1)
     headers = { "X-Tree-Page" => "1" }
 
@@ -323,6 +421,32 @@ class CreativesHasChildrenParityTest < ActionDispatch::IntegrationTest
     node = JSON.parse(response.body).fetch("creatives").find { |n| n["id"] == creative.id }
     assert_not_nil node, "creative #{creative.id} should be rendered under the root"
     node.fetch("has_children")
+  end
+
+  # Filters find rows through the hierarchy table, which bulk inserts skip.
+  def insert_children(parent, count)
+    ids = Creative.insert_all!(Array.new(count) do |i|
+      { user_id: @user.id, parent_id: parent.id, description: "Row", **yield(i) }
+    end).rows.flatten
+    ancestors = Collavre::CreativeHierarchy.where(descendant_id: parent.id).pluck(:ancestor_id, :generations)
+    Collavre::CreativeHierarchy.insert_all!(ids.flat_map do |id|
+      [ [ id, -1 ], *ancestors ].map { |ancestor, depth| { ancestor_id: ancestor, descendant_id: id, generations: depth + 1 } }
+    end)
+    ids
+  end
+
+  def filtered_rows(id:)
+    params = { format: :json, id: id, min_progress: 0, max_progress: "0.99" }.compact
+    get collavre.creatives_path(**params), headers: { "X-Tree-Page" => "1" }
+    assert_response :success
+    response.parsed_body.fetch("creatives")
+  end
+
+  # Follows the URL the server rendered, as the expansion control does.
+  def open_branch(row)
+    get row.dig("children_container", "load_url"), headers: { "X-Tree-Page" => "1" }, as: :json
+    assert_response :success
+    response.parsed_body.fetch("creatives")
   end
 
   # What clicking the toggle actually fetches.

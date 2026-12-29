@@ -12,9 +12,12 @@ module Creatives
       @progress_map = progress_map
       @permission_rank = {}
       @automation_payloads = {}
+      filters = FilterState.new(raw_params.with_indifferent_access, include_archived: true)
       # A display mode can outlive the search. Only active filters need the
-      # paths to matches inside collapsed branches.
-      @filters_applied = allowed_creative_ids.present? || FilterState.new(raw_params.with_indifferent_access, include_archived: true).active?
+      # paths to matches inside collapsed branches. A progress search matches
+      # most of the tree, so its branches wait to be opened, as in browsing.
+      @load_matches = !filters.progress? && (allowed_creative_ids.present? || filters.active?)
+      @branch_filters = filters.branch_params
     end
 
     def build(collection, level: 1, pagination: nil)
@@ -228,7 +231,7 @@ module Creatives
     end
 
     def load_children_now?(creative)
-      @filters_applied || expanded?(creative.id) || skip_creative?(creative)
+      @load_matches || expanded?(creative.id) || skip_creative?(creative)
     end
 
     def expanded?(creative_id)
@@ -286,7 +289,7 @@ module Creatives
         loaded: load_children_now,
         load_url: view_context.collavre.children_creative_path(
           creative,
-          **(@page&.branch_filters || {}),
+          **@branch_filters,
           level: child_level,
           show_archived: raw_params["show_archived"] == "true" ? true : nil,
           select_mode: select_mode ? 1 : 0

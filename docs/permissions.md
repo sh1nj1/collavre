@@ -112,6 +112,9 @@ public entry. Owners have admin rights on their own rows.
   sends `X-Tree-Page: 1` for the first 50 visible children and follows
   `next_cursor` as the `cursor` query parameter. Calls without either option
   retain the complete list for existing consumers.
+  Progress searches also leave collapsed branches unread. Their `load_url`
+  carries the filters and `filter_root_id`, the page whose scope the search
+  covers (empty for a global search). The reader needs read access to that page.
 - Share writes reconcile topic pointers and expire public CDN assets on
   revocation. Moving a public subtree also expires public assets.
 
