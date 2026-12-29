@@ -1,3 +1,4 @@
+import { applySubtreeResult, collapseEmptyParent, reconcileDeletes } from './subtree_result'
 import { announceWorkspaceChange } from './workspace_tree_changes'
 import { computeRelativeLevel } from '../creatives/relative_level'
 import { Turbo } from "@hotwired/turbo-rails"
@@ -12,7 +13,7 @@ import { refreshCreatedBranch } from "../creatives/refresh_created_branch"
 import { invalidateBranchRead } from "../creatives/branch_reads"
 import { setHasChildren } from "../creatives/drag_drop/dom"
 import { copyEditorIcons } from "../modules/creative_inline_dataset"
-import { listIsSettled, reconcileCreatedRow } from "../creatives/tree_reload_events"
+import { listIsFiltered, listIsSettled, reconcileCreatedRow } from "../creatives/tree_reload_events"
 import { hideTreeEmptyState, restoreTreeEmptyState } from "../modules/creative_tree_empty_state"
 import { invalidateCreativeTree } from "./creative_tree_invalidation"
 
@@ -67,6 +68,14 @@ registerStreamAction("refresh_creative_tree", function () {
     announceWorkspaceChange(action, creative, attachmentCreated)
     document.dispatchEvent(new CustomEvent('collavre:creative-synced', { detail: { action, creative } }))
 })
+
+registerStreamAction("creative_subtree_result", function () {
+    return applySubtreeResult(JSON.parse(this.getAttribute("data")), updateSubtreeProgress)
+})
+const reconcilePendingDeletes = () => reconcileDeletes(result => applySubtreeResult(result, updateSubtreeProgress))
+document.addEventListener('creative-tree-stream:connected', reconcilePendingDeletes)
+document.addEventListener('creative-subtree:acknowledged', reconcilePendingDeletes)
+document.addEventListener('creative-subtree:completed', event => updateSubtreeProgress(event.detail.ancestors))
 
 registerStreamAction("invalidate_creative_tree", function () {
     invalidateCreativeTree()
@@ -335,21 +344,7 @@ function handleDestroyed(creative) {
         row.remove()
     })
 
-    // Update parent's has-children state if no more children
-    if (creative.parent_id) {
-        const parentChildrenContainer = document.getElementById(`creative-children-${creative.parent_id}`)
-        if (parentChildrenContainer) {
-            const remaining = parentChildrenContainer.querySelectorAll('creative-tree-row')
-            if (remaining.length === 0) {
-                const parentRow = document.querySelector(`creative-tree-row[creative-id="${creative.parent_id}"]`)
-                if (parentRow) {
-                    parentRow.hasChildren = false
-                    parentRow.removeAttribute('has-children')
-                }
-                parentChildrenContainer.remove()
-            }
-        }
-    }
+    collapseEmptyParent(creative.parent_id)
 
     // Last row gone — bring the placeholder back.
     restoreTreeEmptyState()
@@ -366,7 +361,7 @@ export function updateProgressForRow(row, progress, progressText, progressHtml =
 
     if (row.progressHtml) {
         const updated = progressHtml && !row.selectMode
-            ? replaceProgressControl(row.progressHtml, progressHtml)
+            ? replaceProgressControl(row.progressHtml, progressHtml, row.getAttribute('creative-id'))
             : updateProgressHtml(row.progressHtml, progress, displayText)
 
         if (updated !== row.progressHtml) {
@@ -376,12 +371,21 @@ export function updateProgressForRow(row, progress, progressText, progressHtml =
     }
 }
 
+// A filtered list shows progress computed from its filter, which the outcome of
+// a subtree delete does not carry.
+function updateSubtreeProgress(ancestors) {
+    if (listIsFiltered()) document.dispatchEvent(new CustomEvent('creative-sync:refetch'))
+    else updateAncestorProgress(ancestors)
+}
+
 function updateAncestorProgress(ancestors) {
     if (!Array.isArray(ancestors)) return
     ancestors.forEach(anc => {
         // findRowsForCreative already handles origin_id fallback for linked creatives
-        const rows = findRowsForCreative(anc.id, anc.origin_id)
-        if (rows[0]) updateProgressForRow(rows[0], anc.progress, anc.progress_text, anc.progress_html)
+        const [row] = findRowsForCreative(anc.id, anc.origin_id)
+        const links = document.querySelectorAll(`creative-tree-row[data-origin-id="${anc.origin_id || anc.id}"]`)
+        new Set(row ? [row, ...links] : links).forEach(target =>
+            updateProgressForRow(target, anc.progress, anc.progress_text, anc.progress_html))
     })
 }
 

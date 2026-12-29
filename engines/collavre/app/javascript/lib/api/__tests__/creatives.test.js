@@ -17,7 +17,7 @@ describe('creatives API workspace invalidation', () => {
 
   test.each([
     [false, '/creatives/42'],
-    [true, '/creatives/42?delete_with_children=true'],
+    [true, '/creatives/42?delete_with_children=true&background=true'],
   ])('requests a non-navigational JSON delete with children=%s', async (withChildren, url) => {
     const response = { ok: true, status: 204 }
     csrfFetch.mockResolvedValue(response)

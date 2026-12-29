@@ -19,6 +19,10 @@ export function initializeEventListeners(session, startNew) {
     session.handleEditButtonClick(tree);
   });
 
+  listeners.add(document, 'workspace-tree:invalidate', event => {
+    if (event.detail?.failedSubtreeId) session.destroyedCreativeIds.delete(event.detail.failedSubtreeId);
+  });
+
   listeners.add(document, 'keydown', handleDocumentEnter);
 
   listeners.add(document.body, 'click', createDelegatedClickHandler({

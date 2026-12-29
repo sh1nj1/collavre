@@ -1404,6 +1404,23 @@ describe('CreativesTreeController requestReload', () => {
     application.stop()
   })
 
+  test.each(['creative-destroyed', 'creative-subtree:completed'])(
+    'refetches without rendering a reconnect response older than a subtree delete (%s)', async eventName => {
+      const { application, render, resolve } = await reconnectTree()
+      document.dispatchEvent(new CustomEvent(eventName, { detail: { creativeIds: ['2'] } }))
+      resolve({ ok: true, json: async () => ({ creatives: [{ id: 1, progress: 0 }, { id: 2 }] }) })
+      await jest.advanceTimersByTimeAsync(0)
+      expect(render).not.toHaveBeenCalled()
+
+      const current = { creatives: [{ id: 1, progress: 1 }] }
+      global.fetch.mockResolvedValueOnce({ ok: true, json: async () => current })
+      await jest.advanceTimersByTimeAsync(300)
+      expect(render).toHaveBeenCalledTimes(1)
+      expect(render.mock.calls[0][0]).toEqual(current)
+      application.stop()
+    },
+  )
+
   test('renders a missed revert after a stream updated progress in place', async () => {
     const { application, render, resolve } = await reconnectTree(row => {
       row.dataset.progressValue = '0.5'

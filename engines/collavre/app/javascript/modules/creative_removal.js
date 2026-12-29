@@ -31,6 +31,9 @@ export function serverDestroyedIds(response) {
 // survive the delete. Without the list only the clicked creative is announced and
 // the sidebar falls back to a refetch.
 export function destroyedEventDetail(response, id, removal) {
+  if (response?.status === 202 && removal.withChildren) {
+    return { creativeIds: [String(id)], removesSubtree: true, pending: true };
+  }
   const serverIds = serverDestroyedIds(response);
   return {
     creativeIds: serverIds.length > 0 ? serverIds : [String(id)],

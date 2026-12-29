@@ -1,3 +1,4 @@
+import { acknowledgeDelete } from '../../lib/subtree_deletion';
 import apiQueue from '../../lib/api/queue_manager';
 import creativesApi from '../../lib/api/creatives';
 import { destroyedEventDetail, promotesChildrenToRoot as removalPromotesChildren, shouldRefreshRemovalParent } from '../creative_removal';
@@ -97,6 +98,13 @@ export function deleteCurrent(session, withChildren) {
   const reportFailure = () => reportRemovalFailure(session, removal);
   creativesApi.destroy(id, withChildren).then((response) => {
     if (!response.ok || response.redirected) return reportFailure();
+    if (response.status === 202) {
+      const result = acknowledgeDelete(id, response.headers?.get('X-Subtree-Job'));
+      if (result && !result.ids.length) {
+        session.destroyedCreativeIds.delete(String(id));
+        return;
+      }
+    }
     applyDestroyedCreative(session, removal, response);
   }, reportFailure);
 }

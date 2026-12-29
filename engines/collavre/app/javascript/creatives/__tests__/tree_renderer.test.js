@@ -5,6 +5,7 @@ import { jest } from '@jest/globals'
 
 import {
   applyRowProperties,
+  renderCreativeTree,
   dispatchCreativeTreeUpdated,
   replaceProgressControl,
   syncProgressHtmlFromDom,
@@ -202,4 +203,44 @@ test('rendered rows carry the server type into the inline editor cache', () => {
   expect(row.dataset.creativeType).toBe('workflow')
   applyRowProperties(row, { inline_editor_payload: { creative_type: '' } })
   expect(row.dataset.creativeType).toBe('')
+})
+
+test.each([true, false])('a pending subtree stays hidden during parent rendering (replace=%s)', replace => {
+  const tree = document.createElement('div')
+  tree.dataset.pendingSubtreeId = '42'
+  renderCreativeTree(tree, [{ id: 42, children_container: { id: 'creative-children-42' } }], { replace })
+  expect(tree.children).toHaveLength(0)
+})
+
+test('inline pending deletions survive a fresh render until the worker rejects them', async () => {
+  const { acknowledgeDelete, finishDelete } = await import('../../lib/subtree_deletion')
+  const tree = document.createElement('div')
+  const nodes = [{ id: 56, dom_id: 'creative-56' }]
+  acknowledgeDelete(56, 'inline')
+  renderCreativeTree(tree, nodes)
+  expect(tree.children).toHaveLength(0)
+  finishDelete({ id: 56, ids: [], job_id: 'inline' })
+  renderCreativeTree(tree, nodes)
+  expect(tree.querySelector('creative-tree-row')).toBeTruthy()
+})
+
+test('a tree read before a subtree delete finished does not bring its creatives back', async () => {
+  const { acknowledgeDelete, finishDelete } = await import('../../lib/subtree_deletion')
+  const tree = document.createElement('div')
+  acknowledgeDelete(57, 'completed')
+  finishDelete({ id: 57, ids: [57, 58], job_id: 'completed' })
+  renderCreativeTree(tree, [57, 58, 59].map(id => ({ id, dom_id: `creative-${id}` })))
+  expect([...tree.querySelectorAll('creative-tree-row')].map(row => row.getAttribute('creative-id'))).toEqual(['59'])
+})
+
+test('a render reuses rows it can identify and drops elements without an id', () => {
+  const tree = document.createElement('div')
+  const nodes = [{ id: 61, dom_id: 'creative-61', children_container: { id: 'creative-children-61' } }]
+  renderCreativeTree(tree, nodes)
+  const [row, children] = tree.children
+  tree.insertAdjacentHTML('beforeend', '<creative-tree-row></creative-tree-row><div class="creative-children"></div>')
+
+  renderCreativeTree(tree, nodes, { replace: false })
+
+  expect([...tree.children]).toEqual([row, children])
 })

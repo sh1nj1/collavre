@@ -1,3 +1,4 @@
+import { visibleNodes } from '../lib/subtree_deletion'
 import { creativeStore } from './creative_store'
 import { applyInlineDataset } from '../modules/creative_inline_dataset'
 import { normalizeBoolean, setDatasetValue } from './tree_attributes'
@@ -66,7 +67,9 @@ export function updateProgressHtml(html, progress, displayText) {
   return serializeProgressHtml(template)
 }
 
-export function replaceProgressControl(html, controlHtml) {
+// A control rendered for an origin can land on a linked row; passing that row's
+// id makes the toggle name it, as it does when the server renders the link.
+export function replaceProgressControl(html, controlHtml, creativeId = null) {
   const template = document.createElement('template')
   template.innerHTML = html
   const replacementTemplate = document.createElement('template')
@@ -80,6 +83,7 @@ export function replaceProgressControl(html, controlHtml) {
   )
   if (!currentControl || !replacementControl) return html
 
+  if (creativeId && replacementControl.dataset.creativeId) replacementControl.dataset.creativeId = creativeId
   currentControl.replaceWith(replacementControl.cloneNode(true))
   return serializeProgressHtml(template)
 }
@@ -303,7 +307,7 @@ function appendNodes(container, nodes) {
   if (!container || !Array.isArray(nodes) || nodes.length === 0) return
   const fragment = document.createDocumentFragment()
 
-  nodes.forEach((node) => {
+  visibleNodes(container, nodes).forEach((node) => {
     const row = createRow(node)
     fragment.appendChild(row)
 
@@ -325,14 +329,10 @@ function collectExistingElements(container) {
   Array.from(container.children || []).forEach((child) => {
     if (child.matches?.('creative-tree-row')) {
       const domId = child.domId || child.getAttribute?.('dom-id') || child.querySelector?.('.creative-tree')?.id
-      if (domId) {
-        map.set(domId, child)
-      }
+      if (domId) map.set(domId, child)
     } else if (child.classList?.contains('creative-children')) {
       const id = child.id || child.dataset?.id
-      if (id) {
-        map.set(id, child)
-      }
+      if (id) map.set(id, child)
     }
   })
   return map
@@ -348,7 +348,7 @@ function reconcileNodes(container, nodes) {
   const existing = collectExistingElements(container)
   const nextChildren = []
 
-  nodes.forEach((node) => {
+  visibleNodes(container, nodes).forEach((node) => {
     let row = null
     if (node.dom_id && existing.has(node.dom_id)) {
       row = existing.get(node.dom_id)
