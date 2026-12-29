@@ -121,6 +121,18 @@
     cursor: pointer;
 }
 
+.comment-routing-block {
+  min-width: 0;
+  max-width: 100%;
+}
+
+.comment-routing-block > summary {
+  cursor: pointer;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
 .comment-content {
     margin-top: 0.2em;
 }

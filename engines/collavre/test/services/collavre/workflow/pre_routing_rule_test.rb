@@ -5,6 +5,16 @@ require "test_helper"
 module Collavre
   module Workflow
     class PreRoutingRuleTest < ActiveSupport::TestCase
+      test "drop rejects unsupported conditions instead of discarding more than intended" do
+        [ payload("drop", "reason" => "No"),
+          payload("drop").merge("when" => { "author_agent" => true }),
+          payload("drop").merge("when" => { "body_typo" => "noise" }),
+          payload("drop").merge("when" => { "liquid" => "{% if" }),
+          payload("drop").merge("whenn" => {}) ].each do |source|
+          assert_nil Rule.from(creative_with(source)), source.inspect
+        end
+      end
+
       test "parses block, ask and context directives into immutable hook rules" do
         rule, errors = Rule.parse(creative_with(payload("block", "reason" => "No secrets: {{ comment.content }}")))
 

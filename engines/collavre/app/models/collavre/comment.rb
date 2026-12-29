@@ -138,6 +138,10 @@ module Collavre
     belongs_to :inbox_reply, class_name: "Collavre::Comment", optional: true
     belongs_to :quoted_comment, class_name: "Collavre::Comment", optional: true
 
+    scope :unblocked, -> { where(routing_block_reason: nil) }
+
+    def routing_blocked? = !routing_block_reason.nil?
+
     scope :public_only, -> { not_deleting.where(private: false) }
 
     scope :visible_to, ->(user) {

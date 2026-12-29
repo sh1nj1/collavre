@@ -32,9 +32,12 @@ module Collavre
         return unless @creative && @task.topic_id
 
         locale = @principal&.locale.presence || I18n.default_locale
+        content = notice.call(locale)
+        return unless content
+
         @creative.comments.create!(
           topic_id: @task.topic_id, user: @agent, skip_default_user: true, skip_dispatch: true,
-          content: notice.call(locale)
+          content: content
         )
       rescue StandardError => e
         Rails.logger.error("[AiAgent::TurnBlock] notice for task #{@task.id} failed: #{e.class}")

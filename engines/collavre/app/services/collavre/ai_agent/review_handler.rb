@@ -35,7 +35,7 @@ module Collavre
         return false unless quoted_comment
         return false unless quoted_comment.user_id == @agent.id
         return false unless quoted_comment.creative_id == @original_comment.creative_id
-        return false if quoted_comment.private? || quoted_comment.approval_action?
+        return false if quoted_comment.routing_blocked? || quoted_comment.private? || quoted_comment.approval_action?
         same_topic_or_anchor?(quoted_comment)
       end
 

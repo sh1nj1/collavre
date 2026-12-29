@@ -70,7 +70,7 @@ module Collavre
       def evaluate(resolver)
         matches = PreRoutingHooks.matches(@trigger)
         resolver.rules.each_with_object([]) do |rule, evaluated|
-          next unless rule.event_name == EVENT && authorized?(rule)
+          next unless rule.event_name == EVENT && rule.handler_type != "drop" && authorized?(rule)
           matched = matches.fetch(PreRoutingHooks.fingerprint(rule, resolver, context)) do
             Conditions.new({}, context).match?(rule.conditions, rule_id: rule.creative_id,
               anchor_id: resolver.anchor_for(rule.creative_id))

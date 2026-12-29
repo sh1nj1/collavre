@@ -17,12 +17,27 @@ module Collavre
         @matches = {}
       end
 
+      # Called by an inbound channel before a comment exists. Never run
+      # post-save handlers or persist rule receipts for discarded messages.
+      def drop?
+        @resolver = Resolver.new(@trigger)
+        resolver.rules.any? do |rule|
+          next unless rule.event_name == EVENT && rule.handler_type == "drop" && authorized?(rule)
+
+          Conditions.new({}, context, strict_liquid: true).match?(rule.conditions, rule_id: rule.creative_id,
+            anchor_id: resolver.anchor_for(rule.creative_id))
+        end
+      rescue StandardError => e
+        Rails.logger.error("[Workflow::PreRoutingHooks] drop failed error=#{e.class.name}")
+        false
+      end
+
       def blocked?
         return false unless @trigger["comment"] && @trigger.dig("creative", "id")
 
         @resolver = Resolver.new(@trigger)
         @block = resolver.rules.find do |rule|
-          next unless rule.event_name == EVENT && authorized?(rule)
+          next unless rule.event_name == EVENT && rule.handler_type != "drop" && authorized?(rule)
 
           key = self.class.fingerprint(rule, resolver, context)
           matched = matches_rule?(rule, key)
@@ -42,7 +57,7 @@ module Collavre
         return unless @block
 
         record(@block)
-        notify_sender(@block)
+        RoutingBlock.apply(@trigger, render_reason(@block.directive&.dig("reason")))
       end
 
       def receipt
@@ -106,28 +121,14 @@ module Collavre
         HookAuthorization.current?(rule, @target)
       end
 
-      def notify_sender(rule)
-        template = rule.directive&.dig("reason")
+      def render_reason(template)
         return if template.blank?
 
-        comment = Comment.public_only.find_by(id: context.dig("comment", "id"),
-          creative_id: context.dig("creative", "id"), topic_id: context.dig("topic", "id"))
-        return unless comment&.topic_id && comment.content == context.dig("comment", "content")
-
-        reason = render_reason(template)
-        return if reason.blank?
-
-        Comment.create!(creative_id: comment.creative_id, topic_id: comment.topic_id,
-          user: nil, skip_default_user: true, skip_dispatch: true,
-          content: I18n.t("collavre.workflow.hooks.pre_routing_blocked", locale: comment.user&.locale.presence || I18n.default_locale,
-            reason: reason))
-      rescue StandardError => e
-        Rails.logger.error("[Workflow::PreRoutingHooks] notice failed rule_id=#{rule.creative_id} error=#{e.class.name}")
-      end
-
-      def render_reason(template)
         Liquid::Template.parse(template, error_mode: :strict)
           .render!(context, strict_variables: true, strict_filters: true).strip.truncate(Rule::DIRECTIVE_LIMITS.fetch("reason"))
+      rescue StandardError => e
+        Rails.logger.error("[Workflow::PreRoutingHooks] reason failed error=#{e.class.name}")
+        nil
       end
 
       def record(rule)

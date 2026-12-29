@@ -255,7 +255,7 @@ those fields and the Handled by row):
 |---|---|---|
 | `github_pr_checked` | during a monitored PR poll | `emit` |
 | `post_response` | after an agent's final reply | `tool` |
-| `pre_routing` | before agent selection | `block`, `ask`, `context` |
+| `pre_routing` | before agent selection or PR comment storage | `block`, `ask`, `context`, `drop` |
 | routed events (`comment_created`, `workflow_step_completed`, `child_added`, `creative_completed`, GitHub webhooks, custom events) | — | `agent`, `human`, `none` |
 
 Every matching hook rule runs; the first-match rule above applies to routed
@@ -309,8 +309,10 @@ authorization digests, preserving the original author. Unsigned rules and rules
 with invalid digests stay unauthorized.
 
 A block ends selection before Matcher and Jev and records a routing decision.
-For a public topic message, a configured block
-reason is posted as a system notice. The reason can use the comment, topic
+Newly blocked public messages are excluded from agent history. In chat they
+collapse to a localized notice with the reason, or the first line when no
+reason renders. Expand to read the original. Older messages are unchanged.
+The reason can use the comment, topic
 and creative. A rule's own optional judge still runs. Owner approval and
 agent-specific context rendering need a selected agent and task, so they happen at
 delivery. Delivery rechecks authorization and evaluates changed inputs
@@ -336,6 +338,7 @@ workflow_rule:
 
 | Handler | Effect | Fields |
 |---|---|---|
+| `drop` | Skip storage of a GitHub PR discussion message. | None |
 | `block` | The comment stays in chat. No agent is selected or task created. | `reason` optional (Liquid, at most 500 characters) |
 | `ask` | The turn pauses until the agent's owner approves it. | `reason` optional (Liquid, at most 500 characters) |
 | `context` | The rendered content is appended to the agent's turn. | `content` required (Liquid, at most 4,000 characters); `reason` is not used |
@@ -343,8 +346,28 @@ workflow_rule:
 `content` is rejected on `block` and `ask`. When several rules match, the
 strictest outcome wins: `block` > `ask` > `context` > allow.
 
+GitHub PR webhooks and polling evaluate only `drop` before saving. They
+remember the event key even when the message is discarded. Other handlers
+never see discarded messages. PR closure and checks are unaffected.
+Use `body_contains` or `body_pattern` against the raw body, and Liquid
+with `comment.author_login` and `comment.event` (`issue_comment`,
+`pull_request_review`, or `pull_request_review_comment`). Scope and source
+still apply. No local author or AI judge is available. An unconditional
+drop discards every matching PR discussion, so narrow the rule carefully.
+
+```yaml
+kind: workflow_rule
+workflow_rule:
+  on: pre_routing
+  when:
+    liquid: "comment.author_login == 'ci[bot]' and comment.event == 'issue_comment'"
+    body_pattern: '^Build started'
+  handler:
+    type: drop
+```
+
 In the panel, choosing **Before agent routing** shows a **Then**
-selector (block, ask, add context) with the reason field or the context text
+selector (block, ask, add context, drop) with the reason field or the context text
 area. Switching to this event starts as `context` with empty content, which the
 server rejects until content is written, so picking the event never blocks or
 pauses turns on its own. Server validation errors are shown inline.

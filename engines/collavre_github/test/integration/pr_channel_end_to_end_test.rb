@@ -25,6 +25,19 @@ module CollavreGithub
       )
     end
 
+    test "webhook drops matching raw comments before dispatch and remembers their key" do
+      data = { "kind" => "workflow_rule", "workflow_rule" => { "on" => "pre_routing", "handler" => { "type" => "drop" },
+        "when" => { "liquid" => "comment.author_login == 'alice' and comment.event == 'issue_comment'",
+                    "body_pattern" => "^please rename$" } } }
+      rule = Collavre::Creative.create!(user: @user, description: "Filter", data: Collavre::Workflow::HookAuthorization.stamp(data, @user))
+      @creative.update!(data: { "context_ids" => [ rule.id ] })
+      assert_not_includes post_comment_webhook(github_uid: 1, expected: 0), "comment_created"
+      assert_response :ok
+      assert_equal [ "issue_comment:9" ], @channel.reload.config["discussion_event_ids"]
+      @creative.update!(data: {})
+      assert_not_includes post_comment_webhook(github_uid: 1, expected: 0), "comment_created"
+    end
+
     test "registered member's webhook comment → channel → orchestration dispatch" do
       CollavreGithub::RepositoryMembership.create!(github_account: @account, github_repository_link: @link)
       stub_github_repository(@link.repository_full_name, id: 123)
@@ -109,8 +122,8 @@ module CollavreGithub
     private
 
     # Delivers an issue_comment webhook authored by +github_uid+ and returns the
-    # system events it dispatched. The comment is always injected into the topic.
-    def post_comment_webhook(github_uid:)
+    # system events it dispatched. Expected count reflects filtering and deduplication.
+    def post_comment_webhook(github_uid:, expected: 1)
       payload = {
         action: "created",
         comment: {
@@ -125,7 +138,7 @@ module CollavreGithub
 
       dispatched_events = []
       Collavre::SystemEvents::Dispatcher.stub(:dispatch, ->(event, _ctx, **) { dispatched_events << event; [] }) do
-        assert_difference -> { Collavre::Comment.where(topic_id: @topic.id).count }, 1 do
+        assert_difference -> { Collavre::Comment.where(topic_id: @topic.id).count }, expected do
           post "/github/webhooks",
             params: payload,
             headers: {

@@ -117,6 +117,10 @@
         <%= t('collavre.comments.copy_link_button') %>
       </button>
     </div>
+  <% if comment.routing_blocked? %>
+    <details class="comment-routing-block">
+      <summary><%= comment.routing_block_reason.present? ? t("collavre.workflow.hooks.pre_routing_blocked", reason: comment.routing_block_reason) : comment.content.lines.first %></summary>
+  <% end %>
   <% if comment.creative_quote? && comment.quoted_creative %>
     <a class="comment-creative-quote-source" href="<%= collavre.creative_path(comment.quoted_creative) %>"
        data-turbo-frame="_top" data-creative-quote-source-id="<%= comment.quoted_creative_id %>">
@@ -209,6 +213,9 @@
       <% end %>
 
     </div>
+  <% end %>
+  <% if comment.routing_blocked? %>
+    </details>
   <% end %>
   <% reaction_emojis = [ "👍", "🎉", "❤️", "😂", "😮", "😢", "😡" ] %>
   <% reactions = comment.comment_reactions.to_a %>

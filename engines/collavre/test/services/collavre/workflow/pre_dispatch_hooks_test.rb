@@ -251,17 +251,40 @@ module Collavre
         assert PreRoutingHooks.new(trigger).blocked?
       end
 
-      test "a dry run does not post the configured reason and dispatch posts it without an agent" do
+      test "dry runs leave the comment alone and dispatch folds it without a separate notice" do
         rule("block", { "reason" => "Blocked in {{ topic.id }}" })
         assert_no_difference "Comment.count" do
           assert_empty Orchestration::AgentOrchestrator.select("comment_created", @comment.dispatch_payload)
-        end
-        assert_difference "Comment.count", 1 do
+          assert_not @comment.reload.routing_blocked?
           assert_empty Orchestration::AgentOrchestrator.dispatch("comment_created", @comment.dispatch_payload)
         end
-        notice = @target.comments.order(:id).last
-        assert_nil notice.user_id
-        assert_includes notice.content, "Blocked in #{@topic.id}"
+        assert_equal "Blocked in #{@topic.id}", @comment.reload.routing_block_reason
+      end
+
+      test "drop runs only at ingestion, with authorization, and fails open" do
+        drop = rule("drop")
+        assert PreRoutingHooks.new(trigger).drop?
+        routing = PreRoutingHooks.new(trigger)
+        assert_not routing.blocked?
+        assert_nil routing.receipt
+        assert_equal PreDispatchOutcome.allow, hooks.call
+        Resolver.stub(:new, ->(*) { raise "read failed" }) { assert_not PreRoutingHooks.new(trigger).drop? }
+        drop.update!(data: drop.data.except(HookAuthorization::KEY))
+        assert_not PreRoutingHooks.new(trigger).drop?
+      end
+
+      test "blocked comments leave history and merged triggers while other messages remain" do
+        rule("block")
+        routing = PreRoutingHooks.new(trigger)
+        assert routing.blocked?
+        routing.commit!
+        assert_equal "", @comment.reload.routing_block_reason
+        other = @target.comments.create!(topic: @topic, user: users(:one), content: "kept", skip_dispatch: true)
+        next_comment = @target.comments.create!(topic: @topic, user: users(:one), content: "next", skip_dispatch: true)
+        payload = next_comment.dispatch_payload.deep_stringify_keys
+        builder = AiAgent::MessageBuilder.new(agent: @agent, context: payload)
+        assert_equal [ other.id ], builder.send(:chat_history_scope, @target.id).ids
+        assert_equal [ other.id ], AiAgent::MergedTriggerComments.in_turn([ @comment.id, other.id ], payload).ids
       end
 
       test "a broken reason template does not undo the block or post a notice" do
@@ -269,6 +292,14 @@ module Collavre
         assert_no_difference "Comment.count" do
           assert_empty Orchestration::AgentOrchestrator.dispatch("comment_created", @comment.dispatch_payload)
         end
+        assert_equal "", @comment.reload.routing_block_reason
+      end
+
+      test "a stale decision cannot mark an edited message" do
+        payload = trigger
+        @comment.update!(content: "changed")
+        assert_not RoutingBlock.apply(payload, "stale")
+        assert_not @comment.reload.routing_blocked?
       end
 
       test "an unauthorized block cannot run a judge or stop routing" do

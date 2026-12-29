@@ -43,19 +43,15 @@ module Collavre
       assert_nil built
       assert_empty screener.calls
       assert @task.reload.failed?
-      notice = @creative.comments.where(user: @agent).last
-      assert_equal I18n.t("collavre.workflow.hooks.pre_dispatch_blocked_reason", agent: @agent.display_name,
-                          reason: "Owner Gemini must not touch databases"), notice.content
-      assert_equal @topic.id, notice.topic_id
+      assert_equal "Owner Gemini must not touch databases", @comment.reload.routing_block_reason
+      assert_empty @creative.comments.where(user: @agent)
     end
 
-    test "a block without a reason posts the generic notice" do
+    test "a block without a reason folds the original without a generic notice" do
       rule("block")
-
       run_turn(nil, expect: CancelledError)
-
-      assert_equal I18n.t("collavre.workflow.hooks.pre_dispatch_blocked", agent: @agent.display_name),
-                   @creative.comments.where(user: @agent).last.content
+      assert_equal "", @comment.reload.routing_block_reason
+      assert_empty @creative.comments.where(user: @agent)
     end
 
     test "an allowed LLM turn keeps the rule context for the turn and is still delivered" do
@@ -134,7 +130,7 @@ module Collavre
       assert @task.reload.failed?, @task.status
       decisions = @task.task_actions.where(action_type: "workflow_hook").map { |action| action.payload["decision"] }
       assert_equal "block", decisions.last
-      assert_includes @creative.comments.where(user: @agent).last.content, "Secret"
+      assert_equal "Secret", absorbed.reload.routing_block_reason
     end
 
     test "a screening resume with no judged record is judged again" do
@@ -169,7 +165,7 @@ module Collavre
       assert_empty broadcasts
       task = Task.find_by!(agent: @agent)
       assert task.failed?, task.status
-      assert_includes @creative.comments.where(user: @agent).last.content, "Not here"
+      assert_equal "Not here", @comment.reload.routing_block_reason
       assert_equal "block", task.task_actions.find_by!(action_type: "workflow_hook").payload["decision"]
     end
 
@@ -196,7 +192,7 @@ module Collavre
       assert @task.reload.failed?, @task.status
       decisions = @task.task_actions.where(action_type: "workflow_hook").map { |action| action.payload["decision"] }
       assert_equal "block", decisions.last, "the edited text is judged before it can be delivered"
-      assert_includes @creative.comments.where(user: @agent).last.content, "Secret"
+      assert_equal "Secret", absorbed.reload.routing_block_reason
       assert_nil service.instance_variable_get(:@screened_channel_content)
       assert_equal 1, screener.calls.size, "screening stops at the block"
     end
@@ -250,7 +246,7 @@ module Collavre
       assert @task.reload.failed?, @task.status
       decisions = @task.task_actions.where(action_type: "workflow_hook").map { |action| action.payload["decision"] }
       assert_equal "block", decisions.last
-      assert_includes @creative.comments.where(user: @agent).last.content, "Secret"
+      assert_equal "Secret", absorbed.reload.routing_block_reason
     end
 
     test "an LLM turn renders merged comments from the snapshot the rules judged" do
