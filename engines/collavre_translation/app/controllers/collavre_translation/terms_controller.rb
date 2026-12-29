@@ -3,7 +3,7 @@ module CollavreTranslation
     before_action :require_system_admin!
 
     def index
-      @terms = Term.order(:ko)
+      @terms = Term.includes(:labels).order(:id)
     end
 
     def create
@@ -22,7 +22,8 @@ module CollavreTranslation
     private
 
     def save_term(term)
-      term.update!(params.require(:term).permit(:ko, :en))
+      rows = params.require(:term).permit(labels: [ :locale, :word ])
+      term.replace_labels!(rows.fetch(:labels, []))
       redirect_to collavre_translation.terms_path, status: :see_other
     rescue ActiveRecord::RecordInvalid, ActiveRecord::RecordNotUnique
       @invalid_term = term

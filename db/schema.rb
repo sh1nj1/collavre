@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_29_010000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_29_020000) do
   create_table "active_storage_attachments", force: :cascade do |t|
     t.bigint "blob_id", null: false
     t.datetime "created_at", null: false
@@ -269,13 +269,17 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_29_010000) do
     t.index ["user_id", "creative_id"], name: "idx_on_user_id_creative_id_6140bb3ffd", unique: true
   end
 
+  create_table "collavre_translation_term_labels", force: :cascade do |t|
+    t.string "locale", null: false
+    t.integer "term_id", null: false
+    t.string "word", null: false
+    t.index "locale, lower(word)", name: "translation_labels_word", unique: true
+    t.index ["term_id", "locale"], name: "index_collavre_translation_term_labels_on_term_id_and_locale", unique: true
+  end
+
   create_table "collavre_translation_terms", force: :cascade do |t|
-    t.string "ko", null: false
-    t.string "en", null: false
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
-    t.index "lower(en)", name: "translation_terms_en", unique: true
-    t.index "lower(ko)", name: "translation_terms_ko", unique: true
   end
 
   create_table "collavre_translation_translations", force: :cascade do |t|
@@ -1594,6 +1598,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_29_010000) do
   add_foreign_key "collavre_loop_runs", "topics", on_delete: :cascade
   add_foreign_key "collavre_translation_chat_preferences", "creatives", on_delete: :cascade
   add_foreign_key "collavre_translation_chat_preferences", "users", on_delete: :cascade
+  add_foreign_key "collavre_translation_term_labels", "collavre_translation_terms", column: "term_id"
   add_foreign_key "comment_authorships", "comments", on_delete: :cascade
   add_foreign_key "comment_authorships", "tasks", column: "source_task_id", on_delete: :nullify
   add_foreign_key "comment_authorships", "users", column: "authored_by_id", on_delete: :nullify

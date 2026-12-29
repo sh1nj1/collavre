@@ -17,7 +17,7 @@ module CollavreTranslation
 
     # Naming a placeholder the text does not contain makes models append the literal name.
     def self.system_prompt(locale, protected)
-      language = locale == "ko" ? "Korean" : "English"
+      language = { "ko" => "Korean", "en" => "English" }.fetch(locale, locale)
       prompt = Collavre::InternalPrompt.fetch(:translation, language: language)
       return prompt unless protected.tokens?
 

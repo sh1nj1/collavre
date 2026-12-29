@@ -5,7 +5,28 @@ module CollavreTranslation
     include TranslationQueueTestHelper
 
     setup do
-      @term = Term.find_or_create_by!(ko: "콜라브", en: "Collavre")
+      @term = TermLabel.find_by(locale: "ko", word: "콜라브")&.term ||
+        Term.create!(labels: [ TermLabel.new(locale: "ko", word: "콜라브"), TermLabel.new(locale: "en", word: "Collavre") ])
+    end
+
+    test "uses any registered source and only the requested target" do
+      @term.labels.create!(locale: "ja", word: "コラブ")
+      assert_equal "Collavre", Translator.call("コラブ", "en")
+      assert_equal "콜라브", Translator.call("コラブ", "ko")
+      assert_equal "コラブ", Translator.call("Collavre", "ja")
+      assert_equal "ja", ProtectedContent.new("コラブ", locale: "en").term_locale
+      assert_equal "コラブ", ProtectedContent.new("コラブ", locale: "fr").masked
+      assert_equal "コラブ", ProtectedContent.new("コラブ", locale: "ja").masked
+    end
+
+    test "shared spellings within one concept still translate" do
+      @term.labels.create!(locale: "fr", word: "Collavre")
+      assert_equal "콜라브", Translator.call("Collavre", "ko")
+    end
+
+    test "ambiguous sources do not silently choose a translation" do
+      Term.new.replace_labels!([ { locale: "fr", word: "Collavre" }, { locale: "ko", word: "다른" } ])
+      assert_equal "Collavre", ProtectedContent.new("Collavre", locale: "ko").masked
     end
 
     test "protects nouns but leaves particles and copulas to the model" do
@@ -20,7 +41,7 @@ module CollavreTranslation
     end
 
     test "longest match wins and code, links, mentions and unrelated words survive" do
-      Term.create!(ko: "콜라브 앱", en: "Collavre App")
+      Term.new.replace_labels!([ { locale: "ko", word: "콜라브 앱" }, { locale: "en", word: "Collavre App" } ])
       source = "In collavre APP, Collavre, collab Collabrew MyCollavre Collavres @Collavre `Collavre` https://Collavre.io"
       protected = ProtectedContent.new(source, locale: "ko")
       assert_equal source.sub("collavre APP", "콜라브 앱").sub("Collavre", "콜라브"), protected.restore(protected.masked)
@@ -48,10 +69,10 @@ module CollavreTranslation
       use_translation_test_queue
       comment = creatives(:tshirt).comments.create!(user: users(:one), content: "Collavre")
       queued = Translation.request!(comment, "ko")
-      @term.update!(ko: "변경")
+      @term.labels.find_by!(locale: "ko").update!(word: "변경")
       TranslateJob.perform_now(queued.id)
 
-      @term.update!(ko: "콜라브")
+      @term.labels.find_by!(locale: "ko").update!(word: "콜라브")
       retry_record = Translation.request!(comment, "ko")
       assert_equal queued.source_digest, retry_record.source_digest
       assert_equal "processing", retry_record.status
@@ -89,7 +110,7 @@ Collavre
       original = Translation.digest("콜라브는")
       english = Translation.digest("<p>Collavre</p>")
       unrelated = Translation.digest("A collab")
-      @term.update!(en: "Brand")
+      @term.labels.find_by!(locale: "en").update!(word: "Brand")
       assert_not_equal original, Translation.digest("콜라브는")
       assert_not_equal english, Translation.digest("<p>Collavre</p>")
       edited = Translation.digest("콜라브는")

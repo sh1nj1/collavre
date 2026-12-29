@@ -60,11 +60,7 @@ module CollavreTranslation
     end
 
     def detect_source(prose, target_locale)
-      detected = LanguageDetector.detect(prose)
-      return detected if detected
-      return unless ProtectedContent.new(prose, locale: target_locale).terms?
-
-      target_locale == "ko" ? "en" : "ko"
+      LanguageDetector.detect(prose) || ProtectedContent.new(prose, locale: target_locale).term_locale
     end
 
     def current_source?(record, comment)

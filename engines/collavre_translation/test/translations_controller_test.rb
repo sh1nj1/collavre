@@ -62,7 +62,8 @@ module CollavreTranslation
     end
 
     test "glossary edits after render retranslate without changing the client source digest" do
-      term = Term.find_or_create_by!(ko: "콜라브", en: "Collavre")
+      term = TermLabel.find_by(locale: "ko", word: "콜라브")&.term ||
+        Term.create!(labels: [ TermLabel.new(locale: "ko", word: "콜라브"), TermLabel.new(locale: "en", word: "Collavre") ])
       @comment.update!(content: "Collavre keeps every conversation close to the work.")
       html = Collavre::ApplicationController.render(partial: "collavre_translation/comments/translation",
         locals: { comment: @comment })
@@ -70,7 +71,7 @@ module CollavreTranslation
       url = "/translation/comments/#{@comment.id}/translation"
       Translation.request!(@comment, "ko").update!(status: "completed", content: "이전 번역")
 
-      term.update!(ko: "새이름")
+      term.labels.find_by!(locale: "ko").update!(word: "새이름")
       get url
       assert_equal "missing", response.parsed_body["status"]
       assert_equal rendered, response.parsed_body["source_digest"]
