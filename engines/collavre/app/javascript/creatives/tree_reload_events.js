@@ -1,3 +1,10 @@
+// Changes drawn on the rows in place. A tree read already under way may predate
+// them, and the last rendered response no longer describes the list.
+export const ROW_MUTATIONS = [
+  'collavre:creative-synced', 'creative-tree:progress-saved', 'creative-sync:release',
+  'creative-destroyed', 'creative-subtree:completed',
+]
+
 // What makes the creative list refetch itself, and what only lets a refetch it
 // already owes go ahead. Returns the function that stops listening.
 //

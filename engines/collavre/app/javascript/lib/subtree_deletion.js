@@ -2,6 +2,9 @@
 // only the stream, so retain a bounded history keyed by the individual job.
 const outcomes = new Map()
 const pending = new Map()
+// A tree read before the delete committed can arrive after its outcome. IDs are
+// never reused, so a deleted creative stays hidden for the life of the page.
+const deleted = new Set()
 
 export function acknowledgeDelete(id, job) {
   const result = outcomes.get(job)
@@ -25,6 +28,7 @@ export function finishDelete(result) {
   // A failure must not reveal a creative that a newer delete is still removing.
   if (!result.ids.length && pendingDeletes().some(([other, otherJob]) => other === key && otherJob !== job)) return false
   pending.delete(key)
+  result.ids.forEach(creativeId => deleted.add(String(creativeId)))
   return true
 }
 
@@ -44,5 +48,8 @@ export function pendingDeletes() {
 }
 
 export function visibleNodes(container, nodes) {
-  return nodes.filter(({ id }) => !pending.has(String(id)) && container.dataset.pendingSubtreeId !== String(id))
+  return nodes.filter(({ id }) => {
+    const key = String(id)
+    return !pending.has(key) && !deleted.has(key) && container.dataset.pendingSubtreeId !== key
+  })
 }

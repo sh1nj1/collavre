@@ -10,13 +10,11 @@ import {
   restoreTreeEmptyState,
   PAGINATION_PENDING_ATTRIBUTE,
 } from '../../modules/creative_tree_empty_state'
-import { listenForTreeReloads } from '../../creatives/tree_reload_events'
+import { listenForTreeReloads, ROW_MUTATIONS } from '../../creatives/tree_reload_events'
 import {
   captureCreativeTreeViewState,
   restoreCreativeTreeViewState,
 } from '../../creatives/tree_view_state'
-
-const ROW_MUTATIONS = ['collavre:creative-synced', 'creative-tree:progress-saved', 'creative-sync:release']
 
 export default class extends ReloadableTree {
   static values = {

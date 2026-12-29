@@ -223,3 +223,12 @@ test('inline pending deletions survive a fresh render until the worker rejects t
   renderCreativeTree(tree, nodes)
   expect(tree.querySelector('creative-tree-row')).toBeTruthy()
 })
+
+test('a tree read before a subtree delete finished does not bring its creatives back', async () => {
+  const { acknowledgeDelete, finishDelete } = await import('../../lib/subtree_deletion')
+  const tree = document.createElement('div')
+  acknowledgeDelete(57, 'completed')
+  finishDelete({ id: 57, ids: [57, 58], job_id: 'completed' })
+  renderCreativeTree(tree, [57, 58, 59].map(id => ({ id, dom_id: `creative-${id}` })))
+  expect([...tree.querySelectorAll('creative-tree-row')].map(row => row.getAttribute('creative-id'))).toEqual(['59'])
+})
