@@ -154,7 +154,8 @@ module Collavre
         # Ingestion is synchronous and must not call a judge under a channel lock.
         def validate_drop
           allowed = %w[source scope body_contains body_pattern liquid]
-          invalid = payload.fetch("when", {}).keys.difference(allowed).any? ||
+          invalid = @conditions.fetch("body_contains", []).any?(&:blank?) ||
+            payload.fetch("when", {}).keys.difference(allowed).any? ||
             payload["handler"].keys != [ "type" ] || payload.keys.difference(%w[on handler when]).any?
           add_fatal(:invalid_structure) if invalid
         end

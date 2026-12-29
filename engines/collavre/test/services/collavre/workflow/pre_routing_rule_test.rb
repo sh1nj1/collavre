@@ -5,6 +5,13 @@ require "test_helper"
 module Collavre
   module Workflow
     class PreRoutingRuleTest < ActiveSupport::TestCase
+      test "drop rejects blank body fragments even alongside a valid fragment" do
+        [ [ "" ], [ "  " ], [ "status", " \t" ] ].each do |fragments|
+          source = payload("drop").merge("when" => { "body_contains" => fragments })
+          assert_nil Rule.from(creative_with(source)), source.inspect
+        end
+      end
+
       test "drop rejects unsupported conditions instead of discarding more than intended" do
         [ payload("drop", "reason" => "No"),
           payload("drop").merge("when" => { "author_agent" => true }),

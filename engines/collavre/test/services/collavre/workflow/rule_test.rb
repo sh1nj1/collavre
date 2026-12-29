@@ -58,7 +58,7 @@ module Collavre
         assert rule.handler_type.frozen?
         assert rule.agent_ids.frozen?
         assert rule.emits.frozen?
-        assert_equal %w[agent human none tool emit block ask context], Rule::HANDLER_TYPES
+        assert_equal %w[agent human none tool emit block ask context drop], Rule::HANDLER_TYPES
       end
 
       test "returns nil without errors for a creative that is not a rule" do

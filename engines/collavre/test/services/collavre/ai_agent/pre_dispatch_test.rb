@@ -47,6 +47,19 @@ module Collavre
       assert_empty @creative.comments.where(user: @agent)
     end
 
+    test "a delivery-time block on Main folds the comment and excludes it from agent history" do
+      @comment.update_column(:topic_id, nil)
+      @task.update!(topic_id: nil, trigger_event_payload: @context.except("topic"))
+      rule("block", { "reason" => "Restricted" })
+
+      run_turn(nil, expect: CancelledError)
+
+      assert @task.reload.failed?
+      assert_equal "Restricted", @comment.reload.routing_block_reason
+      refute @creative.comments.unblocked.exists?(@comment.id)
+      assert_empty @creative.comments.where(user: @agent)
+    end
+
     test "a block without a reason folds the original without a generic notice" do
       rule("block")
       run_turn(nil, expect: CancelledError)

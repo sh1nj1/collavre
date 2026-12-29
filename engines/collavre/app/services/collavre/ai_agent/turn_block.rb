@@ -13,14 +13,15 @@ module Collavre
       end
 
       # +notice+ is called with the sender's locale and returns the message.
-      def block!(&notice)
+      # A persisted block replaces the notice, including on Main where no notice can be posted.
+      def block!(record_block: nil, &notice)
         @task.with_lock do
           raise CancelledError if Orchestration::ExecutionFence.superseded?(@task, @execution_generation)
           raise CancelledError unless @task.status.in?(%w[running delegated])
 
           @task.update!(status: "failed")
         end
-        post_notice(notice)
+        post_notice(notice) unless record_block&.call
         raise CancelledError
       end
 
