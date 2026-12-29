@@ -64,6 +64,7 @@
      data-drag-handle-hint="<%= t('collavre.dnd.document_drag_handle_hint') %>"
      data-edit-label="<%= t('collavre.creatives.edit_title') %>"
      data-automation-labels="<%= automation_labels %>"
+     data-template-preview-labels="<%= t('collavre.public_docs.preview').slice(:title, :open).merge(base: creatives_path).to_json %>"
      data-action="click->creative-image-lightbox#open:capture keydown->creative-image-lightbox#openFromKeyboard:capture"
      data-creative-image-lightbox-i18n-open-value="<%= t('collavre.comments.lightbox.open_image') %>"
      data-creative-image-lightbox-i18n-close-value="<%= t('collavre.comments.lightbox.close') %>"
@@ -97,10 +98,10 @@
       <% if @parent_creative %>
         <% readable_breadcrumb_ancestors(@parent_creative).each do |ancestor| %>
           <span class="creative-breadcrumb-sep" aria-hidden="true">/</span>
-          <a href="<%= creative_path(ancestor) %>" class="creative-breadcrumb-link" data-translation-label data-creative-id="<%= ancestor.id %>" data-original-label="<%= Collavre::HtmlText.truncated_label(ancestor.effective_description, 20) %>" data-translation-length="20" data-turbo-action="advance" data-turbo-prefetch="false" title="<%= Collavre::HtmlText.label(ancestor.effective_description) %>"><%= Collavre::HtmlText.truncated_label(ancestor.effective_description, 20) %></a>
+          <a href="<%= creative_path(ancestor) %>" class="creative-breadcrumb-link" data-translation-label data-creative-id="<%= ancestor.id %>" data-original-label="<%= Collavre::HtmlText.truncated_label(ancestor.title_html, 20) %>" data-translation-length="20" data-turbo-action="advance" data-turbo-prefetch="false" title="<%= Collavre::HtmlText.label(ancestor.title_html) %>"><%= Collavre::HtmlText.truncated_label(ancestor.title_html, 20) %></a>
         <% end %>
         <span class="creative-breadcrumb-sep" aria-hidden="true">/</span>
-        <a href="<%= creative_path(@parent_creative) %>" class="creative-breadcrumb-link creative-breadcrumb-current" data-translation-label data-creative-id="<%= @parent_creative.id %>" data-original-label="<%= Collavre::HtmlText.truncated_label(@parent_creative.effective_description, 30) %>" data-translation-length="30" data-turbo-action="replace" data-turbo-prefetch="false"><%= Collavre::HtmlText.truncated_label(@parent_creative.effective_description, 30) %></a>
+        <a href="<%= creative_path(@parent_creative) %>" class="creative-breadcrumb-link creative-breadcrumb-current" data-translation-label data-creative-id="<%= @parent_creative.id %>" data-original-label="<%= Collavre::HtmlText.truncated_label(@parent_creative.title_html, 30) %>" data-translation-length="30" data-turbo-action="replace" data-turbo-prefetch="false"><%= Collavre::HtmlText.truncated_label(@parent_creative.title_html, 30) %></a>
       <% end %>
     </div>
 
@@ -154,6 +155,7 @@
           <%= button_to slide_view_creative_path(@parent_creative), method: :get, class: 'popup-menu-item', form: { data: { turbo_frame: '_top' } } do %>
             <span aria-hidden="true"><%= svg_tag 'slide.svg', width: 16, height: 16 %></span> <%= t('collavre.creatives.index.slide_view') %>
           <% end %>
+          <%= render "template_view_items", creative: @parent_creative %>
         <% end %>
         <div class="creative-overflow-divider"></div>
         <% if can_add %>
@@ -250,7 +252,7 @@
 <% if @parent_creative %>
   <% unless @public_creative %>
     <% content_for :head do %>
-      <meta property="og:title" content="<%= Collavre::HtmlText.label(@parent_creative.effective_origin.description) %>">
+      <meta property="og:title" content="<%= Collavre::HtmlText.label(@parent_creative.title_html) %>">
     <% end %>
   <% end %>
   <% title_templates = [
@@ -292,7 +294,8 @@
         "data-origin-id": @parent_creative.origin_id,
         "data-content-type": title_content_type,
         "data-markdown-source": title_markdown_source,
-        "data-markdown-editor": title_markdown_editor
+        "data-markdown-editor": title_markdown_editor,
+        "data-creative-type": title_effective_origin.creative_type.presence
       ) %>
 <% else %>
   <%= content_tag(

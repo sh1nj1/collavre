@@ -16,7 +16,7 @@ class DesignSystemPreviewTest < ViewComponent::TestCase
       samples = preview.css(".palette-grid .palette-row")
       css = Rails.root.join("engines/collavre/app/assets/stylesheets/collavre/design_tokens.css").read
       # Top-level declarations exclude legacy aliases nested in the system dark-mode fallback.
-      colors = css.scan(/^  --([\w-]+):\s*(?:#|white|oklch\(|rgba?\(|hsl\(|color-mix\(|var\(--(?:color-|border-color|surface-|text-(?:primary|muted)|notice-))/).flatten.uniq
+      colors = css.scan(/^  --([\w-]+):\s*(?:#|light-dark\(|white|oklch\(|rgba?\(|hsl\(|color-mix\(|var\(--(?:color-|border-color|surface-|text-(?:primary|muted)|notice-))/).flatten.uniq
       assert_equal colors.sort, samples.map { |row| row["id"] }.sort
       assert_equal samples.map { |row| "##{row['id']}" }, preview.css(".palette-index a").map { |link| link["href"] }
       samples.each do |row|

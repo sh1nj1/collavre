@@ -1,0 +1,12 @@
+<%= render "public_meta", creative: @public_creative %>
+<!doctype html>
+<html lang="<%= I18n.locale %>">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title><%= "#{@document.title} — #{t('app.name')}" %></title>
+  <%= content_for :head %>
+  <%= render "collavre/creatives/document_assets" %>
+</head>
+<%= render "collavre/creatives/document_body", document: @document %>
+</html>

@@ -13,6 +13,10 @@ module CollavreTranslation
       status == "translating" && updated_at < CLAIM_TIMEOUT.ago
     end
 
+    def retry_due?
+      status == "failed" && updated_at <= RETRY_COOLDOWN.ago
+    end
+
     def self.digest(content)
       Glossary.digest(content.to_s)
     end

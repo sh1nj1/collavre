@@ -1,0 +1,8 @@
+<%# light-mode only opts out of the system override in design_tokens.css, which
+    would beat the reader's choice. The page's own colors follow :root. %>
+<%= tag.body(class: "light-mode", data: { **public_docs_data(document), **local_assigns.fetch(:data, {}) }) do %>
+  <%= document.html %>
+  <% if document.translating.positive? %>
+    <p class="translating" role="status"><%= t("collavre.public_docs.translating") %></p>
+  <% end %>
+<% end %>

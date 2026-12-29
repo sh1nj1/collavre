@@ -1,0 +1,6 @@
+<% Collavre::PublicDocs::Reader.new(creative, Current.user).choices.each do |choice| %>
+  <%= link_to collavre.creative_template_view_path(creative, template: choice.template.id),
+        class: "popup-menu-item", target: "_blank", rel: "noopener", data: { template_view: choice.template.id } do %>
+    <span aria-hidden="true"><%= svg_tag "document-view.svg", width: 16, height: 16 %></span> <%= t("collavre.public_docs.preview.view_as", name: choice.label) %>
+  <% end %>
+<% end %>

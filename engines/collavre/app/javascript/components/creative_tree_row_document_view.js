@@ -4,6 +4,7 @@
 // The title row sits beside the tree, so it only has the controller's class.
 import { html, nothing } from "lit";
 import { unsafeHTML } from "lit/directives/unsafe-html.js";
+import { renderTemplatePreview } from "./creative_tree_row_template_preview";
 
 const DOCUMENT_TREE_SELECTOR = '[data-view-mode="document"]';
 const DOCUMENT_VIEW_SELECTOR = `${DOCUMENT_TREE_SELECTOR}, .creative-document-view`;
@@ -257,6 +258,7 @@ export function renderDocumentTitle(row) {
           ${row.dataset.titleChatHtml ? unsafeHTML(row.dataset.titleChatHtml) : nothing}
         </div>
       </div>
+      ${renderTemplatePreview(row)}
     </div>
   `;
 }

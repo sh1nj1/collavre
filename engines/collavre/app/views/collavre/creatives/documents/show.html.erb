@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="<%= I18n.locale %>">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <title><%= @title %></title>
+  <% if @document %>
+    <%= render "collavre/creatives/document_assets" %>
+  <% else %>
+    <%= stylesheet_link_tag "collavre/design_tokens", "collavre/public_docs" %>
+  <% end %>
+</head>
+<% if @document %>
+  <%= render "collavre/creatives/document_body", document: @document, data: { credentials: "same-origin", **@body_data.to_h } %>
+<% else %>
+  <body><p class="preview-message" role="status"><%= @message %></p></body>
+<% end %>
+</html>

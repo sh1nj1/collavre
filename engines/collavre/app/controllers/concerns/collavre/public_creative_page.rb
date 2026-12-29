@@ -4,7 +4,7 @@ module Collavre
   # /p/:public_id/:slug — the stable, indexable address of a publicly shared
   # creative, for search engines and shared links.
   #
-  # The body is the regular client-rendered creative view a signed-out reader
+  # A Template context opts into server rendering. Otherwise the body is the view a reader
   # already gets at /creatives?id=, so there is a single renderer for creative
   # content. The server adds only what crawlers and link unfurlers read before
   # any JavaScript runs: title, description, canonical and Open Graph tags (see
@@ -25,7 +25,7 @@ module Collavre
 
       slug = creative.public_slug
       if params[:slug].to_s != slug
-        redirect_to public_creative_path(public_id: creative.public_id, slug: slug.presence, lang: params[:lang].presence), status: :moved_permanently
+        redirect_to public_creative_path(public_id: creative.public_id, slug: slug.presence, **public_page_language), status: :moved_permanently
       elsif Current.user
         redirect_to creatives_path(id: creative.id, lang: params[:lang].presence)
       else
@@ -33,13 +33,30 @@ module Collavre
       end
     end
 
+    # Always searches as a signed-out reader.
+    def public_page_search
+      root = Creative.find_by!(public_id: params[:public_id])
+      raise ActiveRecord::RecordNotFound unless PublicDocs::Site.public_path?([ root ])
+
+      response.headers["Cache-Control"] = "private, no-store"
+      render json: { results: PublicDocs::Search.new(root, view_context).call(params[:q]) }
+    end
+
     private
+
+    def public_page_language
+      { lang: params[:lang].presence, locale: params[:locale].presence }
+    end
 
     def public_page_visible?(creative)
       creative.origin_id.nil? && creative.publicly_readable? && creative.has_permission?(Current.user, :read)
     end
 
     def render_public_page(creative)
+      site = PublicDocs::Site.resolve(creative)
+      @document = PublicDocs::Renderer.render(site, view_context) if site
+      return render_document(site, creative) if @document
+
       # The index template and its client-side tree fetch are keyed on params[:id].
       params[:id] = creative.id.to_s
       @public_creative = creative
@@ -47,6 +64,16 @@ module Collavre
       @creatives = []
       @shared_list = creative.all_shared_users
       render :index
+    end
+
+    def render_document(site, creative)
+      if site.page != creative
+        return redirect_to public_creative_path(public_id: site.page.ensure_public_id!, slug: site.page.public_slug.presence,
+          **public_page_language, anchor: "c-#{creative.id}")
+      end
+
+      @public_creative = creative
+      render :document, layout: false
     end
   end
 end

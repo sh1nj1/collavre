@@ -10,7 +10,8 @@ module Collavre
       RULE_TYPE = "workflow_rule"
 
       TYPE_PARAM_DESCRIPTION = "Creative type (stored as data.kind). Any free-form label such as 'project' or 'plan'; " \
-        "an empty string clears it. Use 'workflow_rule' to make an automation rule: this needs admin on the Creative " \
+        "an empty string clears it. Use 'template' for the layout of public guide pages (see template_sample). " \
+        "Use 'workflow_rule' to make an automation rule: this needs admin on the Creative " \
         "and on its parent, the parent must be an ordinary document (not the root, an inbox or another rule), and " \
         "the Creative must have no children. 'inbox' cannot be set, and a workflow_rule cannot be changed back."
 
@@ -49,10 +50,10 @@ module Collavre
 
       private
 
-      # History snapshots do not carry data.kind or rule settings, so a review
+      # History snapshots do not carry data.kind, rule settings or a template sample, so a review
       # draft would silently drop them. Refuse instead of half-applying.
-      def type_change_under_review?(creative_type, rule, targets)
-        return false if creative_type.nil? && rule.nil?
+      def type_change_under_review?(targets, *inputs)
+        return false if inputs.all?(&:nil?)
 
         Creatives::AiWritePolicy.review_required?(targets)
       end

@@ -63,6 +63,15 @@ module CollavreTranslation
         Collavre::HtmlText.label(response.parsed_body["original_html"])
     end
 
+    test "embed=0 returns only the name of a template so its tree label can be translated" do
+      description = "<p>Reading layout</p><pre><code>&lt;main&gt;</code></pre>"
+      @creative.update!(description: description, data: { "kind" => "template" })
+      get @url
+      assert_equal description, response.parsed_body["original_html"]
+      get @url, params: { embed: "0" }
+      assert_equal "Reading layout", Collavre::HtmlText.label(response.parsed_body["original_html"])
+    end
+
     test "anonymous readers cannot access translations" do
       sign_out
       get @url, headers: { "X-Requested-With" => "XMLHttpRequest" }

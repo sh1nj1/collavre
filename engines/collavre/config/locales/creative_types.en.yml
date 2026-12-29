@@ -1,5 +1,90 @@
 en:
   collavre:
+    public_docs:
+      home: Home
+      menu: Documentation
+      toc: On this page
+      previous: Previous
+      next: Next
+      search: Search docs
+      searching: Searching…
+      no_results: No results
+      search_failed: Search failed. Try again.
+      language: English
+      theme: Switch between light and dark
+      translating: Translating this page. It refreshes when ready.
+      expand: Expand outline
+      copy: Copy page
+      copied: Copied
+      retry: Could not load. Reopen to retry.
+      preview:
+        title: Template preview
+        open: Open in new window
+        view_as: "View with %{name} template"
+        unnamed: Custom
+        too_large: This guide is too large to show with a template.
+        default: This is the Default template. Public pages use the standard Collavre view.
+        missing: Nothing to render. Enter "Docs" or add a Liquid code block.
+        empty: The template is too large or produces no content.
+        invalid: "The template has an error. %{error}"
+        sample:
+          title: Sample guide
+          pages:
+            - title: Getting started
+              body: |-
+                This sample guide shows how the template lays out your documents.
+
+                ## Before you begin
+
+                - A recent **web browser**
+                - An account in your workspace
+                - About *ten minutes*
+
+                ## Installation
+
+                Run the installer, then start the app with `start`.
+
+                ```sh
+                ./install --name docs
+                ./start
+                ```
+
+                ### Settings
+
+                | Name | Default | Description |
+                | --- | --- | --- |
+                | `port` | 3000 | The port the app listens on |
+                | `locale` | en | The language of the menus |
+
+                > Restart the app after you change a setting.
+
+                ## Next steps
+
+                1. Create your first document.
+                2. Invite your team.
+                3. Publish the guide.
+            - title: Features
+              body: |-
+                ## Writing
+
+                Write in Markdown. Every heading appears in the outline of the page.
+
+                - [x] Tables and code
+                - [x] Links and images
+                - [ ] Your own ideas
+
+                ## Sharing
+
+                Choose who can read, comment on or edit each document.
+            - title: FAQ
+              body: |-
+                ## Can I change the design?
+
+                Yes. Edit the template, or link another one to the guide.
+
+                ## Who can read a published guide?
+
+                Anyone with the link, without signing in.
     creatives:
       types:
         cancel: Cancel type change
@@ -8,6 +93,7 @@ en:
         inbox: Inbox
         workflow_rule: Workflow rule
         prompt: Prompt
+        template: Template
         deck: Deck
         slide: Slide
         pdd_template: PDD template

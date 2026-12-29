@@ -46,7 +46,7 @@ module Collavre
       end
 
       def creative_snippet
-        Collavre::HtmlText.truncated_label(effective_origin.description, 24)
+        Collavre::HtmlText.truncated_label(title_html, 24)
       end
 
       # `creative_snippet` for callers that interpolate it into generated

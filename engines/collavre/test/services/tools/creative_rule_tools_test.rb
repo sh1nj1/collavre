@@ -322,6 +322,36 @@ module Collavre
         end
       end
 
+      test "agents cannot change whether a leaf supplies progress when an ancestor is under review" do
+        @container.update!(data: @container.data.merge("ai_write_policy" => "review"))
+        task, agent = agent_turn(@container)
+
+        [ [ "", "template" ], [ "", " Template " ], [ "template", "" ], [ "template", "plan" ],
+          [ "attachment", "template" ], [ "", "attachment" ] ].each do |from, to|
+          leaf = auto_leaf(from)
+          before = @container.reload.progress
+
+          result = convert_as_agent(agent, task, leaf, to)
+
+          assert_match(/ai_write_policy=review/, result[:error], [ from, to ].inspect)
+          assert_equal from, leaf.reload.creative_type
+          assert_equal before, @container.reload.progress
+          leaf.destroy!
+        end
+      end
+
+      test "agents can still relabel a leaf when its share of an ancestor's progress is unchanged" do
+        @container.update!(data: @container.data.merge("ai_write_policy" => "review"))
+        task, agent = agent_turn(@container)
+        leaf = auto_leaf("")
+
+        result = convert_as_agent(agent, task, leaf, "plan")
+
+        assert result[:success], result.inspect
+        assert_equal "plan", leaf.reload.creative_type
+        assert_equal 1.0, @container.reload.progress
+      end
+
       test "the rule editor endpoint still validates through the shared settings" do
         rule = create_workflow_rule(parent: @container)
         settings = Workflow::RuleSettings.new(rule, @user)
@@ -342,6 +372,19 @@ module Collavre
       def share(creative, user, permission)
         CreativeShare.create!(creative: creative, user: user, shared_by: @user, permission: permission)
         user
+      end
+
+      # A completed leaf that agents may edit without review.
+      def auto_leaf(type)
+        leaf = create_workflow_creative(description: "Leaf", parent: @container)
+        leaf.update!(progress: 1.0, data: (leaf.data || {}).merge("kind" => type, "ai_write_policy" => "auto"))
+        leaf
+      end
+
+      def convert_as_agent(agent, task, leaf, type)
+        Current.set(user: agent, agent_turn: { user: @user, task: task }) do
+          CreativeUpdateService.new.call(id: leaf.id, creative_type: type)
+        end
       end
 
       def agent_turn(creative)

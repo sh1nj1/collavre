@@ -13,6 +13,7 @@ import {
   renderDragHandle, rowDraggableAttr, renderDocumentTitle, handleRowClick
 } from "./creative_tree_row_document_view";
 import { renderTypeIcon } from "./creative_tree_row_type_icon";
+import { renderTemplatePreview } from "./creative_tree_row_template_preview";
 import { renderAutomation } from "./creative_tree_row_automation";
 
 const BULLET_STARTING_LEVEL = 3;
@@ -38,6 +39,7 @@ class CreativeTreeRow extends LitElement {
     isTitle: { type: Boolean, attribute: "is-title", reflect: true },
     archived: { type: Boolean, attribute: "archived", reflect: true },
     githubSource: { type: Boolean, attribute: "github-source", reflect: true },
+    creativeType: { attribute: "data-creative-type" },
     typeIcon: { attribute: "data-type-icon" },
     typeIconLabel: { attribute: "data-type-icon-label" },
     loadingChildren: { type: Boolean, attribute: "loading-children", reflect: true },
@@ -235,7 +237,7 @@ class CreativeTreeRow extends LitElement {
   // never have to disambiguate an *absent* attribute (unknown) from a real
   // root, which previously dropped the parent for newly-added siblings.
   render() {
-    if (this.isTitle) return this._renderTitle();
+    if (this.isTitle) return renderDocumentTitle(this);
 
     return html`
       <div
@@ -258,12 +260,9 @@ class CreativeTreeRow extends LitElement {
             ${renderAutomation(this)}${this._renderEditingAvatars()}
             <span class="creative-progress-area">${unsafeHTML(this.progressHtml || "")}</span>
         </div>
+        ${renderTemplatePreview(this, (event) => handleRowClick(this, event))}
       </div>
     `;
-  }
-
-  _renderTitle() {
-    return renderDocumentTitle(this);
   }
 
   _renderTreeLines() {

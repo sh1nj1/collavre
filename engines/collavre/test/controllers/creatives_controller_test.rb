@@ -532,6 +532,18 @@ class CreativesControllerTest < ActionDispatch::IntegrationTest
     assert_select "a.creative-breadcrumb-current[href='#{creative_path(child)}'][data-turbo-action='replace'][data-turbo-prefetch='false']"
   end
 
+  test "breadcrumb names a template without its layout code" do
+    template = Creative.create!(user: users(:one), data: { "kind" => "template" },
+      description: "<p>Reading</p><pre><code>&lt;main&gt;</code></pre>")
+    child = Creative.create!(user: users(:one), parent: template, description: "Note")
+
+    get creatives_path(id: template.id)
+    assert_select "a.creative-breadcrumb-current[data-original-label='Reading']", text: "Reading"
+
+    get creatives_path(id: child.id)
+    assert_select "a.creative-breadcrumb-link[href='#{creative_path(template)}'][title='Reading']", text: "Reading"
+  end
+
   test "workspace tree JSON returns childless creatives at every expanded level" do
     branch = Creative.create!(user: users(:one), description: "Workspace branch")
     child = Creative.create!(user: users(:one), parent: branch, description: "Workspace child")

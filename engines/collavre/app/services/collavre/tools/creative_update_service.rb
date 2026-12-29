@@ -7,6 +7,7 @@ module Tools
     extend ToolMeta
     include CreativeTypeFields
     include CreativeBlockSplit
+    include CreativeTemplateSample
 
     tool_name "creative_update_service"
     tool_description "Update an existing Creative's content, progress, or parent. Use this to:\n- Modify the description/title of a Creative\n- Rewrite a slide layout by passing its whole `.ppt-slide` HTML (see the description parameter)\n- Mark a Creative with no progress-counting children as complete (progress = 1.0)\n- Move a Creative to a different parent\n\nProgress constraints:\n- Only 1.0 (100%) is allowed — partial progress updates are not supported\n- Only Creatives with no progress-counting children can have their progress updated\n- Parent Creative progress is automatically calculated from progress-counting children\n\nA description longer than one block is split: its first line stays as the title and the rest is added under the Creative as children (see the description parameter).\n\nUse creative_retrieval_service to find the correct Creative before updating. A Creative with inherited ai_write_policy=review stores a draft in History for approval. To edit a Ruby MCP tool, replace its code block in description while preserving other content. Source changes require owner approval again; verify availability with meta_tool after approval.\n\nTo turn a Creative into an automation rule or edit an existing rule, pass creative_type: \"workflow_rule\" and/or rule settings. Types and rules cannot be changed where ai_write_policy=review applies."
@@ -17,30 +18,34 @@ module Tools
     tool_param :parent_id, description: "New parent Creative ID to move this Creative under. If omitted, nil, or 0, the parent remains unchanged.", required: false
     tool_param :creative_type, description: "#{TYPE_PARAM_DESCRIPTION} If omitted, the type remains unchanged.", required: false
     tool_param :rule, description: "#{RULE_PARAM_DESCRIPTION} If omitted, the rule settings remain unchanged.", required: false
+    tool_param :template_sample, description: "#{SAMPLE_PARAM_DESCRIPTION} If omitted, the sample remains unchanged.", required: false
 
     sig do
       params(
         id: Integer, description: T.nilable(String), progress: T.nilable(Numeric), parent_id: T.nilable(Integer),
-        creative_type: T.nilable(String), rule: T.nilable(T::Hash[String, T.untyped])
+        creative_type: T.nilable(String), rule: T.nilable(T::Hash[String, T.untyped]),
+        template_sample: T.nilable(T::Hash[String, T.untyped])
       ).returns(T::Hash[Symbol, T.untyped])
     end
-    def call(id:, description: nil, progress: nil, parent_id: nil, creative_type: nil, rule: nil)
+    def call(id:, description: nil, progress: nil, parent_id: nil, creative_type: nil, rule: nil, template_sample: nil)
       raise "Current.user is required" unless Current.user
 
-      creative = Creative.find_by(id: id)
-      return { error: "Creative not found", id: id } unless creative
-      return { error: "No write permission on this Creative", id: id } unless creative.has_permission?(Current.user, :write)
+      creative, access_error = writable_creative(id)
+      return access_error if access_error
 
       # Get the effective origin for updating content
       base = creative.effective_origin
       destination = Creative.find_by(id: parent_id) if parent_id.present? && parent_id != 0
 
-      shape, title_error = block_split_plan(description, whole: rule_body?(creative, base, creative_type, rule), id: id)
+      sample_error = template_sample_error(template_sample, creative_type, base.creative_type)
+      return sample_error.merge(id: id) if sample_error
+
+      shape, title_error = block_split_plan(description, whole: whole_body?(creative, base, creative_type, rule), id: id)
       return title_error if title_error
 
-      affects_progress = shape&.body.present? || progress.present? || rule_conversion?(creative_type) || reopens_slide?(base, description)
+      affects_progress = progress.present? || content_affects_progress?(base, shape, creative_type, description)
       targets = review_targets(creative, base, destination, affects_progress, parent_id)
-      return type_review_error(id) if type_change_under_review?(creative_type, rule, targets)
+      return type_review_error(id) if type_change_under_review?(targets, creative_type, rule, template_sample)
 
       Creatives::AiWritePolicy.capture(
         creatives: targets, anchor: Creatives::AiWritePolicy.agent_anchor || creative
@@ -49,7 +54,8 @@ module Tools
           base.with_lock do
             perform_update(
               creative: creative, base: base, description: description, progress: progress,
-              parent_id: parent_id, creative_type: creative_type, rule: rule, shape: shape
+              parent_id: parent_id, rule: rule, shape: shape,
+              type: { creative_type: creative_type, template_sample: template_sample }
             )
           end
         end
@@ -57,6 +63,15 @@ module Tools
     end
 
     private
+
+    # [creative, error]
+    def writable_creative(id)
+      creative = Creative.find_by(id: id)
+      return [ nil, { error: "Creative not found", id: id } ] unless creative
+      return [ creative, nil ] if creative.has_permission?(Current.user, :write)
+
+      [ nil, { error: "No write permission on this Creative", id: id } ]
+    end
 
     # Lock the parent before the rule, as the rule editor does, so the parent
     # admin check sees a stable placement.
@@ -67,23 +82,44 @@ module Tools
       parent.with_lock(&block)
     end
 
-    # A workflow rule cannot have children, so its body is never split.
-    def rule_body?(creative, base, creative_type, rule)
-      !rule.nil? || rule_conversion?(creative_type) || base.workflow_rule? || creative.workflow_rule?
+    # A workflow rule cannot have children and a template is one source, so
+    # their bodies are never split.
+    def whole_body?(creative, base, creative_type, rule)
+      template_type?(creative_type, base.creative_type) || !rule.nil? || rule_conversion?(creative_type) || base.workflow_rule? || creative.workflow_rule?
     end
 
-    # A workflow rule is excluded from progress, so converting a leaf
-    # recalculates its ancestors just like a progress update does. Compare the
-    # normalized spelling TypeTransition will store, so "Workflow_Rule " counts.
     def rule_conversion?(creative_type)
-      creative_type.is_a?(String) && creative_type.valid_encoding? &&
-        Creatives::TypeTransition.normalize(creative_type) == RULE_TYPE
+      normalized_type(creative_type) == RULE_TYPE
+    end
+
+    # The spelling TypeTransition will store, so "Workflow_Rule " counts too.
+    # Nil when the type is omitted or unreadable.
+    def normalized_type(creative_type)
+      Creatives::TypeTransition.normalize(creative_type) if creative_type.is_a?(String) && creative_type.valid_encoding?
+    end
+
+    # Some types (rules, templates) are excluded from progress and attachments
+    # only fill in for missing work, so switching between these roles
+    # recalculates the ancestors just like a progress update does.
+    def progress_role_change?(base, creative_type)
+      target = normalized_type(creative_type)
+      !target.nil? && progress_role(target) != progress_role(base.creative_type)
+    end
+
+    def progress_role(type)
+      return :attachment if type == Creatives::AttachmentChild::TYPE
+
+      CreativeTypes.counts_toward_progress?(type) ? :work : :none
     end
 
     # Editing an approved slide's body resets its progress (SlideApproval),
     # which rolls up just like an explicit progress update.
     def reopens_slide?(base, description)
       description.present? && base.slide_review_reopenable?
+    end
+
+    def content_affects_progress?(base, shape, creative_type, description)
+      shape&.body.present? || progress_role_change?(base, creative_type) || reopens_slide?(base, description)
     end
 
     def review_targets(creative, base, destination, affects_progress, parent_id)
@@ -98,7 +134,7 @@ module Tools
       [ *sources, *sources.flat_map { |source| Creatives::ProgressPropagationTargets.new(source.effective_origin).call } ]
     end
 
-    def perform_update(creative:, base:, description:, progress:, parent_id:, creative_type:, rule:, shape: nil)
+    def perform_update(creative:, base:, description:, progress:, parent_id:, rule:, type:, shape: nil)
       description_provided = prepare_description(base, shape ? shape.title_with_references : description)
       updates, error = progress_updates(base, progress, creative.id)
       return error if error
@@ -106,7 +142,8 @@ module Tools
       parent_updates, error = parent_updates(creative, parent_id)
       return error if error
 
-      type_provided = prepare_type(creative, base, creative_type)
+      type_provided = prepare_type(creative, base, type[:creative_type])
+      type_provided |= assign_template_sample(base, type[:template_sample])
       result = nil
       Creative.transaction(requires_new: true) do
         result = apply_updates(creative, base, updates, parent_updates, description_provided || type_provided)

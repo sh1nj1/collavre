@@ -38,6 +38,25 @@ module Creatives
       assert_empty nodes.first[:children]
     end
 
+    test "labels a template and its links by name, without the layout code" do
+      description = "<p>Reading</p><pre><code>&lt;main&gt;&lt;p&gt;{{ current.label }}&lt;/p&gt;&lt;/main&gt;</code></pre>"
+      template = Creative.create!(user: @user, description: description, data: { "kind" => "template" })
+      link = Creative.create!(user: @user, origin: template)
+      note = Creative.create!(user: @user, description: description)
+
+      nodes = build_tree([ template, link, note ])
+
+      assert_equal %w[Reading Reading], nodes.first(2).pluck(:label)
+      assert_equal %w[Reading Reading], nodes.first(2).pluck(:snippet)
+      assert_equal "Reading<main><p>{{ current.label }}</p></main>", nodes.last[:label]
+    end
+
+    test "names a template that holds only code" do
+      template = Creative.create!(user: @user, description: "<pre><code>&lt;main&gt;</code></pre>", data: { "kind" => "template" })
+
+      assert_equal I18n.t("collavre.public_docs.preview.unnamed"), build_tree([ template ]).first[:label]
+    end
+
     test "reports the real parent of a displayed top-level branch" do
       parent = Creative.create!(user: @user, description: "Parent")
       branch = Creative.create!(user: @user, parent: parent, description: "Displayed branch")

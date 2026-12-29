@@ -46,10 +46,12 @@ module Collavre
     private
 
     # Read direct grants so publishing and revoking take effect even while
-    # the background job is rebuilding the permission cache.
+    # the background job is rebuilding the permission cache. A template is a
+    # layout, not a page to read.
     def published_creatives
       shared_ids = CreativeShare.where(user_id: nil).where.not(permission: :no_access).select(:creative_id)
       Creative.active.where(id: shared_ids, origin_id: nil).where.not(public_id: nil)
+        .where("COALESCE(data ->> 'kind', '') <> 'template'")
     end
 
     def robots_body
