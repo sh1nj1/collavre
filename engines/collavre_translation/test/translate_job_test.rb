@@ -48,7 +48,8 @@ module CollavreTranslation
     end
 
     test "persists the provider snapshot even when settings change during translation" do
-      Translator.stub :call, ->(_content, _locale, vendor:, model:) {
+      Translator.stub :call, ->(_content, _locale, source:, vendor:, model:) {
+        assert_equal "en", source
         assert_equal "google", vendor
         assert_equal "test-model", model
         CollavreTranslation.vendor = "anthropic"

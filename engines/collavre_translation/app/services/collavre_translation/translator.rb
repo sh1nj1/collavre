@@ -1,7 +1,7 @@
 module CollavreTranslation
   class Translator
-    def self.call(content, locale, vendor: CollavreTranslation.vendor, model: CollavreTranslation.model)
-      protected = ProtectedContent.new(content, locale: locale)
+    def self.call(content, locale, source: LanguageDetector.detect(content), vendor: CollavreTranslation.vendor, model: CollavreTranslation.model)
+      protected = ProtectedContent.new(content, locale: locale, source: source)
       if protected.terms? && !protected.masked.gsub(/COLLAVRE_TOKEN_\d+_END/, "").match?(/\p{L}/)
         return protected.restore(protected.masked)
       end

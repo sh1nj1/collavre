@@ -19,6 +19,34 @@ module CollavreTranslation
       assert_equal "コラブ", ProtectedContent.new("コラブ", locale: "ja").masked
     end
 
+    test "French pain does not override English pain or affect its cache key" do
+      Term.new.replace_labels!([ { locale: "fr", word: "pain" }, { locale: "ko", word: "빵" } ])
+      english = "There is no pain without a reason in this English sentence."
+      french = "Je voudrais acheter du pain pour le petit déjeuner."
+      [ english, "no pain no gain" ].each do |text|
+        assert_equal text, ProtectedContent.new(text, locale: "ko").masked
+        assert_equal Digest::SHA256.hexdigest(text), Translation.digest(text)
+      end
+      protected = ProtectedContent.new(french, locale: "ko")
+      assert_equal french.sub("pain", "빵"), protected.restore(protected.masked)
+      assert_not_equal Digest::SHA256.hexdigest(french), Translation.digest(french)
+
+      Term.new.replace_labels!([ { locale: "en", word: "pain" }, { locale: "ko", word: "통증" } ])
+      protected = ProtectedContent.new(english, locale: "ko")
+      assert_equal english.sub("pain", "통증"), protected.restore(protected.masked)
+      assert_equal "pain", ProtectedContent.new("pain", locale: "ko").masked
+    end
+
+    test "Japanese and Chinese terms match inside unspaced sentences" do
+      @term.labels.create!(locale: "ja", word: "コラブ")
+      @term.labels.create!(locale: "zh", word: "协作")
+      { "コラブは便利" => "Collavreは便利", "我用协作办公" => "我用Collavre办公" }.each do |text, expected|
+        protected = ProtectedContent.new(text, locale: "en")
+        assert_equal expected, protected.restore(protected.masked)
+        assert_not_equal Digest::SHA256.hexdigest(text), Translation.digest(text)
+      end
+    end
+
     test "shared spellings within one concept still translate" do
       @term.labels.create!(locale: "fr", word: "Collavre")
       assert_equal "콜라브", Translator.call("Collavre", "ko")

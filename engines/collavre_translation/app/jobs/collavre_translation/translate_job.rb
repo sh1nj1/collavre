@@ -44,23 +44,20 @@ module CollavreTranslation
       prose = comment.is_a?(Collavre::Creative) ? HtmlTranslator.texts(source).join(" ") : source
       return update_claim(record, status: "skipped") unless LanguageDetector.translatable?(prose)
 
-      source_lang = detect_source(prose, record.target_locale)
+      detected = LanguageDetector.detect(prose)
+      source_lang = detected || ProtectedContent.new(prose, locale: record.target_locale, source: nil).term_locale
       update_claim(record, source_lang: source_lang)
       return update_claim(record, status: "skipped") if (source_lang.nil? && !comment.is_a?(Collavre::Creative)) || source_lang == record.target_locale
 
       vendor = CollavreTranslation.vendor
       model = CollavreTranslation.model
       translator = comment.is_a?(Collavre::Creative) ? HtmlTranslator : Translator
-      content = translator.call(source, record.target_locale, vendor: vendor, model: model)
+      content = translator.call(source, record.target_locale, source: detected, vendor: vendor, model: model)
       # Never publish a result for a source edited while the provider was running.
       return owned_claim(record).destroy_all unless current_source?(record, comment.reload)
 
       update_claim(record, content: content, status: "completed",
         llm_vendor: vendor, llm_model: model)
-    end
-
-    def detect_source(prose, target_locale)
-      LanguageDetector.detect(prose) || ProtectedContent.new(prose, locale: target_locale).term_locale
     end
 
     def current_source?(record, comment)

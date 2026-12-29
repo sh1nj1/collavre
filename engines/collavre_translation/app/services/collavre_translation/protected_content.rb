@@ -12,12 +12,12 @@ module CollavreTranslation
       @masked.split(PLACEHOLDER)
     end
 
-    def initialize(content, locale: nil)
+    def initialize(content, locale: nil, source: (LanguageDetector.detect(content) if locale))
       @tokens = []
       @masked = content.to_s.gsub(PATTERN) { |token| protect(token) }
       return unless locale
 
-      matcher = Glossary.for_target(locale)
+      matcher = Glossary.for_target(locale, source)
       @masked = @masked.split(/(#{PLACEHOLDER})/).each_with_index.map do |part, index|
         next part if index.odd?
 
