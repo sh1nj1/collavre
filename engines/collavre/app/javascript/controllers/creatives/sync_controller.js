@@ -62,12 +62,15 @@ export default class extends Controller {
   observeTreeStream() {
     const stream = document.querySelector('turbo-cable-stream-source.creative-tree-stream')
     if (!stream) return
+    const announceConnected = () => document.dispatchEvent(new CustomEvent('creative-tree-stream:connected'))
     let connected = stream.hasAttribute('connected')
+    if (connected) announceConnected()
     this.streamObserver = new MutationObserver(records => {
       for (const record of records) {
         if (record.oldValue !== null) continue
         if (connected) document.dispatchEvent(new CustomEvent('creative-sync:refetch', { detail: { reconnect: true } }))
         connected = true
+        announceConnected()
       }
     })
     this.streamObserver.observe(stream, { attributes: true, attributeFilter: ['connected'], attributeOldValue: true })

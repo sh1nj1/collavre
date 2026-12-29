@@ -12,6 +12,8 @@ export function acknowledgeDelete(id, job) {
 
 export function finishDelete(result) {
   const { id, job_id: job } = result
+  // Reconnecting can deliver one outcome twice: by stream and by request.
+  if (job && outcomes.get(job)?.ids.length === result.ids.length) return false
   if (job) {
     outcomes.set(job, result)
     if (outcomes.size > 100) outcomes.delete(outcomes.keys().next().value)
@@ -22,6 +24,12 @@ export function finishDelete(result) {
   const tree = document.getElementById('creatives')
   if (tree?.dataset.pendingSubtreeId === key) delete tree.dataset.pendingSubtreeId
   return true
+}
+
+// [creative id, job id] of every delete whose outcome this page still waits for.
+export function pendingDeletes() {
+  const { pendingSubtreeId: id, pendingSubtreeJob: job } = document.getElementById('creatives')?.dataset || {}
+  return [...(id && job ? new Map(pending).set(id, job) : pending)]
 }
 
 export function visibleNodes(container, nodes) {

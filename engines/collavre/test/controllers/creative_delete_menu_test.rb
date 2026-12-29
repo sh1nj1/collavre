@@ -109,6 +109,41 @@ class CreativeDeleteMenuTest < ActionDispatch::IntegrationTest
     assert_empty JSON.parse(broadcasts.last[:attributes][:data])["ids"]
   end
 
+  test "an outcome missed on the stream can be read back by the user who asked for the delete" do
+    @original_adapter = ActiveJob::Base.queue_adapter
+    ActiveJob::Base.queue_adapter = :test
+    delete creative_path(@creative), params: { delete_with_children: "true", background: "true" },
+      headers: { "Accept" => "application/json" }
+    outcome_path = "/creatives/subtree_deletions/#{response.headers["X-Subtree-Job"]}"
+
+    get outcome_path, as: :json
+    assert_response :no_content
+
+    readable_at_broadcast = nil
+    job_id = File.basename(outcome_path)
+    refusal = Object.new
+    refusal.define_singleton_method(:call) { [] }
+    record = lambda do |*, **options|
+      next unless options[:action] == :creative_subtree_result
+      readable_at_broadcast = Collavre::CreativeSubtreeDestroyJob.outcome(@user, job_id)
+    end
+    Collavre::Creatives::DestroyService.stub(:new, ->(*) { refusal }) do
+      Turbo::StreamsChannel.stub(:broadcast_action_to, record) do
+        perform_enqueued_jobs(only: Collavre::CreativeSubtreeDestroyJob)
+      end
+    end
+
+    assert_not_nil readable_at_broadcast
+    get outcome_path, as: :json
+    assert_response :success
+    assert_equal({ "id" => @creative.id, "ids" => [], "job_id" => job_id }, response.parsed_body.slice("id", "ids", "job_id"))
+    assert Creative.exists?(@creative.id)
+
+    sign_in_as(users(:two), password: "password")
+    get outcome_path, as: :json
+    assert_response :no_content
+  end
+
   test "worker checks current permissions before deleting and tolerates a repeated delivery" do
     job = Collavre::CreativeSubtreeDestroyJob
     job.perform_now(@creative.id, users(:two).id)

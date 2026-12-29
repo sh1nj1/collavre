@@ -4,6 +4,18 @@ module Collavre
   class CreativeSubtreeDestroyJob < ApplicationJob
     queue_as :default
 
+    OUTCOME_TTL = 1.day
+
+    # The broadcast is sent once, so a browser that was offline for it reads the
+    # outcome here when it reconnects. nil while the job has not finished.
+    def self.outcome(user, job_id)
+      Rails.cache.read(outcome_key(user, job_id))
+    end
+
+    def self.outcome_key(user, job_id)
+      "collavre/creative_subtree_destroy/#{user.id}/#{job_id}"
+    end
+
     def perform(creative_id, user_id)
       user = User.find_by(id: user_id)
       return unless user
@@ -35,9 +47,12 @@ module Collavre
     end
 
     def notify(user, id, ids, ancestors = nil)
+      result = { id: id, ids: ids, job_id: job_id, ancestors: ancestors }
+      # Stored first: a browser reconnecting in between finds it in one or the other.
+      Rails.cache.write(self.class.outcome_key(user, job_id), result, expires_in: OUTCOME_TTL)
       Turbo::StreamsChannel.broadcast_action_to(
         [ user, :creative_tree ], action: :creative_subtree_result, target: "creatives",
-        attributes: { data: { id: id, ids: ids, job_id: job_id, ancestors: ancestors }.to_json }
+        attributes: { data: result.to_json }
       )
     end
   end

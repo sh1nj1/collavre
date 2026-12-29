@@ -418,3 +418,18 @@ test('completion updates the parent progress and removes the final child toggle'
   expect(row.hasAttribute('has-children')).toBe(false)
   expect(row.dataset.progressValue).toBe('0.5')
 })
+
+test('a stream connection recovers a failure it missed', async () => {
+  document.body.innerHTML = '<div id="creatives" data-pending-subtree-id="9" data-pending-subtree-job="offline"></div>'
+  const previous = global.fetch
+  global.fetch = jest.fn().mockResolvedValue({
+    ok: true, status: 200, headers: new Headers(), json: async () => ({ id: 9, ids: [], job_id: 'offline' }),
+  })
+  const recovered = new Promise(resolve => {
+    document.addEventListener('workspace-tree:invalidate', resolve, { once: true })
+  })
+  document.dispatchEvent(new CustomEvent('creative-tree-stream:connected'))
+  expect((await recovered).detail.failedSubtreeId).toBe('9')
+  expect(document.querySelector('[data-pending-subtree-id]')).toBeNull()
+  global.fetch = previous
+})

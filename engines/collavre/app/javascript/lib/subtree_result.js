@@ -1,7 +1,40 @@
-import { finishDelete } from './subtree_deletion'
+import csrfFetch from './api/csrf_fetch'
+import { finishDelete, pendingDeletes } from './subtree_deletion'
 import { alertDialog } from './utils/dialog'
 import { invalidateCreativeTree } from './creative_tree_invalidation'
 import { restoreTreeEmptyState } from '../modules/creative_tree_empty_state'
+
+const RECONCILE_ATTEMPTS = 3
+const RECONCILE_RETRY_MS = 2000
+
+// The result stream is sent once. After a (re)connection, ask the server about
+// each delete still pending; one that has not finished yet stays pending and is
+// reported on the stream, which is connected by now.
+export function reconcileDeletes(apply) {
+    return Promise.all(pendingDeletes().map(([id, job]) => reconcileDelete(id, job, apply)))
+}
+
+async function reconcileDelete(id, job, apply) {
+    const isPending = () => pendingDeletes().some(([key, value]) => key === id && value === job)
+    for (let attempt = 1; isPending(); attempt += 1) {
+        try {
+            const result = await fetchOutcome(job)
+            if (result && isPending()) await apply(result)
+            return
+        } catch {
+            if (attempt === RECONCILE_ATTEMPTS) return
+            await new Promise(resolve => setTimeout(resolve, RECONCILE_RETRY_MS))
+        }
+    }
+}
+
+async function fetchOutcome(job) {
+    const response = await csrfFetch(`/creatives/subtree_deletions/${encodeURIComponent(job)}`, {
+        headers: { Accept: 'application/json' },
+    })
+    if (!response.ok) throw new Error(`Subtree outcome request failed: ${response.status}`)
+    return response.status === 204 ? null : response.json()
+}
 
 export async function applySubtreeResult(result, updateProgress) {
     if (!finishDelete(result)) return
