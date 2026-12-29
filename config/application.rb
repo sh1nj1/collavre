@@ -42,7 +42,7 @@ module Collavre
 
     # CurrentAttributes, executor hooks and DB leases must follow each
     # suspended turn, even when multiple jobs share a single thread.
-    config.active_support.isolation_level = :fiber if ENV.fetch("AI_AGENT_FIBERS", "0").to_i.positive?
+    config.active_support.isolation_level = :fiber
 
     # Please, add to the `ignore` list any other `lib` subdirectories that do
     # not contain `.rb` files, or that should not be reloaded or eager loaded.

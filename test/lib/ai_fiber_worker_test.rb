@@ -11,6 +11,8 @@ class AiFiberWorkerTest < ActiveSupport::TestCase
   test "only the AI queue uses fibers and zero restores threads" do
     original = ENV["AI_AGENT_FIBERS"]
     assert_equal :fiber, ActiveSupport::IsolatedExecutionState.isolation_level
+    ENV.delete("AI_AGENT_FIBERS")
+    assert_equal 40, ai_worker["fibers"]
     ENV["AI_AGENT_FIBERS"] = "40"
     assert_equal [ 40 ], workers.filter_map { |worker| worker["fibers"] }
     assert_nil ai_worker["threads"]
@@ -18,6 +20,11 @@ class AiFiberWorkerTest < ActiveSupport::TestCase
     ENV["AI_AGENT_FIBERS"] = "0"
     assert_nil ai_worker["fibers"]
     assert_equal ENV.fetch("AI_AGENT_THREADS", 12).to_i, ai_worker["threads"]
+    Collavre::SystemSetting.create!(key: "ai_worker_mode", value: "fiber")
+    assert_equal 40, ai_worker["fibers"]
+    Collavre::SystemSetting.create!(key: "ai_worker_fibers", value: "28")
+    assert_equal 28, ai_worker["fibers"]
+    assert_nil ai_worker["threads"]
   ensure
     ENV["AI_AGENT_FIBERS"] = original
   end

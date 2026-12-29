@@ -30,6 +30,7 @@ module Collavre
         return (value || 0).clamp(range) if type == :clamped
         return default if type == :integer
 
+        invalid!(:invalid_worker_count, max: range.end) if section == :performance
         error = key == :jev_routing_timeout_ms ? :jev_routing_invalid_timeout : :invalid_grace
         invalid!(error, min: range.begin, max: range.end)
       end
@@ -70,6 +71,9 @@ module Collavre
       end
 
       FIELDS = [
+        new(:performance, :ai_worker, :ai_worker_mode, :policy, nil, AI_WORKER_MODES),
+        new(:performance, :ai_worker, :ai_worker_fibers, :strict, 40, 1..1000),
+        new(:performance, :ai_worker, :ai_worker_threads, :strict, 12, 1..1000),
         new(:general, :general, :help_menu_link, :text, nil, nil),
         new(:general, :general, :creatives_login_required, :boolean, DEFAULT_CREATIVES_LOGIN_REQUIRED, nil),
         new(:general, :general, :home_page_path, :path, DEFAULT_HOME_PAGE_PATH, nil),

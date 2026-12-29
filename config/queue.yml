@@ -10,10 +10,8 @@ default: &default
     # A claimed turn keeps its own job and executor until completion.
     # Solid Queue multiplexes the fiber pool on one reactor thread.
     - queues: [ai_agents]
-<% if ENV.fetch("AI_AGENT_FIBERS", "0").to_i.positive? %>
-      fibers: <%= Integer(ENV.fetch("AI_AGENT_FIBERS"), 10) %>
-<% else %>
-      threads: <%= ENV.fetch("AI_AGENT_THREADS", 12) %>
+<% Collavre::SystemSetting.ai_worker_pool.each do |type, count| %>
+      <%= type %>: <%= count %>
 <% end %>
       processes: 1
       polling_interval: 0.1

@@ -12,6 +12,35 @@ class AdminSettingsControllerTest < ActionDispatch::IntegrationTest
     assert_response :not_found
   end
 
+  test "performance settings are admin-only" do
+    sign_in_as(@user, password: "password")
+    get collavre.admin_performance_path
+    assert_response :not_found
+    patch collavre.admin_performance_path, params: { ai_worker_mode: "thread" }
+    assert_response :not_found
+    assert_nil SystemSetting.find_by(key: "ai_worker_mode")
+  end
+
+  test "performance saves both pool sizes and rejects invalid counts atomically" do
+    sign_in_as(@admin, password: "password")
+    path = collavre.admin_performance_path
+    get path
+    assert_response :success
+    assert_select "a.active[href=?]", path
+    assert_select "select#ai_worker_mode option[selected][value=fiber]"
+    assert_select "input#ai_worker_fibers[value='40']"
+    assert_select "input#ai_worker_threads[value='12']"
+    patch path, params: { ai_worker_mode: "thread", ai_worker_threads: "6", ai_worker_fibers: "25" }
+    assert_redirected_to path
+    assert_equal({ threads: 6 }, SystemSetting.ai_worker_pool)
+    patch path, params: { ai_worker_mode: "fiber", ai_worker_threads: "0" }
+    assert_response :unprocessable_entity
+    assert_equal({ threads: 6 }, SystemSetting.ai_worker_pool)
+    patch path, params: { ai_worker_mode: "fiber" }
+    assert_redirected_to path
+    assert_equal({ fibers: 25 }, SystemSetting.ai_worker_pool)
+  end
+
   test "should update settings" do
     sign_in_as(@admin, password: "password")
     patch collavre.admin_settings_path, params: { help_link: "https://new.example.com", auth_providers: [ "email" ] }

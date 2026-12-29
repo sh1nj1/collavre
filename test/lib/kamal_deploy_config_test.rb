@@ -21,7 +21,7 @@ class KamalDeployConfigTest < ActiveSupport::TestCase
     clear_environment = rendered_clear_environment
 
     assert_equal "12", clear_environment["AI_AGENT_THREADS"]
-    assert_equal "0", clear_environment["AI_AGENT_FIBERS"]
+    assert_equal "40", clear_environment["AI_AGENT_FIBERS"]
     assert_equal "12", clear_environment["GATEWAY_HEALTH_THREADS"]
     assert_equal "true", clear_environment["SOLID_QUEUE_IN_PUMA"]
     assert_not clear_environment.key?("DB_POOL")

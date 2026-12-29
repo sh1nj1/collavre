@@ -2,6 +2,46 @@ module Collavre
   class SystemSetting < ApplicationRecord
     self.table_name = "system_settings"
 
+    AI_WORKER_MODES = %w[fiber thread].freeze
+    AI_WORKER_KEYS = %w[ai_worker_mode ai_worker_fibers ai_worker_threads].freeze
+
+    # Read one consistent snapshot when Solid Queue loads its configuration.
+    def self.ai_worker_pool
+      settings = where(key: AI_WORKER_KEYS).pluck(:key, :value).to_h
+      mode = settings.fetch("ai_worker_mode") { default_worker_mode }
+      if mode == "thread"
+        { threads: settings.fetch("ai_worker_threads") { default_worker_threads }.to_i }
+      else
+        { fibers: settings.fetch("ai_worker_fibers") { default_worker_fibers }.to_i }
+      end
+    end
+
+    def self.default_worker_mode
+      ENV.fetch("AI_AGENT_FIBERS", "40").to_i.positive? ? "fiber" : "thread"
+    end
+
+    def self.default_worker_fibers
+      count = ENV["AI_AGENT_FIBERS"].to_i
+      count.positive? ? count : 40
+    end
+
+    def self.default_worker_threads
+      count = ENV["AI_AGENT_THREADS"].to_i
+      count.positive? ? count : 12
+    end
+
+    def self.ai_worker_mode
+      cached_value("ai_worker_mode", default_worker_mode)
+    end
+
+    def self.ai_worker_fibers
+      cached_value("ai_worker_fibers", default_worker_fibers).to_i
+    end
+
+    def self.ai_worker_threads
+      cached_value("ai_worker_threads", default_worker_threads).to_i
+    end
+
     # Cache expiry time for settings
     CACHE_EXPIRY = 5.minutes
 
@@ -99,6 +139,7 @@ module Collavre
     def self.clear_all_cache
       # Clear known setting keys
       %w[
+        ai_worker_mode ai_worker_fibers ai_worker_threads
         read_agent_runtime_states help_menu_link max_login_attempts
         lockout_duration_minutes session_timeout_minutes password_min_length
         password_reset_rate_limit password_reset_rate_period_minutes

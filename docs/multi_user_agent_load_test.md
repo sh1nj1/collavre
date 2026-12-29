@@ -59,7 +59,8 @@ Knobs: `PERF_USERS`, `PERF_AGENTS`, `PERF_LLM_SECONDS`, `PERF_TIMEOUT`,
 
 ## Fiber worker
 
-Set `AI_AGENT_FIBERS=40` and restart the Rails processes that run Solid Queue.
+Admin > Performance defaults to 40 fibers. Saved values override AI_AGENT_FIBERS
+and AI_AGENT_THREADS. Restart Solid Queue (Puma for embedded workers) after changes.
 The dedicated AI queue then uses Solid Queue's native fiber pool. Each job
 keeps its claim, cancellation and retry semantics until it finishes. Net::HTTP
 socket waits and reverse tunnel sleeps yield to the same scheduler. The
@@ -72,8 +73,9 @@ executor state and database leases separate for each job. Prompt construction
 can lease a connection via closure_tree. The adapters return idle primary
 leases before waiting and preserve open transactions. Pool sizing still
 depends on simultaneous database work. A fiber does not reserve a connection
-for its lifetime. Leave the variable unset or set it to zero and restart to
-restore the thread pool and default Rails isolation.
+for its lifetime. Select Thread in Performance or set AI_AGENT_FIBERS=0
+before saving settings to use threads. Rails keeps fiber isolation in both modes.
+Use a database without saved performance settings for the ENV comparisons below.
 
 Run each variant with the same database pool and fresh local data directories.
 The default route exercises an OpenAI-compatible provider. The other modes
