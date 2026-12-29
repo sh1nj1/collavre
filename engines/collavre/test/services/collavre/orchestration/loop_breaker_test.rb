@@ -54,7 +54,6 @@ module Collavre
         breaker = LoopBreaker.new(@context)
         result = breaker.check
 
-        assert result.safe?
         assert_not result.should_break?
       end
 
@@ -114,7 +113,7 @@ module Collavre
 
         result = breaker.check
 
-        assert result.safe?
+        assert_not result.should_break?
       end
 
       test "checks a prospective interaction without recording it" do
@@ -133,7 +132,7 @@ module Collavre
 
         assert result.should_break?
         assert_equal :ping_pong, result.reason
-        assert breaker.check.safe?
+        assert_not breaker.check.should_break?
       end
 
       test "detects creative retry exceeded" do
@@ -163,7 +162,7 @@ module Collavre
 
         result = breaker.check
 
-        assert result.safe?
+        assert_not result.should_break?
       end
 
       test "detects task timeout" do
@@ -199,7 +198,7 @@ module Collavre
         Task.create!(name: "Long", status: "running", agent: @agent1, topic_id: topic.id,
                      created_at: 5.hours.ago, updated_at: Time.current)
 
-        assert LoopBreaker.new(context, policy_resolver: PolicyResolver.new(context)).check.safe?
+        assert_not LoopBreaker.new(context, policy_resolver: PolicyResolver.new(context)).check.should_break?
       end
 
       test "allows tasks within timeout" do
@@ -222,7 +221,7 @@ module Collavre
 
         result = breaker.check
 
-        assert result.safe?
+        assert_not result.should_break?
       end
 
       test "detects token spike" do
@@ -251,7 +250,7 @@ module Collavre
 
         result = breaker.check
 
-        assert result.safe?
+        assert_not result.should_break?
       end
 
       private

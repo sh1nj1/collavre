@@ -25,10 +25,6 @@ module Collavre
         def should_break?
           should_break
         end
-
-        def safe?
-          !should_break
-        end
       end
 
       def initialize(context, policy_resolver: nil)

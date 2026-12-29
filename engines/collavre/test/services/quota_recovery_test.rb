@@ -169,7 +169,7 @@ class QuotaRecoveryTest < ActiveSupport::TestCase
     breaker = Collavre::Orchestration::LoopBreaker.new(context, policy_resolver: resolver)
     Rails.stub :cache, ActiveSupport::Cache::MemoryStore.new do
       2.times do |index|
-        assert breaker.check.safe?
+        assert_not breaker.check.should_break?
         context["comment"]["id"] += index
         assert Collavre::Quota::PendingDispatch.call(@agent, "comment_created", context, 1.hour.from_now)
         assert_nil Collavre::Quota::PendingDispatch.call(@agent, "comment_created", context, 1.hour.from_now)
@@ -184,7 +184,7 @@ class QuotaRecoveryTest < ActiveSupport::TestCase
     resolver = Struct.new(:loop_breaker_config).new({ "enabled" => true, "creative_retry_threshold" => 1 })
     Rails.stub :cache, ActiveSupport::Cache::MemoryStore.new do
       assert Collavre::Quota::PendingDispatch.call(@agent, "comment_created", context, 1.hour.from_now)
-      assert Collavre::Orchestration::LoopBreaker.new(context, policy_resolver: resolver).check.safe?
+      assert_not Collavre::Orchestration::LoopBreaker.new(context, policy_resolver: resolver).check.should_break?
     end
   end
 
