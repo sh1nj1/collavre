@@ -98,6 +98,8 @@ module Collavre
       def outline
         # Expand each source once to bound cycles and keep section IDs unique.
         seen = Set[@site.root.id]
+        # The navigation rows cached for the root would lead back to this page.
+        @children.delete(@site.root.id)
         level = [ @site.page ]
         MAX_DEPTH.times do
           parents = level.select { |row| seen.add?(row.origin_id || row.id) }

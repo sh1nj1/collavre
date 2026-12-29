@@ -130,6 +130,16 @@ module Collavre
       assert_equal [ link.id ], search("gazelle", locale: "en").pluck("page")
     end
 
+    test "a page linking above its guide shows the guide without repeating its pages" do
+      parent = block("Library")
+      publish(parent)
+      @root.update!(parent: parent)
+      link = Creative.create!(user: users(:one), parent: @last, origin: parent)
+      get path(@last)
+      assert_response :success
+      assert_equal [ "c-#{link.id}", "c-#{@root.id}" ], css_select("main section[id]").pluck("id")
+    end
+
     test "a link outside the guide cannot be opened through its address" do
       link = Creative.create!(user: users(:one), parent: @last, origin: @outside)
       get path(@root, linked_page: link.id)
