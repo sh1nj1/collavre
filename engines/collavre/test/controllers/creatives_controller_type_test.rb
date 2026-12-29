@@ -312,6 +312,24 @@ class CreativesControllerTypeTest < ActionDispatch::IntegrationTest
     assert_equal "project", @creative.reload.creative_type
   end
 
+  test "stale metadata saves cannot drop, revert or restore a template preset" do
+    save_metadata = lambda do |data|
+      patch update_metadata_creative_path(@creative), params: { data: data.to_json }, as: :json
+      assert_response :success
+      assert_equal "edited", @creative.reload.data["label"]
+    end
+
+    @creative.update!(description: "Handbook", data: { "kind" => "template", "template_preset" => "docs" })
+    save_metadata.call({ label: "edited" })
+    assert_equal "docs", @creative.data["template_preset"]
+    save_metadata.call({ label: "edited", template_preset: "custom" })
+    assert_equal "docs", @creative.data["template_preset"]
+
+    @creative.update!(data: {})
+    save_metadata.call({ label: "edited", template_preset: "docs" })
+    assert_not @creative.data.key?("template_preset")
+  end
+
   test "stale body and metadata requests preserve a newly committed type" do
     [ :body, :metadata ].each do |request|
       @creative.update!(data: {})
