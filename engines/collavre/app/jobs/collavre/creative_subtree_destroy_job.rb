@@ -47,11 +47,23 @@ module Collavre
       end
     end
 
-    # Links removed with their origin leave parents elsewhere in the tree, which
-    # need new progress as much as the ancestors of the deleted root.
+    # Every creative ProgressService can reach from the removed ones: parents of
+    # links removed with their origin, and parents of links to those ancestors.
+    # The page updates a link's row from the entry of the creative it names as its
+    # origin, so a link gets an entry only when another link points to it.
     def surviving_ancestor_ids(removing, user)
-      ids = CreativeHierarchy.where(descendant_id: removing).distinct.pluck(:ancestor_id) - removing
-      Creatives::PermissionFilter.new(user: user).readable_ids(ids)
+      seen = removing.to_set
+      affected = Set.new
+      frontier = removing
+      while frontier.any?
+        reached = CreativeHierarchy.where(descendant_id: frontier).distinct.pluck(:ancestor_id).reject { |id| seen.include?(id) }
+        seen.merge(reached)
+        affected.merge(reached - frontier)
+        links = Creative.where(origin_id: reached).pluck(:id, :origin_id)
+        affected.merge(links.map(&:last))
+        frontier = links.map(&:first).reject { |id| seen.include?(id) }
+      end
+      Creatives::PermissionFilter.new(user: user).readable_ids(affected)
     end
 
     # A parent that lost its last visible child becomes toggleable, so a number

@@ -107,6 +107,26 @@ class CreativeDeleteMenuTest < ActionDispatch::IntegrationTest
     assert_not_includes controls.fetch(branch.id), "data-progress-toggle"
   end
 
+  test "the outcome follows progress through links to surviving ancestors, including a cycle" do
+    @child.update!(progress: 1)
+    Creative.create!(user: @user, parent: @parent, description: "Unfinished sibling")
+    middle, top = [ "Middle branch", "Top branch" ].map { |name| Creative.create!(user: @user, description: name) }
+    link = Creative.create!(user: @user, parent: middle, origin: @parent)
+    Creative.create!(user: @user, parent: top, origin: middle)
+    Creative.create!(user: @user, parent: @parent, origin: top)
+    chain = Creative.create!(user: @user, description: "Chained branch")
+    chained_link = Creative.create!(user: @user, parent: chain, origin: link)
+    private_branch = Creative.create!(user: users(:two), description: "Private branch")
+    Creative.create!(user: users(:two), parent: private_branch, origin: @parent)
+    job = Collavre::CreativeSubtreeDestroyJob.new(@creative.id, @user.id)
+    job.perform_now
+
+    progress = job.class.outcome(@user, job.job_id)[:ancestors].to_h { |ancestor| [ ancestor[:id], ancestor[:progress] ] }
+    # A link has its own entry only when another link names it as the origin.
+    assert_equal [ @parent, middle, top, link, chain ].to_h { |creative| [ creative.id, creative.reload.progress ] }, progress
+    assert_not_includes progress, chained_link.id
+  end
+
   test "menu renders the parent with only the pending root while deletion is queued" do
     @original_adapter = ActiveJob::Base.queue_adapter
     ActiveJob::Base.queue_adapter = :test
