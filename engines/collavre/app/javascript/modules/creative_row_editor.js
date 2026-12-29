@@ -6,7 +6,7 @@ import { confirmDialog } from '../lib/utils/dialog'
 import { createEditorSession, bindSessionActions } from './creative_row_editor/session'
 import { stopSessionEditingPing } from './creative_row_editor/editing_presence'
 import { bindProgressInput } from './creative_row_editor/progress_input'
-import { onLexicalChange, bindMarkdownControls, seedTypeDescription } from './creative_row_editor/markdown_mode'
+import { onLexicalChange, bindMarkdownControls, seedTemplateSource } from './creative_row_editor/markdown_mode'
 import { bindSlideNotice } from './creative_row_editor/slide_lock'
 import { bindMetadataPopup } from './creative_row_editor/metadata_popup'
 import { handleUploadStateChange, uploadControls } from './creative_row_editor/upload_state'
@@ -179,8 +179,8 @@ function setupEditorSession() {
   startApiQueue();
   bindDraftGuards(session);
   stopActiveEditingPing = () => stopSessionEditingPing(session);
-  session.typeEditor = new CreativeTypeEditor(session.form, preset => {
-    if (preset === 'docs') seedTypeDescription(session, 'Docs');
+  session.typeEditor = new CreativeTypeEditor(session.form, source => {
+    if (source) seedTemplateSource(session, source);
     session.scheduleSave({ immediate: session.typeEditor.value !== undefined });
   }, () => session.saveQueue.saving);
 

@@ -21,10 +21,11 @@ export class CreativeTypeEditor {
     // Like the type, a preset is only submitted once picked, so an unrelated
     // save cannot restore one that was changed elsewhere in the meantime.
     this.presetField = this.presets?.querySelector('[type=hidden]')
-    this.presets?.addEventListener('change', event => {
+    this.presets?.addEventListener('click', event => {
+      if (!event.target.matches('input[type=radio]')) return
       this.submitPreset(event.target.value)
       this.field.disabled = false
-      onChange(event.target.value)
+      onChange(event.target.dataset.source)
     })
     this.options = JSON.parse(this.root.dataset.options)
     this.popup = new SearchCombobox(this.root.querySelector('.common-popup'), {

@@ -20,7 +20,7 @@ en:
       preview:
         preset: Template preset
         docs_title: Docs
-        docs_hint: Documentation with navigation and search. You can rename it anytime.
+        docs_hint: Copy the Docs Liquid layout with navigation and search into the body. You can edit the name and code.
         title: Template preview
         open: Open in new window
         view_as: "View with %{name} template"

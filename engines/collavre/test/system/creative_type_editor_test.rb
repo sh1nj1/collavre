@@ -38,11 +38,20 @@ class CreativeTypeEditorTest < ApplicationSystemTestCase
     assert_type_saved "template"
     choose "Docs"
     assert_type_saved "template"
-    assert_selector ".lexical-content-editable", text: "Type selector test"
+    source = Collavre::PublicDocs::TemplateSource
+    body = find("#markdown-editor-textarea").value
+    assert_includes body, "Type selector test"
+    assert_includes body, source.built_in("docs")
+    assert_equal source.built_in("docs").strip, source.read(@creative.reload) { true }.strip
     assert_equal "docs", @creative.reload.data["template_preset"]
     find("#inline-close").click
-    open_editor
+    open_editor(source: true)
     assert_checked_field "Docs"
+    assert_equal body, find("#markdown-editor-textarea").value
+    fill_in "markdown-editor-textarea", with: body.sub("mast", "custom-header")
+    assert page.evaluate_async_script("window.creativeRowEditor.flush().then(arguments[0])")
+    assert_includes source.read(@creative.reload) { true }, "custom-header"
+    assert_equal source.built_in("docs"), source.read(@creative) { false }
   end
 
   test "a direct body save keeps a preset changed elsewhere while the editor is open" do
@@ -176,11 +185,13 @@ class CreativeTypeEditorTest < ApplicationSystemTestCase
     end
   end
 
-  def open_editor
+  def open_editor(source: false)
     visit collavre.creatives_path
     row = find("#creative-#{@creative.id}")
     row.find(".creative-content").hover
     row.find(".edit-inline-btn").click
+    return assert_selector("#markdown-editor-textarea") if source
+
     assert_selector "[data-editor-ready=true] .lexical-content-editable:focus"
   end
 end

@@ -43,7 +43,8 @@
       <div class="workflow-rule-template-list">
         <% Collavre::PublicDocs::TemplateSource::BUILT_IN.each do |key| %>
           <label class="workflow-rule-template">
-            <strong><input type="radio" name="template_preset_choice" value="<%= key %>">
+            <strong><input type="radio" name="template_preset_choice" value="<%= key %>"
+                           data-source="<%= Collavre::PublicDocs::TemplateSource.built_in(key) %>">
               <%= t("collavre.public_docs.preview.#{key}_title") %></strong>
             <small><%= t("collavre.public_docs.preview.#{key}_hint") %></small>
           </label>
