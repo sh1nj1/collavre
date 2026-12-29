@@ -23,6 +23,9 @@ class AdminSettingsControllerTest < ActionDispatch::IntegrationTest
 
   test "performance saves both pool sizes and rejects invalid counts atomically" do
     sign_in_as(@admin, password: "password")
+    fibers, threads = ENV.values_at("AI_AGENT_FIBERS", "AI_AGENT_THREADS")
+    ENV.delete("AI_AGENT_FIBERS")
+    ENV.delete("AI_AGENT_THREADS")
     path = collavre.admin_performance_path
     get path
     assert_response :success
@@ -39,6 +42,9 @@ class AdminSettingsControllerTest < ActionDispatch::IntegrationTest
     patch path, params: { ai_worker_mode: "fiber" }
     assert_redirected_to path
     assert_equal({ fibers: 25 }, SystemSetting.ai_worker_pool)
+  ensure
+    ENV["AI_AGENT_FIBERS"] = fibers
+    ENV["AI_AGENT_THREADS"] = threads
   end
 
   test "should update settings" do

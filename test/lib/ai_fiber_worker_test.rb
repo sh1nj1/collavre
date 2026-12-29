@@ -29,6 +29,34 @@ class AiFiberWorkerTest < ActiveSupport::TestCase
     ENV["AI_AGENT_FIBERS"] = original
   end
 
+  test "one Solid Queue thread starts clean after a cancelled turn" do
+    idle = Queue.new
+    pool = SolidQueue::ThreadPool.new(1, on_idle: -> { idle << true })
+    observations = Queue.new
+    execution = Struct.new(:perform_block) do
+      def perform
+        perform_block.call
+      end
+    end
+    pool.post(execution.new(lambda do
+      Current.user = "cancelled"
+      Current.mcp_task_id = 123
+      Current.agent_turn = "first"
+      raise Collavre::CancelledError
+    rescue Collavre::CancelledError
+      observations << Thread.current
+    end))
+    assert idle.pop(timeout: 5)
+    pool.post(execution.new(lambda do
+      observations << [ Thread.current, Current.user, Current.mcp_task_id, Current.agent_turn ]
+    end))
+    assert idle.pop(timeout: 5)
+    assert_equal [ observations.pop(true), nil, nil, nil ], observations.pop(true)
+  ensure
+    pool&.shutdown
+    pool&.wait_for_termination(5)
+  end
+
   test "interleaved RubyLLM streams isolate lifecycle, user, task and turn even on cancellation" do
     @server = Perf::FakeLlmServer.new(stream_seconds: 0.3, chunks: 4).start
     results = Async do |parent|

@@ -69,6 +69,7 @@ import GatewayBeaconController from "./gateway_beacon_controller"
 import GatewayCheckController from "./gateway_check_controller"
 import AgentConnectionController from "./agent_connection_controller"
 import AgentVendorController from "./agent_vendor_controller"
+import WorkerPoolController from "./worker_pool_controller"
 import PromptMeterController from "./prompt_meter_controller"
 import DesktopProxySetupController from "./desktop_proxy_setup_controller"
 import CreativeHistoryDetailController from "./creative_history_detail_controller"
@@ -130,6 +131,7 @@ export {
   GatewayCheckController,
   AgentConnectionController,
   AgentVendorController,
+  WorkerPoolController,
   PromptMeterController,
   DesktopProxySetupController,
   CreativeHistoryDetailController,
@@ -178,6 +180,7 @@ function registerAgentSettingsControllers(application) {
   application.register("gateway-beacon", GatewayBeaconController)
   application.register("agent-connection", AgentConnectionController)
   application.register("agent-vendor", AgentVendorController)
+  application.register("worker-pool", WorkerPoolController)
   application.register("prompt-meter", PromptMeterController)
   application.register("tool-category", ToolCategoryController)
 }

@@ -116,6 +116,7 @@ en:
       ai_worker_mode_hint: "Restart Solid Queue after saving. If it runs inside Puma, restart Puma. Saved settings override environment variables."
       ai_worker_fibers: "Fiber concurrency"
       ai_worker_fibers_hint: "Used in Fiber mode. Default is 40."
+      ai_worker_pool_warning: "Current database pool size is %{size}. Set DB_POOL to at least __REQUIRED__ before restarting the worker."
       ai_worker_threads: "Thread concurrency"
       ai_worker_threads_hint: "Used in Thread mode. Default is 12. Check database pool capacity before increasing it."
       invalid_worker_count: "Enter a whole number between 1 and %{max}."

@@ -116,6 +116,7 @@ ko:
       ai_worker_mode_hint: "저장 후 Solid Queue를 재시작하세요. Puma에서 함께 실행 중이면 Puma를 재시작하세요. 저장한 설정이 환경변수보다 우선합니다."
       ai_worker_fibers: "Fiber 동시 실행 수"
       ai_worker_fibers_hint: "Fiber 방식에서 사용합니다. 기본값은 40입니다."
+      ai_worker_pool_warning: "현재 DB 연결 풀 크기는 %{size}입니다. 워커 재시작 전에 DB_POOL을 __REQUIRED__ 이상으로 설정하세요."
       ai_worker_threads: "Thread 동시 실행 수"
       ai_worker_threads_hint: "Thread 방식에서 사용합니다. 기본값은 12입니다. 늘리기 전에 DB 연결 풀 크기를 확인하세요."
       invalid_worker_count: "1에서 %{max} 사이의 정수를 입력하세요."
