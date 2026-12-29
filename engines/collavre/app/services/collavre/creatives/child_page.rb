@@ -3,25 +3,9 @@ module Collavre
     class ChildPage
       PAGE_SIZE = 50
       INITIAL_ROW_TARGET = 40
-
-      # Amortize the full filter pass when scrolling through large results.
       CONTINUATION_ROW_TARGET = 200
 
-      attr_reader :branch_filters, :remaining
-
-      # Filtered paths can cross a page boundary at any depth, even on a
-      # continuation. Browse trees only bound the first expanded page.
-      def self.for_tree(pagination, rows, children_index, params, filtered:, first_page:, &expanded)
-        return unless pagination&.key?(:next_cursor)
-
-        if filtered
-          filters = params.slice(*FilterState::FILTER_KEYS.map(&:to_s), "search_mode")
-        elsif !first_page || params["cursor"].present? || rows.none?(&expanded)
-          return
-        end
-        continuing = filtered && (params["cursor"].present? || params.key?("tree_root_id"))
-        new(pagination, rows.size, children_index, filters, continuing)
-      end
+      attr_reader :remaining, :branch_filters
 
       # Bound materialization before the batched level reads. Deeper branches
       # can still displace siblings during the final depth-first walk.
@@ -37,8 +21,9 @@ module Collavre
         rows
       end
 
-      def initialize(pagination, root_count, children_index, filters, continuing)
-        @branch_filters = filters
+      def initialize(pagination, root_count, children_index, params)
+        continuing = params["cursor"].present? || params.key?("tree_root_id")
+        @branch_filters = params.slice(*FilterState::FILTER_KEYS.map(&:to_s), "search_mode")
         @children_index = children_index
         @pagination = pagination
         @root_count = root_count
@@ -77,7 +62,9 @@ module Collavre
         "#{row.sequence},#{row.id}"
       end
 
-      def self.call(scope, cursor:)
+      def self.call(scope, cursor:, paged:)
+        return [ scope.to_a, {} ] unless paged
+
         if cursor.present?
           cursor = /\A(-?\d{1,19}),([0-9]{1,19})\z/.match(cursor.to_s)
           raise ActionController::BadRequest unless cursor
@@ -86,10 +73,11 @@ module Collavre
         end
 
         rows = scope.limit(PAGE_SIZE + 1).to_a
-        return [ rows, nil ] if rows.size <= PAGE_SIZE
-
-        rows.pop
-        [ rows, cursor_for(rows.last) ]
+        if rows.size > PAGE_SIZE
+          rows.pop
+          next_cursor = cursor_for(rows.last)
+        end
+        [ rows, { has_more: next_cursor.present?, next_cursor: next_cursor } ]
       end
     end
   end

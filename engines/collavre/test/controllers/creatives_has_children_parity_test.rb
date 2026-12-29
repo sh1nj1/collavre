@@ -201,6 +201,24 @@ class CreativesHasChildrenParityTest < ActionDispatch::IntegrationTest
     refute response.parsed_body.dig("pagination", "has_more")
   end
 
+  test "browse continuations also resume a nested branch beyond the continuation limit" do
+    parent = Creative.create!(user: @user, parent: @root, description: "Parent")
+    branch = Creative.create!(user: @user, parent: parent, description: "Branch")
+    UserCreativePreference.create!(user: @user, creative: @root, expanded_status: { branch.id.to_s => true })
+    limit = Collavre::Creatives::ChildPage::CONTINUATION_ROW_TARGET
+    ids = Creative.insert_all!(Array.new(limit) do |i|
+      { user_id: @user.id, parent_id: branch.id, description: "Child", sequence: i }
+    end).rows.flatten
+
+    rows = expand(parent, tree_root_id: @root.id, level: 2)
+    assert_equal ids.take(limit - 1), rows.first.dig("children_container", "nodes").pluck("id")
+    pending = response.parsed_body.fetch("branches").sole
+    assert_equal branch.id, pending.fetch("id")
+    rest = expand(branch, tree_root_id: @root.id, level: 3, cursor: pending.fetch("next_cursor"))
+    assert_equal [ ids.last ], rest.pluck("id")
+    refute response.parsed_body.key?("branches")
+  end
+
   test "nested continuations keep workspace expansions and tied sibling order" do
     parent = Creative.create!(user: @user, parent: @root, description: "Parent")
     inner, later = Array.new(2) { Creative.create!(user: @user, parent: parent, description: "Inner") }

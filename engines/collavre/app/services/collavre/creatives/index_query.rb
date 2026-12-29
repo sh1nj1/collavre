@@ -54,7 +54,7 @@ module Creatives
     # Branch continuations need the original search scope, including linked
     # origins, but do not need to load its top-level rows again.
     def tree_filter
-      FilterPipeline.new(user: user, params: params, scope: @scope || determine_scope).call
+      filter_pipeline.call if any_filter_active?
     end
 
     private
@@ -79,20 +79,21 @@ module Creatives
       (params[:search].present? || params[:reaction_emoji].present? || params[:comment] == "true") && params[:search_mode] != "tree"
     end
 
-    def handle_filtered_query
-      scope = @scope || determine_scope
-      return hybrid_results(scope) if hybrid_search?
+    def filter_pipeline
+      FilterPipeline.new(user: user, params: params, scope: @scope || determine_scope)
+    end
 
-      pipeline = FilterPipeline.new(user: user, params: params, scope: scope)
+    def handle_filtered_query
+      return hybrid_results(@scope || determine_scope) if hybrid_search?
 
       # The picker's flat search (simple mode) only renders matched rows ranked
       # and capped; ancestors, progress_map and overall_progress are full-page
       # concerns it never reads (breadcrumbs are resolved separately). Skip that
       # work — and the per-row readable? N+1 — so a 2-char query in a large tree
       # caps before doing unbounded resolution.
-      return simple_search_result(pipeline) if simple_search?
+      return simple_search_result(filter_pipeline) if simple_search?
 
-      result = pipeline.call
+      result = filter_pipeline.call
 
       # The comment ("Chats") path still returns a pagination object on an empty
       # match so the client gets consistent metadata; other filters short-circuit.
@@ -275,10 +276,8 @@ module Creatives
     end
 
     def tree_rows(scope)
-      return { creatives: scope.to_a } unless params[:tree_page]
-
-      rows, cursor = ChildPage.call(scope, cursor: params[:cursor])
-      { creatives: rows, pagination: { has_more: cursor.present?, next_cursor: cursor } }
+      rows, page = ChildPage.call(scope, cursor: params[:cursor], paged: params[:tree_page])
+      { creatives: rows, pagination: page.presence }
     end
 
     def handle_root_query
