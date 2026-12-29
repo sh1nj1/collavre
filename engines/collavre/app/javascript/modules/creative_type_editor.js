@@ -149,17 +149,20 @@ export class CreativeTypeEditor {
     return this.presetField?.matches(':enabled') ? this.presetField.value : undefined
   }
 
+  // Whether a type or preset picked during the save still has to be sent.
+  keepsNewerPick(value, savedPreset, preset) {
+    if (this.templatePreset !== undefined && this.templatePreset !== savedPreset) return true
+    if (this.value === undefined || this.field.value === value) return false
+    // The saved type dropped the preset; a template restored mid-save sends it again.
+    if (this.baseline !== 'template' && this.field.value === 'template' && preset) this.submitPreset(preset.value)
+    return true
+  }
+
   saved(data, value, savedPreset) {
     if (!this.root) return
     this.baseline = data.creative_type ?? this.baseline
-    // A preset may have been picked while the type-only save was in flight.
     const preset = this.presets?.querySelector('input:checked')
-    if (this.templatePreset !== undefined && this.templatePreset !== savedPreset) return this.restoreLabel()
-    if (this.value !== undefined && this.field.value !== value) {
-      // The saved type dropped the preset; a template restored mid-save sends it again.
-      if (this.baseline !== 'template' && this.field.value === 'template' && preset) this.submitPreset(preset.value)
-      return this.restoreLabel()
-    }
+    if (this.keepsNewerPick(value, savedPreset, preset)) return this.restoreLabel()
     if (this.baseline !== 'template' && preset) preset.checked = false
     if (this.presetField) this.presetField.disabled = true
     this.error.textContent = ''
