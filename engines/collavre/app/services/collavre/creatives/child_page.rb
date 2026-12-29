@@ -4,25 +4,45 @@ module Collavre
       PAGE_SIZE = 50
       INITIAL_ROW_TARGET = 40
 
+      # Amortize the full filter pass when scrolling through large results.
+      CONTINUATION_ROW_TARGET = 200
+
+      attr_reader :branch_filters, :remaining
+
+      # Filtered paths can cross a page boundary at any depth, even on a
+      # continuation. Browse trees only bound the first expanded page.
+      def self.for_tree(pagination, rows, children_index, params, filtered:, first_page:, &expanded)
+        return unless pagination&.key?(:next_cursor)
+
+        if filtered
+          filters = params.slice(*FilterState::FILTER_KEYS.map(&:to_s), "search_mode")
+        elsif !first_page || params["cursor"].present? || rows.none?(&expanded)
+          return
+        end
+        continuing = filtered && (params["cursor"].present? || params.key?("tree_root_id"))
+        new(pagination, rows.size, children_index, filters, continuing)
+      end
+
       # Bound materialization before the batched level reads. Deeper branches
       # can still displace siblings during the final depth-first walk.
-      def self.limit_expanded(rows, children_index, &expanded)
+      def limit_expanded(rows, &expanded)
         branches = rows.select(&expanded)
         ActiveRecord::Associations::Preloader.new(records: branches, associations: :origin).call
-        children_index.index(branches)
+        @children_index.index(branches)
         count = 0
         rows.each_with_index do |row, i|
-          count += 1 + children_index.child_ids(row).size
-          return rows.take(i + 1) if count >= INITIAL_ROW_TARGET
+          count += 1 + @children_index.child_ids(row).size
+          return rows.take(i + 1) if count >= remaining
         end
         rows
       end
 
-      def initialize(pagination, root_count, children_index)
+      def initialize(pagination, root_count, children_index, filters, continuing)
+        @branch_filters = filters
         @children_index = children_index
         @pagination = pagination
         @root_count = root_count
-        @remaining = INITIAL_ROW_TARGET
+        @remaining = continuing ? CONTINUATION_ROW_TARGET : INITIAL_ROW_TARGET
       end
 
       # Unwind in reading order: the innermost unfinished list resumes

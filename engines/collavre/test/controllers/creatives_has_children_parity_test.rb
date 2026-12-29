@@ -97,6 +97,55 @@ class CreativesHasChildrenParityTest < ActionDispatch::IntegrationTest
     end
   end
 
+  test "global progress continuations recheck permissions and membership" do
+    branch = Creative.create!(user: @user, parent: @root, description: "Branch")
+    task = Creative.create!(user: @user, parent: branch, description: "Task", progress: 0.0)
+    private_root = Creative.create!(user: @other, description: "Private")
+    path = collavre.children_creative_path(branch, format: :json, level: 2, max_progress: "0.99")
+    headers = { "X-Tree-Page" => "1" }
+
+    get path, params: { tree_root_id: private_root.id }, headers: headers
+    assert_response :forbidden
+    get path, params: { tree_root_id: "" }, headers: headers
+    assert_response :success
+    assert_equal [ task.id ], response.parsed_body.fetch("creatives").pluck("id")
+
+    Creative.where(id: [ branch.id, task.id ]).update_all(progress: 1.0)
+    get path, params: { tree_root_id: "" }, headers: headers
+    assert_response :success
+    assert_empty response.parsed_body.fetch("creatives")
+  end
+
+  test "progress pages resume inside a branch with the original filter and then resume siblings" do
+    branch = Creative.create!(user: @user, parent: @root, description: "Branch", sequence: 1)
+    matches = Array.new(42) do |i|
+      Creative.create!(user: @user, parent: branch, description: "Done", progress: 1.0, sequence: i)
+    end
+    Creative.create!(user: @user, parent: branch, description: "Open", progress: 0.0, sequence: 43)
+    Creative.create!(user: @other, parent: branch, description: "Hidden", progress: 1.0, sequence: 44)
+    sibling = Creative.create!(user: @user, parent: @root, description: "Sibling", progress: 1.0, sequence: 2)
+    path = collavre.creatives_path(format: :json, id: @root.id, min_progress: 1, max_progress: 1)
+    headers = { "X-Tree-Page" => "1" }
+
+    get path
+    assert_response :success
+    full = response.parsed_body.fetch("creatives")
+    assert_equal matches.map(&:id), full.first.dig("children_container", "nodes").pluck("id")
+    get path, headers: headers
+    assert_response :success
+    page = response.parsed_body
+    container = page.dig("creatives", 0, "children_container")
+    assert_equal matches.first(39).map(&:id), container.fetch("nodes").pluck("id")
+    cursor = page.dig("pagination", "branches", 0, "next_cursor")
+    get container.fetch("load_url"), params: { tree_root_id: @root.id, cursor: cursor }, headers: headers, as: :json
+    assert_response :success
+    assert_equal matches.last(3).map(&:id), response.parsed_body.fetch("creatives").pluck("id")
+    get path, params: { cursor: page.dig("pagination", "next_cursor") }, headers: headers
+    assert_response :success
+    assert_equal [ sibling.id ], response.parsed_body.fetch("creatives").pluck("id")
+    refute response.parsed_body.dig("pagination", "has_more")
+  end
+
   test "direct tree pages preserve order and permissions across a tied cursor" do
     Creative.create!(user: @other, parent: @root, description: "Hidden")
     Creative.create!(user: @user, parent: @root, description: "Archived", archived_at: Time.current)

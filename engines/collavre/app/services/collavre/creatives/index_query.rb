@@ -51,6 +51,12 @@ module Creatives
       )
     end
 
+    # Branch continuations need the original search scope, including linked
+    # origins, but do not need to load its top-level rows again.
+    def tree_filter
+      FilterPipeline.new(user: user, params: params, scope: @scope || determine_scope).call
+    end
+
     private
 
     attr_reader :user, :params
@@ -102,7 +108,7 @@ module Creatives
     end
 
     def filtered_rows(result)
-      return { creatives: determine_start_nodes(result.allowed_ids) } unless flat_filter_results?
+      return tree_rows(determine_start_nodes(result.allowed_ids)) unless flat_filter_results?
       return comment_chats_page(result.matched_ids) if params[:comment] == "true"
 
       rows = Creative.where(id: result.matched_ids.to_a).order(:sequence).select { |c| readable?(c) }
@@ -265,19 +271,14 @@ module Creatives
 
       children = creative.visible_children(user)
       children = children.active unless params[:show_archived]
-      if params[:tree_page]
-        children, cursor = ChildPage.call(children, cursor: params[:cursor])
-        pagination = { has_more: cursor.present?, next_cursor: cursor }
-      end
+      tree_rows(children).merge(parent: creative)
+    end
 
-      {
-        creatives: children.to_a,
-        pagination: pagination,
-        parent: creative,
-        allowed_ids: nil,
-        overall_progress: nil,
-        progress_map: nil
-      }
+    def tree_rows(scope)
+      return { creatives: scope.to_a } unless params[:tree_page]
+
+      rows, cursor = ChildPage.call(scope, cursor: params[:cursor])
+      { creatives: rows, pagination: { has_more: cursor.present?, next_cursor: cursor } }
     end
 
     def handle_root_query
@@ -332,21 +333,14 @@ module Creatives
     end
 
     def determine_start_nodes(allowed_ids)
-      allowed_ids_array = allowed_ids.map { |id| id.to_s.to_i }
-
       if params[:id]
         parent = Creative.find_by(id: params[:id])
-        return [] unless parent && readable?(parent)
+        return Creative.none unless parent && readable?(parent)
 
-        # A linked (shell) creative owns no children of its own: the tree it
-        # shows belongs to its origin, the same base determine_scope filters.
-        parent.effective_origin.children.where(id: allowed_ids_array).order(:sequence).to_a
-      else
-        # Root view: only show creatives with parent_id = nil
-        # This prevents Linked Creatives (which have parent_id) from appearing at root
-        # even if their ancestors are not in allowed_ids
-        Creative.where(id: allowed_ids_array, parent_id: nil).order(:sequence).to_a
+        # A shell displays the children of its origin.
+        parent_id = parent.effective_origin.id
       end
+      Creative.where(parent_id: parent_id, id: allowed_ids.to_a).order(:sequence, :id)
     end
 
     def readable?(creative)

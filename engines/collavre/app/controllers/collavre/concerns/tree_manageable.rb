@@ -72,6 +72,8 @@ module Collavre
         # Use private + no-store to prevent any caching (proxy or browser).
         response.headers["Cache-Control"] = "private, no-store"
 
+        return render_filtered_branch(parent) if filtered_continuation?
+
         has_filters = params[:tags].present? || params[:min_progress].present? || params[:max_progress].present?
         if has_filters
           result = Collavre::Creatives::IndexQuery.new(user: Current.user, params: params.merge(id: params[:id])).call
@@ -159,6 +161,31 @@ module Collavre
       def continuation_children(parent)
         scope = Creative.where(parent_id: parent.effective_origin.id).order(:sequence, :id)
         Creatives::PermissionResolver.new(Current.user).visible(scope)
+      end
+
+      def filtered_continuation?
+        params.key?(:tree_root_id) && request.headers["X-Tree-Page"] == "1" && Creatives::FilterState.new(params).active?
+      end
+
+      def render_filtered_branch(parent)
+        root = Creative.find(params[:tree_root_id]) if params[:tree_root_id].present?
+        return head :forbidden if root && !root.has_permission?(Current.user, :read)
+
+        query = index_query_params.merge(id: root&.id)
+        result = Creatives::IndexQuery.new(user: Current.user, params: query).tree_filter
+        return render json: { creatives: [] } unless result.allowed_ids.include?(parent.id.to_s)
+
+        render_filtered_page(parent, result)
+      end
+
+      def render_filtered_page(parent, result)
+        scope = continuation_children(parent).where(id: result.allowed_ids.to_a)
+        scope = scope.active unless params[:show_archived] == "true"
+        rows, cursor = Creatives::ChildPage.call(scope, cursor: params[:cursor])
+        page = { next_cursor: cursor }
+        nodes = build_tree(rows, params: params, expanded_state_map: {}, level: params[:level].to_i,
+          pagination: page, allowed_creative_ids: result.allowed_ids, progress_map: result.progress_map)
+        render json: page.merge(creatives: nodes)
       end
 
       def render_children_json(parent, user_id, allowed_ids, progress_map)
