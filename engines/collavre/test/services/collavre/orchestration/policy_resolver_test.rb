@@ -246,7 +246,7 @@ module Collavre
           assert_equal "round_robin", resolver.arbitration_config["strategy"]
           assert_equal 3, resolver.topic_max_concurrent_jobs
           assert resolver.loop_breaker_enabled?
-          assert resolver.stuck_detection_enabled?
+          assert_equal true, resolver.resolve("stuck_detection")["enabled"]
           assert_nil resolver.collaboration_config["mention_rule"]
         end
       end

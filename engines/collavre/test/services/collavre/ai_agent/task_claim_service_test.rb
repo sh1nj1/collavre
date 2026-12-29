@@ -125,26 +125,29 @@ module Collavre
       test "a done task without a linked reply is not reported as dedup" do
         @task.update_columns(status: "done")
 
-        assert_equal TaskClaimService::CONFLICT_NOT_DELEGATED,
-                     @claim_service.conflict_reason(agent: @user, topic: @topic, requested_task_id: @task.id)
+        refused = reply
+
+        assert_equal :conflict, refused.status
+        assert_equal TaskClaimService::CONFLICT_NOT_DELEGATED, refused.body[:reason]
       end
 
       test "a reply from a stale generation of an unanswered task surfaces" do
         @task.update!(trigger_event_payload: Orchestration::ExecutionFence.stamp({}))
-        @claim_service.claim(agent: @user, topic: @topic, requested_task_id: @task.id, requested_generation: "stale")
 
-        assert_equal TaskClaimService::CONFLICT_NOT_DELEGATED,
-                     @claim_service.conflict_reason(agent: @user, topic: @topic, requested_task_id: @task.id)
+        refused = reply(generation: "stale")
+
+        assert_equal :conflict, refused.status
+        assert_equal TaskClaimService::CONFLICT_NOT_DELEGATED, refused.body[:reason]
       end
 
       private
 
-      def reply(text: "Completed")
+      def reply(text: "Completed", generation: nil)
         TaskReplyService.new(
           topic: @topic, current_user: @user, text: text, requested_task_id: @task.id,
           agent_resolver: ->(*) { @user },
           task_claimer: ->(agent, topic, id) {
-            @claim_service.claim(agent: agent, topic: topic, requested_task_id: id)
+            @claim_service.claim(agent: agent, topic: topic, requested_task_id: id, requested_generation: generation)
           },
           claim_service: @claim_service
         ).call

@@ -198,15 +198,6 @@ module Collavre
         @collaboration_config ||= merge_policies("collaboration")
       end
 
-      # Stuck detection settings
-      def stuck_detection_enabled?
-        stuck_detection_config["enabled"] == true
-      end
-
-      def stuck_detection_config
-        @stuck_detection_config ||= resolve("stuck_detection")
-      end
-
       # Generic resolve method for any policy type
       def resolve(policy_type)
         merge_policies(policy_type)
