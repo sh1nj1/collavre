@@ -105,6 +105,9 @@ class MobileLandscapeChatTest < ApplicationSystemTestCase
   test "wide landscape keeps workspace chat docked beside the creative" do
     page.driver.browser.execute_cdp("Emulation.setDeviceMetricsOverride",
       width: 854, height: 390, deviceScaleFactor: 1, mobile: false)
+    # Crossing the docking breakpoint reloads the chat, which replaces the topic
+    # chip mid-drag, so start from a settled page.
+    page.refresh
     assert_selector "#comments-popup.docked #comment_#{@comment.id}"
     target = find("#creative-#{@target.id}")
     assert_operator target.native.rect.x + target.native.rect.width, :<=, find("#comments-popup").native.rect.x

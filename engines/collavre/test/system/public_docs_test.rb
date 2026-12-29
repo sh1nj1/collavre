@@ -41,7 +41,8 @@ class PublicDocsSystemTest < ApplicationSystemTestCase
     text = page.evaluate_script("window.copied")
     assert text.start_with?("Start\n\nAccount\n\nAccount line 0"), text
     assert_no_match(/Finish/, text)
-    assert_selector ".toc button", text: I18n.t("collavre.public_docs.copy")
+    # The label returns after 2 seconds, exactly as long as the default wait.
+    assert_selector ".toc button", text: I18n.t("collavre.public_docs.copy"), wait: 5
 
     page.execute_script(<<~JS)
       Object.defineProperty(navigator, 'clipboard', { configurable: true, value: undefined })
