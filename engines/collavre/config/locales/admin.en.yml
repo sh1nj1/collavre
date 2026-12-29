@@ -3,6 +3,7 @@ en:
     title: "Admin Settings"
     tabs:
       general: "General"
+      performance: "Performance"
       security: "Security"
       ai: "AI"
       prompts: Internal prompts
@@ -110,6 +111,18 @@ en:
       screening_block_threshold_hint: "Block requests at or above this probability. Set it at least as high as the approval threshold."
       keep_loop_reconcile_grace_seconds: "Keep loop recovery grace period (seconds)"
       keep_loop_reconcile_grace_seconds_hint: "Wait this long after the last activity before moving an inactive /keep loop to waiting for user input. The default is 900 seconds."
+      ai_worker: "AI agent worker"
+      ai_worker_mode: "Execution mode"
+      ai_worker_mode_hint: "Restart Solid Queue after saving. If it runs inside Puma, restart Puma. Saved settings override environment variables."
+      ai_worker_fibers: "Fiber concurrency"
+      ai_worker_fibers_hint: "Used in Fiber mode. Default is 40."
+      ai_worker_pool_warning: "Current database pool size is %{size}. Set DB_POOL to at least __REQUIRED__ before restarting the worker."
+      ai_worker_threads: "Thread concurrency"
+      ai_worker_threads_hint: "Used in Thread mode. Default is 12. Check database pool capacity before increasing it."
+      invalid_worker_count: "Enter a whole number between 1 and %{max}."
+      ai_worker_modes:
+        fiber: "Fiber"
+        thread: "Thread"
       invalid_grace: "Enter a whole number from %{min} to %{max} seconds."
       password_reset_rate_limit: "Maximum requests"
       password_reset_rate_limit_hint: "Limit password reset requests from each IP address per period."

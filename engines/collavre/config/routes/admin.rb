@@ -2,7 +2,7 @@ scope "/admin", as: :admin do
   resource :prompts, only: [ :show, :update ], controller: "admin/prompts"
   get "/", to: "admin/settings#index", as: :settings
   patch "/", to: "admin/settings#update"
-  %w[security ai].each do |section|
+  %w[security ai performance].each do |section|
     get "/#{section}", to: "admin/settings#index", as: section, defaults: { section: section }
     patch "/#{section}", to: "admin/settings#update", defaults: { section: section }
   end

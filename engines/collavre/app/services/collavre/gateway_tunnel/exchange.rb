@@ -124,6 +124,7 @@ module Collavre
       end
 
       def pause(seconds)
+        AiClient::ProviderWait.release_connection
         sleep(seconds)
       end
     end

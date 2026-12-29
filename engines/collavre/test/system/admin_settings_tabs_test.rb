@@ -6,7 +6,20 @@ class AdminSettingsTabsTest < ApplicationSystemTestCase
     admin.update!(password: SystemHelpers::PASSWORD, email_verified_at: Time.current)
     sign_in_via_ui(admin)
     visit collavre.admin_settings_path
-    assert_selector ".tab-list .tab-button", count: 8 + Collavre::ViewExtensions.for_slot(:admin_tabs).size
+    assert_selector ".tab-list .tab-button", count: 9 + Collavre::ViewExtensions.for_slot(:admin_tabs).size
+    find(".tab-list a[href='#{collavre.admin_performance_path}']").click
+    select "Thread", from: "ai_worker_mode"
+    size = Collavre::ApplicationRecord.connection_pool.size
+    fill_in "ai_worker_threads", with: size.to_s
+    warning = I18n.t("admin.settings.ai_worker_pool_warning", size: size).sub("__REQUIRED__", (size + 2).to_s)
+    assert_selector "[role=alert]", text: warning
+    select "Fiber", from: "ai_worker_mode"
+    assert_no_text warning
+    fill_in "ai_worker_threads", with: (size - 2).to_s
+    select "Thread", from: "ai_worker_mode"
+    save_section(collavre.admin_performance_path)
+    assert_equal({ threads: size - 2 }, SystemSetting.ai_worker_pool)
+
     find(".tab-list a[href='#{collavre.admin_prompts_path}']").click
     within("details[id='prompt.agent']") do
       find("summary").click

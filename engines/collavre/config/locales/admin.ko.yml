@@ -3,6 +3,7 @@ ko:
     title: "관리자 설정"
     tabs:
       general: "일반"
+      performance: "성능"
       security: "보안"
       ai: "AI"
       prompts: 내부 프롬프트
@@ -110,6 +111,18 @@ ko:
       screening_block_threshold_hint: "인젝션 확률이 이 값 이상이면 요청을 차단합니다. 승인 기준 이상으로 설정하세요."
       keep_loop_reconcile_grace_seconds: "반복 작업 복구 유예 시간(초)"
       keep_loop_reconcile_grace_seconds_hint: "진행이 멈춘 /keep 반복 작업을 사용자 입력 대기 상태로 전환하기 전에 마지막 활동부터 기다리는 시간입니다. 기본값은 900초입니다."
+      ai_worker: "AI 에이전트 워커"
+      ai_worker_mode: "실행 방식"
+      ai_worker_mode_hint: "저장 후 Solid Queue를 재시작하세요. Puma에서 함께 실행 중이면 Puma를 재시작하세요. 저장한 설정이 환경변수보다 우선합니다."
+      ai_worker_fibers: "Fiber 동시 실행 수"
+      ai_worker_fibers_hint: "Fiber 방식에서 사용합니다. 기본값은 40입니다."
+      ai_worker_pool_warning: "현재 DB 연결 풀 크기는 %{size}입니다. 워커 재시작 전에 DB_POOL을 __REQUIRED__ 이상으로 설정하세요."
+      ai_worker_threads: "Thread 동시 실행 수"
+      ai_worker_threads_hint: "Thread 방식에서 사용합니다. 기본값은 12입니다. 늘리기 전에 DB 연결 풀 크기를 확인하세요."
+      invalid_worker_count: "1에서 %{max} 사이의 정수를 입력하세요."
+      ai_worker_modes:
+        fiber: "Fiber"
+        thread: "Thread"
       invalid_grace: "%{min}~%{max}초 사이의 정수를 입력하세요."
       password_reset_rate_limit: "최대 요청 수"
       password_reset_rate_limit_hint: "기간 내 IP 주소별 비밀번호 재설정 요청 수를 제한합니다."
