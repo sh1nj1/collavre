@@ -40,6 +40,7 @@ class CreativeTreeRow extends LitElement {
     archived: { type: Boolean, attribute: "archived", reflect: true },
     githubSource: { type: Boolean, attribute: "github-source", reflect: true },
     creativeType: { attribute: "data-creative-type" },
+    templatePreset: { attribute: "data-template-preset" },
     typeIcon: { attribute: "data-type-icon" },
     typeIconLabel: { attribute: "data-type-icon-label" },
     loadingChildren: { type: Boolean, attribute: "loading-children", reflect: true },
@@ -334,8 +335,7 @@ class CreativeTreeRow extends LitElement {
     const level = Number(this.level) || 1;
     // Toggle is now rendered outside
     const githubBadge = this._renderGithubBadge();
-    const typeIcon = renderTypeIcon(this);
-    const content = html`${typeIcon}
+    const content = html`${renderTypeIcon(this)}
       <div class="creative-content">
         ${githubBadge}${unsafeHTML(this.descriptionHtml || "")}
       </div>

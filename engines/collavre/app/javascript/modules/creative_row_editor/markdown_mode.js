@@ -54,7 +54,7 @@ export function markRichMarkdown(session, markdown) {
   if (session.markdownEditorInput) session.markdownEditorInput.value = 'rich';
 }
 
-// Only seed a blank, unlinked row on an explicit type change.
+// Only seed a blank, unlinked row on an explicit type or preset choice.
 export function seedTypeDescription(session, title) {
   if (session.originIdInput?.value) return;
   if (session.markdownMode) {

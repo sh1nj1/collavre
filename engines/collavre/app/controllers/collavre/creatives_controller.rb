@@ -435,7 +435,7 @@ module Collavre
       end
 
       def creative_params
-        params.require(:creative).permit(:description, :progress, :parent_id, :sequence, :origin_id, :markdown_source, :content_type_input, :markdown_editor, :creative_type)
+        params.require(:creative).permit(:description, :progress, :parent_id, :sequence, :origin_id, :markdown_source, :content_type_input, :markdown_editor, :creative_type, :template_preset)
       end
 
       # Whitelist of query parameters consumed by Creatives::IndexQuery and its

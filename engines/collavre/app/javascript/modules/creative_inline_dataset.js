@@ -12,6 +12,9 @@ export function applyInlineDataset(row, data) {
   for (const [key, datasetKey] of Object.entries(FIELDS)) {
     if (Object.prototype.hasOwnProperty.call(data, key)) setRowDatasetValue(row, datasetKey, data[key] ?? '')
   }
+  if (data.creative_type === 'template') {
+    setRowDatasetValue(row, 'templatePreset', data.template_preset ?? data.data?.template_preset ?? '')
+  }
   // The row's ⚡ badge and loop indicator (see creative_tree_row_automation.js).
   applyRowAutomation(row, data)
 }

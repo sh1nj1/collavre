@@ -12,6 +12,29 @@ class CreativesControllerTypeTest < ActionDispatch::IntegrationTest
     @creative = create_workflow_creative(description: "Original")
   end
 
+  test "Docs preset follows a renamed template and can be replaced with custom Liquid" do
+    post creatives_path, params: { creative: { description: "Docs", creative_type: "template", template_preset: "docs" } }, as: :json
+    assert_response :success
+    template = Creative.find(response.parsed_body["id"])
+    patch creative_path(template), params: { creative: { description: "Handbook" } }, as: :json
+    assert_response :success
+    source = Collavre::PublicDocs::TemplateSource
+    assert_equal "Handbook", source.label(template.reload)
+    assert_equal Collavre::Engine.root.join("app/views/collavre/creatives/docs.liquid").read, source.read(template) { false }
+    patch creative_path(template), params: { creative: { creative_type: "template", template_preset: "custom", description: "<pre>hello</pre>" } }, as: :json
+    assert_response :success
+    assert_equal "hello", source.read(template.reload) { true }
+    patch creative_path(template), params: { creative: { creative_type: "" } }, as: :json
+    assert_response :success
+    assert_nil template.reload.data["template_preset"]
+  end
+
+  test "rejects unsupported template presets" do
+    patch creative_path(@creative), params: { creative: { creative_type: "template", template_preset: "unknown" } }, as: :json
+    assert_response :unprocessable_entity
+    assert_equal "", @creative.reload.creative_type
+  end
+
   test "saves body and type together without publishing an event" do
     assert_no_difference "Collavre::Workflow::Execution.count" do
       change_type("milestone")

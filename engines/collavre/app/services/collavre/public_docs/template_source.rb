@@ -37,7 +37,8 @@ module Collavre
       end
 
       def name(template)
-        fragment(template).text.strip.downcase
+        # Older templates select their layout by name alone.
+        template.data&.dig("template_preset").presence || fragment(template).text.strip.downcase
       end
 
       def fragment(template)

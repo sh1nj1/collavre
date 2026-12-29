@@ -121,7 +121,7 @@ describe('Enter on a new creative saves it in the background', () => {
     typeRoot.dataset.creativeTypeEditor = ''
     typeRoot.dataset.options = JSON.stringify([{ name: 'Template', value: 'template' }, { name: 'General', value: '' }, { name: 'Workflow', value: 'workflow' }, { name: '⚡ 워크플로 규칙', value: 'workflow_rule' }])
     typeRoot.dataset.addLabel = 'Add %{name}'
-    typeRoot.innerHTML = '<button type="button" class="creative-type-trigger"><span data-type-value></span></button><input type="hidden" name="creative[creative_type]" disabled><div class="common-popup" style="display:none"><input id="type" role="combobox"><ul></ul></div><button type="button" data-type-cancel>Cancel</button><span role="alert"></span><a hidden>Rules</a>'
+    typeRoot.innerHTML = '<button type="button" class="creative-type-trigger"><span data-type-value></span></button><input type="hidden" name="creative[creative_type]" disabled><div class="common-popup" style="display:none"><input id="type" role="combobox"><ul></ul></div><button type="button" data-type-cancel>Cancel</button><span role="alert"></span><a hidden>Rules</a><fieldset data-template-presets hidden disabled><input type="radio" name="creative[template_preset]" value="docs"></fieldset>'
     form.appendChild(typeRoot)
     initializeCreativeRowEditor()
     document.getElementById('metadata-popup').style.display = 'none'
@@ -2039,8 +2039,8 @@ describe('Enter on a new creative saves it in the background', () => {
 
   test.each([
     ['워크플로 규칙', 'workflow_rule', '⚡ 워크플로 규칙'],
-    ['Template', 'template', 'Docs'],
-  ])('selecting %s on a blank row posts its starter immediately', async (label, type, title) => {
+    ['Template', 'template', ''],
+  ])('selecting %s on a blank row only seeds the workflow rule', async (label, type, title) => {
     let submitted
     saveMock.mockImplementationOnce((_url, method, form) => {
       submitted = new FormData(form)
@@ -2057,8 +2057,21 @@ describe('Enter on a new creative saves it in the background', () => {
     expect(saveMock).toHaveBeenCalledTimes(1)
     expect(saveMock.mock.calls[0][1]).toBe('POST')
     expect(submitted.get('creative[creative_type]')).toBe(type)
-    expect(submitted.get('creative[description]')).toContain(title)
-    expect(submitted.get('creative[markdown_source]')).toBe(title)
+    if (type === 'template') {
+      expect(submitted.get('creative[template_preset]')).toBeNull()
+      expect(submitted.get('creative[description]')).not.toContain('Docs')
+      saveMock.mockImplementationOnce((_url, method, form) => {
+        submitted = new FormData(form)
+        return Promise.resolve(created(78))
+      })
+      document.querySelector('[data-template-presets] input').click()
+      await flush()
+      expect(submitted.get('creative[template_preset]')).toBe('docs')
+      expect(submitted.get('creative[markdown_source]')).toBe('Docs')
+    } else {
+      expect(submitted.get('creative[description]')).toContain(title)
+      expect(submitted.get('creative[markdown_source]')).toBe(title)
+    }
   })
 
   test('a new row with only a type chosen is created before a held frame swap goes ahead', async () => {

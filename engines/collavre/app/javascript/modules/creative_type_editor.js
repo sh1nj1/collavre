@@ -17,7 +17,11 @@ export class CreativeTypeEditor {
     this.trigger = this.root.querySelector('.creative-type-trigger')
     this.label = this.trigger.querySelector('[data-type-value]')
     this.cancelButton = this.root.querySelector('[data-type-cancel]')
-    this.templateHint = form.querySelector('[data-template-hint]')
+    this.presets = form.querySelector('[data-template-presets]')
+    this.presets?.addEventListener('change', event => {
+      this.field.disabled = false
+      onChange(event.target.value)
+    })
     this.options = JSON.parse(this.root.dataset.options)
     this.popup = new SearchCombobox(this.root.querySelector('.common-popup'), {
       input: this.input, allowCustom: true, addLabel: this.root.dataset.addLabel,
@@ -100,7 +104,7 @@ export class CreativeTypeEditor {
     this.label.textContent = this.options.find(item => item.value === this.field.value)?.name || this.protectedLabels[this.field.value] || this.field.value
     this.trigger.title = this.label.textContent
     this.cancelButton.hidden = this.field.value === this.baseline
-    if (this.templateHint) this.templateHint.hidden = this.field.value !== 'template'
+    if (this.presets) this.presets.hidden = this.presets.disabled = this.field.value !== 'template'
   }
 
   load(data = {}) {
@@ -108,6 +112,9 @@ export class CreativeTypeEditor {
     this.popup.hide()
     this.error.textContent = ''
     this.baseline = data.creative_type || ''
+    for (const input of this.presets?.querySelectorAll('input') || []) {
+      input.checked = this.baseline === 'template' && input.value === (data.template_preset ?? data.data?.template_preset)
+    }
     this.field.value = this.baseline
     this.field.disabled = true
     this.syncSelection()
@@ -124,13 +131,21 @@ export class CreativeTypeEditor {
   }
 
   acknowledgeSave(snapshot, data, currentTree, savedTree) {
-    if (!currentTree || currentTree === savedTree) this.saved(data, snapshot.creativeType)
+    if (!currentTree || currentTree === savedTree) this.saved(data, snapshot.creativeType, snapshot.templatePreset)
     return snapshot
   }
 
-  saved(data, value) {
+  get templatePreset() {
+    return this.presets?.querySelector('input:checked')?.value
+  }
+
+  saved(data, value, savedPreset) {
     if (!this.root) return
     this.baseline = data.creative_type ?? this.baseline
+    // A preset may have been picked while the type-only save was in flight.
+    const preset = this.presets?.querySelector('input:checked')
+    if (this.field.value === 'template' && preset && preset.value !== savedPreset) return
+    if (this.baseline !== 'template' && preset) preset.checked = false
     if (this.value !== undefined && this.field.value !== value) return this.restoreLabel()
     this.error.textContent = ''
     this.field.value = data.creative_type ?? value ?? this.field.value

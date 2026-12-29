@@ -272,6 +272,7 @@ module Creatives
         markdown_source: origin_writable ? effective.data&.dig("markdown_source") : nil,
         markdown_editor: effective.data&.dig("editor"),
         creative_type: effective.creative_type,
+        template_preset: effective.data&.dig("template_preset"),
         **CreativeTypes.tree_icon_payload(effective.creative_type),
         automation: @automation_payloads[creative.id]
       }

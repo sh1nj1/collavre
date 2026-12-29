@@ -22,7 +22,6 @@ import { adoptCreatedTree } from './row_creation';
 function captureDirectSnapshot(session) {
   // A type change can still be canceled before the save starts.
   if (session.typeEditor.value === 'workflow_rule') seedTypeDescription(session, session.typeEditor.selectedLabel);
-  if (session.typeEditor.value === 'template') seedTypeDescription(session, 'Docs');
   if (session.markdownMode) syncMarkdownToForm(session);
 
   const persistProgress = progressValueChanged(session), progress = persistProgress ? readProgressValue(session) : progressBaselineValueFrom(session.originalProgress);
@@ -113,6 +112,7 @@ function applySavedData(session, save, data) {
 function performSave(session, tree) {
   const { form } = session;
   const snapshot = captureDirectSnapshot(session);
+  snapshot.templatePreset = session.typeEditor.templatePreset;
   if (creativeSaveSnapshotIsEmpty(snapshot)) {
     session.pendingSave = false;
     // Nothing to persist — don't strand the "pending" label set above.

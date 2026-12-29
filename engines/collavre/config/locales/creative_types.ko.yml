@@ -18,14 +18,18 @@ ko:
       copied: 복사했습니다
       retry: 불러오지 못했습니다. 다시 펼쳐 주세요.
       preview:
-        example: 기본 문서 레이아웃을 사용하려면 본문에 Docs만 입력하세요. 직접 디자인하려면 Liquid 코드 블록을 추가하세요.
+        preset: 템플릿 프리셋
+        docs_title: Docs
+        docs_hint: 탐색 메뉴와 검색이 있는 문서 레이아웃입니다. 이름은 자유롭게 바꿀 수 있습니다.
+        custom_title: 직접 만들기
+        custom_hint: 본문에 Liquid 코드 블록을 추가하세요.
         title: 템플릿 미리보기
         open: 새 창에서 열기
         view_as: "%{name} 템플릿으로 보기"
         unnamed: 사용자 정의
         too_large: 문서가 너무 커서 템플릿으로 표시할 수 없습니다.
         default: 기본(Default) 템플릿입니다. 공개 페이지를 콜라브 기본 화면으로 표시합니다.
-        missing: 표시할 템플릿이 없습니다. "Docs"를 입력하거나 Liquid 코드 블록을 추가하세요.
+        missing: Docs 프리셋을 선택하거나 Liquid 코드 블록을 추가하세요.
         empty: 템플릿이 너무 크거나 표시할 내용이 없습니다.
         invalid: "템플릿에 오류가 있습니다. %{error}"
         sample:

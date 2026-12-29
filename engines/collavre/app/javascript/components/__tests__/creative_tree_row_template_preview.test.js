@@ -43,6 +43,14 @@ test("only template rows show a preview, following type changes", async () => {
   expect(el.querySelector("iframe")).toBeNull();
 });
 
+test("a preset change reloads the preview without renaming the template", async () => {
+  const el = await mountRow({ creativeId: "7", level: 1, creativeType: "template", descriptionHtml: "Guide" });
+  const before = el.querySelector("iframe").src;
+  applyInlineDataset(el, { creative_type: "template", data: { template_preset: "docs" } });
+  await el.updateComplete;
+  expect(el.querySelector("iframe").src).not.toBe(before);
+});
+
 test("a changed description reloads the frame", async () => {
   const el = await mountRow({ creativeId: "7", level: 1, creativeType: "template", descriptionHtml: "<p>Docs</p>" });
   const before = el.querySelector("iframe").src;

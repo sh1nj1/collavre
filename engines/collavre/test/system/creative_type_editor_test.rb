@@ -30,12 +30,18 @@ class CreativeTypeEditorTest < ApplicationSystemTestCase
 
   test "selecting Template reveals Docs without searching for a layout" do
     open_editor
-    assert_no_selector "[data-template-hint]"
+    assert_no_selector "[data-template-presets]"
     find(".creative-type-trigger").click
     find("[role=option]", text: "Template").click
-    assert_selector "[data-template-hint]", text: "Docs"
+    assert_selector "[data-template-presets]", text: "Docs"
+    assert_type_saved "template"
+    choose "Docs"
     assert_type_saved "template"
     assert_selector ".lexical-content-editable", text: "Type selector test"
+    assert_equal "docs", @creative.reload.data["template_preset"]
+    find("#inline-close").click
+    open_editor
+    assert_checked_field "Docs"
   end
 
   test "custom addition saves immediately and reloads" do
@@ -161,7 +167,7 @@ class CreativeTypeEditorTest < ApplicationSystemTestCase
   def open_editor
     visit collavre.creatives_path
     row = find("#creative-#{@creative.id}")
-    row.hover
+    row.find(".creative-content").hover
     row.find(".edit-inline-btn").click
     assert_selector "[data-editor-ready=true] .lexical-content-editable:focus"
   end

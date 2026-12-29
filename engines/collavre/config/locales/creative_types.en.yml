@@ -18,14 +18,18 @@ en:
       copied: Copied
       retry: Could not load. Reopen to retry.
       preview:
-        example: Use Docs as the entire body for the built-in documentation layout, or add a Liquid code block for a custom layout.
+        preset: Template preset
+        docs_title: Docs
+        docs_hint: Documentation with navigation and search. You can rename it anytime.
+        custom_title: Custom
+        custom_hint: Add a Liquid code block to the body.
         title: Template preview
         open: Open in new window
         view_as: "View with %{name} template"
         unnamed: Custom
         too_large: This guide is too large to show with a template.
         default: This is the Default template. Public pages use the standard Collavre view.
-        missing: Nothing to render. Enter "Docs" or add a Liquid code block.
+        missing: Select the Docs preset or add a Liquid code block.
         empty: The template is too large or produces no content.
         invalid: "The template has an error. %{error}"
         sample:

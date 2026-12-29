@@ -37,7 +37,18 @@
            data-placeholder="<%= t('collavre.creatives.inline_editor.markdown_preview_placeholder') %>"></div>
     </div>
     <%= render "collavre/creatives/workflow_rule_panel" %>
-    <p data-template-hint hidden><%= t("collavre.public_docs.preview.example") %></p>
+    <fieldset class="workflow-rule-panel" data-template-presets hidden disabled>
+      <legend><%= t("collavre.public_docs.preview.preset") %></legend>
+      <div class="workflow-rule-template-list">
+        <% %w[docs custom].each do |key| %>
+          <label class="workflow-rule-template">
+            <strong><input type="radio" name="creative[template_preset]" value="<%= key %>">
+              <%= t("collavre.public_docs.preview.#{key}_title") %></strong>
+            <small><%= t("collavre.public_docs.preview.#{key}_hint") %></small>
+          </label>
+        <% end %>
+      </div>
+    </fieldset>
     <div id="actions-inline-editor" style="padding: 0px 8px;">
       <div style="margin-top:0.5em;display:flex;flex-wrap:wrap;align-items:center;gap:0.5em;">
         <input type="hidden" name="creative[progress]" value="0">

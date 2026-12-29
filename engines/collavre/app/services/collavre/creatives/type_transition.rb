@@ -25,7 +25,7 @@ module Collavre
         rejection = rejection_for(target)
         return error(rejection) if rejection
 
-        @creative.data = (@creative.data || {}).except("kind")
+        @creative.data = (@creative.data || {}).except("kind", "template_preset")
         @creative.data["kind"] = target unless target.empty?
       end
 

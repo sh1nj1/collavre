@@ -75,6 +75,7 @@ export function inlinePayloadFromTree(tree) {
     parent_id: parentId,
     progress: Number.isNaN(progressValue) ? 0 : progressValue,
     creative_type: row.dataset.creativeType,
+    template_preset: row.dataset.templatePreset,
     content_type: row.dataset?.contentType || null,
     markdown_editor: row.dataset?.markdownEditor || null,
     markdown_source: row.dataset?.markdownSource || null
