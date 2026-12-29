@@ -25,6 +25,15 @@ module Collavre
 
       def error(key) = I18n.t("collavre.tools.creative_type_fields.errors.#{key}")
 
+      test "an agent can create the built-in Docs layout by name" do
+        result = create(description: "Docs", template_sample: @sample)
+        assert result[:success], result.inspect
+        template = Creative.find(result[:id])
+        assert_equal "template", template.creative_type
+        assert_equal Collavre::Engine.root.join("app/views/collavre/creatives/docs.liquid").read,
+          PublicDocs::TemplateSource.read(template) { false }
+      end
+
       test "a template is stored whole together with its sample" do
         result = create(template_sample: @sample)
         assert result[:success], result.inspect

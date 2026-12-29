@@ -12,6 +12,29 @@ class CreativesControllerTypeTest < ActionDispatch::IntegrationTest
     @creative = create_workflow_creative(description: "Original")
   end
 
+  test "Docs preset follows a renamed template and rejects a custom preset" do
+    post creatives_path, params: { creative: { description: "Docs", creative_type: "template", template_preset: "docs" } }, as: :json
+    assert_response :success
+    template = Creative.find(response.parsed_body["id"])
+    patch creative_path(template), params: { creative: { description: "Handbook" } }, as: :json
+    assert_response :success
+    source = Collavre::PublicDocs::TemplateSource
+    assert_equal "Handbook", source.label(template.reload)
+    assert_equal Collavre::Engine.root.join("app/views/collavre/creatives/docs.liquid").read, source.read(template) { false }
+    patch creative_path(template), params: { creative: { creative_type: "template", template_preset: "custom" } }, as: :json
+    assert_response :unprocessable_entity
+    assert_equal "docs", template.reload.data["template_preset"]
+    patch creative_path(template), params: { creative: { creative_type: "" } }, as: :json
+    assert_response :success
+    assert_nil template.reload.data["template_preset"]
+  end
+
+  test "rejects unsupported template presets" do
+    patch creative_path(@creative), params: { creative: { creative_type: "template", template_preset: "unknown" } }, as: :json
+    assert_response :unprocessable_entity
+    assert_equal "", @creative.reload.creative_type
+  end
+
   test "saves body and type together without publishing an event" do
     assert_no_difference "Collavre::Workflow::Execution.count" do
       change_type("milestone")
@@ -287,6 +310,24 @@ class CreativesControllerTypeTest < ActionDispatch::IntegrationTest
     patch update_metadata_creative_path(@creative), params: { data: { kind: "inbox" }.to_json }, as: :json
     assert_response :success
     assert_equal "project", @creative.reload.creative_type
+  end
+
+  test "stale metadata saves cannot drop, revert or restore a template preset" do
+    save_metadata = lambda do |data|
+      patch update_metadata_creative_path(@creative), params: { data: data.to_json }, as: :json
+      assert_response :success
+      assert_equal "edited", @creative.reload.data["label"]
+    end
+
+    @creative.update!(description: "Handbook", data: { "kind" => "template", "template_preset" => "docs" })
+    save_metadata.call({ label: "edited" })
+    assert_equal "docs", @creative.data["template_preset"]
+    save_metadata.call({ label: "edited", template_preset: "custom" })
+    assert_equal "docs", @creative.data["template_preset"]
+
+    @creative.update!(data: {})
+    save_metadata.call({ label: "edited", template_preset: "docs" })
+    assert_not @creative.data.key?("template_preset")
   end
 
   test "stale body and metadata requests preserve a newly committed type" do

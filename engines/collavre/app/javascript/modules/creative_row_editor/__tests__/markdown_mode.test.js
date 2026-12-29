@@ -16,7 +16,7 @@ jest.unstable_mockModule('../../creative_link_picker', () => ({
 }))
 
 const {
-  activateMarkdownMode, deactivateMarkdownMode, syncMarkdownToForm, markRichMarkdown,
+  seedTemplateSource, activateMarkdownMode, deactivateMarkdownMode, syncMarkdownToForm, markRichMarkdown,
   onLexicalChange, onMarkdownTextareaInput, bindMarkdownControls,
 } = await import('../markdown_mode')
 
@@ -455,4 +455,25 @@ describe('bindMarkdownControls', () => {
   test('binds nothing when the controls are absent', () => {
     expect(() => bindMarkdownControls(bareSession())).not.toThrow()
   })
+})
+
+test('Docs keeps the Markdown title and never replaces an edited layout', () => {
+  const session = buildSession()
+  activateMarkdownMode(session, 'Handbook')
+  seedTemplateSource(session, '{{ root.label }}')
+  expect(session.markdownTextarea.value).toBe('Handbook\n\n```liquid\n{{ root.label }}\n```')
+  const edited = session.markdownTextarea.value.replace('root.label', 'current.label')
+  session.markdownTextarea.value = edited
+  seedTemplateSource(session, '{{ root.label }}')
+  expect(session.markdownTextarea.value).toBe(edited)
+})
+
+test('Docs leaves linked rows and existing rich code blocks intact', () => {
+  const session = buildSession({ originIdInput: { value: '7' } })
+  seedTemplateSource(session, 'layout')
+  expect(session.markdownMode).toBe(false)
+  session.originIdInput.value = ''
+  session.descriptionInput.value = '<pre><code>custom</code></pre>'
+  seedTemplateSource(session, 'layout')
+  expect(session.markdownMode).toBe(false)
 })

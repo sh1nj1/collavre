@@ -6,9 +6,10 @@ module Collavre
       extend ActiveSupport::Concern
 
       included do
-        attr_writer :creative_type
+        attr_writer :creative_type, :template_preset
         attr_accessor :creative_type_placement
         validate :validate_creative_type, if: -> { instance_variable_defined?(:@creative_type) }
+        validate :apply_template_preset, if: -> { instance_variable_defined?(:@template_preset) }
       end
 
       def creative_type
@@ -48,6 +49,14 @@ module Collavre
       end
 
       private
+
+      def apply_template_preset
+        if creative_type == "template" && PublicDocs::TemplateSource::BUILT_IN.include?(@template_preset)
+          self.data = data.merge("template_preset" => @template_preset)
+        else
+          errors.add(:base, I18n.t("collavre.creatives.types.errors.invalid"))
+        end
+      end
 
       def validate_creative_type
         Creatives::TypeTransition.new(self, @creative_type, Current.user, placement: creative_type_placement).apply
