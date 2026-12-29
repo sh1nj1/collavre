@@ -1,0 +1,32 @@
+.translation-term,
+.translation-term .term-fields {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    gap: var(--space-2);
+}
+
+.translation-term {
+    padding: var(--space-3) 0;
+    border-bottom: 1px solid var(--color-border);
+}
+
+.translation-term .term-fields {
+    flex: 1 1 26rem;
+}
+
+.translation-term .term-fields > div {
+    flex: 1 1 10rem;
+    min-width: 0;
+}
+
+.translation-term input[type="text"] {
+    width: 100%;
+    box-sizing: border-box;
+}
+
+.translation-term input[type="submit"],
+.translation-term .button_to {
+    width: auto;
+    margin: 0;
+}

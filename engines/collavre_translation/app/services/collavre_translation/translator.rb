@@ -1,9 +1,13 @@
 module CollavreTranslation
   class Translator
     def self.call(content, locale, vendor: CollavreTranslation.vendor, model: CollavreTranslation.model)
-      protected = ProtectedContent.new(content)
+      protected = ProtectedContent.new(content, locale: locale)
+      if protected.terms? && !protected.masked.gsub(/COLLAVRE_TOKEN_\d+_END/, "").match?(/\p{L}/)
+        return protected.restore(protected.masked)
+      end
+
       client = Collavre::AiClient.new(vendor: vendor, model: model,
-        system_prompt: system_prompt(locale, placeholders: protected.tokens?),
+        system_prompt: system_prompt(locale, protected),
         log_interactions: false, request_timeout_seconds: -> { 60 })
       result = client.chat([ { role: "user", text: protected.masked } ])
       raise ArgumentError, "Translation returned no content" if result.blank?
@@ -12,10 +16,14 @@ module CollavreTranslation
     end
 
     # Naming a placeholder the text does not contain makes models append the literal name.
-    def self.system_prompt(locale, placeholders:)
+    def self.system_prompt(locale, protected)
       language = locale == "ko" ? "Korean" : "English"
       prompt = Collavre::InternalPrompt.fetch(:translation, language: language)
-      return prompt unless placeholders
+      return prompt unless protected.tokens?
+
+      if protected.terms?
+        prompt += " Treat glossary placeholders as nouns. Translate attached Korean particles and copulas naturally, and attach Korean particles without spaces."
+      end
 
       [ prompt, Collavre::InternalPrompt.fetch(:tokens) ].join(" ")
     end

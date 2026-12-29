@@ -14,6 +14,16 @@ module CollavreTranslation
     end
 
     def self.digest(content)
+      Glossary.digest(content.to_s)
+    end
+
+    def self.digest_for(record)
+      Glossary.digest(source(record).to_s, html: record.is_a?(Collavre::Creative))
+    end
+
+    # Identifies the source a page rendered. Unlike the cache key, it must not
+    # change with the glossary, or open pages would reject the new translation.
+    def self.source_identity(content)
       Digest::SHA256.hexdigest(content.to_s)
     end
 
@@ -26,7 +36,7 @@ module CollavreTranslation
     end
 
     def self.for_comment(comment, locale)
-      record = find_by(translatable: comment, target_locale: locale, source_digest: digest(source(comment)))
+      record = find_by(translatable: comment, target_locale: locale, source_digest: digest_for(comment))
       record&.stale_claim? ? request!(comment, locale) : record
     end
 
@@ -37,7 +47,7 @@ module CollavreTranslation
 
     def self.request!(comment, locale)
       record = create_or_find_by!(translatable: comment, target_locale: locale,
-        source_digest: digest(source(comment)))
+        source_digest: digest_for(comment))
       # A compare-and-swap also recovers an enqueue failure without duplicate jobs.
       claimed = where(id: record.id, status: "pending").or(retryable_failures(record, comment)).or(where(id: record.id, status: "translating")
         .where("updated_at < ?", CLAIM_TIMEOUT.ago)).update_all(status: "processing", updated_at: Time.current)

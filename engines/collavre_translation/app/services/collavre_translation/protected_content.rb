@@ -2,18 +2,41 @@ module CollavreTranslation
   # Structural tokens are restored locally instead of trusting the model to copy them.
   class ProtectedContent
     FENCES = /^ {0,3}(?<ticks>`{3,})[^`\n]*\n.*?(?:^ {0,3}\k<ticks>`*[ \t]*\r?$|\z)|^ {0,3}(?<tildes>~{3,})[^\n]*\n.*?(?:^ {0,3}\k<tildes>~*[ \t]*\r?$|\z)/m
-    TOKENS = /COLLAVRE_TOKEN_[A-Za-z0-9_]*|https?:\/\/[^\s<>)]*|@[^@:\n]{1,255}:|@\[[^\]]+\]|@[\p{L}\p{N}_.-]+:?|!?\[[^\]]*\]\([^)]*\)|<[^>]+>/
+    TOKENS = /COLLAVRE_TOKEN_[A-Za-z0-9_]*|https?:\/\/[^\s<>)]*|@[^@:\n]{1,255}:(?!\/\/)|@\[[^\]]+\]|@[\p{L}\p{N}_.-]+:?|!?\[[^\]]*\]\([^)]*\)|<[^>]+>/
     CODE_SPANS = /(?<!`)(?<delimiter>`+)(?!`).*?(?<!`)\k<delimiter>(?!`)/m
     PATTERN = Regexp.union(FENCES, CODE_SPANS, TOKENS)
+    PLACEHOLDER = /COLLAVRE_TOKEN_\d+_END/
     attr_reader :masked
 
-    def initialize(content)
-      @tokens = []
-      @masked = content.to_s.gsub(PATTERN) do |token|
-        @tokens << token
-        "COLLAVRE_TOKEN_#{@tokens.length - 1}_END"
-      end
+    def prose_parts
+      @masked.split(PLACEHOLDER)
     end
+
+    def initialize(content, locale: nil)
+      @tokens = []
+      @masked = content.to_s.gsub(PATTERN) { |token| protect(token) }
+      return unless locale
+
+      matcher = Glossary.for_target(locale)
+      @masked = @masked.split(/(#{PLACEHOLDER})/).each_with_index.map do |part, index|
+        next part if index.odd?
+
+        matcher.replace(part) do |translation|
+          @terms = true
+          protect(translation)
+        end
+      end.join
+    end
+
+    def terms?
+      !!@terms
+    end
+
+    def protect(token)
+      @tokens << token
+      "COLLAVRE_TOKEN_#{@tokens.length - 1}_END"
+    end
+    private :protect
 
     def tokens?
       @tokens.any?

@@ -9,12 +9,17 @@ module CollavreTranslation
       fragment.xpath(".//text()").map(&:text).reject(&:blank?).uniq
     end
 
+    def self.segmented_text(texts)
+      separator = segment_separator(texts)
+      [ texts.map(&:strip).join(separator), separator ]
+    end
+
     def self.call(html, locale, **options)
       texts = texts(html)
       return "[]" if texts.empty?
 
-      separator = segment_separator(texts)
-      result = Translator.call(texts.map(&:strip).join(separator), locale, **options)
+      prose, separator = segmented_text(texts)
+      result = Translator.call(prose, locale, **options)
         .split(/\s*#{Regexp.escape(separator.strip)}\s*/, -1)
       raise ArgumentError, "Translation changed text segments" unless result.length == texts.length
 

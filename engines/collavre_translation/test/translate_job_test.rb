@@ -129,18 +129,17 @@ module CollavreTranslation
       end
     end
 
-    test "source edited before job is skipped" do
+    test "source edited before job discards the claim" do
       @comment.update!(content: "Edited source")
       TranslateJob.perform_now(@record.id)
-      assert_equal "skipped", @record.reload.status
+      assert_not Translation.exists?(@record.id)
     end
 
     test "source edited during provider call discards result" do
       Translator.stub :call, ->(*) { @comment.update!(content: "Edited source"); "stale" } do
         TranslateJob.perform_now(@record.id)
       end
-      assert_equal "skipped", @record.reload.status
-      assert_nil @record.content
+      assert_not Translation.exists?(@record.id)
     end
 
     test "same-language and uncertain sources are skipped" do
