@@ -67,15 +67,17 @@ module Collavre
     end
 
     # A parent that lost its last visible child becomes toggleable, so a number
-    # alone would leave its rollup percentage on screen.
+    # alone would leave its rollup percentage on screen. A link keeps its children
+    # and its source on its origin.
     def ancestor_outcome(ancestor, user)
       progress = ancestor.progress || 0
-      children = ancestor.children.where(archived_at: nil).pluck(:id)
+      origin = ancestor.effective_origin
+      children = origin.children.where(archived_at: nil).pluck(:id)
       control = I18n.with_locale(user.locale.presence || I18n.default_locale) do
         ApplicationController.helpers.render_progress_control(
           ancestor, progress,
           has_children: Creatives::PermissionFilter.new(user: user).readable_ids(children).any?,
-          can_write: ancestor.has_permission?(user, :write) && !ancestor.read_only_source?
+          can_write: ancestor.has_permission?(user, :write) && !origin.read_only_source?
         )
       end
       { id: ancestor.id, progress: progress, progress_text: ancestor.send(:format_progress_text, progress, user), progress_html: control }

@@ -13,7 +13,7 @@ import { refreshCreatedBranch } from "../creatives/refresh_created_branch"
 import { invalidateBranchRead } from "../creatives/branch_reads"
 import { setHasChildren } from "../creatives/drag_drop/dom"
 import { copyEditorIcons } from "../modules/creative_inline_dataset"
-import { listIsSettled, reconcileCreatedRow } from "../creatives/tree_reload_events"
+import { listIsFiltered, listIsSettled, reconcileCreatedRow } from "../creatives/tree_reload_events"
 import { hideTreeEmptyState, restoreTreeEmptyState } from "../modules/creative_tree_empty_state"
 import { invalidateCreativeTree } from "./creative_tree_invalidation"
 
@@ -70,12 +70,12 @@ registerStreamAction("refresh_creative_tree", function () {
 })
 
 registerStreamAction("creative_subtree_result", function () {
-    return applySubtreeResult(JSON.parse(this.getAttribute("data")), updateAncestorProgress)
+    return applySubtreeResult(JSON.parse(this.getAttribute("data")), updateSubtreeProgress)
 })
-const reconcilePendingDeletes = () => reconcileDeletes(result => applySubtreeResult(result, updateAncestorProgress))
+const reconcilePendingDeletes = () => reconcileDeletes(result => applySubtreeResult(result, updateSubtreeProgress))
 document.addEventListener('creative-tree-stream:connected', reconcilePendingDeletes)
 document.addEventListener('creative-subtree:acknowledged', reconcilePendingDeletes)
-document.addEventListener('creative-subtree:completed', event => updateAncestorProgress(event.detail.ancestors))
+document.addEventListener('creative-subtree:completed', event => updateSubtreeProgress(event.detail.ancestors))
 
 registerStreamAction("invalidate_creative_tree", function () {
     invalidateCreativeTree()
@@ -369,6 +369,13 @@ export function updateProgressForRow(row, progress, progressText, progressHtml =
             row.dataset.progressHtml = updated
         }
     }
+}
+
+// A filtered list shows progress computed from its filter, which the outcome of
+// a subtree delete does not carry.
+function updateSubtreeProgress(ancestors) {
+    if (listIsFiltered()) document.dispatchEvent(new CustomEvent('creative-sync:refetch'))
+    else updateAncestorProgress(ancestors)
 }
 
 function updateAncestorProgress(ancestors) {

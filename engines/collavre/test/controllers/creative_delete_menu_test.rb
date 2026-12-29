@@ -127,6 +127,18 @@ class CreativeDeleteMenuTest < ActionDispatch::IntegrationTest
     assert_not_includes progress, chained_link.id
   end
 
+  test "the outcome keeps the rollup of a linked ancestor whose origin still has children" do
+    Creative.create!(user: @user, parent: @parent, description: "Unfinished sibling")
+    link = Creative.create!(user: @user, origin: @parent)
+    Creative.create!(user: @user, origin: link)
+    job = Collavre::CreativeSubtreeDestroyJob.new(@creative.id, @user.id)
+    job.perform_now
+
+    controls = job.class.outcome(@user, job.job_id)[:ancestors].to_h { |ancestor| [ ancestor[:id], ancestor[:progress_html] ] }
+    assert_equal [ @parent.id, link.id ].sort, controls.keys.sort
+    controls.each_value { |control| assert_not_includes control, "data-progress-toggle" }
+  end
+
   test "menu renders the parent with only the pending root while deletion is queued" do
     @original_adapter = ActiveJob::Base.queue_adapter
     ActiveJob::Base.queue_adapter = :test
