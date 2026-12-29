@@ -9,7 +9,7 @@ module Collavre
     queue_as :ai_agents
 
     def perform(comment_id = nil, agent_id = nil)
-      scope = Comment.where.not(action: nil)
+      scope = Comment.with_approval_action
       scope = comment_id ? scope.where(id: comment_id) : scope.where(user_id: agent_id)
       scope.find_each { |comment| resume(comment) }
     end

@@ -166,6 +166,7 @@ module Collavre
 
     has_many_attached :images, dependent: :purge_later
 
+    include ActionState
     include KeepLoop
     include Broadcastable
     include Notifiable

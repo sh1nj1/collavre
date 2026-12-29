@@ -9,10 +9,9 @@ module Collavre
         # messages must never reach an AI agent — not only at the dispatch seams but
         # also as chat-history/trigger context, including Inbox copies quoting them.
         scope :without_approval_action, -> {
-          where(action: [ nil, "" ]).where(
-            "quoted_comment_id IS NULL OR quoted_comment_id NOT IN (?)",
-            Comment.unscoped.where.not(action: [ nil, "" ]).select(:id)
-          )
+          surfaces = Comment.unscoped.with_approval_action.select(:id)
+          messages = CommentAction.read_enabled? ? where.not(id: surfaces) : where(action: [ nil, "" ])
+          messages.where("quoted_comment_id IS NULL OR quoted_comment_id NOT IN (?)", surfaces)
         }
       end
 

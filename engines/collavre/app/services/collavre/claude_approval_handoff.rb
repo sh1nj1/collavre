@@ -11,7 +11,7 @@ module Collavre
 
       accepted = []
       Comment.where(user_id: task.agent_id, topic_id: task.topic_id, creative_id: task.creative_id)
-             .where.not(action: nil).find_each do |comment|
+             .with_approval_action.find_each do |comment|
         comment.with_lock do
           next unless comment.claude_channel_approval_request?
           payload = JSON.parse(comment.action)
