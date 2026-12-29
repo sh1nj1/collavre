@@ -36,13 +36,22 @@ module Collavre
           return [ [ id ], [] ] unless creative
           return [ [], [] ] unless creative.destroyable_by?(user)
 
-          creative_ancestors = creative.ancestors.select { |a| a.has_permission?(user, :read) }.map(&:id)
-          ids = Creatives::DestroyService.new(creative: creative, user: user, delete_with_children: true).call
+          ancestor_ids = []
+          ids = Creatives::DestroyService.new(creative: creative, user: user, delete_with_children: true).call do |removing|
+            ancestor_ids = surviving_ancestor_ids(removing, user)
+          end
           raise ActiveRecord::Rollback unless ids.include?(id)
 
-          [ ids, Creative.where(id: creative_ancestors).map { |ancestor| ancestor_outcome(ancestor, user) } ]
+          [ ids, Creative.where(id: ancestor_ids).map { |ancestor| ancestor_outcome(ancestor, user) } ]
         end || [ [], [] ]
       end
+    end
+
+    # Links removed with their origin leave parents elsewhere in the tree, which
+    # need new progress as much as the ancestors of the deleted root.
+    def surviving_ancestor_ids(removing, user)
+      ids = CreativeHierarchy.where(descendant_id: removing).distinct.pluck(:ancestor_id) - removing
+      Creatives::PermissionFilter.new(user: user).readable_ids(ids)
     end
 
     # A parent that lost its last visible child becomes toggleable, so a number

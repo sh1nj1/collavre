@@ -89,6 +89,24 @@ class CreativeDeleteMenuTest < ActionDispatch::IntegrationTest
     assert_not_includes controls.fetch(grandparent.id), "data-progress-toggle"
   end
 
+  test "the outcome includes readable parents that lost a link to anything in the deleted subtree" do
+    branch = Creative.create!(user: @user, description: "Other branch")
+    link_parents = [ @creative, @child ].map do |origin|
+      Creative.create!(user: @user, parent: branch, description: "Link parent").tap do |parent|
+        Creative.create!(user: @user, parent: parent, origin: origin)
+      end
+    end
+    private_parent = Creative.create!(user: users(:two), description: "Private link parent")
+    Creative.create!(user: users(:two), parent: private_parent, origin: @creative)
+    job = Collavre::CreativeSubtreeDestroyJob.new(@creative.id, @user.id)
+    job.perform_now
+
+    controls = job.class.outcome(@user, job.job_id)[:ancestors].to_h { |ancestor| [ ancestor[:id], ancestor[:progress_html] ] }
+    assert_equal [ @parent, branch, *link_parents ].map(&:id).sort, controls.keys.sort
+    link_parents.each { |parent| assert_includes controls.fetch(parent.id), "data-progress-toggle" }
+    assert_not_includes controls.fetch(branch.id), "data-progress-toggle"
+  end
+
   test "menu renders the parent with only the pending root while deletion is queued" do
     @original_adapter = ActiveJob::Base.queue_adapter
     ActiveJob::Base.queue_adapter = :test
