@@ -8,7 +8,11 @@ module Collavre
     class SubtreeDeletionsController < ApplicationController
       def show
         outcome = CreativeSubtreeDestroyJob.outcome(Current.user, params[:id])
-        outcome ? render(json: outcome) : head(:no_content)
+        return head(:no_content) unless outcome
+
+        # The ancestors may have changed since the job stored them.
+        ids = Array(outcome[:ancestors]).pluck(:id)
+        render json: outcome.merge(ancestors: AncestorProgress.new(Current.user).call(ids))
       end
     end
   end

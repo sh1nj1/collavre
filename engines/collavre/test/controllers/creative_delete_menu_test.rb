@@ -206,6 +206,27 @@ class CreativeDeleteMenuTest < ActionDispatch::IntegrationTest
     assert_response :no_content
   end
 
+  test "an outcome read back later reports ancestors as they are now" do
+    grandparent = Creative.create!(user: @user, description: "Delete menu grandparent")
+    @parent.update!(parent: grandparent)
+    unshared = Creative.create!(user: users(:two), description: "Unshared link parent")
+    share = CreativeShare.create!(creative: unshared, user: @user, permission: :read)
+    Creative.create!(user: users(:two), parent: unshared, origin: @creative)
+    job = Collavre::CreativeSubtreeDestroyJob.new(@creative.id, @user.id)
+    job.perform_now
+    assert_includes job.class.outcome(@user, job.job_id)[:ancestors].pluck(:id), unshared.id
+
+    Creative.create!(user: @user, parent: @parent, description: "Added while offline", progress: 1)
+    share.destroy!
+    get "/creatives/subtree_deletions/#{job.job_id}", as: :json
+
+    assert_response :success
+    ancestors = response.parsed_body["ancestors"].index_by { |ancestor| ancestor["id"] }
+    assert_equal [ @parent.id, grandparent.id ].sort, ancestors.keys.sort
+    assert_equal 1, ancestors[@parent.id]["progress"]
+    assert_not_includes ancestors[@parent.id]["progress_html"], "data-progress-toggle"
+  end
+
   test "worker checks current permissions before deleting and tolerates a repeated delivery" do
     job = Collavre::CreativeSubtreeDestroyJob
     job.perform_now(@creative.id, users(:two).id)

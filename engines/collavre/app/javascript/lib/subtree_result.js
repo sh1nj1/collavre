@@ -19,7 +19,12 @@ async function reconcileDelete(id, job, apply) {
     for (let attempt = 1; isPending(); attempt += 1) {
         try {
             const result = await fetchOutcome(job)
-            if (result && isPending()) await apply(result)
+            if (!result || !isPending()) return
+            await apply(result)
+            // The list may already show a read newer than this outcome.
+            if (result.ids.length) {
+                document.dispatchEvent(new CustomEvent('creative-sync:refetch', { detail: { reconnect: true } }))
+            }
             return
         } catch {
             if (attempt === RECONCILE_ATTEMPTS) return

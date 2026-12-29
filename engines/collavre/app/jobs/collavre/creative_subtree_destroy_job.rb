@@ -38,11 +38,11 @@ module Collavre
 
           ancestor_ids = []
           ids = Creatives::DestroyService.new(creative: creative, user: user, delete_with_children: true).call do |removing|
-            ancestor_ids = surviving_ancestor_ids(removing, user)
+            ancestor_ids = surviving_ancestor_ids(removing)
           end
           raise ActiveRecord::Rollback unless ids.include?(id)
 
-          [ ids, Creative.where(id: ancestor_ids).map { |ancestor| ancestor_outcome(ancestor, user) } ]
+          [ ids, Creatives::AncestorProgress.new(user).call(ancestor_ids) ]
         end || [ [], [] ]
       end
     end
@@ -51,7 +51,7 @@ module Collavre
     # links removed with their origin, and parents of links to those ancestors.
     # The page updates a link's row from the entry of the creative it names as its
     # origin, so a link gets an entry only when another link points to it.
-    def surviving_ancestor_ids(removing, user)
+    def surviving_ancestor_ids(removing)
       seen = removing.to_set
       affected = Set.new
       frontier = removing
@@ -63,24 +63,7 @@ module Collavre
         affected.merge(links.map(&:last))
         frontier = links.map(&:first).reject { |id| seen.include?(id) }
       end
-      Creatives::PermissionFilter.new(user: user).readable_ids(affected)
-    end
-
-    # A parent that lost its last visible child becomes toggleable, so a number
-    # alone would leave its rollup percentage on screen. A link keeps its children
-    # and its source on its origin.
-    def ancestor_outcome(ancestor, user)
-      progress = ancestor.progress || 0
-      origin = ancestor.effective_origin
-      children = origin.children.where(archived_at: nil).pluck(:id)
-      control = I18n.with_locale(user.locale.presence || I18n.default_locale) do
-        ApplicationController.helpers.render_progress_control(
-          ancestor, progress,
-          has_children: Creatives::PermissionFilter.new(user: user).readable_ids(children).any?,
-          can_write: ancestor.has_permission?(user, :write) && !origin.read_only_source?
-        )
-      end
-      { id: ancestor.id, progress: progress, progress_text: ancestor.send(:format_progress_text, progress, user), progress_html: control }
+      affected
     end
 
     def notify(user, id, ids, ancestors = nil)

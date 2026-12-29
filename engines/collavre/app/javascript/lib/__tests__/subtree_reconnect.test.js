@@ -57,6 +57,23 @@ test('a completion missed while disconnected updates the ancestors', async () =>
   expect(invalidate).not.toHaveBeenCalled()
 })
 
+test('only a success read back from the server refetches the list, after it is applied', async () => {
+  const steps = []
+  const refetch = event => steps.push(event.detail)
+  updateProgress.mockImplementation(() => steps.push('applied'))
+  document.addEventListener('creative-sync:refetch', refetch)
+
+  await apply({ id: 20, ids: [20], job_id: 'streamed', ancestors: [] })
+  expect(steps).toEqual(['applied'])
+
+  acknowledgeDelete(21, 'read-back')
+  csrfFetch.mockResolvedValue(answer({ id: 21, ids: [21], job_id: 'read-back', ancestors: [] }))
+  await reconcileDeletes(apply)
+  document.removeEventListener('creative-sync:refetch', refetch)
+
+  expect(steps).toEqual(['applied', 'applied', { reconnect: true }])
+})
+
 test('a delete that is still queued stays hidden', async () => {
   acknowledgeDelete(3, 'queued')
   csrfFetch.mockResolvedValue(stillQueued)
