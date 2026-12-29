@@ -10,26 +10,37 @@ export function acknowledgeDelete(id, job) {
   return null
 }
 
+// Returns whether the outcome still has to be applied to the page.
 export function finishDelete(result) {
   const { id, job_id: job } = result
-  // Reconnecting can deliver one outcome twice: by stream and by request.
-  if (job && outcomes.get(job)?.ids.length === result.ids.length) return false
+  const key = String(id)
+  // Reconnecting can deliver one outcome twice, by stream and by request. A page
+  // restored from history can still be marked by a delete that ended long ago.
+  const repeated = Boolean(job) && outcomes.get(job)?.ids.length === result.ids.length
+  if (!clearMarker(key, job) && repeated) return false
   if (job) {
     outcomes.set(job, result)
     if (outcomes.size > 100) outcomes.delete(outcomes.keys().next().value)
   }
-  const key = String(id)
-  if (pending.has(key) && pending.get(key) !== job && !result.ids.length) return false
+  // A failure must not reveal a creative that a newer delete is still removing.
+  if (!result.ids.length && pendingDeletes().some(([other, otherJob]) => other === key && otherJob !== job)) return false
   pending.delete(key)
+  return true
+}
+
+function clearMarker(id, job) {
   const tree = document.getElementById('creatives')
-  if (tree?.dataset.pendingSubtreeId === key) delete tree.dataset.pendingSubtreeId
+  if (tree?.dataset.pendingSubtreeId !== id || tree.dataset.pendingSubtreeJob !== job) return false
+  delete tree.dataset.pendingSubtreeId
   return true
 }
 
 // [creative id, job id] of every delete whose outcome this page still waits for.
+// A restored page's marker can name an older job than the one tracked here.
 export function pendingDeletes() {
   const { pendingSubtreeId: id, pendingSubtreeJob: job } = document.getElementById('creatives')?.dataset || {}
-  return [...(id && job ? new Map(pending).set(id, job) : pending)]
+  const marked = id && job && pending.get(id) !== job ? [[id, job]] : []
+  return [...pending, ...marked]
 }
 
 export function visibleNodes(container, nodes) {

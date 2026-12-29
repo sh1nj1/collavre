@@ -113,3 +113,31 @@ test('retries are bounded and leave the delete for the next reconnect', async ()
   expect(isVisible(8)).toBe(false)
   finishDelete({ id: 8, ids: [8], job_id: 'down' })
 })
+
+function restoreSnapshot(id, job) {
+  document.body.innerHTML = `<div id="creatives" data-pending-subtree-id="${id}" data-pending-subtree-job="${job}"></div>`
+}
+
+test('a marker restored from history is cleared by an outcome already seen', async () => {
+  const failure = { id: 10, ids: [], job_id: 'seen' }
+  await apply(failure)
+  restoreSnapshot(10, 'seen')
+  expect(isVisible(10)).toBe(false)
+  csrfFetch.mockResolvedValue(answer(failure))
+  await reconcileDeletes(apply)
+  expect(isVisible(10)).toBe(true)
+  expect(invalidate).toHaveBeenCalledTimes(2)
+})
+
+test('a restored marker neither hides nor cancels a newer delete of the same creative', async () => {
+  acknowledgeDelete(11, 'newer')
+  restoreSnapshot(11, 'older')
+  csrfFetch.mockImplementation(async url => (url.endsWith('older') ? answer({ id: 11, ids: [], job_id: 'older' }) : stillQueued))
+  await reconcileDeletes(apply)
+  expect(csrfFetch).toHaveBeenCalledTimes(2)
+  expect(document.getElementById('creatives').dataset.pendingSubtreeId).toBeUndefined()
+  expect(invalidate).not.toHaveBeenCalled()
+  expect(isVisible(11)).toBe(false)
+  await apply({ id: 11, ids: [], job_id: 'newer' })
+  expect(isVisible(11)).toBe(true)
+})
