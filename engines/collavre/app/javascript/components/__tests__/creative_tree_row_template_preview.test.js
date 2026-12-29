@@ -51,7 +51,7 @@ test("a preset change reloads the preview without renaming the template", async 
   const docs = el.querySelector("iframe").src;
   expect(docs).not.toBe(before);
   // Tree and realtime payloads carry the preset at the top level.
-  applyInlineDataset(el, { creative_type: "template", template_preset: "custom" });
+  applyInlineDataset(el, { creative_type: "template", template_preset: null });
   await el.updateComplete;
   expect(el.querySelector("iframe").src).not.toBe(docs);
 });

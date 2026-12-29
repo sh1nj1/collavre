@@ -12,7 +12,7 @@ class CreativesControllerTypeTest < ActionDispatch::IntegrationTest
     @creative = create_workflow_creative(description: "Original")
   end
 
-  test "Docs preset follows a renamed template and can be replaced with custom Liquid" do
+  test "Docs preset follows a renamed template and rejects a custom preset" do
     post creatives_path, params: { creative: { description: "Docs", creative_type: "template", template_preset: "docs" } }, as: :json
     assert_response :success
     template = Creative.find(response.parsed_body["id"])
@@ -21,9 +21,9 @@ class CreativesControllerTypeTest < ActionDispatch::IntegrationTest
     source = Collavre::PublicDocs::TemplateSource
     assert_equal "Handbook", source.label(template.reload)
     assert_equal Collavre::Engine.root.join("app/views/collavre/creatives/docs.liquid").read, source.read(template) { false }
-    patch creative_path(template), params: { creative: { creative_type: "template", template_preset: "custom", description: "<pre>hello</pre>" } }, as: :json
-    assert_response :success
-    assert_equal "hello", source.read(template.reload) { true }
+    patch creative_path(template), params: { creative: { creative_type: "template", template_preset: "custom" } }, as: :json
+    assert_response :unprocessable_entity
+    assert_equal "docs", template.reload.data["template_preset"]
     patch creative_path(template), params: { creative: { creative_type: "" } }, as: :json
     assert_response :success
     assert_nil template.reload.data["template_preset"]

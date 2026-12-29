@@ -21,8 +21,6 @@ ko:
         preset: 템플릿 프리셋
         docs_title: Docs
         docs_hint: 탐색 메뉴와 검색이 있는 문서 레이아웃입니다. 이름은 자유롭게 바꿀 수 있습니다.
-        custom_title: 직접 만들기
-        custom_hint: 본문에 Liquid 코드 블록을 추가하세요.
         title: 템플릿 미리보기
         open: 새 창에서 열기
         view_as: "%{name} 템플릿으로 보기"

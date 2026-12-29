@@ -34,6 +34,7 @@ class CreativeTypeEditorTest < ApplicationSystemTestCase
     find(".creative-type-trigger").click
     find("[role=option]", text: "Template").click
     assert_selector "[data-template-presets]", text: "Docs"
+    assert_selector "[data-template-presets] input[type=radio]", count: 1
     assert_type_saved "template"
     choose "Docs"
     assert_type_saved "template"
@@ -48,11 +49,11 @@ class CreativeTypeEditorTest < ApplicationSystemTestCase
     @creative.update!(data: { "kind" => "template", "template_preset" => "docs" })
     open_editor
     assert_checked_field "Docs"
-    @creative.update!(data: @creative.data.merge("template_preset" => "custom"))
+    @creative.update!(data: @creative.data.except("template_preset"))
     find(".lexical-content-editable").set("Edited handbook")
     assert page.evaluate_async_script("window.creativeRowEditor.flush().then(arguments[0])")
     assert_includes @creative.reload.description, "Edited handbook"
-    assert_equal "custom", @creative.data["template_preset"]
+    assert_nil @creative.data["template_preset"]
   end
 
   test "custom addition saves immediately and reloads" do

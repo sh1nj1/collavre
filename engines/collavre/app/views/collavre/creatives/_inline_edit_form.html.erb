@@ -41,7 +41,7 @@
       <input type="hidden" name="creative[template_preset]" disabled>
       <legend><%= t("collavre.public_docs.preview.preset") %></legend>
       <div class="workflow-rule-template-list">
-        <% %w[docs custom].each do |key| %>
+        <% Collavre::PublicDocs::TemplateSource::BUILT_IN.each do |key| %>
           <label class="workflow-rule-template">
             <strong><input type="radio" name="template_preset_choice" value="<%= key %>">
               <%= t("collavre.public_docs.preview.#{key}_title") %></strong>

@@ -21,8 +21,6 @@ en:
         preset: Template preset
         docs_title: Docs
         docs_hint: Documentation with navigation and search. You can rename it anytime.
-        custom_title: Custom
-        custom_hint: Add a Liquid code block to the body.
         title: Template preview
         open: Open in new window
         view_as: "View with %{name} template"

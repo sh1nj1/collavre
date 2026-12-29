@@ -262,7 +262,7 @@ describe('template presets', () => {
   let saving
   beforeEach(() => {
     editor.popup.hide()
-    form.insertAdjacentHTML('beforeend', '<fieldset data-template-presets><input type="radio" name="template_preset_choice" value="docs"><input type="radio" name="template_preset_choice" value="custom"><input type="hidden" name="creative[template_preset]" disabled></fieldset>')
+    form.insertAdjacentHTML('beforeend', '<fieldset data-template-presets><input type="radio" name="template_preset_choice" value="docs"><input type="hidden" name="creative[template_preset]" disabled></fieldset>')
     form.firstChild.dataset.options = JSON.stringify([{ value: '', name: 'General' }, { value: 'template', name: 'Template' }])
     saving = true
     editor = new CreativeTypeEditor(form, onChange, () => saving)
@@ -305,15 +305,16 @@ describe('template presets', () => {
   })
 
   test('a picked preset is submitted until its own save completes', () => {
-    form.querySelector('[value=custom]').click()
-    expect(new FormData(form).get('creative[template_preset]')).toBe('custom')
+    editor.load({ id: 7, creative_type: 'template' })
+    form.querySelector('[value=docs]').click()
+    expect(new FormData(form).get('creative[template_preset]')).toBe('docs')
     // An earlier save that carried no preset does not acknowledge the pick.
     editor.saved({ id: 7, creative_type: 'template' }, undefined, undefined)
     expect(editor.value).toBe('template')
-    expect(new FormData(form).get('creative[template_preset]')).toBe('custom')
-    editor.saved({ id: 7, creative_type: 'template' }, 'template', 'custom')
+    expect(new FormData(form).get('creative[template_preset]')).toBe('docs')
+    editor.saved({ id: 7, creative_type: 'template' }, 'template', 'docs')
     expect(editor.value).toBeUndefined()
-    expect(form.querySelector('input:checked').value).toBe('custom')
+    expect(form.querySelector('input:checked').value).toBe('docs')
     expect(new FormData(form).has('creative[template_preset]')).toBe(false)
   })
 })

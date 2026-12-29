@@ -51,7 +51,7 @@ module Collavre
       private
 
       def apply_template_preset
-        if creative_type == "template" && (PublicDocs::TemplateSource::BUILT_IN.include?(@template_preset) || @template_preset == "custom")
+        if creative_type == "template" && PublicDocs::TemplateSource::BUILT_IN.include?(@template_preset)
           self.data = data.merge("template_preset" => @template_preset)
         else
           errors.add(:base, I18n.t("collavre.creatives.types.errors.invalid"))
