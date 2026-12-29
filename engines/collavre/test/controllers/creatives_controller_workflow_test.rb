@@ -68,7 +68,9 @@ class CreativesControllerWorkflowTest < ActionDispatch::IntegrationTest
     %w[pr_monitor codex_review secret_guard turn_context].each do |key|
       assert_select "[data-workflow-rule-panel] [data-template=#{key}]", count: 1
     end
-    assert_select "[data-workflow-rule-panel] [data-field='handler.action'] option", count: 3
+    assert_select "[data-workflow-rule-panel] [data-field='handler.action'] option" do |options|
+      assert_equal %w[ask block context drop], options.map { |option| option["value"] }.sort
+    end
     assert_select "[data-workflow-rule-panel] [data-field='handler.reason'][maxlength='500']", count: 1
     assert_select "[data-workflow-rule-panel] [data-field='handler.content'][maxlength='4000']", count: 1
     assert_select "[data-workflow-rule-panel] [name]", count: 0
