@@ -67,7 +67,9 @@ export function updateProgressHtml(html, progress, displayText) {
   return serializeProgressHtml(template)
 }
 
-export function replaceProgressControl(html, controlHtml) {
+// A control rendered for an origin can land on a linked row; passing that row's
+// id makes the toggle name it, as it does when the server renders the link.
+export function replaceProgressControl(html, controlHtml, creativeId = null) {
   const template = document.createElement('template')
   template.innerHTML = html
   const replacementTemplate = document.createElement('template')
@@ -81,6 +83,7 @@ export function replaceProgressControl(html, controlHtml) {
   )
   if (!currentControl || !replacementControl) return html
 
+  if (creativeId && replacementControl.dataset.creativeId) replacementControl.dataset.creativeId = creativeId
   currentControl.replaceWith(replacementControl.cloneNode(true))
   return serializeProgressHtml(template)
 }

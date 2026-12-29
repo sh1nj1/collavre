@@ -361,7 +361,7 @@ export function updateProgressForRow(row, progress, progressText, progressHtml =
 
     if (row.progressHtml) {
         const updated = progressHtml && !row.selectMode
-            ? replaceProgressControl(row.progressHtml, progressHtml)
+            ? replaceProgressControl(row.progressHtml, progressHtml, row.getAttribute('creative-id'))
             : updateProgressHtml(row.progressHtml, progress, displayText)
 
         if (updated !== row.progressHtml) {
@@ -375,8 +375,10 @@ function updateAncestorProgress(ancestors) {
     if (!Array.isArray(ancestors)) return
     ancestors.forEach(anc => {
         // findRowsForCreative already handles origin_id fallback for linked creatives
-        const rows = findRowsForCreative(anc.id, anc.origin_id)
-        if (rows[0]) updateProgressForRow(rows[0], anc.progress, anc.progress_text, anc.progress_html)
+        const [row] = findRowsForCreative(anc.id, anc.origin_id)
+        const links = document.querySelectorAll(`creative-tree-row[data-origin-id="${anc.origin_id || anc.id}"]`)
+        new Set(row ? [row, ...links] : links).forEach(target =>
+            updateProgressForRow(target, anc.progress, anc.progress_text, anc.progress_html))
     })
 }
 
