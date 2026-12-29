@@ -72,9 +72,21 @@ class CreativeDeleteMenuTest < ActionDispatch::IntegrationTest
     payload = JSON.parse(result.fetch(:attributes).fetch(:data))
     assert_predicate response.headers["X-Subtree-Job"], :present?
     assert_equal response.headers["X-Subtree-Job"], payload["job_id"]
-    assert_equal [ { "id" => @parent.id, "progress" => @parent.reload.progress } ], payload["ancestors"]
+    assert_equal [ { "id" => @parent.id, "progress" => @parent.reload.progress } ],
+      payload["ancestors"].map { |ancestor| ancestor.slice("id", "progress") }
     assert_not Creative.exists?(@creative.id)
     assert_not Creative.exists?(@child.id)
+  end
+
+  test "the outcome turns an emptied parent into a toggle and keeps a rollup that still has children" do
+    grandparent = Creative.create!(user: @user, description: "Delete menu grandparent")
+    @parent.update!(parent: grandparent)
+    job = Collavre::CreativeSubtreeDestroyJob.new(@creative.id, @user.id)
+    job.perform_now
+
+    controls = job.class.outcome(@user, job.job_id)[:ancestors].to_h { |ancestor| [ ancestor[:id], ancestor[:progress_html] ] }
+    assert_includes controls.fetch(@parent.id), "data-progress-toggle"
+    assert_not_includes controls.fetch(grandparent.id), "data-progress-toggle"
   end
 
   test "menu renders the parent with only the pending root while deletion is queued" do
