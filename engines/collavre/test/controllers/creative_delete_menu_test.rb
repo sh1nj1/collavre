@@ -29,6 +29,7 @@ class CreativeDeleteMenuTest < ActionDispatch::IntegrationTest
                       "[data-turbo-action='advance']", creative_path(@creative) do
           assert_select "[name='_method'][value='delete']"
           assert_select "[name='delete_with_children'][value='true']"
+          assert_select "[name='background'][value='true']"
           assert_select "#delete-current-creative-btn", text: I18n.t("collavre.creatives.index.delete", locale: locale)
         end
         assert_select "#creative-overflow-menu form[data-turbo-confirm=?]",
@@ -46,6 +47,49 @@ class CreativeDeleteMenuTest < ActionDispatch::IntegrationTest
     assert_select "#creative-overflow-menu form[action=?][data-turbo-frame='_top']", creative_path(@creative)
     assert_select "#creative-overflow-menu form[data-turbo-confirm=?]",
       I18n.t("collavre.creatives.index.are_you_sure_delete_with_children")
+  end
+
+  teardown do
+    ActiveJob::Base.queue_adapter = @original_adapter if @original_adapter
+  end
+
+  test "inline recursive delete acknowledges the queue before removing anything" do
+    @original_adapter = ActiveJob::Base.queue_adapter
+    ActiveJob::Base.queue_adapter = :test
+    assert_enqueued_with(job: Collavre::CreativeSubtreeDestroyJob, args: [ @creative.id, @user.id ]) do
+      delete creative_path(@creative), params: { delete_with_children: "true", background: "true" },
+        headers: { "Accept" => "application/json" }
+    end
+
+    assert_response :accepted
+    assert_nil response.headers["X-Destroyed-Creative-Ids"]
+    assert Creative.exists?(@child.id)
+    perform_enqueued_jobs(only: Collavre::CreativeSubtreeDestroyJob)
+    assert_not Creative.exists?(@creative.id)
+    assert_not Creative.exists?(@child.id)
+  end
+
+  test "menu renders the parent with only the pending root while deletion is queued" do
+    @original_adapter = ActiveJob::Base.queue_adapter
+    ActiveJob::Base.queue_adapter = :test
+    assert_enqueued_with(job: Collavre::CreativeSubtreeDestroyJob) do
+      delete creative_path(@creative), params: { delete_with_children: true, background: true },
+        headers: { "Turbo-Frame" => "creative-workspace-content" }
+    end
+
+    assert_redirected_to creatives_path(id: @parent.id)
+    assert Creative.exists?(@creative.id)
+    follow_redirect! headers: { "Turbo-Frame" => "creative-workspace-content" }
+    assert_select "#creatives[data-pending-subtree-id=?]", @creative.id.to_s
+    assert_select "template[data-destroyed-creative-ids]", count: 0
+  end
+
+  test "worker checks current permissions before deleting and tolerates a repeated delivery" do
+    job = Collavre::CreativeSubtreeDestroyJob
+    job.perform_now(@creative.id, users(:two).id)
+    assert Creative.exists?(@child.id)
+    2.times { job.perform_now(@creative.id, @user.id) }
+    assert_not Creative.exists?(@child.id)
   end
 
   test "workspace deletion submitted into the center frame renders the parent there" do

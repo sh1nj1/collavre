@@ -17,16 +17,13 @@ export function branchSpacer() {
 export function removeDestroyedSubtrees(controller, event) {
   if (event?.type !== 'creative-destroyed' || event.detail?.removesSubtree !== true) return false
 
-  ;(event.detail.creativeIds || []).forEach((id) => removeNode(controller, String(id)))
+  const ids = new Set((event.detail.creativeIds || []).map(String))
+  ids.forEach(id => forgetExpansion(controller, id))
+  controller.nodesData = withoutNodes(controller.nodesData || [], ids)
+  controller.treeTarget.querySelectorAll('.creative-workspace-tree-item[data-creative-id]').forEach(item => {
+    if (item.isConnected && ids.has(item.dataset.creativeId)) removeItem(controller, item)
+  })
   return true
-}
-
-function removeNode(controller, creativeId) {
-  forgetExpansion(controller, creativeId)
-  controller.nodesData = withoutNodes(controller.nodesData || [], new Set([creativeId]))
-  ;[...controller.treeTarget.querySelectorAll('.creative-workspace-tree-item[data-creative-id]')]
-    .filter((item) => item.dataset.creativeId === creativeId)
-    .forEach((item) => removeItem(controller, item))
 }
 
 function removeItem(controller, item) {
@@ -72,6 +69,13 @@ function withoutNodes(nodes, creativeIds) {
 // creative it removed, links to a deleted origin included. A delete too large to
 // list in the session flash asks for a refetch instead.
 export function announceFrameDelete(event) {
+  const pending = event.target?.querySelector?.('[data-pending-subtree-id]')?.dataset?.pendingSubtreeId
+  if (pending) {
+    document.dispatchEvent(new CustomEvent('creative-destroyed', {
+      detail: { creativeIds: [pending], removesSubtree: true, pending: true },
+    }))
+    return
+  }
   const marker = event.target?.querySelector?.('template[data-destroyed-creative-ids]')
   if (!marker) return
 

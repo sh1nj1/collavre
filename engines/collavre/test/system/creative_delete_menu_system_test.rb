@@ -13,6 +13,9 @@ class CreativeDeleteMenuSystemTest < ApplicationSystemTestCase
 
   test "cancel preserves the creative and confirm deletes it with its children then navigates to its parent" do
     visit collavre.creatives_path(id: @creative.id)
+    parent = ".creative-workspace-tree-item[data-creative-id='#{@parent.id}']"
+    assert_selector parent, visible: :all
+    page.execute_script("window.originalParent = document.querySelector(arguments[0])", parent)
     open_delete_menu
     assert_selector "dialog[role='alertdialog'] .confirm-dialog-message",
       text: I18n.t("collavre.creatives.index.are_you_sure_delete_with_children")
@@ -25,9 +28,32 @@ class CreativeDeleteMenuSystemTest < ApplicationSystemTestCase
 
     # Turbo waits for the delete response before navigating; allow for CI latency.
     assert_current_path collavre.creatives_path(id: @parent.id), wait: 10
+    assert_selector "#creatives[data-loaded='true']", visible: :all
+    assert page.evaluate_script("window.originalParent?.isConnected")
     assert_no_selector "#creative-#{@child.id}"
     assert_not Creative.exists?(@creative.id)
     assert_not Creative.exists?(@child.id)
+  end
+
+  test "a queued deletion hides the branch without replacing the sidebar or waiting for the worker" do
+    adapter = ActiveJob::Base.queue_adapter
+    visit collavre.creatives_path(id: @creative.id)
+    item = ".creative-workspace-tree-item[data-creative-id='#{@creative.id}']"
+    parent = ".creative-workspace-tree-item[data-creative-id='#{@parent.id}']"
+    assert_selector item, visible: :all
+    page.execute_script("window.originalParent = document.querySelector(arguments[0])", parent)
+
+    ActiveJob::Base.queue_adapter = :test
+    open_delete_menu
+    find("dialog[role='alertdialog'] .modal-dialog-btn-danger").click
+    assert_current_path collavre.creatives_path(id: @parent.id), wait: 10
+    assert_selector "#creatives[data-loaded='true']", visible: :all
+    assert_no_selector item, visible: :all
+    assert_no_selector "#creative-#{@creative.id}", visible: :all
+    assert page.evaluate_script("window.originalParent?.isConnected")
+    assert Creative.exists?(@child.id)
+  ensure
+    ActiveJob::Base.queue_adapter = adapter
   end
 
   test "a public read link can be removed through the menu while preserving the original" do

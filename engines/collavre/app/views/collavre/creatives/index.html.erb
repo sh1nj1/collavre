@@ -184,7 +184,7 @@
         <% if removable_creative&.destroyable_by?(Current.user) %>
           <div class="creative-overflow-divider"></div>
           <%= button_to creative_path(removable_creative), method: :delete,
-                params: { delete_with_children: true },
+                params: { delete_with_children: true, background: true },
                 id: 'delete-current-creative-btn', class: 'popup-menu-item danger-link',
                 form: { data: delete_current_creative_form_data(removable_creative) } do %>
             <span aria-hidden="true"><%= svg_tag 'trash-bold-outline.svg', width: 16, height: 16 %></span> <%= t(removable_creative.origin_id.present? ? 'collavre.creatives.index.remove_link' : 'collavre.creatives.index.delete') %>
@@ -366,6 +366,7 @@
       id: 'creatives',
       data: {
         controller: 'creatives--tree creatives--sync',
+        pending_subtree_id: flash[:pending_subtree_id],
         'creatives--tree-url-value': tree_url,
         'creatives--tree-error-text-value': error_text,
         'creatives--tree-loading-text-value': t('.loading_creatives'),

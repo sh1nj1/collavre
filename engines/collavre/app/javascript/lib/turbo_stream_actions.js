@@ -1,3 +1,4 @@
+import { alertDialog } from './utils/dialog'
 import { announceWorkspaceChange } from './workspace_tree_changes'
 import { computeRelativeLevel } from '../creatives/relative_level'
 import { Turbo } from "@hotwired/turbo-rails"
@@ -66,6 +67,32 @@ registerStreamAction("refresh_creative_tree", function () {
     updateAncestorProgress(creative.ancestors)
     announceWorkspaceChange(action, creative, attachmentCreated)
     document.dispatchEvent(new CustomEvent('collavre:creative-synced', { detail: { action, creative } }))
+})
+
+registerStreamAction("creative_subtree_result", async function () {
+    const { id, ids } = JSON.parse(this.getAttribute("data"))
+    if (!ids.length) {
+        const tree = document.getElementById('creatives')
+        if (tree?.dataset.pendingSubtreeId === String(id)) delete tree.dataset.pendingSubtreeId
+        invalidateCreativeTree({ failedSubtreeId: String(id) })
+        const message = document.getElementById('inline-delete')?.dataset.failureMessage
+        if (message) await alertDialog(message)
+        return
+    }
+
+    const creativeIds = ids.map(String)
+    document.dispatchEvent(new CustomEvent('creative-destroyed', {
+        detail: { creativeIds, completeIds: true, removesSubtree: true }
+    }))
+    const removed = new Set(creativeIds)
+    document.querySelectorAll('creative-tree-row[creative-id]').forEach(row => {
+        const rowId = row.getAttribute('creative-id')
+        if (!removed.has(rowId)) return
+
+        document.getElementById(`creative-children-${rowId}`)?.remove()
+        row.remove()
+    })
+    restoreTreeEmptyState()
 })
 
 registerStreamAction("invalidate_creative_tree", function () {

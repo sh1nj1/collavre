@@ -143,6 +143,17 @@ describe('deleteCurrent', () => {
     expect(creativesApi.destroy).not.toHaveBeenCalled()
   })
 
+  test('an accepted subtree delete removes the row without a tree reload', async () => {
+    const { tree, row } = buildRow(1)
+    creativesApi.destroy.mockResolvedValueOnce({ ok: true, status: 202 })
+    deleteCurrent(makeSession(tree), true)
+    await flushPromises()
+
+    expect(destroyedEvents).toEqual([{ creativeIds: ['1'], removesSubtree: true, pending: true }])
+    expect(row.isConnected).toBe(false)
+    expect(reloadCreativeTree).not.toHaveBeenCalled()
+  })
+
   test('marks the creative destroyed, drops its queued saves and moves to the next row', async () => {
     const { tree, row } = buildRow(1)
     buildRow(2)

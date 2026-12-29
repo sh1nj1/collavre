@@ -521,6 +521,8 @@ export default class extends Controller {
   }
 
   queueRefresh(event) {
+    const failedId = event?.detail?.failedSubtreeId
+    if (failedId) this.destroyedCreativeIds.delete(failedId)
     if (event?.detail?.alreadyDestroyed || applyWorkspaceContent(this, event?.detail?.content)) return
     this.rememberInvalidatedCreativeIds(event)
     if (removeDestroyedSubtrees(this, event)) return
@@ -569,7 +571,11 @@ export default class extends Controller {
     const pathChanged = !this.samePath(path, this.currentPathValue)
     this.currentPathValue = path
     if (pathChanged) {
-      if (this.addExpandedPath(path)) {
+      // The worker may finish before the redirect. Removing the last child
+      // collapses its parent, but there is no branch left to fetch.
+      const emptyParent = frame.querySelector('[data-pending-subtree-id]') &&
+        this.findWorkspaceItem(stateCreativeId)?.dataset.hasChildren === 'false'
+      if (!emptyParent && this.addExpandedPath(path)) {
         this.pendingRevealPath = [...path]
         this.load({ showLoading: false, syncChat: false, preserveView: true })
       } else {

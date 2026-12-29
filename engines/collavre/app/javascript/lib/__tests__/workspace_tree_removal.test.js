@@ -83,6 +83,18 @@ describe('workspace_tree_removal', () => {
     expect(withoutDestroyed({ destroyedCreativeIds: new Set(['1']) }, undefined)).toEqual([])
   })
 
+  test('drops the pending root in place while its descendants are being deleted', () => {
+    const frame = document.createElement('turbo-frame')
+    frame.innerHTML = '<div data-pending-subtree-id="2"></div>'
+    const controller = fakeController()
+    document.addEventListener('creative-destroyed', event => {
+      expect(removeDestroyedSubtrees(controller, event)).toBe(true)
+    }, { once: true })
+    announceFrameDelete({ target: frame })
+    expect(controller.treeTarget.querySelector('[data-creative-id="2"]')).toBeNull()
+    expect(controller.treeTarget.querySelector('[data-creative-id="1"]')).toBeTruthy()
+  })
+
   test('asks for a refetch when the delete was too large to list', () => {
     const frame = document.createElement('turbo-frame')
     frame.innerHTML = '<template data-destroyed-creative-ids="refresh"></template>'

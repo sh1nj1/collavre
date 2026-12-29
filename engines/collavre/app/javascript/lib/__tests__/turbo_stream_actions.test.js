@@ -381,3 +381,30 @@ test('passes workspace content to the sidebar even without a center row', () => 
   dispatchCreativeTreeStream({ action: 'updated', creative: { id: 7, workspace_content: content } })
   expect(listener.mock.calls[0][0].detail.content).toEqual(content)
 })
+
+test('subtree completion removes linked placements without invalidating the tree', async () => {
+  document.body.innerHTML = '<div id="creatives"><creative-tree-row creative-id="3"></creative-tree-row><creative-tree-row creative-id="4"></creative-tree-row></div>'
+  const invalidate = jest.fn()
+  const destroyed = jest.fn()
+  document.addEventListener('workspace-tree:invalidate', invalidate)
+  document.addEventListener('creative-destroyed', destroyed, { once: true })
+  await fakeTurbo.StreamActions.creative_subtree_result.call({
+    getAttribute: () => JSON.stringify({ id: 1, ids: [1, 2, 3] }),
+  })
+  document.removeEventListener('workspace-tree:invalidate', invalidate)
+  expect(destroyed.mock.calls[0][0].detail).toEqual({ creativeIds: ['1', '2', '3'], completeIds: true, removesSubtree: true })
+  expect(document.querySelector('[creative-id="3"]')).toBeNull()
+  expect(document.querySelector('[creative-id="4"]')).toBeTruthy()
+  expect(invalidate).not.toHaveBeenCalled()
+})
+
+test('a rejected job clears the pending root and requests recovery', async () => {
+  document.body.innerHTML = '<div id="creatives" data-pending-subtree-id="1"></div>'
+  const invalidate = jest.fn()
+  document.addEventListener('workspace-tree:invalidate', invalidate, { once: true })
+  await fakeTurbo.StreamActions.creative_subtree_result.call({
+    getAttribute: () => JSON.stringify({ id: 1, ids: [] }),
+  })
+  expect(document.querySelector('[data-pending-subtree-id]')).toBeNull()
+  expect(invalidate.mock.calls[0][0].detail.failedSubtreeId).toBe('1')
+})

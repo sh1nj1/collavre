@@ -5,6 +5,7 @@ import { jest } from '@jest/globals'
 
 import {
   applyRowProperties,
+  renderCreativeTree,
   dispatchCreativeTreeUpdated,
   replaceProgressControl,
   syncProgressHtmlFromDom,
@@ -202,4 +203,11 @@ test('rendered rows carry the server type into the inline editor cache', () => {
   expect(row.dataset.creativeType).toBe('workflow')
   applyRowProperties(row, { inline_editor_payload: { creative_type: '' } })
   expect(row.dataset.creativeType).toBe('')
+})
+
+test.each([true, false])('a pending subtree stays hidden during parent rendering (replace=%s)', replace => {
+  const tree = document.createElement('div')
+  tree.dataset.pendingSubtreeId = '42'
+  renderCreativeTree(tree, [{ id: 42, children_container: { id: 'creative-children-42' } }], { replace })
+  expect(tree.children).toHaveLength(0)
 })

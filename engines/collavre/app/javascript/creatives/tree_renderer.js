@@ -304,6 +304,7 @@ function appendNodes(container, nodes) {
   const fragment = document.createDocumentFragment()
 
   nodes.forEach((node) => {
+    if (container.dataset.pendingSubtreeId === String(node.id)) return
     const row = createRow(node)
     fragment.appendChild(row)
 
@@ -349,6 +350,7 @@ function reconcileNodes(container, nodes) {
   const nextChildren = []
 
   nodes.forEach((node) => {
+    if (container.dataset.pendingSubtreeId === String(node.id)) return
     let row = null
     if (node.dom_id && existing.has(node.dom_id)) {
       row = existing.get(node.dom_id)
