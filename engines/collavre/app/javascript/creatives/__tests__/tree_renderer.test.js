@@ -232,3 +232,15 @@ test('a tree read before a subtree delete finished does not bring its creatives 
   renderCreativeTree(tree, [57, 58, 59].map(id => ({ id, dom_id: `creative-${id}` })))
   expect([...tree.querySelectorAll('creative-tree-row')].map(row => row.getAttribute('creative-id'))).toEqual(['59'])
 })
+
+test('a render reuses rows it can identify and drops elements without an id', () => {
+  const tree = document.createElement('div')
+  const nodes = [{ id: 61, dom_id: 'creative-61', children_container: { id: 'creative-children-61' } }]
+  renderCreativeTree(tree, nodes)
+  const [row, children] = tree.children
+  tree.insertAdjacentHTML('beforeend', '<creative-tree-row></creative-tree-row><div class="creative-children"></div>')
+
+  renderCreativeTree(tree, nodes, { replace: false })
+
+  expect([...tree.children]).toEqual([row, children])
+})

@@ -171,6 +171,28 @@ class CreativeDeleteMenuTest < ActionDispatch::IntegrationTest
     assert_empty JSON.parse(broadcasts.last[:attributes][:data])["ids"]
   end
 
+  test "a delete that cannot be queued reports failure and removes nothing" do
+    Collavre::CreativeSubtreeDestroyJob.stub(:perform_later, false) do
+      params = { delete_with_children: "true", background: "true" }
+      delete creative_path(@creative), params: params, headers: { "Accept" => "application/json" }
+      assert_response :service_unavailable
+
+      delete creative_path(@creative), params: params
+      assert_redirected_to creative_path(@creative)
+      assert_equal I18n.t("collavre.creatives.index.delete_failed"), flash[:alert]
+    end
+    assert Creative.exists?(@child.id)
+  end
+
+  test "a delete that raises reports failure before the error propagates" do
+    job = Collavre::CreativeSubtreeDestroyJob.new(@creative.id, @user.id)
+    Collavre::Creatives::DestroyService.stub(:new, ->(**) { raise ArgumentError, "broken" }) do
+      assert_raises(ArgumentError) { job.perform(@creative.id, @user.id) }
+    end
+    assert_empty job.class.outcome(@user, job.job_id)[:ids]
+    assert Creative.exists?(@creative.id)
+  end
+
   test "an outcome missed on the stream can be read back by the user who asked for the delete" do
     @original_adapter = ActiveJob::Base.queue_adapter
     ActiveJob::Base.queue_adapter = :test
