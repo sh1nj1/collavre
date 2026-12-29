@@ -145,8 +145,9 @@ export class CreativeTypeEditor {
     // A preset may have been picked while the type-only save was in flight.
     const preset = this.presets?.querySelector('input:checked')
     if (this.field.value === 'template' && preset && preset.value !== savedPreset) return
-    if (this.baseline !== 'template' && preset) preset.checked = false
     if (this.value !== undefined && this.field.value !== value) return this.restoreLabel()
+    // Only a settled type drops the preset; one restored mid-save is sent again.
+    if (this.baseline !== 'template' && preset) preset.checked = false
     this.error.textContent = ''
     this.field.value = data.creative_type ?? value ?? this.field.value
     this.field.disabled = true
