@@ -180,8 +180,11 @@ module Collavre
 
       def block_pre_dispatch!(outcome, generation)
         reason = outcome.reasons.map { |entry| entry[:reason] }.join("\n")
+        record_block = lambda do
+          outcome.block? && Workflow::RoutingBlock.apply(@context, reason, merged: pre_dispatch_hooks.merged_trigger.blocks)
+        end
         TurnBlock.new(task: @task, agent: @agent, creative: @creative, principal: workspace_user,
-                      execution_generation: generation).block! do |locale|
+                      execution_generation: generation).block!(record_block: record_block) do |locale|
           key = reason.present? ? "pre_dispatch_blocked_reason" : "pre_dispatch_blocked"
           I18n.t("collavre.workflow.hooks.#{key}", locale: locale, agent: @agent.display_name, reason: reason)
         end

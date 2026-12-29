@@ -33,7 +33,7 @@ module Collavre
         return unless row && row.execution.context["invocation"]
         safety = Safety.new(row.execution)
         return if safety.reason || !safety.permitted?(agent)
-        [ row.execution, Comment.find_by(id: row.execution.context.dig("comment", "id")) ]
+        [ row.execution, Comment.unblocked.find_by(id: row.execution.context.dig("comment", "id")) ]
       end
       private_class_method :authorized_source
     end

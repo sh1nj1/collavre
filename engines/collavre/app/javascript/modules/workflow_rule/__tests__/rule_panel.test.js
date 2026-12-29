@@ -35,12 +35,12 @@ function panelHtml(labels = LABELS) {
       <input data-field="transition" type="checkbox" data-role="emit-row">
       <div data-role="who-row"><div data-role="agents"></div></div>
       <p data-role="pre-dispatch-row"></p>
-      <label data-role="pre-dispatch-row"><select data-field="handler.action"><option value="block"></option><option value="ask"></option><option value="context"></option></select></label>
+      <label data-role="pre-dispatch-row"><select data-field="handler.action"><option value="block"></option><option value="ask"></option><option value="context"></option><option value="drop"></option></select></label>
       <label data-role="reason-row"><input type="text" data-field="handler.reason"></label>
       <label data-role="content-row"><textarea data-field="handler.content"></textarea></label>
       <label data-role="tool-row"><input type="text" data-field="handler.name"></label>
       <label data-role="tool-row"><textarea data-field="handler.arguments"></textarea></label>
-      <label data-role="handler-row"><select data-field="handler.type"><option value="agent"></option><option value="human"></option><option value="none"></option><option value="tool"></option><option value="block"></option><option value="ask"></option><option value="context"></option></select></label>
+      <label data-role="handler-row"><select data-field="handler.type"><option value="agent"></option><option value="human"></option><option value="none"></option><option value="tool"></option><option value="block"></option><option value="ask"></option><option value="context"></option><option value="drop"></option></select></label>
       <label data-role="scope-row"><select data-field="when.scope"><option value="direct"></option><option value="subtree"></option></select></label>
       <div data-role="sources"></div>
       <label data-role="comment-condition"><select data-field="when.author_agent"><option value="any"></option><option value="yes"></option><option value="no"></option></select></label>
@@ -599,7 +599,7 @@ test('a pre_routing rule offers block, ask and context with their fields and hid
   expect(hidden('tool-row')).toEqual([true, true])
   expect(hidden('handler-row')).toEqual([true])
   expect(hidden('routing-option')).toEqual([true])
-  expect(offeredHandlers()).toEqual(['block', 'ask', 'context'])
+  expect(offeredHandlers()).toEqual(['block', 'ask', 'context', 'drop'])
 
   csrfFetch.mockResolvedValue(respond(record()))
   change(field('handler.action'), 'context')
@@ -620,6 +620,20 @@ test('a pre_routing rule offers block, ask and context with their fields and hid
   await flush()
   await flush()
   expect(lastBody().handler).toEqual({ type: 'ask', reason: 'Check first' })
+})
+
+test('drop keeps raw filters and hides turn-specific fields', async () => {
+  await openRule(record({
+    rule: { on: 'pre_routing', handler: { type: 'block', reason: 'Noise' }, when: { body_pattern: '^status' } }
+  }))
+  csrfFetch.mockResolvedValue(respond(record()))
+  change(field('handler.action'), 'drop')
+  await flush()
+  expect(lastBody()).toEqual({ on: 'pre_routing', handler: { type: 'drop' }, when: { body_pattern: '^status' } })
+  expect(hidden('reason-row')).toEqual([true])
+  expect(hidden('content-row')).toEqual([true])
+  expect(hidden('hook-only')).toEqual([true])
+  expect(field('when.author_agent').closest('label').hidden).toBe(true)
 })
 
 test('choosing pre_routing switches to context and server validation errors show inline', async () => {

@@ -258,7 +258,7 @@ module Collavre
       end
 
       def chat_history_scope(creative_id)
-        scope = Comment.public_only.without_approval_action.where(creative_id: creative_id)
+        scope = Comment.public_only.unblocked.without_approval_action.where(creative_id: creative_id)
                        .where(topic_id: trigger_comment&.topic_id)
                        .where.not(user_id: nil)
                        .includes(:user, :images_attachments)

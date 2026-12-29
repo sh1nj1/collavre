@@ -12,6 +12,14 @@ module Collavre
         @topic = Topic.create!(creative: @creative, name: "test", user: @user)
       end
 
+      test "review context excludes a blocked draft" do
+        comment = @creative.comments.create!(content: "Draft", user: @agent, topic: @topic, routing_block_reason: "")
+        review = @creative.comments.create!(content: "Review", user: @user, topic: @topic, quoted_comment: comment)
+        review.stub(:review_message?, true) do
+          assert_equal "Review", ReviewHandler.prepend_context("Review", review, @agent)
+        end
+      end
+
       test "successive reviews keep each version's own run metadata" do
         comment = @creative.comments.create!(content: "Draft", user: @agent, topic: @topic)
         review = @creative.comments.create!(content: "Review", user: @user, topic: @topic, quoted_comment: comment)

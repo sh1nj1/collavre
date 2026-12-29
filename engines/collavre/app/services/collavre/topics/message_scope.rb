@@ -13,7 +13,7 @@ module Collavre
       # furniture — "⏳" concurrency notices, channel announcements. Leaving
       # them in would spend the caller's character budget on text nobody wrote.
       #
-      # without_approval_action is NOT part of that switch. Approval-surface
+      # Blocked messages and approval prompts are always excluded. Approval-surface
       # rows are excluded unconditionally, because Comment.without_approval_action
       # carries an invariant these tools do not get to opt out of: an approval
       # prompt must never reach an agent as history or trigger context. Every
@@ -43,7 +43,7 @@ module Collavre
         membership = topic_membership(topics)
         return Comment.none unless membership
 
-        scope = Comment.where(membership).visible_to(user).without_approval_action
+        scope = Comment.where(membership).visible_to(user).without_approval_action.unblocked
         scope = scope.where.not(user_id: nil) unless include_system
         scope = scope.where("comments.id <= ?", max_message_id) if max_message_id
         scope = scope.where("comments.topic_assigned_at <= ?", topic_assigned_before) if topic_assigned_before

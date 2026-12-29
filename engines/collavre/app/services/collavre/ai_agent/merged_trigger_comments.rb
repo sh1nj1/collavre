@@ -38,7 +38,7 @@ module Collavre
       # excluded from the trigger cannot be the reason the turn is allowed.
       def self.in_turn(ids, context)
         context ||= {}
-        relation = Comment.public_only.without_approval_action.where(id: ids)
+        relation = Comment.public_only.unblocked.without_approval_action.where(id: ids)
         creative_id = context.dig("creative", "id")
         relation = relation.where(creative_id: creative_id) if creative_id
         # topic_id nil is a real scope (a creative's Main topic), so key? rather
