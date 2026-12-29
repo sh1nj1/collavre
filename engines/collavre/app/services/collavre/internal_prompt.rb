@@ -59,6 +59,7 @@ module Collavre
       setup_windows: "collavre.local_agent_setups.prompt.windows",
       setup_verify: "collavre.local_agent_setups.prompt.verify",
       approval_summary_prompt: "collavre.ai_agent.approval.summary_prompt",
+      merged_messages: "collavre.ai_agent.merged_messages",
       approval_gate_task_context: "collavre.approval_gate.task_context",
       question_card_task_context: "collavre.question_card.task_context",
       response_await_task_context: "collavre.response_await.task_context",

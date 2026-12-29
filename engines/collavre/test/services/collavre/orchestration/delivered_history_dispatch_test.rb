@@ -1317,7 +1317,7 @@ module Collavre
         anchor = comment("@#{@agent.name}: first")
         late = Comment.create!(
           creative: @creative, user: session_agent, topic: @topic,
-          content: "@#{@agent.name}: second", skip_dispatch: true
+          content: "second", skip_dispatch: true
         )
         turn = running_turn(anchor)
         dispatch(late)

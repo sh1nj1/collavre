@@ -46,6 +46,7 @@ en:
       translation: "Translation"
       tokens: "Protected translation tokens"
       approval_summary_prompt: "Approval summary"
+      merged_messages: "Messages answered together"
       approval_gate_task_context: "Approval tool"
       question_card_task_context: "Question card"
       response_await_task_context: "Response wait"

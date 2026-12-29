@@ -46,6 +46,7 @@ ko:
       translation: "번역"
       tokens: "번역 보호 토큰"
       approval_summary_prompt: "승인 요청 요약"
+      merged_messages: "함께 답할 메시지"
       approval_gate_task_context: "승인 도구"
       question_card_task_context: "질문 카드"
       response_await_task_context: "응답 대기"
