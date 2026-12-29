@@ -12,7 +12,7 @@
     <%= form.submit t("#{scope}.#{term.persisted? ? 'save' : 'add'}"), class: "primary-action-button" %>
   <% end %>
   <% if term.persisted? %>
-    <%= button_to t("#{scope}.delete"), path, method: :delete,
+    <%= button_to t("#{scope}.delete"), path, method: :delete, class: "secondary-action-button",
                   form: { data: { turbo_confirm: t("#{scope}.confirm", term: term.ko) } } %>
   <% end %>
   <% if @invalid_term.equal?(term) %>

@@ -15,6 +15,7 @@ class TranslationTermsTest < ApplicationSystemTestCase
     assert_field "English", with: "Term"
     term = CollavreTranslation::Term.find_by!(ko: "용어")
     within("#term_#{term.id}") do
+      assert_equal find_button("Save").rect.height, find_button("Delete").rect.height
       fill_in "English", with: "Updated"
       click_button "Save"
     end
