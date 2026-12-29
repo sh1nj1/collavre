@@ -1,7 +1,7 @@
 # Public documentation templates
 
-Two templates, **Docs** and **Reading**, are installed by `db:seed` and readable
-by everyone. Search for one in the context picker and link it as Context on a
+`db:seed` installs the **Docs** template and makes it readable
+by everyone. Search for Docs in the context picker and link it as Context on a
 publicly shared guide. Visit its public link while signed out. **Default** selects the standard app view, including when it
 overrides a template further up the tree. A disabled context is ignored.
 
@@ -32,11 +32,11 @@ are generated. Limits: 1 to 20 pages, 64 KB, no `data:` images. Everyone who can
 read the template can see it, so keep private content out. A template with no
 sample, or a malformed one, shows a built-in sample in the page's language.
 
-## Seeded templates
+## Seeded template
 
-The seeded templates hold only the word `Docs` or `Reading`. Their Liquid ships
+The seeded template holds only the word `Docs`. Its Liquid ships
 with the app, so an update changes the design too. Any Template containing
-just that word selects the same layout. They belong to the Channel system
+just that word selects the same layout. It belongs to the Channel system
 account. Seeding again never changes or duplicates an existing one, and does not
 restore an archived one. `db:prepare` seeds only a new database: after
 updating an existing installation, run `bin/rails db:seed` once (the desktop app

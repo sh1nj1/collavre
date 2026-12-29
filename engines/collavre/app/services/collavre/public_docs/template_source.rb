@@ -3,9 +3,9 @@
 module Collavre
   module PublicDocs
     # What a Template Creative's description selects: the standard view, the
-    # built-in Docs or Reading layout, or its own Liquid code block.
+    # built-in Docs layout, or its own Liquid code block.
     module TemplateSource
-      BUILT_IN = %w[docs reading].freeze
+      BUILT_IN = %w[docs].freeze
 
       module_function
 

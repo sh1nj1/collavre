@@ -24,7 +24,7 @@ en:
         unnamed: Custom
         too_large: This guide is too large to show with a template.
         default: This is the Default template. Public pages use the standard Collavre view.
-        missing: Nothing to render. Enter "Docs" or "Reading", or add a Liquid code block.
+        missing: Nothing to render. Enter "Docs" or add a Liquid code block.
         empty: The template is too large or produces no content.
         invalid: "The template has an error. %{error}"
         sample:

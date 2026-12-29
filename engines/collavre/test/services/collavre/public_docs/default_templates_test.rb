@@ -6,45 +6,46 @@ module Collavre
       setup do
         SystemSetting.where(key: "creatives_login_required").destroy_all
         DefaultTemplates.seed!
-        @docs, @reading = %w[Docs Reading].map { |name| seeded.find { |row| row.description.include?(name) } }
+        @docs = seeded.sole
       end
 
       def seeded
         Creative.where(user: Channel.bot_user).select { |row| row.creative_type == "template" }
       end
 
-      test "seeds public Docs and Reading templates with their samples" do
-        assert_equal 2, seeded.size
-        [ @docs, @reading ].each do |template|
-          assert_predicate template, :publicly_readable?
-          assert SampleData.valid?(template.data["template_sample"])
-        end
+      test "seeds only public Docs with sample content" do
+        assert_includes @docs.description, "Docs"
+        assert_predicate @docs, :publicly_readable?
+        assert SampleData.valid?(@docs.data["template_sample"])
+      end
+
+      test "Reading no longer selects a built-in layout" do
+        @docs.description = "Reading"
+        assert_nil TemplateSource.read(@docs) { true }
       end
 
       test "seeding again keeps edits, archived templates and the count" do
         @docs.update!(description: "Default")
-        @reading.update!(archived_at: Time.current)
+        @docs.update!(archived_at: Time.current)
         assert_no_difference([ "Creative.count", "CreativeShare.count" ]) { DefaultTemplates.seed! }
         assert_includes @docs.reload.description, "Default"
-        assert_not_nil @reading.reload.archived_at
+        assert_not_nil @docs.reload.archived_at
       end
 
-      test "the engine seeds include the templates" do
+      test "the engine seeds include the Docs template" do
         assert_includes Engine.root.join("db/seeds.rb").read, "PublicDocs::DefaultTemplates.seed!"
       end
 
       test "another user finds, previews and links a seeded template" do
         sign_in_as users(:two), password: "password"
-        get creatives_path(format: :json, search: "Reading", simple: true)
-        assert_includes response.body, %("id":#{@reading.id})
+        get creatives_path(format: :json, search: "Docs", simple: true)
+        assert_includes response.body, %("id":#{@docs.id})
 
-        [ @docs, @reading ].each do |template|
-          get creative_template_preview_path(template)
-          assert_response :success
-          assert_select "main h1", I18n.t("collavre.public_docs.preview.sample.pages").first[:title]
-        end
+        get creative_template_preview_path(@docs)
+        assert_response :success
+        assert_select "main h1", I18n.t("collavre.public_docs.preview.sample.pages").first[:title]
 
-        guide = Creative.create!(user: users(:two), description: "Guide", data: { context_ids: [ @reading.id ] })
+        guide = Creative.create!(user: users(:two), description: "Guide", data: { context_ids: [ @docs.id ] })
         page = Creative.create!(user: users(:two), parent: guide, description: "Start")
         Creative.create!(user: users(:two), parent: page, description: "Body")
         CreativeShare.create!(creative: guide, user: nil, permission: :read)

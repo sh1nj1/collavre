@@ -15,7 +15,7 @@ module Collavre
         "Headings in body become the page outline. IDs, links and navigation are generated. " \
         "At most #{PublicDocs::SampleData::MAX_BYTES / 1024} KB; no data: images. Everyone who can read the template sees " \
         "it, so use made-up content, never private data. The template's own description is a name line followed by " \
-        "one ```liquid code block, or just 'Docs' or 'Reading' for a built-in layout; it is stored whole."
+        "one ```liquid code block, or just 'Docs' for a built-in layout; it is stored whole."
 
       private
 

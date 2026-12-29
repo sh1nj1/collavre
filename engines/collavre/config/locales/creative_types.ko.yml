@@ -24,7 +24,7 @@ ko:
         unnamed: 사용자 정의
         too_large: 문서가 너무 커서 템플릿으로 표시할 수 없습니다.
         default: 기본(Default) 템플릿입니다. 공개 페이지를 콜라브 기본 화면으로 표시합니다.
-        missing: 표시할 템플릿이 없습니다. "Docs"나 "Reading"을 입력하거나 Liquid 코드 블록을 추가하세요.
+        missing: 표시할 템플릿이 없습니다. "Docs"를 입력하거나 Liquid 코드 블록을 추가하세요.
         empty: 템플릿이 너무 크거나 표시할 내용이 없습니다.
         invalid: "템플릿에 오류가 있습니다. %{error}"
         sample:
