@@ -35,24 +35,64 @@ module Collavre
         Translations.search(scope, @query, @locale) | found
       end
 
-      # Index searchable source IDs by their first visible [block, page].
-      # Following only visible parents excludes entire hidden branches before
-      # ranking. A repeated source cannot start another traversal.
-      def locations
-        found = {}
-        parents = [ @root.id ]
-        Page::MAX_DEPTH.times do
-          rows = Site.children(parents, @user).pluck(:id, :origin_id, :parent_id)
-          parents = rows.filter_map do |id, origin, parent|
-            source = origin || id
-            next if source == @root.id || found.key?(source)
+      # Page expands each source once per article, but every placement
+      # (including repeated links) consumes a row before deduplication.
+      class Article
+        attr_reader :parents, :sections, :page
 
-            found[source] = [ id, parent == @root.id ? id : found.fetch(parent).last ]
+        def initialize(id, source, root, remaining)
+          @remaining = remaining
+          @parents = [ source ]
+          @seen = Set[root, source]
+          @page = id
+          @sections = {}
+        end
+
+        def expand(groups)
+          rows = @parents.flat_map { |parent| groups.fetch(parent, []) }
+          @remaining -= rows.size
+          return false if @remaining.negative?
+
+          @parents = rows.filter_map do |id, origin, _|
+            source = origin || id
+            next unless @seen.add?(source)
+
+            @sections[source] = [ id, @page ]
             source
           end
-          break if parents.empty?
+          true
+        end
+      end
+
+      def locations
+        pages = Site.children(@root.id, @user).limit(Page::MAX_ROWS + 1).pluck(:id, :origin_id)
+        remaining = Page::MAX_ROWS - pages.size
+        return {} if remaining.negative?
+
+        articles = {}
+        pages.each do |id, origin|
+          source = origin || id
+          articles[source] ||= Article.new(id, source, @root.id, remaining) unless source == @root.id
+        end
+        expand_articles(articles)
+        # Prefer a direct page over a section linking to the same source.
+        found = articles.transform_values { |article| [ article.page, article.page ] }
+        articles.each_value do |article|
+          article.sections.each { |source, pair| found[source] ||= pair }
         end
         found
+      end
+
+      # Batch one query per depth, even when articles share sources.
+      def expand_articles(articles)
+        Page::MAX_DEPTH.times do
+          parents = articles.values.flat_map(&:parents).uniq
+          break if parents.empty?
+
+          groups = Site.children(parents, @user).pluck(:id, :origin_id, :parent_id).group_by(&:last)
+          articles.select! { |_, article| article.expand(groups) }
+        end
+        articles.select! { |_, article| article.parents.empty? }
       end
 
       def locate(ids)

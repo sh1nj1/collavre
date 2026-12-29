@@ -25,7 +25,10 @@ module Collavre
 
       slug = creative.public_slug
       if params[:slug].to_s != slug
-        redirect_to public_creative_path(public_id: creative.public_id, slug: slug.presence, **public_page_language), status: :moved_permanently
+        redirect_to public_creative_path(public_id: creative.public_id, slug: slug.presence,
+          linked_page: params[:linked_page].presence, **public_page_language), status: :moved_permanently
+      elsif params[:linked_page].present?
+        render_linked_page(creative)
       elsif Current.user
         redirect_to creatives_path(id: creative.id, lang: params[:lang].presence)
       else
@@ -54,7 +57,6 @@ module Collavre
 
     def render_public_page(creative)
       site = PublicDocs::Site.resolve(creative)
-      return render_linked_page(site, creative) if params[:linked_page].present?
 
       @document = PublicDocs::Renderer.render(site, view_context) if site
       return render_document(site, creative) if @document
@@ -68,10 +70,15 @@ module Collavre
       render :index
     end
 
-    def render_linked_page(site, creative)
+    def render_linked_page(creative)
+      site = PublicDocs::Site.resolve(creative)
       raise ActiveRecord::RecordNotFound unless site&.root == creative
 
       link = PublicDocs::Site.children(creative.id, nil).where.not(origin_id: nil).find(params[:linked_page].to_s)
+      if Current.user
+        return redirect_to creative_template_view_path(creative, template: site.template.id, page: link.id, **public_page_language)
+      end
+
       linked_site = PublicDocs::Site.new(creative, link, site.template)
       @document = PublicDocs::Renderer.render(linked_site, view_context)
       raise ActiveRecord::RecordNotFound unless @document

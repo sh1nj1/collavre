@@ -1,7 +1,10 @@
 require "test_helper"
+require "active_support/testing/constant_stubbing"
 
 module Collavre
   class PublicDocsSearchTest < ActionDispatch::IntegrationTest
+    include ActiveSupport::Testing::ConstantStubbing
+
     # Stands in for the optional translation engine.
     class FakeTranslations
       def initialize(html, waiting: 0, &failure)
@@ -85,6 +88,36 @@ module Collavre
       get url
       assert_response :not_found
       assert_empty search("quokka")
+    end
+
+    test "linked selection survives canonical and signed-in redirects" do
+      link = Creative.create!(user: users(:one), parent: @root, origin: @outside)
+      get path(@root, slug: "old", linked_page: link.id, lang: "ko")
+      assert_redirected_to path(@root, linked_page: link.id, lang: "ko")
+      follow_redirect!
+      assert_select "main h1", "zebra elsewhere"
+
+      sign_in_as users(:one), password: "password"
+      get path(@root, linked_page: link.id, lang: "ko")
+      assert_redirected_to creative_template_view_path(@root, template: @template.id, page: link.id, lang: "ko")
+      follow_redirect!
+      assert_select "main h1", "zebra elsewhere"
+      get path(@root, linked_page: @section.id)
+      assert_response :not_found
+    end
+
+    test "search budgets navigation and descendants separately for each article" do
+      link = Creative.create!(user: users(:one), parent: @root, origin: @outside)
+      child = block("Quokka", @outside)
+      stub_const(PublicDocs::Page, :MAX_ROWS, 4) do
+        assert_equal [ link.id ], search("quokka").pluck("page")
+        block("Overflow", child)
+        get path(@root, linked_page: link.id)
+        assert_response :not_found
+        assert_empty search("quokka")
+        assert_equal [ @last.id ], search("zebra").pluck("page")
+      end
+      stub_const(PublicDocs::Page, :MAX_ROWS, 2) { assert_empty search("zebra") }
     end
 
     test "linked translations use the source and cycles stop at the guide" do
