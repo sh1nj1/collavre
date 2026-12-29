@@ -28,14 +28,26 @@ module Perf
 
     def stop
       @stopping = true
-      @poller&.value
-      @workers.each(&:value)
+      # The poller can still append workers until it exits.
+      poll_error = @poller&.value
+      errors = [ poll_error, *@workers.map(&:value) ].compact
+      errors.each { |error| warn "Gateway relay: #{error.message}" }
+      raise errors.first if errors.any? && !$!
     ensure
       @gateway.revoke_tunnel_credential! if @credential
       @gateway&.update!(active: false)
     end
 
     private
+
+    def background
+      Thread.new do
+        yield
+        nil
+      rescue StandardError => error
+        error
+      end
+    end
 
     def create_gateway(fixtures)
       Collavre::AgentGateway.create!(
@@ -46,9 +58,9 @@ module Perf
     end
 
     def start_poller
-      @poller = Thread.new do
+      @poller = background do
         until @stopping
-          poll.each { |job| @workers << Thread.new { relay(job) } }
+          poll.each { |job| @workers << background { relay(job) } }
           sleep 0.1
         end
       end
@@ -57,6 +69,7 @@ module Perf
     def request(req)
       req["Authorization"] = "Bearer #{@credential}"
       response = Net::HTTP.start(@server.host, @server.port) { |http| http.request(req) }
+      yield response if block_given?
       response.value
       response
     end
@@ -69,10 +82,10 @@ module Perf
     def relay(job)
       path = "/gateway_tunnel/jobs/#{job.fetch('id')}/events"
       seq = 0
-      send_event = lambda do |type, **fields|
+      send_event = proc do |type, **fields|
         post = Net::HTTP::Post.new(path, "Content-Type" => "application/json")
         post.body = JSON.generate(events: [ fields.merge(type: type, seq: seq) ])
-        request(post)
+        request(post) { |response| return if response.code == "410" }
         seq += 1
       end
       unless job["path"] == "/v1/chat/completions"

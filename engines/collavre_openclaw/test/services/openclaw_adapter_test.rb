@@ -9,6 +9,50 @@ module CollavreOpenclaw
       @user.expect :gateway_url, "https://test-gateway.com"
     end
 
+    test "websocket connect, send, run id, lifecycle and event callbacks return leases before waiting" do
+      user = build_test_user(gateway_url: "https://test-gateway.com")
+      steps = []
+      adapter = OpenclawAdapter.new(user: user, system_prompt: "Test", lifecycle_check: -> { steps << :check })
+      adapter.send(:parse_messages_data!, { messages: [] })
+      client = Object.new
+      client.define_singleton_method(:chat_send) do |on_run_id:, lifecycle_check:, **, &emit|
+        steps << :send
+        on_run_id.call("run")
+        lifecycle_check.call
+        emit.call(state: "delta", text: "ok")
+        steps << :wait
+      end
+      ConnectionManager.instance.stub(:connection_for, ->(_) { steps << :connect; client }) do
+        OpenclawAdapter::ProviderWait.stub(:release_connection, -> { steps << :release }) do
+          adapter.send(:chat_via_websocket) { steps << :chunk }
+        end
+      end
+      assert_equal %i[release connect release send release check release chunk release wait], steps
+    end
+
+    test "HTTP fallback releases before posting and after streaming to the caller" do
+      user = build_test_user(gateway_url: "https://test-gateway.com")
+      adapter = OpenclawAdapter.new(user: user, system_prompt: "Test")
+      steps = []
+      connection = Object.new
+      connection.define_singleton_method(:post) do |&configure|
+        steps << :post
+        request = OpenStruct.new(headers: {}, options: OpenStruct.new)
+        request.define_singleton_method(:url) { |_| }
+        configure.call(request)
+        body = %(data: {"choices":[{"delta":{"content":"ok"}}]}\n\n)
+        request.options.on_data.call(body, body.bytesize, OpenStruct.new(status: 200))
+        steps << :wait
+        OpenStruct.new(status: 200, headers: {})
+      end
+      adapter.stub(:build_connection, connection) do
+        OpenclawAdapter::ProviderWait.stub(:release_connection, -> { steps << :release }) do
+          adapter.send(:stream_response, {}) { |text| steps << text }
+        end
+      end
+      assert_equal [ :release, :post, "ok", :release, :wait ], steps
+    end
+
     test "evaluation sessions are isolated without adding gateway topic routing" do
       user = build_test_user(gateway_url: "https://test-gateway.com", email: "judge@example.com")
       adapters = %w[first-evaluation second-evaluation].map do |nonce|

@@ -65,6 +65,55 @@ module Perf
       assert_not @fixtures.agents.first.reload.agent_gateway.tunnel_registered?
     end
 
+    test "410 ends only the cancelled event upload and is still an error when polling" do
+      proxy = local_gateway("reverse")
+      uploads = Queue.new
+      client = Object.new
+      client.define_singleton_method(:request) do |req|
+        uploads << [ req.path, JSON.parse(req.body)["events"].first["type"] ] if req.body
+        if req.path.include?("/live/")
+          Net::HTTPOK.new("1.1", "200", "OK")
+        else
+          Net::HTTPGone.new("1.1", "410", "Gone")
+        end
+      end
+      Net::HTTP.stub(:start, ->(*_args, &block) { block.call(client) }) do
+        assert_raises(Net::HTTPClientException) { proxy.send(:poll) }
+        workers = %w[cancelled live].map do |id|
+          proxy.send(:background) { proxy.send(:relay, { "id" => id, "path" => "/health" }) }
+        end
+        proxy.instance_variable_set(:@workers, workers)
+        proxy.stop
+      end
+      events = Array.new(uploads.size) { uploads.pop }.group_by(&:first)
+      assert_equal %w[head], events.fetch("/gateway_tunnel/jobs/cancelled/events").map(&:last)
+      assert_equal %w[head chunk end], events.fetch("/gateway_tunnel/jobs/live/events").map(&:last)
+    end
+
+    test "shutdown waits for every relay and preserves an existing load error" do
+      proxy = local_gateway("reverse")
+      finished = false
+      proxy.instance_variable_set(:@poller, proxy.send(:background) { raise "poll failed" })
+      proxy.instance_variable_set(:@workers, [
+        proxy.send(:background) { raise "upload failed" },
+        proxy.send(:background) { sleep 0.02; finished = true }
+      ])
+      _, warnings = capture_io do
+        error = assert_raises(RuntimeError) { proxy.stop }
+        assert_equal "poll failed", error.message
+        assert finished
+        original = assert_raises(ArgumentError) do
+          begin
+            raise ArgumentError, "load failed"
+          ensure
+            proxy.stop
+          end
+        end
+        assert_equal "load failed", original.message
+      end
+      assert_includes warnings, "upload failed"
+    end
+
     test "checks the entire saved reply, including the last chunk and recipient" do
       load = MultiUserAgentLoad.new(base_url: BASE, users: 1, agents: 1)
       tag = "#{load.instance_variable_get(:@run_id)}-u1-a1"
