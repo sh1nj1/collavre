@@ -1,4 +1,4 @@
-import { alertDialog } from './utils/dialog'
+import { applySubtreeResult, collapseEmptyParent } from './subtree_result'
 import { announceWorkspaceChange } from './workspace_tree_changes'
 import { computeRelativeLevel } from '../creatives/relative_level'
 import { Turbo } from "@hotwired/turbo-rails"
@@ -69,31 +69,10 @@ registerStreamAction("refresh_creative_tree", function () {
     document.dispatchEvent(new CustomEvent('collavre:creative-synced', { detail: { action, creative } }))
 })
 
-registerStreamAction("creative_subtree_result", async function () {
-    const { id, ids } = JSON.parse(this.getAttribute("data"))
-    if (!ids.length) {
-        const tree = document.getElementById('creatives')
-        if (tree?.dataset.pendingSubtreeId === String(id)) delete tree.dataset.pendingSubtreeId
-        invalidateCreativeTree({ failedSubtreeId: String(id) })
-        const message = document.getElementById('inline-delete')?.dataset.failureMessage
-        if (message) await alertDialog(message)
-        return
-    }
-
-    const creativeIds = ids.map(String)
-    document.dispatchEvent(new CustomEvent('creative-destroyed', {
-        detail: { creativeIds, completeIds: true, removesSubtree: true }
-    }))
-    const removed = new Set(creativeIds)
-    document.querySelectorAll('creative-tree-row[creative-id]').forEach(row => {
-        const rowId = row.getAttribute('creative-id')
-        if (!removed.has(rowId)) return
-
-        document.getElementById(`creative-children-${rowId}`)?.remove()
-        row.remove()
-    })
-    restoreTreeEmptyState()
+registerStreamAction("creative_subtree_result", function () {
+    return applySubtreeResult(JSON.parse(this.getAttribute("data")), updateAncestorProgress)
 })
+document.addEventListener('creative-subtree:completed', event => updateAncestorProgress(event.detail.ancestors))
 
 registerStreamAction("invalidate_creative_tree", function () {
     invalidateCreativeTree()
@@ -362,21 +341,7 @@ function handleDestroyed(creative) {
         row.remove()
     })
 
-    // Update parent's has-children state if no more children
-    if (creative.parent_id) {
-        const parentChildrenContainer = document.getElementById(`creative-children-${creative.parent_id}`)
-        if (parentChildrenContainer) {
-            const remaining = parentChildrenContainer.querySelectorAll('creative-tree-row')
-            if (remaining.length === 0) {
-                const parentRow = document.querySelector(`creative-tree-row[creative-id="${creative.parent_id}"]`)
-                if (parentRow) {
-                    parentRow.hasChildren = false
-                    parentRow.removeAttribute('has-children')
-                }
-                parentChildrenContainer.remove()
-            }
-        }
-    }
+    collapseEmptyParent(creative.parent_id)
 
     // Last row gone — bring the placeholder back.
     restoreTreeEmptyState()

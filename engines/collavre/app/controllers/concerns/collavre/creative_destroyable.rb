@@ -38,15 +38,18 @@ module Collavre
     private
 
     def enqueue_subtree_destroy(parent)
-      unless CreativeSubtreeDestroyJob.perform_later(@creative.id, Current.user.id)
+      job = CreativeSubtreeDestroyJob.perform_later(@creative.id, Current.user.id)
+      unless job
         return head :service_unavailable if request.format.json?
 
         return redirect_to @creative, alert: t("collavre.creatives.index.delete_failed"), status: :see_other
       end
 
+      response.set_header("X-Subtree-Job", job.job_id)
       return head :accepted if request.format.json?
 
       # The parent can render before the worker commits. Hide just the pending root.
+      flash[:pending_subtree_job] = job.job_id
       flash[:pending_subtree_id] = @creative.id
       redirect_to destroy_redirect_path(parent), status: :see_other
     end

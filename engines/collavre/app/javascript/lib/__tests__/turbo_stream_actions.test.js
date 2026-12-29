@@ -408,3 +408,13 @@ test('a rejected job clears the pending root and requests recovery', async () =>
   expect(document.querySelector('[data-pending-subtree-id]')).toBeNull()
   expect(invalidate.mock.calls[0][0].detail.failedSubtreeId).toBe('1')
 })
+
+test('completion updates the parent progress and removes the final child toggle', async () => {
+  document.body.innerHTML = '<creative-tree-row creative-id="5" has-children></creative-tree-row><div class="creative-children" id="creative-children-5"><creative-tree-row creative-id="6"></creative-tree-row></div>'
+  await fakeTurbo.StreamActions.creative_subtree_result.call({
+    getAttribute: () => JSON.stringify({ id: 6, ids: [6], job_id: 'ok', ancestors: [{ id: 5, progress: 0.5 }] }),
+  })
+  const row = document.querySelector('[creative-id="5"]')
+  expect(row.hasAttribute('has-children')).toBe(false)
+  expect(row.dataset.progressValue).toBe('0.5')
+})

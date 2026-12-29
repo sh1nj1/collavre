@@ -211,3 +211,15 @@ test.each([true, false])('a pending subtree stays hidden during parent rendering
   renderCreativeTree(tree, [{ id: 42, children_container: { id: 'creative-children-42' } }], { replace })
   expect(tree.children).toHaveLength(0)
 })
+
+test('inline pending deletions survive a fresh render until the worker rejects them', async () => {
+  const { acknowledgeDelete, finishDelete } = await import('../../lib/subtree_deletion')
+  const tree = document.createElement('div')
+  const nodes = [{ id: 56, dom_id: 'creative-56' }]
+  acknowledgeDelete(56, 'inline')
+  renderCreativeTree(tree, nodes)
+  expect(tree.children).toHaveLength(0)
+  finishDelete({ id: 56, ids: [], job_id: 'inline' })
+  renderCreativeTree(tree, nodes)
+  expect(tree.querySelector('creative-tree-row')).toBeTruthy()
+})

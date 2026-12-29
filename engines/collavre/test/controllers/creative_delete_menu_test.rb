@@ -64,7 +64,15 @@ class CreativeDeleteMenuTest < ActionDispatch::IntegrationTest
     assert_response :accepted
     assert_nil response.headers["X-Destroyed-Creative-Ids"]
     assert Creative.exists?(@child.id)
-    perform_enqueued_jobs(only: Collavre::CreativeSubtreeDestroyJob)
+    broadcasts = []
+    Turbo::StreamsChannel.stub(:broadcast_action_to, ->(*, **options) { broadcasts << options }) do
+      perform_enqueued_jobs(only: Collavre::CreativeSubtreeDestroyJob)
+    end
+    result = broadcasts.find { |entry| entry[:action] == :creative_subtree_result }
+    payload = JSON.parse(result.fetch(:attributes).fetch(:data))
+    assert_predicate response.headers["X-Subtree-Job"], :present?
+    assert_equal response.headers["X-Subtree-Job"], payload["job_id"]
+    assert_equal [ { "id" => @parent.id, "progress" => @parent.reload.progress } ], payload["ancestors"]
     assert_not Creative.exists?(@creative.id)
     assert_not Creative.exists?(@child.id)
   end
@@ -80,8 +88,25 @@ class CreativeDeleteMenuTest < ActionDispatch::IntegrationTest
     assert_redirected_to creatives_path(id: @parent.id)
     assert Creative.exists?(@creative.id)
     follow_redirect! headers: { "Turbo-Frame" => "creative-workspace-content" }
-    assert_select "#creatives[data-pending-subtree-id=?]", @creative.id.to_s
+    assert_select "#creatives[data-pending-subtree-id=?][data-pending-subtree-job]", @creative.id.to_s
     assert_select "template[data-destroyed-creative-ids]", count: 0
+  end
+
+  test "a refused root rolls back partial deletion and reports failure" do
+    child = @child
+    service = Object.new
+    service.define_singleton_method(:call) do
+      child.destroy!
+      [ child.id ]
+    end
+    broadcasts = []
+    Collavre::Creatives::DestroyService.stub(:new, ->(*) { service }) do
+      Turbo::StreamsChannel.stub(:broadcast_action_to, ->(*, **options) { broadcasts << options }) do
+        Collavre::CreativeSubtreeDestroyJob.perform_now(@creative.id, @user.id)
+      end
+    end
+    assert Creative.exists?(@child.id)
+    assert_empty JSON.parse(broadcasts.last[:attributes][:data])["ids"]
   end
 
   test "worker checks current permissions before deleting and tolerates a repeated delivery" do

@@ -118,3 +118,46 @@ describe('workspace_tree_removal', () => {
     document.removeEventListener('creative-destroyed', listener)
   })
 })
+
+test('a failed job cannot hide the redirected row or cancel its retry', async () => {
+  const { finishDelete, visibleNodes } = await import('../subtree_deletion')
+  const frame = document.createElement('turbo-frame')
+  frame.innerHTML = '<div data-pending-subtree-id="7" data-pending-subtree-job="first"></div>'
+  const tree = frame.firstChild
+  const failure = { id: 7, ids: [], job_id: 'first' }
+  finishDelete(failure)
+  const destroyed = jest.fn()
+  document.addEventListener('creative-destroyed', destroyed)
+  announceFrameDelete({ target: frame })
+  expect(destroyed).not.toHaveBeenCalled()
+  expect(tree.dataset.pendingSubtreeId).toBeUndefined()
+  tree.dataset.pendingSubtreeId = '7'
+  tree.dataset.pendingSubtreeJob = 'second'
+  announceFrameDelete({ target: frame })
+  expect(destroyed).toHaveBeenCalledTimes(1)
+  expect(finishDelete(failure)).toBe(false)
+  expect(visibleNodes(frame, [{ id: 7 }])).toEqual([])
+  finishDelete({ id: 7, ids: [7], job_id: 'second' })
+  document.removeEventListener('creative-destroyed', destroyed)
+})
+
+test('a completed job updates the redirected frame without expanding an empty parent', async () => {
+  const { finishDelete } = await import('../subtree_deletion')
+  const { expandFramePath } = await import('../workspace_tree_removal')
+  const frame = document.createElement('turbo-frame')
+  frame.innerHTML = '<div data-pending-subtree-id="8" data-pending-subtree-job="done"></div>'
+  const controller = { findWorkspaceItem: () => ({ dataset: { hasChildren: 'false' } }) }
+  expect(expandFramePath(controller, frame, '1', ['1'])).toBe(false)
+  const result = { id: 8, ids: [8], job_id: 'done', ancestors: [{ id: 1, progress: 1 }] }
+  finishDelete(result)
+  const completed = jest.fn()
+  document.addEventListener('creative-subtree:completed', completed, { once: true })
+  announceFrameDelete({ target: frame })
+  expect(completed.mock.calls[0][0].detail.ancestors).toEqual(result.ancestors)
+})
+
+test('failed deletion releases the sidebar filter for just that creative', () => {
+  const controller = { destroyedCreativeIds: new Set(['1', '2']) }
+  expect(removeDestroyedSubtrees(controller, { detail: { failedSubtreeId: '1' } })).toBe(false)
+  expect([...controller.destroyedCreativeIds]).toEqual(['2'])
+})

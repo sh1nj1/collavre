@@ -14,7 +14,7 @@ import { CHEVRON_COLLAPSED, CHEVRON_EXPANDED } from '../utils/chevron_icons'
 import { collapseRenderedBranches, deepestVisiblePathId } from '../lib/workspace_tree_visibility'
 import { createWorkspaceTreeDragDrop } from '../creatives/drag_drop/workspace_tree_adapter'
 import { renderWorkspaceTree } from '../lib/workspace_tree_reconciliation'
-import { branchSpacer, removeDestroyedSubtrees, withoutDestroyed } from '../lib/workspace_tree_removal'
+import { expandFramePath, branchSpacer, removeDestroyedSubtrees, withoutDestroyed } from '../lib/workspace_tree_removal'
 
 // Module-scoped: a history restore replaces the whole body, swapping this
 // controller's instance mid-visit. The instance that observes turbo:visit is
@@ -521,8 +521,6 @@ export default class extends Controller {
   }
 
   queueRefresh(event) {
-    const failedId = event?.detail?.failedSubtreeId
-    if (failedId) this.destroyedCreativeIds.delete(failedId)
     if (event?.detail?.alreadyDestroyed || applyWorkspaceContent(this, event?.detail?.content)) return
     this.rememberInvalidatedCreativeIds(event)
     if (removeDestroyedSubtrees(this, event)) return
@@ -571,11 +569,7 @@ export default class extends Controller {
     const pathChanged = !this.samePath(path, this.currentPathValue)
     this.currentPathValue = path
     if (pathChanged) {
-      // The worker may finish before the redirect. Removing the last child
-      // collapses its parent, but there is no branch left to fetch.
-      const emptyParent = frame.querySelector('[data-pending-subtree-id]') &&
-        this.findWorkspaceItem(stateCreativeId)?.dataset.hasChildren === 'false'
-      if (!emptyParent && this.addExpandedPath(path)) {
+      if (expandFramePath(this, frame, stateCreativeId, path)) {
         this.pendingRevealPath = [...path]
         this.load({ showLoading: false, syncChat: false, preserveView: true })
       } else {

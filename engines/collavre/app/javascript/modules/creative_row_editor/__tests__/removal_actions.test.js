@@ -134,6 +134,19 @@ describe('bindRemovalActions', () => {
 })
 
 describe('deleteCurrent', () => {
+  test('a failure before the 202 leaves the row editable', async () => {
+    const { finishDelete } = await import('../../../lib/subtree_deletion')
+    const { tree, row } = buildRow(1)
+    const session = makeSession(tree)
+    creativesApi.destroy.mockResolvedValueOnce({ ok: true, status: 202, headers: new Headers({ 'X-Subtree-Job': 'early' }) })
+    deleteCurrent(session, true)
+    finishDelete({ id: 1, ids: [], job_id: 'early' })
+    await flushPromises()
+    expect(row.isConnected).toBe(true)
+    expect(session.destroyedCreativeIds.size).toBe(0)
+    expect(destroyedEvents).toEqual([])
+  })
+
   test('does nothing without an open persisted creative', () => {
     deleteCurrent(makeSession(null), false)
     const { tree } = buildRow(1)
