@@ -193,6 +193,37 @@ class CreativeDeleteMenuTest < ActionDispatch::IntegrationTest
     assert Creative.exists?(@creative.id)
   end
 
+  test "a retry after the broadcast failed sends the stored outcome again" do
+    link = Creative.create!(user: @user, parent: @parent, origin: @creative)
+    job = Collavre::CreativeSubtreeDestroyJob.new(@creative.id, @user.id)
+    fail_result = ->(*, **options) { raise IOError, "cable down" if options[:action] == :creative_subtree_result }
+    Turbo::StreamsChannel.stub(:broadcast_action_to, fail_result) do
+      assert_raises(IOError) { job.perform(@creative.id, @user.id) }
+    end
+    assert_not Creative.exists?(@creative.id)
+    stored = job.class.outcome(@user, job.job_id)
+    assert_equal [ @creative.id, @child.id, link.id ].sort, stored[:ids].sort
+
+    broadcasts = []
+    Turbo::StreamsChannel.stub(:broadcast_action_to, ->(*, **options) { broadcasts << options }) do
+      job.perform(@creative.id, @user.id)
+    end
+
+    assert_equal stored, job.class.outcome(@user, job.job_id)
+    assert_equal stored[:ids], JSON.parse(broadcasts.sole[:attributes][:data])["ids"]
+  end
+
+  test "a retry after a failed delete deletes instead of repeating the failure" do
+    job = Collavre::CreativeSubtreeDestroyJob.new(@creative.id, @user.id)
+    Collavre::Creatives::DestroyService.stub(:new, ->(**) { raise ArgumentError, "broken" }) do
+      assert_raises(ArgumentError) { job.perform(@creative.id, @user.id) }
+    end
+    job.perform(@creative.id, @user.id)
+
+    assert_not Creative.exists?(@creative.id)
+    assert_includes job.class.outcome(@user, job.job_id)[:ids], @creative.id
+  end
+
   test "an outcome missed on the stream can be read back by the user who asked for the delete" do
     @original_adapter = ActiveJob::Base.queue_adapter
     ActiveJob::Base.queue_adapter = :test

@@ -7,9 +7,14 @@ module Collavre
     OUTCOME_TTL = 1.day
 
     # The broadcast is sent once, so a browser that was offline for it reads the
-    # outcome here when it reconnects. nil while the job has not finished.
+    # outcome here when it reconnects. nil while the job has not finished. The
+    # ancestors may have changed since the job stored them, so they are read again.
     def self.outcome(user, job_id)
-      Rails.cache.read(outcome_key(user, job_id))
+      stored = Rails.cache.read(outcome_key(user, job_id))
+      return unless stored
+
+      ids = Array(stored[:ancestors]).pluck(:id)
+      stored.merge(ancestors: Creatives::AncestorProgress.new(user).call(ids))
     end
 
     def self.outcome_key(user, job_id)
@@ -20,7 +25,7 @@ module Collavre
       user = User.find_by(id: user_id)
       return unless user
 
-      ids, ancestors = destroy_subtree(creative_id, user)
+      ids, ancestors = completed_outcome(user) || destroy_subtree(creative_id, user)
       notify(user, creative_id, ids, ancestors)
     rescue StandardError
       notify(user, creative_id, []) if user && !ids
@@ -28,6 +33,12 @@ module Collavre
     end
 
     private
+
+    # A retry after the delete committed can no longer tell what it removed.
+    def completed_outcome(user)
+      outcome = self.class.outcome(user, job_id)
+      outcome.values_at(:ids, :ancestors) if outcome && outcome[:ids].any?
+    end
 
     def destroy_subtree(id, user)
       Current.set(user: user, authoritative_permissions: true) do
