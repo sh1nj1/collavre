@@ -160,6 +160,9 @@ of its own.
 - **Review requests are never dropped.** A review is bound to the comment it
   quotes; `ReviewHandler` can only run as its own turn. Being read as history is
   not being answered.
+- **Another agent's handoff is never dropped.** An agent-written comment that
+  @mentions this agent asks for a turn of its own. It stays visible in history
+  but is not recorded as delivered (`MessageBuilder#handoff?`).
 - Private and approval-action comments never enter history
   (`public_only.without_approval_action`), so they are never recorded.
 

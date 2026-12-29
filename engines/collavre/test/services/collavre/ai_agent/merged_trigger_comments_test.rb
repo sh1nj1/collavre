@@ -113,7 +113,8 @@ module Collavre
           "latest", context_with(anchor, [ merged ]), agent: @agent
         )
 
-        assert_equal "[#{@user.name}]: earlier\n\nlatest", result
+        notice = InternalPrompt.fetch(:merged_messages, count: 2)
+        assert_equal "#{notice}\n\n[#{@user.name}]: earlier\n\nlatest", result
       end
 
       # ClaudeChannelAdapter is the agent's ONLY input on the Claude Channel
