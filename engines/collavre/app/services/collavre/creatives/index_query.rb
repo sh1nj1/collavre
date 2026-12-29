@@ -51,6 +51,12 @@ module Creatives
       )
     end
 
+    # Branch continuations need the original search scope, including linked
+    # origins, but do not need to load its top-level rows again.
+    def tree_filter
+      filter_pipeline.call if any_filter_active?
+    end
+
     private
 
     attr_reader :user, :params
@@ -73,20 +79,21 @@ module Creatives
       (params[:search].present? || params[:reaction_emoji].present? || params[:comment] == "true") && params[:search_mode] != "tree"
     end
 
-    def handle_filtered_query
-      scope = @scope || determine_scope
-      return hybrid_results(scope) if hybrid_search?
+    def filter_pipeline
+      FilterPipeline.new(user: user, params: params, scope: @scope || determine_scope)
+    end
 
-      pipeline = FilterPipeline.new(user: user, params: params, scope: scope)
+    def handle_filtered_query
+      return hybrid_results(@scope || determine_scope) if hybrid_search?
 
       # The picker's flat search (simple mode) only renders matched rows ranked
       # and capped; ancestors, progress_map and overall_progress are full-page
       # concerns it never reads (breadcrumbs are resolved separately). Skip that
       # work — and the per-row readable? N+1 — so a 2-char query in a large tree
       # caps before doing unbounded resolution.
-      return simple_search_result(pipeline) if simple_search?
+      return simple_search_result(filter_pipeline) if simple_search?
 
-      result = pipeline.call
+      result = filter_pipeline.call
 
       # The comment ("Chats") path still returns a pagination object on an empty
       # match so the client gets consistent metadata; other filters short-circuit.
@@ -102,7 +109,7 @@ module Creatives
     end
 
     def filtered_rows(result)
-      return { creatives: determine_start_nodes(result.allowed_ids) } unless flat_filter_results?
+      return tree_rows(determine_start_nodes(result.allowed_ids)) unless flat_filter_results?
       return comment_chats_page(result.matched_ids) if params[:comment] == "true"
 
       rows = Creative.where(id: result.matched_ids.to_a).order(:sequence).select { |c| readable?(c) }
@@ -265,19 +272,12 @@ module Creatives
 
       children = creative.visible_children(user)
       children = children.active unless params[:show_archived]
-      if params[:tree_page]
-        children, cursor = ChildPage.call(children, cursor: params[:cursor])
-        pagination = { has_more: cursor.present?, next_cursor: cursor }
-      end
+      tree_rows(children).merge(parent: creative)
+    end
 
-      {
-        creatives: children.to_a,
-        pagination: pagination,
-        parent: creative,
-        allowed_ids: nil,
-        overall_progress: nil,
-        progress_map: nil
-      }
+    def tree_rows(scope)
+      rows, page = ChildPage.call(scope, cursor: params[:cursor], paged: params[:tree_page])
+      { creatives: rows, pagination: page.presence }
     end
 
     def handle_root_query
@@ -332,21 +332,14 @@ module Creatives
     end
 
     def determine_start_nodes(allowed_ids)
-      allowed_ids_array = allowed_ids.map { |id| id.to_s.to_i }
-
       if params[:id]
         parent = Creative.find_by(id: params[:id])
-        return [] unless parent && readable?(parent)
+        return Creative.none unless parent && readable?(parent)
 
-        # A linked (shell) creative owns no children of its own: the tree it
-        # shows belongs to its origin, the same base determine_scope filters.
-        parent.effective_origin.children.where(id: allowed_ids_array).order(:sequence).to_a
-      else
-        # Root view: only show creatives with parent_id = nil
-        # This prevents Linked Creatives (which have parent_id) from appearing at root
-        # even if their ancestors are not in allowed_ids
-        Creative.where(id: allowed_ids_array, parent_id: nil).order(:sequence).to_a
+        # A shell displays the children of its origin.
+        parent_id = parent.effective_origin.id
       end
+      Creative.where(parent_id: parent_id, id: allowed_ids.to_a).order(:sequence, :id)
     end
 
     def readable?(creative)

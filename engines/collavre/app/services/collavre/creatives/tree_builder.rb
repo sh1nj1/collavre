@@ -20,7 +20,11 @@ module Creatives
     def build(collection, level: 1, pagination: nil)
       return [] if collection.blank? || level > max_level
 
-      roots = initial_rows(Array(collection), level, pagination)
+      roots = Array(collection)
+      if pagination&.key?(:next_cursor) && level < max_level && roots.any? { |row| load_children_now?(row) }
+        @page = ChildPage.new(pagination, roots.size, children_index, raw_params)
+        roots = @page.limit_expanded(roots) { |row| load_children_now?(row) }
+      end
       descriptions = prepare_tree(roots, level)
       build_nodes(roots, level: level, descriptions: descriptions)
     end
@@ -39,14 +43,6 @@ module Creatives
 
     def comment_badge_index
       @comment_badge_index ||= CommentBadgeIndex.new(user: user)
-    end
-
-    def initial_rows(rows, level, pagination)
-      return rows unless pagination&.key?(:next_cursor) && raw_params["cursor"].blank?
-      return rows if level >= max_level || @filters_applied || rows.none? { |row| expanded?(row.id) }
-
-      @initial_page = ChildPage.new(pagination, rows.size, children_index)
-      ChildPage.limit_expanded(rows, children_index) { |row| expanded?(row.id) }
     end
 
     # Prepare siblings across all branches together. The final depth-first
@@ -73,7 +69,7 @@ module Creatives
       end
       children_index.index_presence(pending.keys - depths.keys)
       children_index.index(depths.keys)
-      children_index.load(depths.keys, limit: @initial_page && ChildPage::INITIAL_ROW_TARGET)
+      children_index.load(depths.keys, limit: @page&.remaining)
       depths.each_with_object({}) do |(row, depth), children|
         children_index.children_for(row).each { |child| children[child] = [ children.fetch(child, depth), depth ].min }
       end
@@ -162,7 +158,7 @@ module Creatives
       return [] if level > max_level
 
       render_node = ->(creative) { build_nodes_for_creative(creative, level: level, descriptions: descriptions) }
-      return @initial_page.render(creatives, parent, &render_node) if @initial_page
+      return @page.render(creatives, parent, &render_node) if @page
 
       creatives.flat_map(&render_node)
     end
@@ -290,6 +286,7 @@ module Creatives
         loaded: load_children_now,
         load_url: view_context.collavre.children_creative_path(
           creative,
+          **(@page&.branch_filters || {}),
           level: child_level,
           show_archived: raw_params["show_archived"] == "true" ? true : nil,
           select_mode: select_mode ? 1 : 0

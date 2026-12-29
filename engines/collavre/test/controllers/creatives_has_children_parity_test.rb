@@ -97,6 +97,55 @@ class CreativesHasChildrenParityTest < ActionDispatch::IntegrationTest
     end
   end
 
+  test "global progress continuations recheck permissions and membership" do
+    branch = Creative.create!(user: @user, parent: @root, description: "Branch")
+    task = Creative.create!(user: @user, parent: branch, description: "Task", progress: 0.0)
+    private_root = Creative.create!(user: @other, description: "Private")
+    path = collavre.children_creative_path(branch, format: :json, level: 2, max_progress: "0.99")
+    headers = { "X-Tree-Page" => "1" }
+
+    get path, params: { tree_root_id: private_root.id }, headers: headers
+    assert_response :forbidden
+    get path, params: { tree_root_id: "" }, headers: headers
+    assert_response :success
+    assert_equal [ task.id ], response.parsed_body.fetch("creatives").pluck("id")
+
+    Creative.where(id: [ branch.id, task.id ]).update_all(progress: 1.0)
+    get path, params: { tree_root_id: "" }, headers: headers
+    assert_response :success
+    assert_empty response.parsed_body.fetch("creatives")
+  end
+
+  test "progress pages resume inside a branch with the original filter and then resume siblings" do
+    branch = Creative.create!(user: @user, parent: @root, description: "Branch", sequence: 1)
+    matches = Array.new(42) do |i|
+      Creative.create!(user: @user, parent: branch, description: "Done", progress: 1.0, sequence: i)
+    end
+    Creative.create!(user: @user, parent: branch, description: "Open", progress: 0.0, sequence: 43)
+    Creative.create!(user: @other, parent: branch, description: "Hidden", progress: 1.0, sequence: 44)
+    sibling = Creative.create!(user: @user, parent: @root, description: "Sibling", progress: 1.0, sequence: 2)
+    path = collavre.creatives_path(format: :json, id: @root.id, min_progress: 1, max_progress: 1)
+    headers = { "X-Tree-Page" => "1" }
+
+    get path
+    assert_response :success
+    full = response.parsed_body.fetch("creatives")
+    assert_equal matches.map(&:id), full.first.dig("children_container", "nodes").pluck("id")
+    get path, headers: headers
+    assert_response :success
+    page = response.parsed_body
+    container = page.dig("creatives", 0, "children_container")
+    assert_equal matches.first(39).map(&:id), container.fetch("nodes").pluck("id")
+    cursor = page.dig("pagination", "branches", 0, "next_cursor")
+    get container.fetch("load_url"), params: { tree_root_id: @root.id, cursor: cursor }, headers: headers, as: :json
+    assert_response :success
+    assert_equal matches.last(3).map(&:id), response.parsed_body.fetch("creatives").pluck("id")
+    get path, params: { cursor: page.dig("pagination", "next_cursor") }, headers: headers
+    assert_response :success
+    assert_equal [ sibling.id ], response.parsed_body.fetch("creatives").pluck("id")
+    refute response.parsed_body.dig("pagination", "has_more")
+  end
+
   test "direct tree pages preserve order and permissions across a tied cursor" do
     Creative.create!(user: @other, parent: @root, description: "Hidden")
     Creative.create!(user: @user, parent: @root, description: "Archived", archived_at: Time.current)
@@ -150,6 +199,24 @@ class CreativesHasChildrenParityTest < ActionDispatch::IntegrationTest
     get path, params: { cursor: page.dig("pagination", "next_cursor") }, headers: headers
     assert_equal full, page.fetch("creatives") + response.parsed_body.fetch("creatives")
     refute response.parsed_body.dig("pagination", "has_more")
+  end
+
+  test "browse continuations also resume a nested branch beyond the continuation limit" do
+    parent = Creative.create!(user: @user, parent: @root, description: "Parent")
+    branch = Creative.create!(user: @user, parent: parent, description: "Branch")
+    UserCreativePreference.create!(user: @user, creative: @root, expanded_status: { branch.id.to_s => true })
+    limit = Collavre::Creatives::ChildPage::CONTINUATION_ROW_TARGET
+    ids = Creative.insert_all!(Array.new(limit) do |i|
+      { user_id: @user.id, parent_id: branch.id, description: "Child", sequence: i }
+    end).rows.flatten
+
+    rows = expand(parent, tree_root_id: @root.id, level: 2)
+    assert_equal ids.take(limit - 1), rows.first.dig("children_container", "nodes").pluck("id")
+    pending = response.parsed_body.fetch("branches").sole
+    assert_equal branch.id, pending.fetch("id")
+    rest = expand(branch, tree_root_id: @root.id, level: 3, cursor: pending.fetch("next_cursor"))
+    assert_equal [ ids.last ], rest.pluck("id")
+    refute response.parsed_body.key?("branches")
   end
 
   test "nested continuations keep workspace expansions and tied sibling order" do
