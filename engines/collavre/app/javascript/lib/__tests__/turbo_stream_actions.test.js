@@ -433,3 +433,20 @@ test('a stream connection recovers a failure it missed', async () => {
   expect(document.querySelector('[data-pending-subtree-id]')).toBeNull()
   global.fetch = previous
 })
+
+test('a delete acknowledged after the stream reconnected asks for the outcome it missed', async () => {
+  const { acknowledgeDelete, visibleNodes } = await import('../subtree_deletion')
+  const previous = global.fetch
+  global.fetch = jest.fn(async () => ({ status: 200, ok: true, headers: new Headers(), json: async () => ({ id: 12, ids: [], job_id: 'late-ack' }) }))
+  document.body.innerHTML = '<div id="creatives"></div>'
+  const tree = document.getElementById('creatives')
+  document.dispatchEvent(new CustomEvent('creative-tree-stream:connected'))
+  expect(global.fetch).not.toHaveBeenCalled()
+
+  acknowledgeDelete(12, 'late-ack')
+  expect(visibleNodes(tree, [{ id: 12 }])).toEqual([])
+  await new Promise(resolve => setTimeout(resolve, 0))
+  expect(global.fetch.mock.calls[0][0]).toContain('/creatives/subtree_deletions/late-ack')
+  expect(visibleNodes(tree, [{ id: 12 }])).toHaveLength(1)
+  global.fetch = previous
+})

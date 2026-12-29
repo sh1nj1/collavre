@@ -9,7 +9,12 @@ const deleted = new Set()
 export function acknowledgeDelete(id, job) {
   const result = outcomes.get(job)
   if (result) return result
-  if (job) pending.set(String(id), job)
+  if (job) {
+    pending.set(String(id), job)
+    // The outcome may have been sent while the stream was down, and the stream
+    // may have reconnected before this acknowledgement gave it a job to ask about.
+    document.dispatchEvent(new CustomEvent('creative-subtree:acknowledged'))
+  }
   return null
 }
 

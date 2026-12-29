@@ -72,9 +72,9 @@ registerStreamAction("refresh_creative_tree", function () {
 registerStreamAction("creative_subtree_result", function () {
     return applySubtreeResult(JSON.parse(this.getAttribute("data")), updateAncestorProgress)
 })
-document.addEventListener('creative-tree-stream:connected', () => {
-    reconcileDeletes(result => applySubtreeResult(result, updateAncestorProgress))
-})
+const reconcilePendingDeletes = () => reconcileDeletes(result => applySubtreeResult(result, updateAncestorProgress))
+document.addEventListener('creative-tree-stream:connected', reconcilePendingDeletes)
+document.addEventListener('creative-subtree:acknowledged', reconcilePendingDeletes)
 document.addEventListener('creative-subtree:completed', event => updateAncestorProgress(event.detail.ancestors))
 
 registerStreamAction("invalidate_creative_tree", function () {
