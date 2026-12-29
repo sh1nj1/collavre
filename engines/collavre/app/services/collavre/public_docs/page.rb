@@ -72,32 +72,36 @@ module Collavre
       end
 
       def children(parents)
-        scope = Creative.active.where(parent_id: parents.map(&:id), origin_id: nil).order(:sequence, :id)
-        rows = Creatives::PermissionResolver.new(@site.user).visible(scope).limit(@remaining + 1).to_a
+        placements = parents.to_h { |row| [ row.origin_id || row.id, row.id ] }
+        rows = Site.children(placements.keys, @site.user).preload(:origin).limit(@remaining + 1).to_a
         @remaining -= rows.size
         raise TooLarge if @remaining.negative?
 
         localize(rows)
-        @children.merge!(rows.group_by(&:parent_id))
+        @children.merge!(rows.group_by { |row| placements.fetch(row.parent_id) })
         rows
       end
 
       # A signed-in reader may be looking at private text, so only translations
       # that exist already are shown to them.
       def localize(rows)
-        texts, waiting = Translations.translate(rows, @locale, request: @site.user.nil?)
+        texts, waiting = Translations.translate(rows.map(&:effective_origin).uniq, @locale, request: @site.user.nil?)
         @texts.merge!(texts)
         @translating += waiting
       end
 
       def html(row)
-        @texts.fetch(row.id, row.description)
+        source = row.effective_origin
+        @texts.fetch(source.id, source.description)
       end
 
       def outline
+        # Expand each source once to bound cycles and keep section IDs unique.
+        seen = Set[@site.root.id]
         level = [ @site.page ]
         MAX_DEPTH.times do
-          level = children(level)
+          parents = level.select { |row| seen.add?(row.origin_id || row.id) }
+          level = parents.empty? ? [] : children(parents)
           return flatten(@site.page, 2) if level.empty?
         end
         raise TooLarge
@@ -124,7 +128,9 @@ module Collavre
       end
 
       def public_url(row)
-        @view.public_creative_path(public_id: row.ensure_public_id!, slug: row.public_slug.presence, **language_params)
+        target = row.origin_id ? @site.root : row
+        @view.public_creative_path(public_id: target.ensure_public_id!, slug: target.public_slug.presence,
+          linked_page: (row.id if row.origin_id), **language_params)
       end
 
       def language_params

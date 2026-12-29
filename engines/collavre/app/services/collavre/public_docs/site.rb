@@ -41,6 +41,20 @@ module Collavre
           Creatives::PermissionFilter.new(user: nil).all_readable?(nodes.map(&:id))
       end
 
+      # A link contributes its position and ID. Its active, readable source
+      # supplies the content and descendants. Links normally point straight
+      # to originals. Never follow a second, unchecked hop.
+      def self.children(parent_ids, user)
+        rows = Creative.active.where(parent_id: parent_ids)
+        scope = rows.where(<<~SQL.squish)
+          creatives.origin_id IS NULL OR EXISTS (
+            SELECT 1 FROM creatives source WHERE source.id = creatives.origin_id
+            AND source.archived_at IS NULL AND source.origin_id IS NULL
+          )
+        SQL
+        Creatives::PermissionResolver.new(user).visible(scope).order(:sequence, :id)
+      end
+
       def initialize(root, page, template, user: nil)
         @root, @page, @template, @user = root, page, template, user
       end

@@ -38,8 +38,7 @@ module Collavre
       private
 
       def page_below(root, id)
-        rows = Creative.active.where(parent_id: root.id, origin_id: nil)
-        Creatives::PermissionResolver.new(@user).visible(rows).find_by(id: id)
+        Site.children(root.id, @user).find_by(id: id)
       end
 
       def reachable(ancestors)

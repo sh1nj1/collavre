@@ -54,6 +54,8 @@ module Collavre
 
     def render_public_page(creative)
       site = PublicDocs::Site.resolve(creative)
+      return render_linked_page(site, creative) if params[:linked_page].present?
+
       @document = PublicDocs::Renderer.render(site, view_context) if site
       return render_document(site, creative) if @document
 
@@ -64,6 +66,19 @@ module Collavre
       @creatives = []
       @shared_list = creative.all_shared_users
       render :index
+    end
+
+    def render_linked_page(site, creative)
+      raise ActiveRecord::RecordNotFound unless site&.root == creative
+
+      link = PublicDocs::Site.children(creative.id, nil).where.not(origin_id: nil).find(params[:linked_page].to_s)
+      linked_site = PublicDocs::Site.new(creative, link, site.template)
+      @document = PublicDocs::Renderer.render(linked_site, view_context)
+      raise ActiveRecord::RecordNotFound unless @document
+
+      @public_creative = link.origin
+      @public_creative.ensure_public_id!
+      render :document, layout: false
     end
 
     def render_document(site, creative)

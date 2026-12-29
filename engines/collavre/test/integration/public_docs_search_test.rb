@@ -69,12 +69,57 @@ module Collavre
       assert_empty search("nothing-like-this")
     end
 
-    test "leaves out archived, denied and linked branches" do
+    test "linked pages use the guide address and search points to the visible placement" do
+      body = block("Quokka details", @outside)
+      link = Creative.create!(user: users(:one), parent: @root, origin: @outside)
+      url = path(@root, linked_page: link.id)
+      get path(@root)
+      assert_select ".directory a[href=?]", url, text: /zebra elsewhere/
+      get url
+      assert_response :success
+      assert_select "main h1", "zebra elsewhere"
+      assert_select "section#c-#{body.id}", /Quokka details/
+      assert_equal [ [ link.id, body.id ] ], search("quokka").map { |hit| hit.values_at("page", "section") }
+      assert_equal [ link.id ], search("elsewhere").pluck("page")
+      @outside.update!(archived_at: Time.current)
+      get url
+      assert_response :not_found
+      assert_empty search("quokka")
+    end
+
+    test "linked translations use the source and cycles stop at the guide" do
+      link = Creative.create!(user: users(:one), parent: @root, origin: @outside)
+      Creative.create!(user: users(:one), parent: @outside, origin: @root)
+      PublicDocs::Translations.register(FakeTranslations.new({ @outside.id => "Gazelle" }))
+      get path(@root, linked_page: link.id, locale: "en")
+      assert_select "main h1", "Gazelle"
+      assert_select "main section", count: 1
+      assert_equal [ link.id ], search("gazelle", locale: "en").pluck("page")
+    end
+
+    test "a link outside the guide cannot be opened through its address" do
+      link = Creative.create!(user: users(:one), parent: @last, origin: @outside)
+      get path(@root, linked_page: link.id)
+      assert_response :not_found
+    end
+
+    test "private origins are absent from navigation, direct requests and search" do
+      link = Creative.create!(user: users(:one), parent: @root, origin: block("Invisible"))
+      get path(@root)
+      assert_no_match "Invisible", response.body
+      get path(@root, linked_page: link.id)
+      assert_response :not_found
+      assert_empty search("Invisible")
+    end
+
+    test "leaves out archived and denied branches but includes readable linked sections" do
       @section.update!(archived_at: Time.current)
       denied = block("zebra denied", @last)
       CreativeShare.create!(creative: denied, user: nil, permission: :no_access)
-      Creative.create!(user: users(:one), parent: @last, origin_id: @outside.id)
-      assert_equal [ [ @last.id, nil ] ], search("zebra").map { |row| row.values_at("page", "section") }
+      link = Creative.create!(user: users(:one), parent: @last, origin_id: @outside.id)
+      get path(@last)
+      assert_select "section#c-#{link.id}", /zebra elsewhere/
+      assert_equal [ nil, link.id ], search("zebra").pluck("section").sort_by(&:to_i)
     end
 
     test "matches in hidden branches do not use up the result limit" do
