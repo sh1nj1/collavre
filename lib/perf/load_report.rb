@@ -58,6 +58,7 @@ module Perf
     def checks
       m = metrics
       [
+        check("reply mismatches", @meta.fetch(:reply_mismatches, 0), "== 0", @meta.fetch(:reply_mismatches, 0).zero?),
         check("all turns completed", m[:completed_turns], ">= #{@expected_turns}", m[:completed_turns] >= @expected_turns),
         check("all turns streamed at once", m[:peak_concurrent_llm], ">= #{@expected_turns}",
               m[:peak_concurrent_llm] >= @expected_turns),

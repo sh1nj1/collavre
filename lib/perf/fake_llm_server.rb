@@ -19,11 +19,18 @@ module Perf
   # count toward in-flight and its peak, so a stray turn left queued by an
   # earlier run cannot stand in for a missing one of this run.
   class FakeLlmServer
+    DEFAULT_CHUNKS = 10
     Request = Struct.new(:tag, :path, :started_at, :finished_at, keyword_init: true)
 
     attr_reader :port
 
-    def initialize(stream_seconds:, chunks: 10, tag_pattern: /PERF-[\w-]+/, host: "127.0.0.1", port: 0,
+    def self.piece(tag, index)
+      return "ack #{tag} " if index.zero?
+
+      tag ? "[#{tag}/#{index}]" : "."
+    end
+
+    def initialize(stream_seconds:, chunks: DEFAULT_CHUNKS, tag_pattern: /PERF-[\w-]+/, host: "127.0.0.1", port: 0,
                    clock: -> { Process.clock_gettime(Process::CLOCK_MONOTONIC) })
       @stream_seconds = stream_seconds.to_f
       @chunks = [ chunks.to_i, 1 ].max
@@ -77,7 +84,9 @@ module Perf
       method, path, body = read_request(socket)
       return unless method
 
-      if method == "GET" && path.end_with?("/models")
+      if method == "GET" && path.end_with?("/health/ready")
+        write_json(socket, { status: "ok", engines: { ready: 1, total: 1 } })
+      elsif method == "GET" && path.end_with?("/models")
         write_json(socket, { object: "list", data: [ { id: "perf-fake", object: "model" } ] })
       elsif method == "POST" && path.end_with?("/chat/completions")
         complete(socket, path, body)
@@ -138,7 +147,7 @@ module Perf
     end
 
     def piece(request, index)
-      index.zero? ? "ack #{request.tag} " : "."
+      self.class.piece(request.tag, index)
     end
 
     def chunk_body(delta:, finish_reason: nil, usage: nil)

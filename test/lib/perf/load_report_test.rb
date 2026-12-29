@@ -39,6 +39,10 @@ module Perf
       assert_match "Multi-user agent load: PASS", result.to_text
     end
 
+    test "fails a completed run with a mismatched reply" do
+      assert_not report(meta: { reply_mismatches: 1 }).passed?
+    end
+
     test "fails capacity when fewer turns streamed concurrently than expected" do
       result = report(peak_llm: 1)
 

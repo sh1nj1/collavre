@@ -26,6 +26,11 @@ module Perf
       end
     end
 
+    test "answers the direct gateway readiness sweep" do
+      response = Net::HTTP.get_response(URI("#{@server.base_url}/health/ready"))
+      assert_equal({ "status" => "ok", "engines" => { "ready" => 1, "total" => 1 } }, JSON.parse(response.body))
+    end
+
     test "lists a model for endpoint health probes" do
       response = Net::HTTP.get_response(URI("#{@server.base_url}/models"))
 
@@ -43,6 +48,7 @@ module Perf
       assert_equal "[DONE]", events.last
       chunks = events[0..-2].map { |event| JSON.parse(event) }
       assert_equal "ack PERF-x-u2-a1 ", chunks.first.dig("choices", 0, "delta", "content")
+      assert_equal "[PERF-x-u2-a1/1]", chunks.second.dig("choices", 0, "delta", "content")
       assert_equal "stop", chunks.last.dig("choices", 0, "finish_reason")
       assert_equal 1, @server.requests.size
       assert_equal "PERF-x-u2-a1", @server.requests.first.tag

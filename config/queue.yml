@@ -7,16 +7,14 @@ default: &default
       threads: 3
       processes: <%= ENV.fetch("JOB_CONCURRENCY", 1) %>
       polling_interval: 0.1
-    # Dedicated worker for AI agent turns (AiAgentJob). A turn streams from
-    # the LLM for minutes, so these must not share threads with short jobs
-    # (broadcasts, mailers, notifications) on the default worker. Thread
-    # count sets execution capacity; the orchestrator's max_concurrent_jobs
-    # (admin-configurable, code default 36) gates admission—set both together.
-    # Threads block on provider I/O (GVL released), so they are cheap; each
-    # does hold one DB connection for its whole turn — see the pool sizing
-    # in config/database.yml.
+    # A claimed turn keeps its own job and executor until completion.
+    # Solid Queue multiplexes the fiber pool on one reactor thread.
     - queues: [ai_agents]
+<% if ENV.fetch("AI_AGENT_FIBERS", "0").to_i.positive? %>
+      fibers: <%= Integer(ENV.fetch("AI_AGENT_FIBERS"), 10) %>
+<% else %>
       threads: <%= ENV.fetch("AI_AGENT_THREADS", 12) %>
+<% end %>
       processes: 1
       polling_interval: 0.1
     # Translation provider calls can block for up to a minute. Keep their

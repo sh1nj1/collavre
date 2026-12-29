@@ -57,6 +57,45 @@ PERF_BASE_URL=http://127.0.0.1:3000 bin/rails runner script/perf/multi_user_agen
 Knobs: `PERF_USERS`, `PERF_AGENTS`, `PERF_LLM_SECONDS`, `PERF_TIMEOUT`,
 `PERF_START_P95`, `PERF_POST_P95`, `PERF_WEB_P95`, `PERF_REPORT`.
 
+## Fiber worker
+
+Set `AI_AGENT_FIBERS=40` and restart the Rails processes that run Solid Queue.
+The dedicated AI queue then uses Solid Queue's native fiber pool. Each job
+keeps its claim, cancellation and retry semantics until it finishes. Net::HTTP
+socket waits and reverse tunnel sleeps yield to the same scheduler. The
+configured count limits outstanding jobs, including turns running tools.
+Blocking tools and CPU work can stall the reactor. Monitor job start latency,
+DB pool timeouts and gateway health before increasing concurrency.
+
+Rails isolation changes process-wide to `fiber` at boot. This keeps Current,
+executor state and database leases separate for each job. Prompt construction
+can lease a connection via closure_tree. The adapters return idle primary
+leases before waiting and preserve open transactions. Pool sizing still
+depends on simultaneous database work. A fiber does not reserve a connection
+for its lifetime. Leave the variable unset or set it to zero and restart to
+restore the thread pool and default Rails isolation.
+
+Run each variant with the same database pool and fresh local data directories.
+The default route exercises an OpenAI-compatible provider. The other modes
+exercise CLI Proxy agent configuration with a local fake. Reverse mode polls
+the authenticated HTTP jobs endpoint, forwards to the local model and posts
+events through the tunnel controller. Both gateway modes require desktop
+loopback. No real model, CLI binary or remote gateway is involved.
+
+```bash
+for fibers in 0 40; do
+  DB_POOL=18 AI_AGENT_FIBERS=$fibers PERF_DATA_DIR="$PWD/tmp/perf/provider-$fibers" script/perf/run_local.sh
+  DB_POOL=18 AI_AGENT_FIBERS=$fibers PERF_DATA_DIR="$PWD/tmp/perf/direct-$fibers" PERF_DIRECT=1 script/perf/run_local.sh
+  DB_POOL=18 AI_AGENT_FIBERS=$fibers PERF_DATA_DIR="$PWD/tmp/perf/reverse-$fibers" PERF_REVERSE=1 script/perf/run_local.sh
+done
+```
+
+The driver tags every chunk and fails on missing, duplicate, misrouted or
+corrupted replies. It checks the exact saved text, creative, topic and agent.
+Elapsed time includes concurrent posting, task polling and draining UI probes.
+It excludes setup and login. The driver exits nonzero for a missed target,
+including the expected concurrency failure at 12 threads.
+
 ## Baseline (main @ 59bd0b3a0, default config, Apple Silicon laptop)
 
 | Metric | Default config | `AI_AGENT_THREADS=40` |

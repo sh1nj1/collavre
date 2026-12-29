@@ -6,6 +6,7 @@ require "securerandom"
 require "uri"
 require_relative "fake_llm_server"
 require_relative "load_report"
+require_relative "local_gateway"
 
 module Perf
   # Load test for "N people each driving M agents at the same time".
@@ -43,21 +44,55 @@ module Perf
     def run
       llm = FakeLlmServer.new(stream_seconds: @llm_seconds, tag_pattern: /#{@run_id}-[\w-]+/).start
       fixtures = Fixtures.new(user_count: @user_count, agent_count: @agent_count, gateway_url: llm.base_url).prepare!
+      proxy = LocalGateway.new(@base_url, llm, gateway_mode) if gateway_mode != "provider"
+      proxy&.start(fixtures)
       log "fixtures ready: #{fixtures.users.size} users, #{fixtures.agents.size} agents, llm=#{llm.base_url}"
 
+      sessions = login(fixtures)
+      start = monotonic
+      posts, probes, outcomes = drive(fixtures, sessions)
+      @elapsed = (monotonic - start).round(3)
+      @mismatches = reply_mismatches(fixtures)
+      build_report(posts, llm, probes, outcomes)
+    ensure
+      begin
+        proxy&.stop
+      ensure
+        fixtures&.retire!
+        llm&.stop
+      end
+    end
+
+    private
+
+    def gateway_mode
+      return "reverse" if ENV["PERF_REVERSE"] == "1"
+
+      ENV["PERF_DIRECT"] == "1" ? "direct" : "provider"
+    end
+
+    def login(fixtures)
       sessions = fixtures.users.each_with_index.map do |user, index|
         HttpSession.new(@base_url, client_ip: "198.51.100.#{index + 1}").tap { |s| s.login!(user.email, fixtures.password) }
       end
       log "logged in #{sessions.size} users; posting #{expected_turns} messages (run #{@run_id})"
-
-      posts, probes, outcomes = drive(fixtures, sessions)
-      build_report(posts, llm, probes, outcomes)
-    ensure
-      fixtures&.retire!
-      llm&.stop
+      sessions
     end
 
-    private
+    def reply_mismatches(fixtures)
+      replies = Collavre::Comment.where(creative_id: fixtures.workspaces.map(&:id), user_id: fixtures.agents.map(&:id))
+                                .where("content LIKE ?", "%#{@run_id}%")
+                                .pluck(:creative_id, :topic_id, :user_id, :content)
+      expected = fixtures.topics.each_with_index.flat_map do |topics, user|
+        topics.each_with_index.map do |topic, agent|
+          tag = "#{@run_id}-u#{user + 1}-a#{agent + 1}"
+          text = Array.new(FakeLlmServer::DEFAULT_CHUNKS) { |i| FakeLlmServer.piece(tag, i) }.join
+          [ fixtures.workspaces[user].id, topic.id, fixtures.agents[agent].id, text ]
+        end
+      end
+      counts = replies.tally
+      expected.count { |reply| counts.delete(reply) != 1 } + counts.values.sum
+    end
 
     def expected_turns
       @user_count * @agent_count
@@ -147,7 +182,8 @@ module Perf
         outcomes: outcomes,
         peak_llm: llm.peak_in_flight,
         slo: @slo,
-        meta: { run_id: @run_id, users: @user_count, agents: @agent_count, llm_seconds: @llm_seconds,
+        meta: { elapsed_seconds: @elapsed, gateway: gateway_mode, reply_mismatches: @mismatches,
+                run_id: @run_id, users: @user_count, agents: @agent_count, llm_seconds: @llm_seconds,
                 base_url: @base_url, rails_env: Rails.env, at: Time.current.iso8601 }
       )
     end
@@ -207,10 +243,13 @@ module Perf
 
       def agent(name)
         agent = Collavre::User.find_or_initialize_by(email: "#{name}@#{EMAIL_DOMAIN}")
-        agent.assign_attributes(name: name, password: @password, llm_vendor: "openai", llm_model: "perf-fake",
+        agent.assign_attributes(name: name, password: @password, creator: nil, agent_gateway: nil,
+                                llm_vendor: "openai", llm_model: "perf-fake",
                                 gateway_url: @gateway_url, system_prompt: "You are a load-test agent. Reply briefly.",
                                 tools: [], searchable: false)
         agent.save!
+        # The local fake is already listening before the periodic health sweep runs.
+        agent.update_columns(endpoint_health_status: :online, endpoint_health_checked_at: Time.current)
         allow_one_turn_per_user!(agent)
         agent
       end

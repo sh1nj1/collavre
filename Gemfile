@@ -30,6 +30,7 @@ gem "tzinfo-data", platforms: %i[ windows jruby ]
 # Use the database-backed adapters for Rails.cache, Active Job, and Action Cable
 gem "solid_cache"
 gem "solid_queue"
+gem "async", "~> 2.46", require: false
 # 4.1.0 uses the synchronous broadcaster installed by solid_cable_resilience.rb.
 gem "solid_cable", "~> 4.1.0"
 

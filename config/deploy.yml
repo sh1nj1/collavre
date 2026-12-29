@@ -102,6 +102,7 @@ env:
     # agent turns). Sets execution capacity; orchestrator's max_concurrent_jobs
     # (default 36) gates admission—raise both together if needed.
     AI_AGENT_THREADS: "<%= ENV.fetch('AI_AGENT_THREADS', '12') %>"
+    AI_AGENT_FIBERS: "<%= ENV.fetch('AI_AGENT_FIBERS', '0') %>"
 
     # Threads for the dedicated gateway_health worker. The default supports at
     # least 96 active gateways within the three-minute health TTL even if every
