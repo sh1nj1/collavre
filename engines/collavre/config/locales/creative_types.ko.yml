@@ -18,6 +18,7 @@ ko:
       copied: 복사했습니다
       retry: 불러오지 못했습니다. 다시 펼쳐 주세요.
       preview:
+        example: 기본 문서 레이아웃을 사용하려면 본문에 Docs만 입력하세요. 직접 디자인하려면 Liquid 코드 블록을 추가하세요.
         title: 템플릿 미리보기
         open: 새 창에서 열기
         view_as: "%{name} 템플릿으로 보기"

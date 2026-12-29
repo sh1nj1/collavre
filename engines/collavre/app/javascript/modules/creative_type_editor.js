@@ -17,6 +17,7 @@ export class CreativeTypeEditor {
     this.trigger = this.root.querySelector('.creative-type-trigger')
     this.label = this.trigger.querySelector('[data-type-value]')
     this.cancelButton = this.root.querySelector('[data-type-cancel]')
+    this.templateHint = form.querySelector('[data-template-hint]')
     this.options = JSON.parse(this.root.dataset.options)
     this.popup = new SearchCombobox(this.root.querySelector('.common-popup'), {
       input: this.input, allowCustom: true, addLabel: this.root.dataset.addLabel,
@@ -99,6 +100,7 @@ export class CreativeTypeEditor {
     this.label.textContent = this.options.find(item => item.value === this.field.value)?.name || this.protectedLabels[this.field.value] || this.field.value
     this.trigger.title = this.label.textContent
     this.cancelButton.hidden = this.field.value === this.baseline
+    if (this.templateHint) this.templateHint.hidden = this.field.value !== 'template'
   }
 
   load(data = {}) {

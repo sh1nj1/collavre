@@ -54,8 +54,8 @@ export function markRichMarkdown(session, markdown) {
   if (session.markdownEditorInput) session.markdownEditorInput.value = 'rich';
 }
 
-// A rule needs a saved creative before its settings can be edited.
-export function seedRuleDescription(session, title) {
+// Only seed a blank, unlinked row on an explicit type change.
+export function seedTypeDescription(session, title) {
   if (session.originIdInput?.value) return;
   if (session.markdownMode) {
     if (session.markdownTextarea.value.trim()) return;
@@ -67,7 +67,7 @@ export function seedRuleDescription(session, title) {
   }
   if (!isHtmlEmpty(session.descriptionInput.value)) return;
   const html = renderMarkdown(title);
-  session.lexicalEditor.load(html, `workflow-rule-${Date.now()}`);
+  session.lexicalEditor.load(html, `creative-type-${Date.now()}`);
   session.descriptionInput.value = html;
   markRichMarkdown(session, title);
   session.isDirty = true;

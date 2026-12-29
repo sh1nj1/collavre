@@ -28,6 +28,16 @@ class CreativeTypeEditorTest < ApplicationSystemTestCase
     assert_no_link I18n.t("collavre.creatives.types.workflow_rule")
   end
 
+  test "selecting Template reveals Docs without searching for a layout" do
+    open_editor
+    assert_no_selector "[data-template-hint]"
+    find(".creative-type-trigger").click
+    find("[role=option]", text: "Template").click
+    assert_selector "[data-template-hint]", text: "Docs"
+    assert_type_saved "template"
+    assert_selector ".lexical-content-editable", text: "Type selector test"
+  end
+
   test "custom addition saves immediately and reloads" do
     open_editor
     find(".creative-type-trigger").click
