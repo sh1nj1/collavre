@@ -121,7 +121,7 @@ describe('Enter on a new creative saves it in the background', () => {
     typeRoot.dataset.creativeTypeEditor = ''
     typeRoot.dataset.options = JSON.stringify([{ name: 'Template', value: 'template' }, { name: 'General', value: '' }, { name: 'Workflow', value: 'workflow' }, { name: '⚡ 워크플로 규칙', value: 'workflow_rule' }])
     typeRoot.dataset.addLabel = 'Add %{name}'
-    typeRoot.innerHTML = '<button type="button" class="creative-type-trigger"><span data-type-value></span></button><input type="hidden" name="creative[creative_type]" disabled><div class="common-popup" style="display:none"><input id="type" role="combobox"><ul></ul></div><button type="button" data-type-cancel>Cancel</button><span role="alert"></span><a hidden>Rules</a><fieldset data-template-presets hidden disabled><input type="radio" name="creative[template_preset]" value="docs"></fieldset>'
+    typeRoot.innerHTML = '<button type="button" class="creative-type-trigger"><span data-type-value></span></button><input type="hidden" name="creative[creative_type]" disabled><div class="common-popup" style="display:none"><input id="type" role="combobox"><ul></ul></div><button type="button" data-type-cancel>Cancel</button><span role="alert"></span><a hidden>Rules</a><fieldset data-template-presets hidden disabled><input type="radio" name="template_preset_choice" value="docs"><input type="hidden" name="creative[template_preset]" disabled></fieldset>'
     form.appendChild(typeRoot)
     initializeCreativeRowEditor()
     document.getElementById('metadata-popup').style.display = 'none'

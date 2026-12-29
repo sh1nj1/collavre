@@ -18,7 +18,11 @@ export class CreativeTypeEditor {
     this.label = this.trigger.querySelector('[data-type-value]')
     this.cancelButton = this.root.querySelector('[data-type-cancel]')
     this.presets = form.querySelector('[data-template-presets]')
+    // Like the type, a preset is only submitted once picked, so an unrelated
+    // save cannot restore one that was changed elsewhere in the meantime.
+    this.presetField = this.presets?.querySelector('[type=hidden]')
     this.presets?.addEventListener('change', event => {
+      this.submitPreset(event.target.value)
       this.field.disabled = false
       onChange(event.target.value)
     })
@@ -53,6 +57,11 @@ export class CreativeTypeEditor {
     this.input.addEventListener('input', () => this.show(this.input.value))
     this.input.addEventListener('keydown', event => this.keydown(event))
     this.input.addEventListener('blur', () => this.popup.hide())
+  }
+
+  submitPreset(value) {
+    this.presetField.value = value
+    this.presetField.disabled = false
   }
 
   select(item) {
@@ -112,9 +121,10 @@ export class CreativeTypeEditor {
     this.popup.hide()
     this.error.textContent = ''
     this.baseline = data.creative_type || ''
-    for (const input of this.presets?.querySelectorAll('input') || []) {
+    for (const input of this.presets?.querySelectorAll('[type=radio]') || []) {
       input.checked = this.baseline === 'template' && input.value === (data.template_preset ?? data.data?.template_preset)
     }
+    if (this.presetField) this.presetField.disabled = true
     this.field.value = this.baseline
     this.field.disabled = true
     this.syncSelection()
@@ -136,7 +146,7 @@ export class CreativeTypeEditor {
   }
 
   get templatePreset() {
-    return this.presets?.querySelector('input:checked')?.value
+    return this.presetField?.matches(':enabled') ? this.presetField.value : undefined
   }
 
   saved(data, value, savedPreset) {
@@ -144,10 +154,14 @@ export class CreativeTypeEditor {
     this.baseline = data.creative_type ?? this.baseline
     // A preset may have been picked while the type-only save was in flight.
     const preset = this.presets?.querySelector('input:checked')
-    if (this.field.value === 'template' && preset && preset.value !== savedPreset) return
-    if (this.value !== undefined && this.field.value !== value) return this.restoreLabel()
-    // Only a settled type drops the preset; one restored mid-save is sent again.
+    if (this.templatePreset !== undefined && this.templatePreset !== savedPreset) return this.restoreLabel()
+    if (this.value !== undefined && this.field.value !== value) {
+      // The saved type dropped the preset; a template restored mid-save sends it again.
+      if (this.baseline !== 'template' && this.field.value === 'template' && preset) this.submitPreset(preset.value)
+      return this.restoreLabel()
+    }
     if (this.baseline !== 'template' && preset) preset.checked = false
+    if (this.presetField) this.presetField.disabled = true
     this.error.textContent = ''
     this.field.value = data.creative_type ?? value ?? this.field.value
     this.field.disabled = true

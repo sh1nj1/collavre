@@ -44,6 +44,17 @@ class CreativeTypeEditorTest < ApplicationSystemTestCase
     assert_checked_field "Docs"
   end
 
+  test "a direct body save keeps a preset changed elsewhere while the editor is open" do
+    @creative.update!(data: { "kind" => "template", "template_preset" => "docs" })
+    open_editor
+    assert_checked_field "Docs"
+    @creative.update!(data: @creative.data.merge("template_preset" => "custom"))
+    find(".lexical-content-editable").set("Edited handbook")
+    assert page.evaluate_async_script("window.creativeRowEditor.flush().then(arguments[0])")
+    assert_includes @creative.reload.description, "Edited handbook"
+    assert_equal "custom", @creative.data["template_preset"]
+  end
+
   test "custom addition saves immediately and reloads" do
     open_editor
     find(".creative-type-trigger").click

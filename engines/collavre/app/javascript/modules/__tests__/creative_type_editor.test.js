@@ -262,7 +262,7 @@ describe('template presets', () => {
   let saving
   beforeEach(() => {
     editor.popup.hide()
-    form.insertAdjacentHTML('beforeend', '<fieldset data-template-presets><input type="radio" name="creative[template_preset]" value="docs"></fieldset>')
+    form.insertAdjacentHTML('beforeend', '<fieldset data-template-presets><input type="radio" name="template_preset_choice" value="docs"><input type="radio" name="template_preset_choice" value="custom"><input type="hidden" name="creative[template_preset]" disabled></fieldset>')
     form.firstChild.dataset.options = JSON.stringify([{ value: '', name: 'General' }, { value: 'template', name: 'Template' }])
     saving = true
     editor = new CreativeTypeEditor(form, onChange, () => saving)
@@ -281,7 +281,8 @@ describe('template presets', () => {
     expect(new FormData(form).get('creative[template_preset]')).toBe('docs')
     editor.saved({ id: 7, creative_type: 'template' }, 'template', 'docs')
     expect(editor.value).toBeUndefined()
-    expect(editor.templatePreset).toBe('docs')
+    expect(form.querySelector('input:checked').value).toBe('docs')
+    expect(new FormData(form).has('creative[template_preset]')).toBe(false)
   })
 
   test('a completed change to General clears the preset', () => {
@@ -289,6 +290,30 @@ describe('template presets', () => {
     editor.saved({ id: 7, creative_type: '' }, '', editor.templatePreset)
     expect(editor.templatePreset).toBeUndefined()
     editor.select({ value: 'template' })
+    expect(new FormData(form).has('creative[template_preset]')).toBe(false)
+  })
+
+  test('an unchanged preset is left out of other saves', () => {
+    expect(form.querySelector('input:checked').value).toBe('docs')
+    expect(new FormData(form).has('creative[template_preset]')).toBe(false)
+    editor.select({ value: 'template' })
+    expect(new FormData(form).get('creative[creative_type]')).toBe('template')
+    expect(new FormData(form).has('creative[template_preset]')).toBe(false)
+    // A body-only save finishing now left the saved type and preset alone.
+    editor.saved({ id: 7, creative_type: 'template' }, undefined, undefined)
+    expect(new FormData(form).has('creative[template_preset]')).toBe(false)
+  })
+
+  test('a picked preset is submitted until its own save completes', () => {
+    form.querySelector('[value=custom]').click()
+    expect(new FormData(form).get('creative[template_preset]')).toBe('custom')
+    // An earlier save that carried no preset does not acknowledge the pick.
+    editor.saved({ id: 7, creative_type: 'template' }, undefined, undefined)
+    expect(editor.value).toBe('template')
+    expect(new FormData(form).get('creative[template_preset]')).toBe('custom')
+    editor.saved({ id: 7, creative_type: 'template' }, 'template', 'custom')
+    expect(editor.value).toBeUndefined()
+    expect(form.querySelector('input:checked').value).toBe('custom')
     expect(new FormData(form).has('creative[template_preset]')).toBe(false)
   })
 })
