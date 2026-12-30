@@ -17,25 +17,30 @@ module Collavre
         false
       end
 
-      def save_routed_comment
-        return save_comment unless params[:inbox_route] == "1"
+      def save_routed_comment(feedback)
+        return feedback.save { save_comment } unless params[:inbox_route] == "1"
 
         Comment.transaction(requires_new: true) do
-          if @comment.topic_id.nil?
-            @creative.lock!
-            name = Topics::UniqueName.for(@creative, params[:inbox_title].squish.first(60))
-            @comment.topic = @creative.topics.create!(user: Current.user, name: name)
-            topic = @comment.topic
-            ActiveRecord.after_all_transactions_commit do
-              TopicsChannel.broadcast_to(@creative, action: "created", topic: Topics::Serializer.call(topic))
-            end
-          else
-            InboxChat::Destinations.topics(@creative.topics).lock.find(@comment.topic_id)
+          @creative.lock!
+          if @comment.topic_id
+            @comment.topic = InboxChat::Destinations.topics(@creative.topics).lock.find(@comment.topic_id)
           end
-          raise ActiveRecord::Rollback unless save_comment
+          raise ActiveRecord::Rollback unless Creative.uncached { validate_inbox_route! }
+
+          create_inbox_topic if @comment.topic_id.nil?
+          raise ActiveRecord::Rollback unless feedback.save { save_comment }
 
           response.set_header("X-Inbox-Topic", @comment.topic_id.to_s)
           true
+        end
+      end
+
+      def create_inbox_topic
+        name = Topics::UniqueName.for(@creative, params[:inbox_title].squish.first(60))
+        topic = @creative.topics.create!(user: Current.user, name: name)
+        @comment.topic = topic
+        ActiveRecord.after_all_transactions_commit do
+          TopicsChannel.broadcast_to(@creative, action: "created", topic: Topics::Serializer.call(topic))
         end
       end
 
@@ -46,10 +51,10 @@ module Collavre
         end
 
         @comment.images.attach(images) if images.present?
-        if feedback.save { save_routed_comment }
+        if save_routed_comment(feedback)
           # Dispatch is handled by Comment#after_create_commit callback
           render_comment_response(status: :created)
-        else
+        elsif !performed?
           render json: { errors: @comment.errors.full_messages }, status: :unprocessable_entity
         end
       rescue Comments::MentionFeedback::Blocked

@@ -121,6 +121,57 @@ module Collavre
       end
     end
 
+    test "messages arriving during analysis invalidate a transfer" do
+      advisor = InboxChat::Advisor.new(@user)
+      analyze = lambda do |*|
+        @topic.comments.create!(user: @user, creative: @inbox, content: "Unreviewed", skip_dispatch: true)
+        {}
+      end
+      revision = InboxChat::Advisor.stub(:new, ->(*) { advisor }) { advisor.stub(:call, analyze) { preview } }
+      finish(revision, creative_id: @work.id, version: InboxChat::Destinations.preview(@work)[:version])
+      assert_response :conflict
+      assert_empty @work.comments
+      assert_equal @inbox, @topic.reload.creative
+    end
+
+    test "recent keywords reach the advisor even after a long title and opening" do
+      @topic.update!(name: "An early discussion about checkout policy")
+      target = @work.topics.create!(user: @user, name: "Webhook")
+      @topic.comments.create!(user: @user, creative: @inbox, content: "Webhook retries", skip_dispatch: true)
+      preview
+      assert_includes response.parsed_body.fetch("matches").pluck("topic_id"), target.id
+    end
+
+    test "audience changes after initial validation block new and existing topics" do
+      target = @work.topics.create!(user: @user, name: "Existing")
+      original = InboxChat::Destinations.method(:valid?)
+      [ nil, target.id ].each_with_index do |id, index|
+        version = InboxChat::Destinations.preview(@work)[:version]
+        change = lambda do |*args|
+          original.call(*args).tap do |valid|
+            CreativeShare.create!(creative: @work, user: users(index.zero? ? :two : :three),
+              permission: :read, shared_by: @user) if valid
+          end
+        end
+        assert_no_difference [ "Comment.where(content: 'Changed').count", "@work.topics.count" ] do
+          InboxChat::Destinations.stub(:valid?, change) do
+            post_message(@work, id, "Changed", inbox_route: "1", inbox_title: "New", inbox_version: version)
+          end
+        end
+        assert_response :conflict
+      end
+    end
+
+    test "confirmed mention grants follow the locked audience check" do
+      recipient = users(:two)
+      recipient.update!(searchable: true)
+      post_message(@work, nil, "@#{recipient.email} hello", inbox_route: "1", inbox_title: "Invite",
+        inbox_version: InboxChat::Destinations.preview(@work)[:version], check_feedback: "1",
+        confirmed_feedback_ids: recipient.id.to_s)
+      assert_response :created
+      assert @work.has_permission?(recipient, :feedback)
+    end
+
     private
 
     def post_message(creative, id, text = "Message", **route)

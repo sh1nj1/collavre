@@ -12,12 +12,13 @@ module Collavre
       end
 
       def preview
+        reviewed_revision = revision
         messages = @topic.comments.visible_to(@user).reorder(id: :desc).limit(40).to_a.reverse
         text = messages.reject(&:private?).map { |c| Search::SourceText.comment(c).first(150) }.join("\n")
-        tokens = "#{@topic.name} #{text}".scan(/[[:alnum:]]{2,40}/).uniq
+        tokens = search_tokens(text)
         rows = Candidates.new(@user, tokens).call(exclude: @topic.id)
         Advisor.new(@user).call(text, rows, categories: categories).merge(
-          title_fallback: @topic.name, revision: revision, summary_fallback: text.first(1200)
+          title_fallback: @topic.name, revision: reviewed_revision, summary_fallback: text.first(1200)
         )
       end
 
@@ -38,6 +39,12 @@ module Collavre
       end
 
       private
+
+      def search_tokens(text)
+        recent = text.downcase.scan(/[[:alnum:]]{2,40}/).reverse.uniq
+        title = @topic.name.downcase.scan(/[[:alnum:]]{2,40}/)
+        (recent.first(3) + title + recent).uniq.first(5)
+      end
 
       def revision
         ActiveSupport::Digest.hexdigest([ @topic.cache_key_with_version,
