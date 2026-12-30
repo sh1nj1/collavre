@@ -387,9 +387,7 @@ export default class extends Controller {
       .then((html) => {
         if (route) return showDestination(this, route)
         this.renderCommentHtml(html)
-        const listCtrl = this.application.getControllerForElementAndIdentifier(
-          document.querySelector('[data-controller~="comments--list"]'), 'comments--list'
-        )
+        const listCtrl = this.listController
         if (listCtrl) {
           listCtrl.scrollToBottom()
           listCtrl.updateStickiness()

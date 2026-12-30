@@ -29,7 +29,7 @@ module Collavre
         return unless Creatives::InboxConclusion.editable?(creative)
 
         recent = topic&.comments&.visible_to(@user)&.reorder(id: :desc)&.limit(2)&.to_a || []
-        excerpt = [ hit, *recent ].compact.uniq.map { |c| Search::SourceText.comment(c).first(180) }.join(" · ")
+        excerpt = [ hit, *recent ].compact.uniq.reject(&:private?).map { |c| Search::SourceText.comment(c).first(180) }.join(" · ")
         { creative_id: creative.id, creative: Search::SourceText.title(creative), topic_id: topic&.id,
           title: topic&.name, excerpt: excerpt.presence || Search::SourceText.creative(creative).first(240) }
       end

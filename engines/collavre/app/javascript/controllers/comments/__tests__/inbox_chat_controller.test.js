@@ -5,7 +5,7 @@ import { Application } from '@hotwired/stimulus'
 import { jest } from '@jest/globals'
 
 const csrfFetch = jest.fn()
-jest.unstable_mockModule('../../../lib/api/csrf_fetch', () => ({ default: csrfFetch }))
+jest.unstable_mockModule('../../../lib/api/csrf_fetch', () => ({ default: csrfFetch, refreshCsrfToken: jest.fn() }))
 const { default: Picker } = await import('../../inline_creative_picker_controller')
 const { default: InboxChat, draftKeywords } = await import('../inbox_chat_controller')
 
@@ -446,4 +446,17 @@ test('the form and topics come from the controllers on the same popup', () => {
   })
   expect([host.form, host.topics]).toEqual(['comments--form', 'comments--topics'])
   expect(lookup).toHaveBeenCalledWith('popup', 'comments--form')
+})
+
+test('routed sends replace Main with exactly one selected destination', async () => {
+  const { setRoute } = await import('../inbox_route')
+  const body = new FormData()
+  body.append('comment[topic_id]', '9')
+  setRoute(body, { topic_id: 12, version: 'checked' })
+  expect(body.getAll('comment[topic_id]')).toEqual(['12'])
+  expect(body.get('inbox_version')).toBe('checked')
+  expect(body.get('inbox_route')).toBe('1')
+  setRoute(body, { title: 'Retry policy' })
+  expect(body.has('comment[topic_id]')).toBe(false)
+  expect(body.get('inbox_title')).toBe('Retry policy')
 })

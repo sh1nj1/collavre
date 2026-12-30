@@ -9,7 +9,7 @@ module Collavre
          "summary":"brief standalone summary","matches":[{"index":0,"reason":"specific reason"}]}.
         Reuse an existing category whenever possible. Rank up to five genuinely relevant candidates
         by intent and recent context. A candidate without a topic is a location for a new topic.
-        Use zero-based indices. Return [] for unrelated candidates. Mark casual only for simple
+        Use zero-based indices. Set matches to [] for unrelated candidates. Mark casual only for simple
         questions or exploration with no good match and no action requested. Omit secrets from titles.
       PROMPT
 
@@ -31,7 +31,7 @@ module Collavre
         return {} if message.blank? || message.lstrip.start_with?("/")
         return {} if IntegrationSettings::Resolver.get(:gemini_api_key).blank?
 
-        input = { message: message.first(6000), candidates: candidates, categories: categories }
+        input = { message: message.first(6000), candidates: candidates.map { |row| row.except(:creative_id, :topic_id) }, categories: categories }
         client = AiClient.new(vendor: "google", model: "gemini-3.5-flash-lite", system_prompt: PROMPT,
           log_interactions: false, request_timeout_seconds: -> { 8 }, context: { requester: @user })
         raw = client.chat([ { role: :user, parts: [ { text: input.to_json } ] } ])

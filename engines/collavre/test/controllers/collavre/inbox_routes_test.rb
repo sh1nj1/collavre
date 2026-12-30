@@ -80,6 +80,47 @@ module Collavre
       end
     end
 
+    test "copy only the reviewed summary and keep originals" do
+      finish(preview, creative_id: @work.id, version: InboxChat::Destinations.preview(@work)[:version],
+        title: "Decision", summary: "Reviewed result")
+      assert_response :success
+      assert_equal [ "Reviewed result" ], @work.topics.find_by!(name: "Decision").comments.pluck(:content)
+      assert_equal [ "Checkout sample" ], @topic.comments.pluck(:content)
+      assert_equal @inbox, @topic.reload.creative
+    end
+
+    test "refuse storing conversations in a shared category" do
+      finish(preview)
+      assert_response :success
+      category = @topic.reload.creative
+      CreativeShare.create!(creative: category, user: users(:two), permission: :read, shared_by: @user)
+      @topic = @inbox.topics.create!(user: @user, name: "Another discussion")
+      finish(preview)
+      assert_response :conflict
+      assert_equal @inbox, @topic.reload.creative
+    end
+
+    test "the configured model can reject candidates, generate labels and fail safely" do
+      rows = [ { creative_id: @inbox.id, title: "Old topic" } ]
+      advisor = InboxChat::Advisor.new(@user)
+      client = Object.new
+      def client.chat(_messages)
+        { title: "  New   theme ", matches: [], category: "Design", casual: true }.to_json
+      end
+      IntegrationSettings::Resolver.stub(:get, "configured") do
+        AiClient.stub(:new, client) do
+          result = advisor.call("How?", rows)
+          assert_equal "New theme", result[:title]
+          assert_equal "Design", result[:category]
+          assert_empty result[:matches]
+          assert result[:casual]
+          client.stub(:chat, "invalid") do
+            assert_equal rows, advisor.call("How?", rows)[:matches]
+          end
+        end
+      end
+    end
+
     private
 
     def post_message(creative, id, text = "Message", **route)

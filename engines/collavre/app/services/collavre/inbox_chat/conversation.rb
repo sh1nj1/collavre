@@ -13,7 +13,7 @@ module Collavre
 
       def preview
         messages = @topic.comments.visible_to(@user).reorder(id: :desc).limit(40).to_a.reverse
-        text = messages.map { |c| Search::SourceText.comment(c).first(300) }.join("\n")
+        text = messages.reject(&:private?).map { |c| Search::SourceText.comment(c).first(150) }.join("\n")
         tokens = "#{@topic.name} #{text}".scan(/[[:alnum:]]{2,40}/).uniq
         rows = Candidates.new(@user, tokens).call(exclude: @topic.id)
         Advisor.new(@user).call(text, rows, categories: categories).merge(
@@ -62,11 +62,11 @@ module Collavre
         destination = Destinations.topics(target.topics).lock.find(topic_id)
         raise Conflict if destination == @topic
         Topics::MoveBlocker.new(@topic).call
-        CommentMoveService.new(creative: @inbox, user: @user).call(
-          comment_ids: @topic.comments.ids, target_creative_id: target.id, target_topic_id: destination.id
-        )
+        CommentMoveService.new(creative: @inbox, user: @user).move_to(@topic.comments.ids, target, destination.id)
         @topic.archive!
-        TopicsChannel.broadcast_to(@inbox, action: "archived", topic: Topics::Serializer.call(@topic))
+        ActiveRecord.after_all_transactions_commit do
+          TopicsChannel.broadcast_to(@inbox, action: "archived", topic: Topics::Serializer.call(@topic))
+        end
         destination
       end
 
