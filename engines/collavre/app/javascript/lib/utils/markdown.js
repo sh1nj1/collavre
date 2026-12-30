@@ -226,17 +226,43 @@ export function highlightCodeBlocks(container) {
 
 // Lazy-load mermaid and render diagrams in a container
 let mermaidReady = false
+let hiddenCharts = null
+
+function isDisplayed(chart) {
+  return chart.getClientRects().length > 0
+}
+
+// Mermaid measures the text it lays out, so in an element that is not displayed
+// (a folded sub-topic source pane) a valid chart fails and is replaced by its
+// "Syntax error" picture for good. Such a chart is drawn once it is shown.
+function drawWhenDisplayed(chart) {
+  hiddenCharts ??= new ResizeObserver((entries) => {
+    const shown = entries.map(({ target }) => target).filter(isDisplayed)
+    shown.forEach((target) => hiddenCharts.unobserve(target))
+    drawCharts(shown)
+  })
+  hiddenCharts.observe(chart)
+}
 
 export async function renderMermaidDiagrams(container) {
   const charts = container.querySelectorAll('.mermaid-chart:not([data-processed])')
+  await drawCharts(Array.from(charts))
+}
+
+async function drawCharts(charts) {
   if (charts.length === 0) return
   const { default: mermaid } = await import('mermaid')
   if (!mermaidReady) {
     mermaid.initialize({ startOnLoad: false, securityLevel: 'strict' })
     mermaidReady = true
   }
+  // Checked after the import: the pane may have been folded meanwhile.
+  const canWait = typeof ResizeObserver !== 'undefined'
+  const nodes = charts.filter((chart) => !canWait || isDisplayed(chart))
+  charts.filter((chart) => !nodes.includes(chart)).forEach(drawWhenDisplayed)
+  if (nodes.length === 0) return
   try {
-    await mermaid.run({ nodes: Array.from(charts) })
+    await mermaid.run({ nodes })
   } catch (e) {
     console.warn('Mermaid rendering failed:', e)
   }
