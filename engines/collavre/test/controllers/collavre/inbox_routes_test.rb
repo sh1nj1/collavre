@@ -135,7 +135,41 @@ module Collavre
         assert_equal "From agent", response.parsed_body["title"]
       end
       assert_equal [ chosen ], calls.map { |options| options.dig(:context, :user) }
-      assert_equal @topic.id, calls.first.dig(:context, :topic_id)
+    end
+
+    test "advisor calls stay out of the working session of the topic" do
+      share_agent("Default")
+      contexts = []
+      client = Object.new
+      def client.chat(*) = "{}"
+      AiClient.stub(:new, ->(**options) { contexts << options[:context]; client }) { 2.times { preview } }
+      assert_equal 2, contexts.pluck(:evaluation_session_id).compact.uniq.size
+      contexts.each do |context|
+        assert_equal @user, context[:requester]
+        # Either key routes the provider session, and OpenClaw's callback, to the topic.
+        assert_empty context.slice(:creative, :topic_id).compact
+      end
+    end
+
+    test "chat excerpts reach only agents with feedback access while documents need read" do
+      agent = share_agent("Default")
+      share = CreativeShare.create!(creative: @work, user: agent, permission: :read, shared_by: @user)
+      topic = @work.topics.create!(user: @user, name: "Checkout retries")
+      topic.comments.create!(user: @user, creative: @work, content: "Checkout chat detail", skip_dispatch: true)
+      sent = []
+      client = Object.new
+      client.define_singleton_method(:chat) { |messages| sent << messages.to_json; '{"matches":[]}' }
+      AiClient.stub(:new, client) do
+        rows = InboxChat::Candidates.new(@user, [ "Checkout" ]).call
+        result = InboxChat::Advisor.new(@user).call("Checkout", rows)
+        assert_includes result[:matches].pluck(:topic_id), topic.id
+        share.update!(permission: :feedback)
+        InboxChat::Advisor.new(@user).call("Checkout", rows)
+      end
+      refute_includes sent.first, "Checkout chat detail"
+      refute_includes sent.first, "Checkout retries"
+      assert_includes sent.first, Search::SourceText.creative(@work).to_json[1..-2]
+      assert_includes sent.last, "Checkout chat detail"
     end
 
     test "a topic agent without feedback access cannot analyze the conversation" do
@@ -168,7 +202,6 @@ module Collavre
       agent = share_agent("Default")
       build = lambda do |**options|
         assert_equal agent, options.dig(:context, :user)
-        assert_equal @inbox.main_topic.id, options.dig(:context, :topic_id)
         assert_equal agent.llm_vendor, options[:vendor]
         assert_equal agent.llm_model, options[:model]
         assert_equal agent.llm_api_key, options[:llm_api_key]

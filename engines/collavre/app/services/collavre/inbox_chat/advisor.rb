@@ -44,16 +44,20 @@ module Collavre
         [ {}, [] ]
       end
 
+      # Topic rows quote chat, which needs feedback access; documents need read.
       def readable_candidates(agent, candidates)
         scope = Creative.where(id: candidates.pluck(:creative_id))
-        ids = Creatives::PermissionResolver.new(agent).visible(scope).pluck(:id)
-        candidates.select { |row| ids.include?(row[:creative_id]) }
+        resolver = Creatives::PermissionResolver.new(agent)
+        documents = resolver.visible(scope).pluck(:id)
+        chats = resolver.visible(scope, minimum: :feedback).pluck(:id)
+        candidates.select { |row| (row[:topic_id] ? chats : documents).include?(row[:creative_id]) }
       end
 
       def request_analysis(agent, message, candidates, categories)
         input = { message: message.first(6000), candidates: candidates.map { |row| row.except(:creative_id, :topic_id) }, categories: categories }
-        client = build_client(agent, @inbox, @topic.id, @user, PROMPT,
-          log_interactions: false, request_timeout_seconds: -> { 8 })
+        # No creative or topic: either would route this call into the topic's working session.
+        client = build_client(agent, nil, nil, @user, PROMPT,
+          context: { evaluation_session_id: SecureRandom.uuid }, log_interactions: false, request_timeout_seconds: -> { 8 })
         raw = client.chat([ { role: :user, parts: [ { text: input.to_json } ] } ])
         parsed = JSON.parse(raw.to_s.strip.delete_prefix("```json").delete_suffix("```"))
         parsed.is_a?(Hash) ? parsed : {}
