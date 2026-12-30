@@ -28,5 +28,6 @@ resources :inbox_attentions, only: [ :index ] do
 end
 
 # Conversation discovery and reviewed updates from the personal Inbox.
+resources :inbox_routes, only: %i[create update]
 resources :inbox_suggestions, only: :create
 resources :inbox_conclusions, only: %i[index show update]

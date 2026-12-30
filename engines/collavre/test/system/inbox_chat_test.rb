@@ -31,9 +31,33 @@ class InboxChatTest < ApplicationSystemTestCase
     assert_equal "Draft in Main", composer.value
     count = @inbox.topics.count
     composer.send_keys(:enter)
+    click_button "Start in Inbox"
     assert_selector "#comments-list .comment-item", text: "Draft in Main"
-    assert_equal @main.id, @inbox.comments.find_by!(content: "Draft in Main").topic_id
-    assert_equal count, @inbox.topics.count
+    refute_equal @main.id, @inbox.comments.find_by!(content: "Draft in Main").topic_id
+    assert_equal count + 1, @inbox.topics.count
+  end
+
+  test "cancel keeps the draft and choosing a suggested topic sends exactly once" do
+    composer.set("Payment retries again")
+    composer.send_keys(:enter)
+    within "dialog.inbox-route" do
+      click_button "Cancel"
+    end
+    assert_equal "Payment retries again", composer.value
+    composer.send_keys(:enter)
+    within "dialog.inbox-route" do
+      find("button", text: "Payment retries").click
+    end
+    assert_selector ".topic-tag.active[data-id='#{@other.id}']"
+    assert_selector "#comments-list .comment-item", text: "Payment retries again"
+    assert_equal [ @other.id ], @inbox.comments.where(content: "Payment retries again").pluck(:topic_id)
+    click_button "Organize or end conversation"
+    within "dialog.inbox-route" do
+      fill_in "Category", with: "Payments"
+      click_button "Save to temporary conversations"
+    end
+    assert_selector ".topic-tag.active[data-id='#{@main.id}']"
+    assert_equal "Payments", @other.reload.creative.description
   end
 
   test "continue takes the draft to the matching Inbox topic and waits for send" do

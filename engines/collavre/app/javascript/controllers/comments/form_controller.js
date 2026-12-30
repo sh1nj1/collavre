@@ -1,3 +1,4 @@
+import { setRoute, openRoute } from './inbox_route'
 import { applyFormTopic } from './chat_topic_session'
 import { connectComposerInput, disconnectComposerInput } from './composer_input'
 import { exitResend } from './resend_prefill'
@@ -245,7 +246,7 @@ export default class extends Controller {
 
   handleSpecialSend(store) { return editing.handleSpecialSend(this, store) }
 
-  handleSend(event) {
+  handleSend(event, route = null) {
     event.preventDefault()
     const commandSubmissionId = event.commandSubmissionId || null
     const store = this._reviewStore
@@ -256,6 +257,26 @@ export default class extends Controller {
     const hasImages = this.currentImageFiles().length > 0
     const sendKey = sendKeyFor(this.creativeId)
     if (this.sending || inFlightSends.has(sendKey) || (!hasText && !hasQuotes && !hasImages) || !this.creativeId) return
+    if (!route && !this.editingId && !this._attentionReply && this.element.dataset.inboxMainId &&
+        String(this.currentTopicId || this._mainTopicId) === this.element.dataset.inboxMainId) {
+      const chat = this.application.getControllerForElementAndIdentifier(this.element, 'comments--inbox-chat')
+      if (!chat?.ownInbox || this.routing) return
+      this.routing = true
+      const text = this.textareaTarget.value
+      const topic = this.currentTopicId
+      const restricted = this.privateCheckboxTarget.checked || text.trimStart().startsWith('/') || hasQuotes ||
+        !!this.quotedCommentIdTarget.value || !hasText
+      chat.route(text, restricted).then(choice => {
+        if (choice && chat.ownInbox && this.currentTopicId === topic && this.textareaTarget.value === text && !this.editingId) {
+          this.handleSend(event, choice)
+        } else if (commandSubmissionId) {
+          this.element.dispatchEvent(new CustomEvent('comments--form:submit-settled', {
+            detail: { submissionId: commandSubmissionId, failed: true }
+          }))
+        }
+      }).finally(() => { this.routing = false })
+      return
+    }
     inFlightSends.add(sendKey)
     this.sending = true
     this.setSendingState(true)
@@ -274,11 +295,21 @@ export default class extends Controller {
     this._appendPendingReview(formData)
 
     let settlementUi = Promise.resolve()
-    const doFetch = buildCommentRequest(this.creativeId, formData, submittedEditingId)
+    if (route) setRoute(formData, route)
+    const send = buildCommentRequest(route?.creative_id || this.creativeId, formData, submittedEditingId)
+    const doFetch = () => send().then(response => {
+      if (route && response.ok) route.topic_id = response.headers.get('X-Inbox-Topic')
+      return response
+    })
 
     doFetch()
       .then((response) => parseCommentRequestResponse(response, doFetch, this))
-      .then((html) => applySubmission(this, submission, reply, html))
+      .then((html) => {
+        applySubmission(this, submission, reply, route ? null : html)
+        if (route && !submittedDraft.invalidated && this.currentTopicId == this.element.dataset.inboxMainId) {
+          openRoute(this, route)
+        }
+      })
       .catch((error) => {
         if (submittedDraft.invalidated) return
 
@@ -393,13 +424,25 @@ export default class extends Controller {
     // Same destination as an ordinary send, so an inbox question goes to the shown target.
     appendCommentDestination(formData, this)
 
-    const doFetch = buildCommentRequest(this.creativeId, formData)
+    const chat = this.application.getControllerForElementAndIdentifier(this.element, 'comments--inbox-chat')
+    const routed = chat?.ownInbox && !this._attentionReply && String(this.currentTopicId) === this.element.dataset.inboxMainId
+    if (routed) setRoute(formData, { title: chat.labelsValue.new_topic })
+    const send = buildCommentRequest(this.creativeId, formData)
+    let destination
+    const doFetch = () => send().then(response => {
+      if (routed && response.ok) destination = response.headers.get('X-Inbox-Topic')
+      return response
+    })
 
     this.focusTextarea({ explicit: true })
     // Returned so the slide chat (review_quote_suspension) can tell when it settles.
     return doFetch()
       .then((response) => parseCommentRequestResponse(response, doFetch, this))
       .then((html) => {
+        if (destination) {
+          if (chat.ownInbox) openRoute(this, { topic_id: destination })
+          return
+        }
         this.renderCommentHtml(html)
         const listCtrl = this.application.getControllerForElementAndIdentifier(
           document.querySelector('[data-controller~="comments--list"]'), 'comments--list'

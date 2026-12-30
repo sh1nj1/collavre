@@ -159,5 +159,5 @@ export function applySubmission(form, submission, reply, html) {
     return
   }
   restoreAfterSend(form, submission, state)
-  displayNewComment(form, html)
+  if (html !== null) displayNewComment(form, html)
 }

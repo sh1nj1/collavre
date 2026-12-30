@@ -1,0 +1,118 @@
+# frozen_string_literal: true
+
+module Collavre
+  module InboxChat
+    class Conversation
+      class Conflict < StandardError; end
+
+      def initialize(user, id)
+        @user = user
+        @inbox = user.inbox_creative
+        @topic = Destinations.topics(@inbox.topics).find_by!(id: id, user: user)
+      end
+
+      def preview
+        messages = @topic.comments.visible_to(@user).reorder(id: :desc).limit(40).to_a.reverse
+        text = messages.map { |c| Search::SourceText.comment(c).first(300) }.join("\n")
+        tokens = "#{@topic.name} #{text}".scan(/[[:alnum:]]{2,40}/).uniq
+        rows = Candidates.new(@user, tokens).call(exclude: @topic.id)
+        Advisor.new(@user).call(text, rows, categories: categories).merge(
+          title_fallback: @topic.name, revision: revision, summary_fallback: text.first(1200)
+        )
+      end
+
+      def finish(params)
+        Topic.transaction do
+          @topic.lock!
+          raise Conflict unless @topic.creative_id == @inbox.id && @topic.user_id == @user.id &&
+            Destinations.topics(@inbox.topics).exists?(@topic.id) && params[:revision] == revision
+
+          @inbox.lock!
+          if params[:creative_id].blank?
+            destination = storage(params[:category])
+            relocate(destination, params[:title])
+          else
+            transfer(params)
+          end
+        end
+      end
+
+      private
+
+      def revision
+        ActiveSupport::Digest.hexdigest([ @topic.cache_key_with_version,
+          @topic.comments.reorder(:id).pluck(:id, :updated_at) ].to_json)
+      end
+
+      def transfer(params)
+        target = Creative.active.lock.find(params[:creative_id])
+        raise Conflict unless Destinations.valid?(@user, target, params[:version])
+        return copy_summary(target, params) if params[:summary].present?
+        raise Conflict if @topic.sub_topics.exists? || @topic.comments.visible_to(@user).count != @topic.comments.count
+
+        if params[:topic_id].present?
+          destination = Destinations.topics(target.topics).lock.find(params[:topic_id])
+          raise Conflict if destination == @topic
+          Topics::MoveBlocker.new(@topic).call
+          CommentMoveService.new(creative: @inbox, user: @user).call(
+            comment_ids: @topic.comments.ids, target_creative_id: target.id, target_topic_id: destination.id
+          )
+          @topic.archive!
+          TopicsChannel.broadcast_to(@inbox, action: "archived", topic: Topics::Serializer.call(@topic))
+          destination
+        else
+          raise Conflict if target == @inbox
+          relocate(target, params[:title])
+        end
+      end
+
+      def copy_summary(target, params)
+        summary = params[:summary]
+        raise Conflict unless summary.is_a?(String) && summary.size <= 1200
+
+        destination = if params[:topic_id].present?
+          Destinations.topics(target.topics).lock.find(params[:topic_id])
+        else
+          name = Topics::UniqueName.for(target, params[:title].to_s.squish.first(60).presence || @topic.name)
+          target.topics.create!(user: @user, name: name)
+        end
+        destination.comments.create!(creative: target, user: @user, content: summary, skip_dispatch: true)
+        destination
+      end
+
+      def relocate(target, title)
+        name = Topics::UniqueName.for(target, title.to_s.squish.first(60).presence || @topic.name)
+        effects = Topics::TopicMoveEffects.new(@topic, @inbox, target)
+        Topics::TopicMove.new(topic: @topic, target_creative: target).call(after_commit: effects.method(:call)) do |topic|
+          topic.name = name
+        end
+        @topic
+      end
+
+      def folders(parent, kind)
+        parent.children.active.where(user: @user, origin_id: nil).where("data->>'inbox_folder' = ?", kind)
+      end
+
+      def categories
+        root = folders(@inbox, "root").first
+        root ? folders(root, "category").limit(30).map { |c| Search::SourceText.title(c) } : []
+      end
+
+      def storage(category)
+        root = folder(@inbox, "root", I18n.t("collavre.inbox_chat.folder"))
+        folder(root, "category", category.to_s.squish.first(24).presence || I18n.t("collavre.inbox_chat.general"))
+      end
+
+      def folder(parent, kind, name)
+        scope = folders(parent, kind)
+        description = ERB::Util.html_escape(name).to_s
+        scope = scope.where(description: description) if kind == "category"
+        folder = scope.first || Creative.create!(parent: parent, user: @user, description: description,
+          data: { "inbox_folder" => kind })
+        raise Conflict if folder.all_shared_users(:read).any? { |share| share.user_id != @user.id }
+
+        folder
+      end
+    end
+  end
+end

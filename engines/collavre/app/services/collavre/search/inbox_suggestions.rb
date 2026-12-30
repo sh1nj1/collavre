@@ -46,7 +46,7 @@ module Collavre
         inbox = @user.inbox_creative
         topics = inbox.topics.active.where(system_kind: nil, session_id: nil, parent_topic_id: nil)
           .where.not(name: [ Creative::MAIN_TOPIC_NAME, Creative::SYSTEM_TOPIC_NAME ])
-        messages = matching_messages(inbox, topics).index_by(&:topic_id)
+        messages = matching_messages(topics).index_by(&:topic_id)
         candidates = matching(topics, "name").or(topics.where(id: messages.keys))
           .reorder(updated_at: :desc, id: :desc).limit(20)
         ranked(candidates) { |topic| "#{topic.name} #{messages[topic.id]&.content}" }.first(LIMIT).map do |topic|
@@ -56,8 +56,8 @@ module Collavre
         end
       end
 
-      def matching_messages(inbox, topics)
-        visible = Sources.comments.visible_to(@user).where(creative_id: inbox.id, topic_id: topics.reselect(:id).reorder(nil))
+      def matching_messages(topics)
+        visible = Sources.comments.visible_to(@user).where(topic_id: topics.reselect(:id).reorder(nil))
         matching(visible, "comments.content").reorder(updated_at: :desc, id: :desc)
           .limit(30).to_a.uniq(&:topic_id)
       end

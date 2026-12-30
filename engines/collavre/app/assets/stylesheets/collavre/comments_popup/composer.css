@@ -558,3 +558,32 @@ button[data-submit-mode="edit"] > .submit-send-icon {
 .inbox-conclusion textarea.modal-dialog-input {
     overflow: auto;
 }
+
+.inbox-route {
+    width: min(28rem, 88vw);
+    max-height: 80dvh;
+    background: var(--surface-bg);
+    color: var(--text-primary);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-2);
+    padding: var(--space-4);
+}
+.inbox-route::backdrop { background: rgb(0 0 0 / 35%); }
+.inbox-route :is(label, strong, small) { display: block; overflow-wrap: anywhere; }
+.inbox-route label[hidden] { display: none; }
+.inbox-route :is(input, textarea, button, select) {
+    width: 100%;
+    box-sizing: border-box;
+    font: inherit;
+    border-radius: var(--radius-2);
+    border: 1px solid var(--color-border);
+    background: var(--surface-secondary);
+    color: inherit;
+    margin-block: var(--space-1);
+    padding: var(--space-2);
+}
+.inbox-route button { cursor: pointer; text-align: start; }
+.inbox-route button:hover { border-color: var(--color-link); }
+.inbox-route textarea { min-height: 6rem; }
+.inbox-route small { color: var(--text-secondary); }
+#comments-popup.attention-active .inbox-finish { display: none; }

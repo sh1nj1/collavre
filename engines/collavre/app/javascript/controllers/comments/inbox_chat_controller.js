@@ -1,3 +1,4 @@
+import { routeMessage, finishConversation } from './inbox_route'
 import { Controller } from '@hotwired/stimulus'
 import chatHistory from '../../lib/chat_history'
 import csrfFetch from '../../lib/api/csrf_fetch'
@@ -17,11 +18,15 @@ export function draftKeywords(text) {
 }
 
 export default class extends Controller {
-  static targets = ['suggestions', 'results', 'panel', 'picker', 'destination', 'details', 'before', 'audience', 'text', 'error', 'apply', 'length']
+  static targets = ['finish', 'suggestions', 'results', 'panel', 'picker', 'destination', 'details', 'before', 'audience', 'text', 'error', 'apply', 'length']
   static values = { suggestions: String, labels: Object }
 
   get form() { return this.application.getControllerForElementAndIdentifier(this.element, 'comments--form') }
   get topics() { return this.application.getControllerForElementAndIdentifier(this.element, 'comments--topics') }
+
+  route(text, restricted) { return routeMessage(this, draftKeywords(text), text, restricted) }
+
+  finishConversation() { return finishConversation(this) }
 
   disconnect() {
     this.clear()
@@ -30,6 +35,10 @@ export default class extends Controller {
 
   topicChanged({ detail }) {
     this.clear()
+    if (this.hasFinishTarget) {
+      this.finishTarget.hidden = !this.ownInbox || !detail.topicId || detail.readOnly ||
+        [detail.mainTopicId, detail.systemTopicId].some(id => String(id) === String(detail.topicId))
+    }
     if (detail.userInitiated || !this.ownInbox) this.cancel()
     this.element.toggleAttribute('data-own-inbox', this.ownInbox)
     // A deleted Main is recreated with a new id. Until it arrives, stay in All items.
@@ -59,6 +68,8 @@ export default class extends Controller {
   }
 
   clear() {
+    this.routeDialog?.close()
+    this.routeDialog = null
     this.dismissed = false
     this.hide()
   }
