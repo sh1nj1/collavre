@@ -161,3 +161,23 @@ export function applySubmission(form, submission, reply, html) {
   restoreAfterSend(form, submission, state)
   if (html !== null) displayNewComment(form, html)
 }
+
+export function settleSubmission(form, { submittedDraft, submittedText }, commandSubmissionId, settlementUi) {
+  form._drafts._pendingDraftSubmissions.delete(submittedDraft)
+  form._hasRetried = false
+  form.setSendingState(false)
+  if (
+    !submittedDraft.invalidated &&
+    submittedDraft.namespace === chatDrafts.namespace()
+  ) {
+    form._restoreStashedDraft(submittedText)
+  } else {
+    form._drafts._stashedDraft = null
+  }
+  const announceSettlement = (failed) => {
+    form.element.dispatchEvent(new CustomEvent('comments--form:submit-settled', {
+      detail: { submissionId: commandSubmissionId, failed: failed === true },
+    }))
+  }
+  settlementUi.then(announceSettlement, announceSettlement)
+}

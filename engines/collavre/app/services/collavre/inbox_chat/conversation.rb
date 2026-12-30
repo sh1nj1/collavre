@@ -51,19 +51,23 @@ module Collavre
         raise Conflict if @topic.sub_topics.exists? || @topic.comments.visible_to(@user).count != @topic.comments.count
 
         if params[:topic_id].present?
-          destination = Destinations.topics(target.topics).lock.find(params[:topic_id])
-          raise Conflict if destination == @topic
-          Topics::MoveBlocker.new(@topic).call
-          CommentMoveService.new(creative: @inbox, user: @user).call(
-            comment_ids: @topic.comments.ids, target_creative_id: target.id, target_topic_id: destination.id
-          )
-          @topic.archive!
-          TopicsChannel.broadcast_to(@inbox, action: "archived", topic: Topics::Serializer.call(@topic))
-          destination
+          merge_into(target, params[:topic_id])
         else
           raise Conflict if target == @inbox
           relocate(target, params[:title])
         end
+      end
+
+      def merge_into(target, topic_id)
+        destination = Destinations.topics(target.topics).lock.find(topic_id)
+        raise Conflict if destination == @topic
+        Topics::MoveBlocker.new(@topic).call
+        CommentMoveService.new(creative: @inbox, user: @user).call(
+          comment_ids: @topic.comments.ids, target_creative_id: target.id, target_topic_id: destination.id
+        )
+        @topic.archive!
+        TopicsChannel.broadcast_to(@inbox, action: "archived", topic: Topics::Serializer.call(@topic))
+        destination
       end
 
       def copy_summary(target, params)

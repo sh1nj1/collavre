@@ -33,12 +33,16 @@ export default class extends Controller {
     this.cancel()
   }
 
-  topicChanged({ detail }) {
-    this.clear()
+  updateFinish(detail) {
     if (this.hasFinishTarget) {
       this.finishTarget.hidden = !this.ownInbox || !detail.topicId || detail.readOnly ||
         [detail.mainTopicId, detail.systemTopicId].some(id => String(id) === String(detail.topicId))
     }
+  }
+
+  topicChanged({ detail }) {
+    this.clear()
+    this.updateFinish(detail)
     if (detail.userInitiated || !this.ownInbox) this.cancel()
     this.element.toggleAttribute('data-own-inbox', this.ownInbox)
     // A deleted Main is recreated with a new id. Until it arrives, stay in All items.

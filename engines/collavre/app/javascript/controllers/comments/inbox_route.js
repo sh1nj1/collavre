@@ -1,3 +1,4 @@
+import { buildCommentRequest } from './comment_form_request'
 import csrfFetch from '../../lib/api/csrf_fetch'
 import { collavreMountPath } from '../../lib/utils/creative_link_url'
 import { selectCreatedTopic } from './topics/topic_creation_actions'
@@ -61,11 +62,7 @@ function choose(chat, data, source) {
     function accept(row = {}) {
       const copying = row.creative_id && mode?.value === 'summary'
       if (copying && !summary.value.trim()) return summary.focus()
-      if (row.creative_id && (source || row.audience)) {
-        const warning = [copying ? labels.summary : source ? labels.whole : labels.send,
-          row.creative, row.title || title.value, row.audience && labels.audience + ' · ' + row.audience]
-        if (!window.confirm(warning.filter(Boolean).join('\n'))) return
-      }
+      if (!confirmRoute(row, source, copying, labels, title.value)) return
       dialog.close()
       resolve({ creative_id: row.creative_id, topic_id: row.topic_id, version: row.version,
         title: title.value.trim() || labels.new_topic, category: category?.value,
@@ -78,7 +75,7 @@ function choose(chat, data, source) {
       dialog.append(action)
     }
     dialog.append(button(source ? labels.store : labels.start, () => accept()),
-      button(labels.cancel, () => dialog.close()))
+      button(labels.cancel, () => { resolve(null); dialog.close() }))
     dialog.onclose = () => { dialog.remove(); resolve(null) }
     chat.element.append(dialog)
     chat.routeDialog = dialog
@@ -132,4 +129,57 @@ export async function finishConversation(chat) {
   } finally {
     chat.finishing = false
   }
+}
+
+function inboxMain(form) {
+  const id = form.element.dataset.inboxMainId
+  if (!id || form.editingId || form._attentionReply || String(form.currentTopicId || form._mainTopicId) !== id) return
+  return form.application.getControllerForElementAndIdentifier(form.element, 'comments--inbox-chat')
+}
+
+export function interceptMain(form, event, hasQuotes) {
+  const chat = inboxMain(form)
+  if (!chat?.ownInbox) return false
+  if (form.routing) return true
+
+  form.routing = true
+  const text = form.textareaTarget.value
+  const restricted = form.privateCheckboxTarget.checked || text.trimStart().startsWith('/') || hasQuotes ||
+    !!form.quotedCommentIdTarget.value || !text.trim()
+  chat.route(text, restricted).then(choice => {
+    if (choice && inboxMain(form) === chat && form.textareaTarget.value === text) {
+      form.handleSend(event, choice)
+    } else if (event.commandSubmissionId) {
+      form.element.dispatchEvent(new CustomEvent('comments--form:submit-settled', {
+        detail: { submissionId: event.commandSubmissionId, failed: true }
+      }))
+    }
+  }).finally(() => { form.routing = false })
+  return true
+}
+
+export function questionRoute(form) {
+  const chat = inboxMain(form)
+  if (chat?.ownInbox) return { title: chat.labelsValue.new_topic }
+}
+
+export function routedRequest(form, body, editingId, route) {
+  if (route) setRoute(body, route)
+  const send = buildCommentRequest(route?.creative_id || form.creativeId, body, editingId)
+  if (!route) return send
+  return () => send().then(response => {
+    if (response.ok) route.topic_id = response.headers.get('X-Inbox-Topic')
+    return response
+  })
+}
+
+export function showDestination(form, route) {
+  if (inboxMain(form)?.ownInbox) openRoute(form, route)
+}
+
+function confirmRoute(row, source, copying, labels, title) {
+  if (!row.creative_id || (!source && !row.audience)) return true
+  const warning = [copying ? labels.summary : source ? labels.whole : labels.send,
+    row.creative, row.title || title, row.audience && labels.audience + ' · ' + row.audience]
+  return window.confirm(warning.filter(Boolean).join('\n'))
 }
