@@ -17,7 +17,7 @@ module Collavre
         text = messages.reject(&:private?).map { |c| Search::SourceText.comment(c).first(150) }.join("\n")
         tokens = search_tokens(text)
         rows = Candidates.new(@user, tokens).call(exclude: @topic.id)
-        Advisor.new(@user).call(text, rows, categories: categories).merge(
+        Advisor.new(@user, topic: @topic).call(text, rows, categories: categories).merge(
           title_fallback: @topic.name, revision: reviewed_revision, summary_fallback: text.first(1200)
         )
       end

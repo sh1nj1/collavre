@@ -72,10 +72,10 @@ module Collavre
     test "advisor uses only known indices and respects no match" do
       advisor = InboxChat::Advisor.new(@user)
       candidates = [ { creative_id: @inbox.id, title: "Policy" } ]
-      advisor.stub(:analyze, { "matches" => [ { "index" => -1 }, { "index" => 0, "reason" => "Relevant" }, { "index" => 0 } ] }) do
+      advisor.stub(:analyze, [ { "matches" => [ { "index" => -1 }, { "index" => 0, "reason" => "Relevant" }, { "index" => 0 } ] }, candidates ]) do
         assert_equal [ "Relevant" ], advisor.call("policy", candidates)[:matches].pluck(:reason)
       end
-      advisor.stub(:analyze, { "matches" => [], "casual" => true }) do
+      advisor.stub(:analyze, [ { "matches" => [], "casual" => true }, candidates ]) do
         assert advisor.call("question", candidates)[:casual]
       end
     end
@@ -123,6 +123,41 @@ module Collavre
       assert_equal @inbox, @topic.reload.creative
     end
 
+    test "conversation preview uses the source topic agent over the inbox default" do
+      share_agent("Default")
+      chosen = share_agent("Chosen")
+      @topic.set_primary_agent!(chosen)
+      calls = []
+      client = Object.new
+      def client.chat(*) = '{"title":"From agent"}'
+      AiClient.stub(:new, ->(**options) { calls << options; client }) do
+        preview
+        assert_equal "From agent", response.parsed_body["title"]
+      end
+      assert_equal [ chosen ], calls.map { |options| options.dig(:context, :user) }
+      assert_equal @topic.id, calls.first.dig(:context, :topic_id)
+    end
+
+    test "a topic agent without feedback access cannot analyze the conversation" do
+      agent = share_agent("Revoked")
+      @topic.set_primary_agent!(agent)
+      CreativeShare.find_by!(creative: @inbox, user: agent).update!(permission: :read)
+      AiClient.stub(:new, ->(*) { flunk "agent lost access" }) do
+        preview
+        assert_nil response.parsed_body["title"]
+        assert_equal "Checkout sample", response.parsed_body["summary_fallback"]
+      end
+    end
+
+    test "no agent uses local search even with a configured server key" do
+      rows = [ { creative_id: @inbox.id, title: "Existing" } ]
+      IntegrationSettings::Resolver.stub(:get, "configured") do
+        AiClient.stub(:new, ->(*) { flunk "unexpected server model" }) do
+          assert_equal rows, InboxChat::Advisor.new(@user).call("Hello", rows)[:matches]
+        end
+      end
+    end
+
     test "the configured model can reject candidates, generate labels and fail safely" do
       rows = [ { creative_id: @inbox.id, title: "Old topic" } ]
       advisor = InboxChat::Advisor.new(@user)
@@ -130,16 +165,33 @@ module Collavre
       def client.chat(_messages)
         { title: "  New   theme ", matches: [], category: "Design", casual: true }.to_json
       end
-      IntegrationSettings::Resolver.stub(:get, "configured") do
-        AiClient.stub(:new, client) do
-          result = advisor.call("How?", rows)
-          assert_equal "New theme", result[:title]
-          assert_equal "Design", result[:category]
-          assert_empty result[:matches]
-          assert result[:casual]
-          client.stub(:chat, "invalid") do
-            assert_equal rows, advisor.call("How?", rows)[:matches]
-          end
+      agent = share_agent("Default")
+      build = lambda do |**options|
+        assert_equal agent, options.dig(:context, :user)
+        assert_equal @inbox.main_topic.id, options.dig(:context, :topic_id)
+        assert_equal agent.llm_vendor, options[:vendor]
+        assert_equal agent.llm_model, options[:model]
+        assert_equal agent.llm_api_key, options[:llm_api_key]
+        assert_equal 8, options[:request_timeout_seconds].call
+        refute options[:log_interactions]
+        client
+      end
+      AiClient.stub(:new, build) do
+        client.stub(:chat, ->(messages) {
+          refute_includes messages.to_json, "Restricted"
+          '{"matches":[{"index":0}]}'
+        }) do
+          restricted = { creative_id: @work.id, title: "Restricted" }
+          result = advisor.call("How?", [ restricted, *rows ])
+          assert_equal "Old topic", result[:matches].first[:title]
+        end
+        result = advisor.call("How?", rows)
+        assert_equal "New theme", result[:title]
+        assert_equal "Design", result[:category]
+        assert_empty result[:matches]
+        assert result[:casual]
+        client.stub(:chat, "invalid") do
+          assert_equal rows, advisor.call("How?", rows)[:matches]
         end
       end
     end
@@ -260,6 +312,13 @@ module Collavre
 
     def post_message(creative, id, text = "Message", **route)
       post collavre.creative_comments_path(creative), params: route.merge(comment: { content: text, topic_id: id })
+    end
+
+    def share_agent(name)
+      agent = User.create!(name: name, email: "#{name}@example.com", password: "password123",
+        llm_vendor: "openai", llm_model: "gpt-4o-mini", llm_api_key: "agent-key")
+      InboxAgentTopic.create!(@inbox, agent)
+      agent
     end
 
     def preview
