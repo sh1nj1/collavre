@@ -255,7 +255,7 @@ export default class extends Controller {
     const hasQuotes = !store.isEmpty
     const hasImages = this.currentImageFiles().length > 0
     const sendKey = sendKeyFor(this.creativeId)
-    if (this.sending || inFlightSends.has(sendKey) || (!hasText && !hasQuotes && !hasImages) || !this.creativeId) return
+    if (this.sending || inFlightSends.has(sendKey) || ![hasText, hasQuotes, hasImages].some(Boolean) || !this.creativeId) return
     if (!route && interceptMain(this, event, hasQuotes)) return
     inFlightSends.add(sendKey)
     this.sending = true
@@ -377,9 +377,7 @@ export default class extends Controller {
     applyQuoteTarget(formData, { ...quote, quotes: [quote] })
     if (this.privateCheckboxTarget?.checked) formData.append('comment[private]', '1')
     appendRunOptions(this.formTarget, formData)
-    // Same destination as an ordinary send, so an inbox question goes to the shown target.
     appendCommentDestination(formData, this)
-
     const route = questionRoute(this)
     const doFetch = routedRequest(this, formData, null, route)
     this.focusTextarea({ explicit: true })

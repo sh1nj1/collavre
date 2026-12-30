@@ -6,9 +6,9 @@ import { alertDialog } from '../../lib/utils/dialog'
 
 const endpoint = () => collavreMountPath() + '/inbox_routes'
 
-async function request(body, source) {
+async function request(body, source, signal) {
   const response = await csrfFetch(endpoint() + (source ? '/' + source : ''), {
-    method: source ? 'PATCH' : 'POST',
+    signal, method: source ? 'PATCH' : 'POST',
     headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
     body: JSON.stringify(body)
   })
@@ -39,6 +39,29 @@ function field(dialog, label, value, maxLength = 60) {
   return input
 }
 
+async function advice(chat, body) {
+  const dialog = node('dialog')
+  dialog.className = 'inbox-route inbox-route-loading'
+  const controller = new AbortController()
+  dialog.append(node('strong', chat.labelsValue.finding),
+    button(chat.labelsValue.cancel, () => dialog.close()))
+  dialog.onclose = () => controller.abort()
+  chat.element.append(dialog)
+  chat.routeDialog = dialog
+  dialog.showModal()
+  try {
+    const data = await request(body, null, controller.signal)
+    if (dialog.open) return data
+  } catch (error) {
+    if (!dialog.open) return
+    if (body.source_id) throw error
+    return { matches: [] }
+  } finally {
+    dialog.close()
+    dialog.remove()
+  }
+}
+
 function choose(chat, data, source) {
   const labels = chat.labelsValue
   const dialog = node('dialog')
@@ -62,7 +85,7 @@ function choose(chat, data, source) {
     function accept(row = {}) {
       const copying = row.creative_id && mode?.value === 'summary'
       if (copying && !summary.value.trim()) return summary.focus()
-      if (!confirmRoute(row, source, copying, labels, title.value)) return
+      if (!confirmRoute(row, { source, copying, labels, title: title.value })) return
       dialog.close()
       resolve({ creative_id: row.creative_id, topic_id: row.topic_id, version: row.version,
         title: title.value.trim() || labels.new_topic, category: category?.value,
@@ -86,9 +109,8 @@ function choose(chat, data, source) {
 export async function routeMessage(chat, tokens, text, restricted) {
   chat.hide()
   const labels = chat.labelsValue
-  const data = restricted ? {} : await request({ message_text: text, search_tokens: tokens })
-    .catch(() => ({ matches: [] }))
-  if (!chat.ownInbox || chat.form.textareaTarget.value !== text) return
+  const data = restricted ? {} : await advice(chat, { message_text: text, search_tokens: tokens })
+  if (!data || !chat.ownInbox || chat.form.textareaTarget.value !== text) return
   data.title_fallback = restricted ? labels.new_topic : text.trim().slice(0, 48)
   if (data.casual && !data.matches.length) return { title: data.title || data.title_fallback || labels.new_topic }
   return choose(chat, data)
@@ -117,8 +139,8 @@ export async function finishConversation(chat) {
   chat.finishing = true
   const id = chat.form.currentTopicId
   try {
-    const data = await request({ source_id: id })
-    if (!chat.ownInbox || chat.form.currentTopicId !== id) return
+    const data = await advice(chat, { source_id: id })
+    if (!data || !chat.ownInbox || chat.form.currentTopicId !== id) return
     const choice = await choose(chat, data, id)
     if (!choice) return
     const destination = await request(choice, id)
@@ -177,7 +199,7 @@ export function showDestination(form, route) {
   if (inboxMain(form)?.ownInbox) openRoute(form, route)
 }
 
-function confirmRoute(row, source, copying, labels, title) {
+function confirmRoute(row, { source, copying, labels, title }) {
   if (!row.creative_id || (!source && !row.audience)) return true
   const warning = [copying ? labels.summary : source ? labels.whole : labels.send,
     row.creative, row.title || title, row.audience && labels.audience + ' · ' + row.audience]

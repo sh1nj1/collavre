@@ -40,19 +40,19 @@ class InboxChatTest < ApplicationSystemTestCase
   test "cancel keeps the draft and choosing a suggested topic sends exactly once" do
     composer.set("Payment retries again")
     composer.send_keys(:enter)
-    within "dialog.inbox-route" do
+    within "dialog.inbox-route:not(.inbox-route-loading)" do
       click_button "Cancel"
     end
     assert_equal "Payment retries again", composer.value
     composer.send_keys(:enter)
-    within "dialog.inbox-route" do
+    within "dialog.inbox-route:not(.inbox-route-loading)" do
       find("button", text: "Payment retries").click
     end
     assert_selector ".topic-tag.active[data-id='#{@other.id}']"
     assert_selector "#comments-list .comment-item", text: "Payment retries again"
     assert_equal [ @other.id ], @inbox.comments.where(content: "Payment retries again").pluck(:topic_id)
     click_button "Organize or end conversation"
-    within "dialog.inbox-route" do
+    within "dialog.inbox-route:not(.inbox-route-loading)" do
       fill_in "Category", with: "Payments"
       click_button "Save to temporary conversations"
     end
