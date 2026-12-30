@@ -9,13 +9,15 @@ module Collavre
 
     # Returns { success: true, moved_count: N }
     # Raises MoveError on validation failures
-    def call(comment_ids:, target_creative_id: nil, target_topic_id: nil)
-      move_to(comment_ids, *resolve_target(target_creative_id, target_topic_id))
-    end
-
-    def move_to(comment_ids, target_origin, new_topic_id)
+    def call(comment_ids:, target_creative_id: nil, target_topic_id: nil, destination_topic: nil)
       comment_ids = Array(comment_ids).map(&:presence).compact.map(&:to_i)
       raise MoveError, I18n.t("collavre.comments.move_no_selection") if comment_ids.empty?
+
+      target_origin, new_topic_id = if destination_topic
+        [ destination_topic.creative, destination_topic.id ]
+      else
+        resolve_target(target_creative_id, target_topic_id)
+      end
 
       validate_permissions!(target_origin)
       comments = fetch_visible_comments(comment_ids)

@@ -60,6 +60,20 @@ class InboxChatTest < ApplicationSystemTestCase
     assert_equal "Payments", @other.reload.creative.description
   end
 
+  test "confirm the audience before starting in another creative" do
+    composer.set("Checkout refunds")
+    composer.send_keys(:enter)
+    within "dialog.inbox-route:not(.inbox-route-loading)" do
+      fill_in "Topic name", with: "Refund policy"
+      dismiss_confirm(/Home chat/) { find("button", text: "Checkout policy").click }
+      assert_empty @destination.comments
+      accept_confirm(/Home chat/) { find("button", text: "Checkout policy").click }
+    end
+    assert_selector "#comments-popup[data-creative-id='#{@destination.id}'] .comment-item", text: "Checkout refunds"
+    assert_equal "Refund policy", @destination.comments.find_by!(content: "Checkout refunds").topic.name
+    assert_empty @inbox.comments.where(content: "Checkout refunds")
+  end
+
   test "continue takes the draft to the matching Inbox topic and waits for send" do
     count = @inbox.comments.count
     composer.set("Payment retries again")

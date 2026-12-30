@@ -62,7 +62,7 @@ module Collavre
         destination = Destinations.topics(target.topics).lock.find(topic_id)
         raise Conflict if destination == @topic
         Topics::MoveBlocker.new(@topic).call
-        CommentMoveService.new(creative: @inbox, user: @user).move_to(@topic.comments.ids, target, destination.id)
+        CommentMoveService.new(creative: @inbox, user: @user).call(comment_ids: @topic.comments.ids, destination_topic: destination)
         @topic.archive!
         ActiveRecord.after_all_transactions_commit do
           TopicsChannel.broadcast_to(@inbox, action: "archived", topic: Topics::Serializer.call(@topic))
