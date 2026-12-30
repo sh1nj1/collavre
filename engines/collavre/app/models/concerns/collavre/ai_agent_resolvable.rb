@@ -47,12 +47,12 @@ module Collavre
     end
 
     # MergeCommentsJob always uses its own SYSTEM_PROMPT; CompressJob passes one.
-    def build_client(agent, creative, topic_id, requester, system_prompt = self.class::SYSTEM_PROMPT)
+    def build_client(agent, creative, topic_id, requester, system_prompt = self.class::SYSTEM_PROMPT, context: {}, **options)
       AiClient.new(
         vendor: agent.llm_vendor, model: agent.llm_model, system_prompt: system_prompt,
         llm_api_key: agent.llm_api_key || agent.creator&.llm_api_key,
         gateway_url: agent.gateway_url.presence || agent.creator&.gateway_url,
-        context: { creative: creative, user: agent, requester: requester, topic_id: topic_id }
+        context: { creative: creative, user: agent, requester: requester, topic_id: topic_id, **context }, **options
       )
     end
 

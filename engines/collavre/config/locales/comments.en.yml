@@ -70,6 +70,21 @@ en:
           partial: "%{added} added, %{failed} failed."
           failed: Could not add members. Please try again.
     inbox_chat:
+      finding: "Finding related topics…"
+      choose: "Choose a topic"
+      title: "Topic name"
+      new_topic: "New topic"
+      start: "Start in Inbox"
+      finish: "Organize or end conversation"
+      category: "Category"
+      whole: "Move full conversation"
+      summary: "Copy summary only"
+      transfer: "Transfer mode"
+      store: "Save to temporary conversations"
+      cancel: "Cancel"
+      folder: "Temporary conversations"
+      general: "General"
+      send: "Send message"
       button: Conclusion
       length: "Shorten the conclusion to 1,200 characters or fewer."
       back: "Return to All items chat"

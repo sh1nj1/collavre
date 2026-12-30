@@ -18,7 +18,7 @@ module Collavre
     # and pdd_rule marks the rules Pdd::Template added. seed_key marks the
     # templates PublicDocs::DefaultTemplates added. template_preset is chosen
     # only in the type editor (Creative::TypeSelectable), alongside kind.
-    BUILTIN_RESERVED_METADATA_KEYS = %w[markdown_source content_type editor kind workflow_rule_authorization system_context_ids pdd_rule seed_key template_preset].freeze
+    BUILTIN_RESERVED_METADATA_KEYS = %w[inbox_folder markdown_source content_type editor kind workflow_rule_authorization system_context_ids pdd_rule seed_key template_preset].freeze
 
     SubtreeTouchTransactionRecord = Data.define(:creative_id) do
       def self.run_commit_callbacks_on_first_saved_instances_in_transaction = true

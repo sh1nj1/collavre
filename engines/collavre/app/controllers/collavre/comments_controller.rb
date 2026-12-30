@@ -55,6 +55,7 @@ module Collavre
       @comment = @creative.comments.build(attributes.except(:images))
 
       validate_comment_targets! or return
+      validate_inbox_route! or return
 
       @comment.user = Current.user
       submit_comment(attributes[:images])
