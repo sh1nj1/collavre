@@ -223,11 +223,22 @@ module Collavre
       assert_equal [ "Checkout sample" ], target.comments.pluck(:content)
     end
 
+    # TopicMove locks its source and target creatives in id order.
+    test "transferring locks the inbox and destination creatives together in id order" do
+      revision = preview
+      version = InboxChat::Destinations.preview(@work)[:version]
+      locks = locking_reads { finish(revision, creative_id: @work.id, version: version) }
+      assert_response :success
+      sql, ids = locks.find { |statement, _| statement.include?('FROM "creatives"') }
+      assert_empty [ @inbox.id, @work.id ] - ids
+      assert_match(/ORDER BY "creatives"."id" ASC/, sql)
+    end
+
     private
 
     # SQLite drops FOR UPDATE, so mark locking reads with a comment to see them.
-    # Returns [ sql, bound values ] of the topic locks taken before a creative's.
-    def topic_locks_before_creatives(&block)
+    # Returns [ sql, bound values ] of each, in execution order.
+    def locking_reads(&block)
       locks = []
       record = lambda do |event|
         sql = event.payload[:sql]
@@ -237,6 +248,11 @@ module Collavre
       ActiveSupport::Notifications.subscribed(record, "sql.active_record") do
         ActiveRecord::Base.connection.visitor.stub(:visit_Arel_Nodes_Lock, mark, &block)
       end
+      locks
+    end
+
+    def topic_locks_before_creatives(&block)
+      locks = locking_reads(&block)
       first_creative = locks.index { |sql, _| sql.include?('FROM "creatives"') }
       assert first_creative, "expected a creative lock"
       locks.first(first_creative).select { |sql, _| sql.include?('FROM "topics"') }

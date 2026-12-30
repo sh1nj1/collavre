@@ -29,7 +29,7 @@ module Collavre
           raise Conflict unless @topic.creative_id == @inbox.id && @topic.user_id == @user.id &&
             Destinations.topics(@inbox.topics).exists?(@topic.id) && params[:revision] == revision
 
-          @inbox.lock!
+          lock_creatives(params[:creative_id])
           if params[:creative_id].blank?
             destination = storage(params[:category])
             relocate(destination, params[:title])
@@ -47,6 +47,12 @@ module Collavre
         topics = Topic.unscoped
         topics.where(id: [ @topic.id, destination_id.presence ].compact)
           .or(topics.where(parent_topic_id: @topic.id)).order(:id).lock.load
+      end
+
+      # TopicMove also locks its two creatives in id order.
+      def lock_creatives(destination_id)
+        Creative.where(id: [ @inbox.id, destination_id.presence ].compact).order(:id).lock.load
+        @inbox.reload
       end
 
       def search_tokens(text)
