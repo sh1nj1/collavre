@@ -80,6 +80,36 @@ describe('renderMermaidDiagrams for charts that are not displayed', () => {
     expect([...observers[0].targets]).toEqual([folded])
   })
 
+  test('stops waiting for removed charts, even when the next message has none', async () => {
+    const removed = chart(false)
+    const kept = chart(false)
+    await renderMermaidDiagrams(document.body)
+
+    removed.remove()
+    await renderMermaidDiagrams(document.createElement('div'))
+
+    expect([...observers[0].targets]).toEqual([kept])
+
+    kept.displayed = true
+    await notify(kept)
+    expect(mermaid.run.mock.calls).toEqual([[{ nodes: [kept] }]])
+  })
+
+  test('draws a removed chart that is put back and asked for again', async () => {
+    const folded = chart(false)
+    await renderMermaidDiagrams(document.body)
+    folded.remove()
+    await renderMermaidDiagrams(document.body)
+    expect(observers[0].targets.size).toBe(0)
+
+    document.body.appendChild(folded)
+    await renderMermaidDiagrams(document.body)
+    folded.displayed = true
+    await notify(folded)
+
+    expect(mermaid.run.mock.calls).toEqual([[{ nodes: [folded] }]])
+  })
+
   test('draws every chart where sizes cannot be observed', async () => {
     delete global.ResizeObserver
     const folded = chart(false)

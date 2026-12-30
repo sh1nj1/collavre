@@ -227,6 +227,7 @@ export function highlightCodeBlocks(container) {
 // Lazy-load mermaid and render diagrams in a container
 let mermaidReady = false
 let hiddenCharts = null
+const waitingCharts = new Set()
 
 function isDisplayed(chart) {
   return chart.getClientRects().length > 0
@@ -238,13 +239,27 @@ function isDisplayed(chart) {
 function drawWhenDisplayed(chart) {
   hiddenCharts ??= new ResizeObserver((entries) => {
     const shown = entries.map(({ target }) => target).filter(isDisplayed)
-    shown.forEach((target) => hiddenCharts.unobserve(target))
+    shown.forEach(stopWaiting)
     drawCharts(shown)
   })
+  waitingCharts.add(chart)
   hiddenCharts.observe(chart)
 }
 
+function stopWaiting(chart) {
+  waitingCharts.delete(chart)
+  hiddenCharts.unobserve(chart)
+}
+
+// A message replaced while its pane is folded takes its charts with it. They
+// are never shown, and an observed element is kept in memory (by Firefox, with
+// the whole message around it), so they are let go when the next one renders.
+function forgetRemovedCharts() {
+  waitingCharts.forEach((chart) => { if (!chart.isConnected) stopWaiting(chart) })
+}
+
 export async function renderMermaidDiagrams(container) {
+  forgetRemovedCharts()
   const charts = container.querySelectorAll('.mermaid-chart:not([data-processed])')
   await drawCharts(Array.from(charts))
 }
