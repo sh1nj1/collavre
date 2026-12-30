@@ -21,10 +21,11 @@ module Collavre
         return feedback.save { save_comment } unless params[:inbox_route] == "1"
 
         Comment.transaction(requires_new: true) do
-          @creative.lock!
+          # Topic before creative, the order ordinary comment creation uses.
           if @comment.topic_id
             @comment.topic = InboxChat::Destinations.topics(@creative.topics).lock.find(@comment.topic_id)
           end
+          @creative.lock!
           raise ActiveRecord::Rollback unless Creative.uncached { validate_inbox_route! }
 
           create_inbox_topic if @comment.topic_id.nil?

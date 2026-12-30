@@ -36,8 +36,15 @@ export default class extends Controller {
   updateFinish(detail) {
     if (this.hasFinishTarget) {
       this.finishTarget.hidden = !this.ownInbox || !detail.topicId || detail.readOnly ||
-        [detail.mainTopicId, detail.systemTopicId].some(id => String(id) === String(detail.topicId))
+        [detail.mainTopicId, detail.systemTopicId].some(id => String(id) === String(detail.topicId)) ||
+        !this.canOrganize(detail.topicId)
     }
+  }
+
+  // The server organizes only active, top-level topics that no agent session owns.
+  canOrganize(id) {
+    const topic = this.topics?.topics?.find(item => String(item.id) === String(id))
+    return Boolean(topic) && !topic.parent_topic_id && !topic.agent_locked
   }
 
   topicChanged({ detail }) {

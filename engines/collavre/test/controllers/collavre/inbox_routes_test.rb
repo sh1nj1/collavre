@@ -195,7 +195,52 @@ module Collavre
       assert @work.has_permission?(recipient, :feedback)
     end
 
+    # Ordinary comment creation locks its topic, then updates the creative's
+    # counter. Taking these rows the other way round deadlocks on PostgreSQL.
+    test "routing into an existing topic locks it before its creative" do
+      locks = topic_locks_before_creatives do
+        post_message(@inbox, @topic.id, "Follow up", inbox_route: "1")
+        assert_response :created
+      end
+      assert_includes locks.flat_map(&:last), @topic.id
+    end
+
+    test "storing a conversation locks its sub-topics before any creative" do
+      sub_topic = @inbox.topics.create!(user: @user, name: "Aside", parent_topic: @topic)
+      revision = preview
+      locks = topic_locks_before_creatives { finish(revision) }
+      assert_response :success
+      assert(locks.any? { |sql, ids| sql.include?("parent_topic_id") && ids.include?(@topic.id) })
+      assert_equal @topic.reload.creative, sub_topic.reload.creative
+    end
+
+    test "merging a conversation locks the destination topic before any creative" do
+      target = @inbox.topics.create!(user: @user, name: "Existing")
+      revision = preview
+      locks = topic_locks_before_creatives { finish(revision, creative_id: @inbox.id, topic_id: target.id) }
+      assert_response :success
+      assert_includes locks.flat_map(&:last), target.id
+      assert_equal [ "Checkout sample" ], target.comments.pluck(:content)
+    end
+
     private
+
+    # SQLite drops FOR UPDATE, so mark locking reads with a comment to see them.
+    # Returns [ sql, bound values ] of the topic locks taken before a creative's.
+    def topic_locks_before_creatives(&block)
+      locks = []
+      record = lambda do |event|
+        sql = event.payload[:sql]
+        locks << [ sql, event.payload[:type_casted_binds].to_a ] if sql.include?("/* locked */")
+      end
+      mark = ->(_node, collector) { collector << "/* locked */" }
+      ActiveSupport::Notifications.subscribed(record, "sql.active_record") do
+        ActiveRecord::Base.connection.visitor.stub(:visit_Arel_Nodes_Lock, mark, &block)
+      end
+      first_creative = locks.index { |sql, _| sql.include?('FROM "creatives"') }
+      assert first_creative, "expected a creative lock"
+      locks.first(first_creative).select { |sql, _| sql.include?('FROM "topics"') }
+    end
 
     def post_message(creative, id, text = "Message", **route)
       post collavre.creative_comments_path(creative), params: route.merge(comment: { content: text, topic_id: id })

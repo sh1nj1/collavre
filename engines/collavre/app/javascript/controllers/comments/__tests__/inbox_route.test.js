@@ -266,7 +266,9 @@ describe('finishing a conversation', () => {
 test('the controller offers finishing only for ordinary inbox topics and delegates routing', async () => {
   const controller = Object.create(InboxChat.prototype, {
     ownInbox: { value: true }, hasFinishTarget: { value: true }, finishTarget: { value: {} },
-    form: { value: form }, element: { value: form.element }, labelsValue: { value: labels }, hide: { value: jest.fn() }
+    form: { value: form }, element: { value: form.element }, labelsValue: { value: labels }, hide: { value: jest.fn() },
+    topics: { value: { topics: [{ id: 9 }, { id: 10 }, { id: 11 }, { id: 12, parent_topic_id: 11 },
+      { id: 13, agent_locked: true }], archivedTopics: [{ id: 14 }] } }
   })
   const hidden = detail => {
     controller.updateFinish({ mainTopicId: 9, systemTopicId: 10, ...detail })
@@ -274,6 +276,8 @@ test('the controller offers finishing only for ordinary inbox topics and delegat
   }
   expect([{ topicId: 11 }, { topicId: 9 }, { topicId: 10 }, { topicId: 11, readOnly: true }, {}].map(hidden))
     .toEqual([false, true, true, true, true])
+  // Sub-topics, agent sessions and archived topics cannot be organized.
+  expect([12, 13, 14].map(topicId => hidden({ topicId }))).toEqual([true, true, true])
   csrfFetch.mockResolvedValueOnce(reply({ matches: [], casual: true, title: 'Payments' }))
   expect(await controller.route('Retry payments')).toEqual({ title: 'Payments' })
   expect(sent(0).search_tokens).toEqual(['Retry', 'payments'])

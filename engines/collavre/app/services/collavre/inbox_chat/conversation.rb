@@ -24,6 +24,7 @@ module Collavre
 
       def finish(params)
         Topic.transaction do
+          lock_topics(params[:topic_id])
           @topic.lock!
           raise Conflict unless @topic.creative_id == @inbox.id && @topic.user_id == @user.id &&
             Destinations.topics(@inbox.topics).exists?(@topic.id) && params[:revision] == revision
@@ -39,6 +40,14 @@ module Collavre
       end
 
       private
+
+      # Comment creation locks its topic before updating the creative's counter,
+      # so take every topic this touches, in id order, before any creative.
+      def lock_topics(destination_id)
+        topics = Topic.unscoped
+        topics.where(id: [ @topic.id, destination_id.presence ].compact)
+          .or(topics.where(parent_topic_id: @topic.id)).order(:id).lock.load
+      end
 
       def search_tokens(text)
         recent = text.downcase.scan(/[[:alnum:]]{2,40}/).reverse.uniq
