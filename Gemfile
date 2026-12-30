@@ -106,7 +106,7 @@ group :test do
   gem "simplecov-lcov", require: false
 end
 
-gem "doorkeeper", "~> 5.9"
+gem "doorkeeper", "~> 6.0"
 
 # Released MCP tool factory with RubyLLM 2.x support.
 gem "rails_mcp_engine", "~> 0.5.1"
