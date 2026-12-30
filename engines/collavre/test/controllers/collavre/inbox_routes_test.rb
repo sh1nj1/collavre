@@ -100,6 +100,29 @@ module Collavre
       assert_equal @inbox, @topic.reload.creative
     end
 
+    test "store conversations when the inbox is shared with its onboarded agent" do
+      agent = users(:two)
+      InboxAgentTopic.create!(@inbox, agent)
+      2.times do |index|
+        @topic = @inbox.topics.create!(user: @user, name: "Discussion #{index}")
+        finish(preview)
+        assert_response :success
+        assert_equal "Development", @topic.reload.creative.description
+        assert_equal [ agent.id ], @topic.creative.all_shared_users(:read).map(&:user_id)
+      end
+    end
+
+    test "refuse storage visible to anyone who cannot read the inbox" do
+      InboxAgentTopic.create!(@inbox, users(:two))
+      finish(preview)
+      assert_response :success
+      CreativeShare.create!(creative: @topic.reload.creative, user: users(:three), permission: :read, shared_by: @user)
+      @topic = @inbox.topics.create!(user: @user, name: "Another discussion")
+      finish(preview)
+      assert_response :conflict
+      assert_equal @inbox, @topic.reload.creative
+    end
+
     test "the configured model can reject candidates, generate labels and fail safely" do
       rows = [ { creative_id: @inbox.id, title: "Old topic" } ]
       advisor = InboxChat::Advisor.new(@user)

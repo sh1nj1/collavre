@@ -120,9 +120,15 @@ module Collavre
         scope = scope.where(description: description) if kind == "category"
         folder = scope.first || Creative.create!(parent: parent, user: @user, description: description,
           data: { "inbox_folder" => kind })
-        raise Conflict if folder.all_shared_users(:read).any? { |share| share.user_id != @user.id }
+        raise Conflict if (reader_ids(folder) - reader_ids(@inbox)).any?
 
         folder
+      end
+
+      # Folders inherit the inbox's shares (e.g. its onboarded agent), whose
+      # holders can already read the conversation. A nil id is a public share.
+      def reader_ids(creative)
+        creative.all_shared_users(:read).map(&:user_id) - [ @user.id ]
       end
     end
   end
