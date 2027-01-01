@@ -44,13 +44,13 @@ module CollavreTranslation
         @terms.compact!
         words = @terms.keys.sort_by { |key| -key.length }.map do |key|
           word = Regexp.escape(key)
+          suffix = SUFFIX if base(@terms[key].first) == "ko"
           if key.match?(/[\p{Han}\p{Hiragana}\p{Katakana}]/)
             /#{word}/i
           elsif source.nil? && key.match?(/\p{Latin}/)
             # With no reliable language, only trust a standalone Latin label.
-            /\A[^\p{L}\p{N}_]*\K#{word}(?=[^\p{L}\p{N}_]*\z)/i
+            /\A[^\p{L}\p{N}_]*\K#{word}(?=#{suffix}[^\p{L}\p{N}_]*\z)/i
           else
-            suffix = SUFFIX if base(@terms[key].first) == "ko"
             /(?<![[:alnum:]_])#{word}(?=#{suffix}(?![[:alnum:]_]))/i
           end
         end

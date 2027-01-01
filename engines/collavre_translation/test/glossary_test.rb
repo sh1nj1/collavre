@@ -65,6 +65,15 @@ module CollavreTranslation
       end
     end
 
+    test "Latin labels registered as Korean accept particles without reliable detection" do
+      Term.new.replace_labels!([ { locale: "ko", word: "PDD" }, { locale: "en", word: "Design Doc" } ])
+      assert_nil LanguageDetector.detect("PDD는")
+      { "PDD는" => "Design Doc는", "PDD" => "Design Doc", "PDD는 OK" => "PDD는 OK" }.each do |text, expected|
+        protected = ProtectedContent.new(text, locale: "en", source: nil)
+        assert_equal expected, protected.restore(protected.masked)
+      end
+    end
+
     test "conflicting regional labels are left to the provider" do
       Term.new.replace_labels!([ { locale: "en-US", word: "football" }, { locale: "ko", word: "미식축구" } ])
       Term.new.replace_labels!([ { locale: "en-GB", word: "football" }, { locale: "ko", word: "축구" } ])
