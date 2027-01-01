@@ -74,6 +74,15 @@ module CollavreTranslation
       end
     end
 
+    test "particles after a spelling shared with Korean do not depend on label order" do
+      [ %w[ja ko], %w[ko ja] ].each_with_index do |locales, index|
+        labels = locales.map { |locale| { locale: locale, word: "PD#{index}" } }
+        Term.new.replace_labels!([ *labels, { locale: "en", word: "Design Doc #{index}" } ])
+        protected = ProtectedContent.new("PD#{index}는", locale: "en", source: nil)
+        assert_equal "Design Doc #{index}는", protected.restore(protected.masked)
+      end
+    end
+
     test "conflicting regional labels are left to the provider" do
       Term.new.replace_labels!([ { locale: "en-US", word: "football" }, { locale: "ko", word: "미식축구" } ])
       Term.new.replace_labels!([ { locale: "en-GB", word: "football" }, { locale: "ko", word: "축구" } ])

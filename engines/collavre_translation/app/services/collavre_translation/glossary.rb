@@ -77,9 +77,10 @@ module CollavreTranslation
 
           key = word.downcase(:fold)
           # Leave ambiguous homographs to the provider.
-          if @terms.key?(key)
-            @terms[key] = nil unless @terms[key]&.last == target
-          else
+          if @terms.key?(key) && @terms[key]&.last != target
+            @terms[key] = nil
+          elsif !@terms.key?(key) || base(source) == "ko"
+            # Korean wins a shared spelling so its postpositions are always accepted.
             @terms[key] = [ source, target ]
           end
         end
