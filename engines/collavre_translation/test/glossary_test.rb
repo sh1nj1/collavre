@@ -47,6 +47,37 @@ module CollavreTranslation
       end
     end
 
+    test "regional source labels match the detected base language and its cache key" do
+      Term.new.replace_labels!([ { locale: "zh-Hant", word: "協作平台" }, { locale: "en", word: "Collab Hub" } ])
+      Term.new.replace_labels!([ { locale: "fr-CA", word: "courriel" }, { locale: "ko", word: "전자우편" } ])
+      Term.new.replace_labels!([ { locale: "ko-KR", word: "협업판" }, { locale: "en", word: "Board" } ])
+      {
+        [ "我們每天都使用協作平台來管理所有的專案文件以及團隊的工作進度", "zh", "en" ] => [ "協作平台", "Collab Hub" ],
+        [ "Je voudrais envoyer un courriel à mes collègues avant la réunion.", "fr", "ko" ] => [ "courriel", "전자우편" ],
+        [ "협업판에서는 모든 작업을 봅니다", "ko", "en" ] => [ "협업판", "Board" ]
+      }.each do |(text, detected, target), (word, translation)|
+        assert_equal detected, LanguageDetector.detect(text)
+        protected = ProtectedContent.new(text, locale: target)
+        assert_equal text.sub(word, translation), protected.restore(protected.masked)
+        before = Translation.digest(text)
+        TermLabel.find_by!(word: translation).update!(word: "Changed #{detected}")
+        assert_not_equal before, Translation.digest(text)
+      end
+    end
+
+    test "conflicting regional labels are left to the provider" do
+      Term.new.replace_labels!([ { locale: "en-US", word: "football" }, { locale: "ko", word: "미식축구" } ])
+      Term.new.replace_labels!([ { locale: "en-GB", word: "football" }, { locale: "ko", word: "축구" } ])
+      text = "We are going to watch the football match together this evening."
+      assert_equal "en", LanguageDetector.detect(text)
+      assert_equal text, ProtectedContent.new(text, locale: "ko").masked
+    end
+
+    test "regional variants of the target language are not rewritten" do
+      Term.new.replace_labels!([ { locale: "en-GB", word: "colour" }, { locale: "en", word: "color" } ])
+      assert_equal "colour", ProtectedContent.new("colour", locale: "en").masked
+    end
+
     test "shared spellings within one concept still translate" do
       @term.labels.create!(locale: "fr", word: "Collavre")
       assert_equal "콜라브", Translator.call("Collavre", "ko")

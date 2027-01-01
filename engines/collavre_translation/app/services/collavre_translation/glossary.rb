@@ -50,7 +50,7 @@ module CollavreTranslation
             # With no reliable language, only trust a standalone Latin label.
             /\A[^\p{L}\p{N}_]*\K#{word}(?=[^\p{L}\p{N}_]*\z)/i
           else
-            suffix = SUFFIX if @terms[key].first == "ko"
+            suffix = SUFFIX if base(@terms[key].first) == "ko"
             /(?<![[:alnum:]_])#{word}(?=#{suffix}(?![[:alnum:]_]))/i
           end
         end
@@ -71,8 +71,9 @@ module CollavreTranslation
         target = entry[locale]
         return unless target
 
-        entry.except(locale).each do |source, word|
-          next if detected && detected != source
+        entry.each do |source, word|
+          # Detection rarely reports a region or script, so compare base languages.
+          next if base(source) == base(locale) || (detected && base(detected) != base(source))
 
           key = word.downcase(:fold)
           # Leave ambiguous homographs to the provider.
@@ -83,6 +84,8 @@ module CollavreTranslation
           end
         end
       end
+
+      def base(tag) = tag[/\A[^-]+/]
     end
   end
 end

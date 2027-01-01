@@ -44,8 +44,7 @@ module CollavreTranslation
       prose = comment.is_a?(Collavre::Creative) ? HtmlTranslator.texts(source).join(" ") : source
       return update_claim(record, status: "skipped") unless LanguageDetector.translatable?(prose)
 
-      detected = LanguageDetector.detect(prose)
-      source_lang = detected || ProtectedContent.new(prose, locale: record.target_locale, source: nil).term_locale
+      detected, source_lang = detect_source(prose, record.target_locale)
       update_claim(record, source_lang: source_lang)
       return update_claim(record, status: "skipped") if (source_lang.nil? && !comment.is_a?(Collavre::Creative)) || source_lang == record.target_locale
 
@@ -58,6 +57,12 @@ module CollavreTranslation
 
       update_claim(record, content: content, status: "completed",
         llm_vendor: vendor, llm_model: model)
+    end
+
+    # The reliable detection, then the language to record, which may come from a glossary term.
+    def detect_source(prose, target_locale)
+      detected = LanguageDetector.detect(prose)
+      [ detected, detected || ProtectedContent.new(prose, locale: target_locale, source: nil).term_locale ]
     end
 
     def current_source?(record, comment)
