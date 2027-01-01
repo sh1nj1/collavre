@@ -1,7 +1,7 @@
 module CollavreTranslation
   class Translator
-    def self.call(content, locale, vendor: CollavreTranslation.vendor, model: CollavreTranslation.model)
-      protected = ProtectedContent.new(content, locale: locale)
+    def self.call(content, locale, source: LanguageDetector.detect(content), vendor: CollavreTranslation.vendor, model: CollavreTranslation.model)
+      protected = ProtectedContent.new(content, locale: locale, source: source)
       if protected.terms? && !protected.masked.gsub(/COLLAVRE_TOKEN_\d+_END/, "").match?(/\p{L}/)
         return protected.restore(protected.masked)
       end
@@ -17,7 +17,7 @@ module CollavreTranslation
 
     # Naming a placeholder the text does not contain makes models append the literal name.
     def self.system_prompt(locale, protected)
-      language = locale == "ko" ? "Korean" : "English"
+      language = { "ko" => "Korean", "en" => "English" }.fetch(locale, locale)
       prompt = Collavre::InternalPrompt.fetch(:translation, language: language)
       return prompt unless protected.tokens?
 

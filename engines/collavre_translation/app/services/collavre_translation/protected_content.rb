@@ -6,22 +6,23 @@ module CollavreTranslation
     CODE_SPANS = /(?<!`)(?<delimiter>`+)(?!`).*?(?<!`)\k<delimiter>(?!`)/m
     PATTERN = Regexp.union(FENCES, CODE_SPANS, TOKENS)
     PLACEHOLDER = /COLLAVRE_TOKEN_\d+_END/
-    attr_reader :masked
+    attr_reader :masked, :term_locale
 
     def prose_parts
       @masked.split(PLACEHOLDER)
     end
 
-    def initialize(content, locale: nil)
+    def initialize(content, locale: nil, source: (LanguageDetector.detect(content) if locale))
       @tokens = []
       @masked = content.to_s.gsub(PATTERN) { |token| protect(token) }
       return unless locale
 
-      matcher = Glossary.for_target(locale)
+      matcher = Glossary.for_target(locale, source)
       @masked = @masked.split(/(#{PLACEHOLDER})/).each_with_index.map do |part, index|
         next part if index.odd?
 
-        matcher.replace(part) do |translation|
+        matcher.replace(part) do |source, translation|
+          @term_locale ||= source
           @terms = true
           protect(translation)
         end

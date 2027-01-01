@@ -5,6 +5,7 @@
 <%= render "admin/shared/tabs" %>
 
 <section class="tab-panel active">
+  <datalist id="term-languages" data-controller="term-languages"></datalist>
   <p class="setting-hint"><%= t("collavre_translation.terms.help") %></p>
   <%= render "form", term: @invalid_term&.new_record? ? @invalid_term : CollavreTranslation::Term.new %>
   <% @terms.each do |term| %>

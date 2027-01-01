@@ -1,0 +1,15 @@
+<% scope = "collavre_translation.terms" %>
+<div class="term-label" data-translation-term-target="row">
+  <label>
+    <%= t("#{scope}.language") %>
+    <input name="term[labels][][locale]" type="text" list="term-languages" value="<%= label&.locale %>"
+           required maxlength="35" placeholder="ja, fr, zh-Hant" autocomplete="off">
+  </label>
+  <label>
+    <%= t("#{scope}.word") %>
+    <input name="term[labels][][word]" type="text" value="<%= label&.word %>" required maxlength="100">
+  </label>
+  <button type="button" class="secondary-action-button" data-action="translation-term#remove">
+    <%= t("#{scope}.remove") %>
+  </button>
+</div>

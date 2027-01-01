@@ -18,6 +18,7 @@ module CollavreTranslation
       texts = texts(html)
       return "[]" if texts.empty?
 
+      options[:source] = LanguageDetector.detect(texts.join(" ")) unless options.key?(:source)
       prose, separator = segmented_text(texts)
       result = Translator.call(prose, locale, **options)
         .split(/\s*#{Regexp.escape(separator.strip)}\s*/, -1)

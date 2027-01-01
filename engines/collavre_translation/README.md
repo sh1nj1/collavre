@@ -29,8 +29,8 @@ without CLD3, even in short comments, because CLD3 misreads Korean mixed with te
 other short or unreliable text stays in its original language. Code, URLs, mentions, HTML tags and Markdown links are masked and
 restored locally. Missing or duplicate placeholders fail closed.
 
-System administrators can manage Korean–English pairs under **Admin → Translation glossary**.
-The initial pair is 콜라브 ↔ Collavre. Both directions use case-insensitive, longest-first
+System administrators can manage entries with two or more language codes, independent of UI locales, under **Admin → Translation glossary**.
+The initial pair is 콜라브 ↔ Collavre. Only entries with a label for the reader’s target are used. Source labels use case-insensitive, longest-first
 matching in prose. Common Korean particles remain available to the provider.
 Short messages containing a source term can translate even when detection is inconclusive.
 Term-only text is restored locally. Matching pairs participate in the source digest,

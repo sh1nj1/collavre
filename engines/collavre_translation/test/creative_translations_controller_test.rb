@@ -38,12 +38,13 @@ module CollavreTranslation
     end
 
     test "glossary edits while polling retranslate without changing the client source digest" do
-      term = Term.find_or_create_by!(ko: "콜라브", en: "Collavre")
+      term = TermLabel.find_by(locale: "ko", word: "콜라브")&.term ||
+        Term.create!(labels: [ TermLabel.new(locale: "ko", word: "콜라브"), TermLabel.new(locale: "en", word: "Collavre") ])
       @creative.update!(description: "Collavre keeps every conversation close to the work.")
       post @url
       digest = response.parsed_body["source_digest"]
 
-      term.update!(ko: "새이름")
+      term.labels.find_by!(locale: "ko").update!(word: "새이름")
       get @url
       assert_equal "missing", response.parsed_body["status"]
       assert_equal digest, response.parsed_body["source_digest"]
