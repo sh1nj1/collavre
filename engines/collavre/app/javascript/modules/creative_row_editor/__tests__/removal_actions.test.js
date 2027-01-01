@@ -134,6 +134,19 @@ describe('bindRemovalActions', () => {
 })
 
 describe('deleteCurrent', () => {
+  test('a failure before the 202 leaves the row editable', async () => {
+    const { finishDelete } = await import('../../../lib/subtree_deletion')
+    const { tree, row } = buildRow(1)
+    const session = makeSession(tree)
+    creativesApi.destroy.mockResolvedValueOnce({ ok: true, status: 202, headers: new Headers({ 'X-Subtree-Job': 'early' }) })
+    deleteCurrent(session, true)
+    finishDelete({ id: 1, ids: [], job_id: 'early' })
+    await flushPromises()
+    expect(row.isConnected).toBe(true)
+    expect(session.destroyedCreativeIds.size).toBe(0)
+    expect(destroyedEvents).toEqual([])
+  })
+
   test('does nothing without an open persisted creative', () => {
     deleteCurrent(makeSession(null), false)
     const { tree } = buildRow(1)
@@ -141,6 +154,17 @@ describe('deleteCurrent', () => {
     session.form.dataset.creativeId = ''
     deleteCurrent(session, false)
     expect(creativesApi.destroy).not.toHaveBeenCalled()
+  })
+
+  test('an accepted subtree delete removes the row without a tree reload', async () => {
+    const { tree, row } = buildRow(1)
+    creativesApi.destroy.mockResolvedValueOnce({ ok: true, status: 202 })
+    deleteCurrent(makeSession(tree), true)
+    await flushPromises()
+
+    expect(destroyedEvents).toEqual([{ creativeIds: ['1'], removesSubtree: true, pending: true }])
+    expect(row.isConnected).toBe(false)
+    expect(reloadCreativeTree).not.toHaveBeenCalled()
   })
 
   test('marks the creative destroyed, drops its queued saves and moves to the next row', async () => {

@@ -14,7 +14,7 @@ import { CHEVRON_COLLAPSED, CHEVRON_EXPANDED } from '../utils/chevron_icons'
 import { collapseRenderedBranches, deepestVisiblePathId } from '../lib/workspace_tree_visibility'
 import { createWorkspaceTreeDragDrop } from '../creatives/drag_drop/workspace_tree_adapter'
 import { renderWorkspaceTree } from '../lib/workspace_tree_reconciliation'
-import { branchSpacer, removeDestroyedSubtrees, withoutDestroyed } from '../lib/workspace_tree_removal'
+import { expandFramePath, branchSpacer, removeDestroyedSubtrees, withoutDestroyed } from '../lib/workspace_tree_removal'
 
 // Module-scoped: a history restore replaces the whole body, swapping this
 // controller's instance mid-visit. The instance that observes turbo:visit is
@@ -569,7 +569,7 @@ export default class extends Controller {
     const pathChanged = !this.samePath(path, this.currentPathValue)
     this.currentPathValue = path
     if (pathChanged) {
-      if (this.addExpandedPath(path)) {
+      if (expandFramePath(this, frame, stateCreativeId, path)) {
         this.pendingRevealPath = [...path]
         this.load({ showLoading: false, syncChat: false, preserveView: true })
       } else {

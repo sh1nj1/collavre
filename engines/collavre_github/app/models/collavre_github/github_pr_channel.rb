@@ -89,8 +89,10 @@ module CollavreGithub
 
       start_discussion_tracking! if definition
       comment = if definition
-        inject_discussion!(injected, payload.fetch(definition.resource), payload["sender"],
-          always_route: event == "pull_request_review_comment")
+        resource = payload.fetch(definition.resource)
+        unless drop_discussion?(event, resource)
+          inject_discussion!(injected, resource, payload["sender"], always_route: event == "pull_request_review_comment")
+        end
       else
         inject_into_topic!(injected)
       end
@@ -126,6 +128,16 @@ module CollavreGithub
     end
 
     private
+
+    def drop_discussion?(event, resource)
+      trigger = {
+        "creative" => { "id" => topic.creative_id },
+        "topic" => { "id" => topic.id },
+        "comment" => { "content" => resource["body"].to_s, "author_login" => resource.dig("user", "login"),
+                       "event" => event }
+      }
+      Collavre::Workflow::PreRoutingHooks.new(trigger).drop?
+    end
 
     # Membership establishes who may speak under a local identity. Inline review
     # comments require attention even when the finding reads like a notification.

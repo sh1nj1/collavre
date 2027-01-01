@@ -66,6 +66,24 @@ module CollavreGithub
       assert_equal [ @topic.id, @topic.id ], dispatched.map { |_, payload| payload.dig(:topic, :id) }
     end
 
+    test "polling drops bot status updates across discussion types and preserves actual feedback" do
+      stub_pr(mergeable: true)
+      data = { "kind" => "workflow_rule", "workflow_rule" => { "on" => "pre_routing", "handler" => { "type" => "drop" },
+        "when" => { "liquid" => "comment.author_login == 'ci[bot]'", "body_pattern" => "^building$" } } }
+      rule = Collavre::Creative.create!(user: users(:one), description: "Filter",
+        data: Collavre::Workflow::HookAuthorization.stamp(data, users(:one)))
+      @creative.update!(data: { "context_ids" => [ rule.id ] })
+      recent = (@channel.created_at + 1.second).iso8601
+      status = { id: 10, created_at: recent, body: "building", user: { login: "ci[bot]" } }
+      review = status.merge(submitted_at: recent, state: "COMMENTED")
+      stub_discussion(comments: [ status ], inline: [ status.merge(path: "app.rb", line: 4) ],
+        reviews: [ review, review.merge(id: 11, body: "Fix the fallback") ])
+      2.times { PrBlockerSweepJob.perform_now }
+      assert_includes topic_comments.sole.content, "Fix the fallback"
+      assert_equal %w[issue_comment:10 pull_request_review:10 pull_request_review:11 pull_request_review_comment:10],
+        @channel.reload.config.fetch("discussion_event_ids").sort
+    end
+
     test "reconciles all three discussion events and shares webhook deduplication" do
       stub_pr(mergeable: true)
       recent = (@channel.created_at + 1.second).iso8601

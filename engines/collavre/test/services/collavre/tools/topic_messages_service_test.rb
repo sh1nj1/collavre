@@ -518,6 +518,19 @@ module Collavre
         end
       end
 
+      test "blocked messages stay out of history and topic totals even with system messages" do
+        post(@a, "hello")
+        post(@a, "blocked content").update!(routing_block_reason: "")
+        post(@a, "another blocked message").update!(routing_block_reason: "noise")
+
+        history = entry_for(json(topic_ids: @a.id, include_system: true), @a)
+        totals = TopicListService.new.call(topic_ids: @a.id, include_system: true)[:topics].first
+
+        assert_equal 1, history[:returned_count]
+        assert_equal history[:returned_count], totals[:message_count]
+        assert_equal 5, totals[:message_chars]
+      end
+
       test "include_system pulls in authorless notices that are hidden by default" do
         Comment.create!(creative: @creative, topic: @a, user: nil, content: "⏳ waiting",
                         skip_default_user: true, skip_dispatch: true)

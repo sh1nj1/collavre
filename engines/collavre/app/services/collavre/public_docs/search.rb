@@ -4,7 +4,7 @@ module Collavre
   module PublicDocs
     # Collavre search within one guide, by default as a signed-out reader. Results
     # name the page and block that show the match, so only rows the pages
-    # render count: no archived, denied or linked branches.
+    # render count: no archived or denied branches.
     class Search
       LIMIT = 20
       MAX_QUERY = 100
@@ -19,8 +19,9 @@ module Collavre
         @query = query.to_s.squish.first(MAX_QUERY)
         return [] if @query.empty?
 
+        @locations = locations
         hits = locate(matches.first(LIMIT))
-        @texts, = Translations.translate(hits.flatten.uniq, @locale, request: false)
+        @texts, = Translations.translate(hits.flatten.map(&:effective_origin).uniq, @locale, request: false)
         hits.map { |row, page| result(row, page) }
       end
 
@@ -28,31 +29,76 @@ module Collavre
 
       # Matches in the language being read come before those in the original.
       def matches
-        scope = Creative.where(id: rendered_ids)
+        scope = Creative.where(id: @locations.keys)
         found = Creatives::IndexQuery.new(user: @user, scope: scope,
           params: { id: @root.id, search: @query, simple: true }).call.creatives.map(&:id)
         Translations.search(scope, @query, @locale) | found
       end
 
-      # Hidden branches go before the search, whose result limit they would
-      # otherwise use up.
-      def rendered_ids
-        below = CreativeHierarchy.where(ancestor_id: @root.id).where("generations > 0").pluck(:descendant_id)
-        shown = visible(Creative.active.where(origin_id: nil, id: below)).pluck(:id)
-        shown - CreativeHierarchy.where(ancestor_id: below - shown).pluck(:descendant_id)
+      # Page expands each source once per article, but every placement
+      # (including repeated links) consumes a row before deduplication.
+      class Article
+        attr_reader :parents, :sections, :page
+
+        def initialize(id, source, root, remaining)
+          @remaining = remaining
+          @parents = [ source ]
+          @seen = Set[root, source]
+          @page = id
+          @sections = {}
+        end
+
+        def expand(groups)
+          rows = @parents.flat_map { |parent| groups.fetch(parent, []) }
+          @remaining -= rows.size
+          return false if @remaining.negative?
+
+          @parents = rows.filter_map do |id, origin, _|
+            source = origin || id
+            next unless @seen.add?(source)
+
+            @sections[source] = [ id, @page ]
+            source
+          end
+          true
+        end
       end
 
-      # [ row, page ] for every id, best match first.
+      def locations
+        pages = Site.children(@root.id, @user).limit(Page::MAX_ROWS + 1).pluck(:id, :origin_id)
+        remaining = Page::MAX_ROWS - pages.size
+        return {} if remaining.negative?
+
+        articles = {}
+        pages.each do |id, origin|
+          source = origin || id
+          articles[source] ||= Article.new(id, source, @root.id, remaining) unless source == @root.id
+        end
+        expand_articles(articles)
+        # Prefer a direct page over a section linking to the same source.
+        found = articles.transform_values { |article| [ article.page, article.page ] }
+        articles.each_value do |article|
+          article.sections.each { |source, pair| found[source] ||= pair }
+        end
+        found
+      end
+
+      # Batch one query per depth, even when articles share sources.
+      def expand_articles(articles)
+        Page::MAX_DEPTH.times do
+          parents = articles.values.flat_map(&:parents).uniq
+          break if parents.empty?
+
+          groups = Site.children(parents, @user).pluck(:id, :origin_id, :parent_id).group_by(&:last)
+          articles.select! { |_, article| article.expand(groups) }
+        end
+        articles.select! { |_, article| article.parents.empty? }
+      end
+
       def locate(ids)
-        paths = CreativeHierarchy.where(descendant_id: ids).order(:generations)
-          .pluck(:descendant_id, :ancestor_id).group_by(&:first)
-          .transform_values { |pairs| pairs.map(&:last).take_while { |id| id != @root.id } }
-        rows = Creative.where(id: paths.values.flatten.uniq).index_by(&:id)
-        ids.map { |id| rows.values_at(id, paths[id].last) }
-      end
-
-      def visible(scope)
-        Creatives::PermissionResolver.new(@user).visible(scope)
+        pairs = @locations.values_at(*ids)
+        rows = Creative.where(id: pairs.flatten.uniq).preload(:origin).index_by(&:id)
+        pairs.map { |pair| rows.values_at(*pair) }
       end
 
       def result(row, page)
@@ -61,7 +107,8 @@ module Collavre
       end
 
       def html(row)
-        @texts.fetch(row.id, row.description)
+        source = row.effective_origin
+        @texts.fetch(source.id, source.description)
       end
 
       # The text around the first word found. A match by meaning has none.

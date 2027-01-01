@@ -220,7 +220,7 @@ test('applyField reads hook fields and rejects JSON that is not an object', () =
 
 test('each event offers only the handler types it allows', () => {
   expect(handlerTypesFor('post_response')).toEqual(['tool'])
-  expect(handlerTypesFor('pre_routing')).toEqual(['context', 'ask', 'block'])
+  expect(handlerTypesFor('pre_routing')).toEqual(['context', 'ask', 'block', 'drop'])
   expect(handlerTypesFor('comment_created')).toEqual(['agent', 'human', 'none', 'tool'])
   expect(handlerTypesFor(undefined)).toEqual(['agent', 'human', 'none', 'tool'])
 })

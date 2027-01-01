@@ -88,6 +88,13 @@ afterEach(() => {
 })
 
 describe('initializeEventListeners', () => {
+  test('a failed subtree becomes editable again', () => {
+    const session = track(buildSession({ destroyedCreativeIds: new Set(['1', '2']) }))
+    initializeEventListeners(session, jest.fn())
+    document.dispatchEvent(new CustomEvent('workspace-tree:invalidate', { detail: { failedSubtreeId: '1' } }))
+    expect([...session.destroyedCreativeIds]).toEqual(['2'])
+  })
+
   test('creative-edit-click opens the event\'s tree, falling back to the button\'s tree', () => {
     const session = track(buildSession())
     initializeEventListeners(session, jest.fn())

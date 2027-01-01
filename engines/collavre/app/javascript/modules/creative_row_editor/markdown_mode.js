@@ -54,8 +54,20 @@ export function markRichMarkdown(session, markdown) {
   if (session.markdownEditorInput) session.markdownEditorInput.value = 'rich';
 }
 
-// A rule needs a saved creative before its settings can be edited.
-export function seedRuleDescription(session, title) {
+// Copy the layout once. Reopening or reselecting must not reset edited code.
+export function seedTemplateSource(session, source) {
+  if (session.originIdInput?.value || session.slideLocked) return;
+  const html = session.descriptionInput.value;
+  const body = session.markdownMode ? session.markdownTextarea.value : session.markdownSourceInput.value;
+  if (/<pre\b/i.test(html) || /^ {0,3}(```|~~~)/m.test(body)) return;
+  const title = body.trim() || (isHtmlEmpty(html) ? 'Docs' : html);
+  activateMarkdownMode(session, [title, '', '```liquid', source.trimEnd(), '```'].join('\n'));
+  syncMarkdownToForm(session);
+  session.isDirty = true;
+}
+
+// Only seed a blank, unlinked row on an explicit type choice.
+export function seedTypeDescription(session, title) {
   if (session.originIdInput?.value) return;
   if (session.markdownMode) {
     if (session.markdownTextarea.value.trim()) return;
@@ -67,7 +79,7 @@ export function seedRuleDescription(session, title) {
   }
   if (!isHtmlEmpty(session.descriptionInput.value)) return;
   const html = renderMarkdown(title);
-  session.lexicalEditor.load(html, `workflow-rule-${Date.now()}`);
+  session.lexicalEditor.load(html, `creative-type-${Date.now()}`);
   session.descriptionInput.value = html;
   markRichMarkdown(session, title);
   session.isDirty = true;

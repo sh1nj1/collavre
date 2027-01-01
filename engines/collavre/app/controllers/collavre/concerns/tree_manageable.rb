@@ -60,10 +60,6 @@ module Collavre
 
       def children
         parent = Creative.find(params[:id])
-        effective = parent.effective_origin
-        # user_id for expanded_state lookup - use owner's state for anonymous users
-        state_user_id = Current.user&.id || effective.user_id
-
         # HTTP caching disabled for children endpoint:
         # Response depends on child updates, permission changes,
         # and UserCreativePreference. Tracking all dependencies reliably is expensive
@@ -72,13 +68,12 @@ module Collavre
         # Use private + no-store to prevent any caching (proxy or browser).
         response.headers["Cache-Control"] = "private, no-store"
 
-        has_filters = params[:tags].present? || params[:min_progress].present? || params[:max_progress].present?
-        if has_filters
-          result = Collavre::Creatives::IndexQuery.new(user: Current.user, params: params.merge(id: params[:id])).call
-          render_children_json(parent, state_user_id, result.allowed_creative_ids, result.progress_map)
-        else
-          render_children_json(parent, state_user_id, nil, nil)
-        end
+        return render_children_json(parent, parent) unless branch_root_id
+
+        root = Creative.find(branch_root_id) if branch_root_id.present?
+        return head :forbidden if root && !root.has_permission?(Current.user, :read)
+
+        render_children_json(parent, root)
       end
 
       def unconvert
@@ -131,7 +126,7 @@ module Collavre
           :assignee_id, :unassigned, :show_archived, :page, :per_page,
           tags: []
         ).to_h
-        if request.headers["X-Tree-Page"] == "1" && params[:workspace_tree] != "1" && params[:simple].blank?
+        if tree_page? && params[:workspace_tree] != "1" && params[:simple].blank?
           query[:tree_page] = true
           query[:cursor] = params[:cursor]
         end
@@ -156,47 +151,54 @@ module Collavre
         ::Creatives::PermissionFilter.new(user: Current.user).readable_ids(ancestor_ids)
       end
 
-      def continuation_children(parent)
+      def tree_page?
+        request.headers["X-Tree-Page"] == "1"
+      end
+
+      # The page resumes an unfinished branch with tree_root_id. Opening a
+      # branch by hand cannot resume the branches nested in it.
+      def continuation?
+        params.key?(:tree_root_id) && tree_page?
+      end
+
+      # The tree a branch was rendered in, nil when it is read on its own.
+      # An empty id denotes a global search.
+      def branch_root_id
+        continuation? ? params[:tree_root_id] : params[:filter_root_id]
+      end
+
+      def render_children_json(parent, root)
+        query = index_query_params.merge(id: root&.id)
+        filter = Creatives::IndexQuery.new(user: Current.user, params: query).tree_filter
+        return render json: { creatives: [] } if branch_root_id && filter && !filter.allowed_ids.include?(parent.id.to_s)
+
+        children = branch_root_id ? branch_children(parent) : parent.visible_children(Current.user)
+        render_child_page(children, expansion_state(root), filter)
+      end
+
+      def branch_children(parent)
         scope = Creative.where(parent_id: parent.effective_origin.id).order(:sequence, :id)
         Creatives::PermissionResolver.new(Current.user).visible(scope)
       end
 
-      def render_children_json(parent, user_id, allowed_ids, progress_map)
-        # Continuations inherit expansion preferences from the original tree.
-        if params[:tree_root_id].present? && request.headers["X-Tree-Page"] == "1"
-          root = Creative.find(params[:tree_root_id])
-          return head :forbidden unless root.has_permission?(Current.user, :read)
-
-          user_id = Current.user&.id || root.effective_origin.user_id
-        end
-        state = UserCreativePreference.expanded_status_for(user_id: user_id, creative_id: (root || parent).id)
-        children = root ? continuation_children(parent) : parent.visible_children(Current.user)
-        render_child_page(children, state, allowed_ids, progress_map)
+      def expansion_state(root)
+        user_id = Current.user&.id || root&.effective_origin&.user_id
+        user_id ? UserCreativePreference.expanded_status_for(user_id: user_id, creative_id: root&.id) : {}
       end
 
-      def render_child_page(children, expanded_state_map, allowed_ids, progress_map)
+      def render_child_page(children, state, filter)
         children = children.active unless params[:show_archived] == "true"
-        children = children.where(id: allowed_ids.to_a) if allowed_ids
-        page = {}
-        if request.headers["X-Tree-Page"] == "1" || params[:cursor].present?
-          children, cursor = Creatives::ChildPage.call(children, cursor: params[:cursor])
-          page = { next_cursor: cursor, more_label: t("collavre.creatives.more_children") } if cursor
-        end
-
-        level = params[:level].to_i
-        json_level = level.zero? ? 1 : level
-        render json: {
-          **page,
-          creatives: build_tree(
-            children.to_a,
-            params: params,
-            expanded_state_map: expanded_state_map,
-            level: json_level,
-            select_mode: params[:select_mode] == "1",
-            allowed_creative_ids: allowed_ids,
-            progress_map: progress_map
-          )
-        }
+        children = children.where(id: filter.allowed_ids.to_a) if filter
+        paged = tree_page? || params[:cursor].present?
+        rows, page = Creatives::ChildPage.call(children, cursor: params[:cursor], paged: paged)
+        nodes = build_tree(
+          rows, params: params, expanded_state_map: state,
+          level: [ params[:level].to_i, 1 ].max, select_mode: params[:select_mode] == "1",
+          allowed_creative_ids: filter&.allowed_ids, progress_map: filter&.progress_map,
+          pagination: continuation? ? page : nil
+        )
+        page[:more_label] = t("collavre.creatives.more_children") if page[:next_cursor]
+        render json: page.compact.merge(creatives: nodes)
       end
     end
   end

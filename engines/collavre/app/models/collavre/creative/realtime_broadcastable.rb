@@ -120,6 +120,7 @@ module Collavre
           progress: progress,
           origin_id: origin_id,
           creative_type: origin.creative_type,
+          template_preset: origin.data&.dig("template_preset"),
           **CreativeTypes.tree_icon_payload(origin.creative_type)
         }
       end

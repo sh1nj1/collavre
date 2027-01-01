@@ -13,6 +13,7 @@ module Perf
       fixtures = prepare
 
       assert_equal 2, fixtures.users.size
+      assert fixtures.agents.all?(&:agent_online?)
       assert fixtures.users.all?(&:email_verified?)
       assert fixtures.agents.all? { |agent| agent.ai_user? && agent.gateway_url == "http://127.0.0.1:9/v1" }
       fixtures.workspaces.each_with_index do |creative, index|

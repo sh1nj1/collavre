@@ -22,6 +22,12 @@ module Collavre
         assert text.end_with?("\n\nWhy second?")
       end
 
+      test "blocked anchors and selections do not enter the prompt" do
+        reply = reply_in(sub_topic(quote: "Second"))
+        @anchor.update!(routing_block_reason: "")
+        assert_equal "Why?", SubTopicContext.prepend_to("Why?", reply)
+      end
+
       test "without a selected passage only the message is given" do
         text = SubTopicContext.prepend_to("Thoughts?", reply_in(sub_topic))
 

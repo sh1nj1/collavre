@@ -68,6 +68,18 @@ module Collavre
         assert_equal I18n.t("collavre.creatives.types.workflow_rule"), payload[:type_icon_label]
       end
 
+      test "a preset-only change broadcasts the origin's template preset" do
+        @child.update!(description: "Handbook", data: { "kind" => "template" })
+        clear_enqueued_jobs
+        @child.update!(creative_type: "template", template_preset: "docs")
+
+        job = enqueued_jobs.find { |j| j["job_class"] == "Collavre::CreativeBroadcastJob" }
+        assert_equal "docs", job["arguments"].last.dig("payload", "inline_editor_payload", "template_preset")
+
+        linked = Creative.create!(user: @shared_user, origin_id: @child.id)
+        assert_equal "docs", linked.broadcast_node_payload[:inline_editor_payload][:template_preset]
+      end
+
       test "broadcast_node_payload includes ancestor progress" do
         payload = @grandchild.broadcast_node_payload
         ancestor_ids = payload[:ancestors].map { |a| a[:id] }

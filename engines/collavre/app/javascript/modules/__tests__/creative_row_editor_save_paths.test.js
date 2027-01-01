@@ -100,9 +100,9 @@ beforeEach(() => {
   const form = document.getElementById('inline-edit-form-element')
   const typeRoot = document.createElement('div')
   typeRoot.dataset.creativeTypeEditor = ''
-  typeRoot.dataset.options = JSON.stringify([{ name: 'General', value: '' }, { name: 'Workflow', value: 'workflow' }, { name: '⚡ Workflow rule', value: 'workflow_rule' }])
+  typeRoot.dataset.options = JSON.stringify([{ name: 'Template', value: 'template' }, { name: 'General', value: '' }, { name: 'Workflow', value: 'workflow' }, { name: '⚡ Workflow rule', value: 'workflow_rule' }])
   typeRoot.dataset.addLabel = 'Add %{name}'
-  typeRoot.innerHTML = '<button type="button" class="creative-type-trigger"><span data-type-value></span></button><input type="hidden" name="creative[creative_type]" disabled><div class="common-popup" style="display:none"><input id="type" role="combobox"><ul></ul></div><button type="button" data-type-cancel>Cancel</button><span role="alert"></span><a hidden>Rules</a>'
+  typeRoot.innerHTML = '<button type="button" class="creative-type-trigger"><span data-type-value></span></button><input type="hidden" name="creative[creative_type]" disabled><div class="common-popup" style="display:none"><input id="type" role="combobox"><ul></ul></div><button type="button" data-type-cancel>Cancel</button><span role="alert"></span><a hidden>Rules</a><small data-template-presets hidden></small>'
   form.appendChild(typeRoot)
   window.HTMLElement.prototype.scrollIntoView = jest.fn()
   initializeCreativeRowEditor()
@@ -309,6 +309,21 @@ test.each(['source', 'rich'])('workflow rule preserves an existing %s instructio
   selectType('Workflow rule')
   await flushPromises()
   expect(new FormData(save.mock.calls[0][2]).get('creative[markdown_source]')).toBe('Keep this')
+})
+
+test.each(['source', 'rich'])('Template shows the Docs example without replacing %s content', async mode => {
+  jest.useFakeTimers()
+  const { tree } = appendMarkdownRow('42', 'Keep this', mode)
+  openRow(tree)
+  const hint = document.querySelector('[data-template-presets]')
+  expect(hint.hidden).toBe(true)
+  save.mockImplementation(() => response({ id: 42, creative_type: 'template' }))
+  selectType('Template')
+  await flushPromises()
+  expect(hint.hidden).toBe(false)
+  expect(new FormData(save.mock.calls[0][2]).get('creative[markdown_source]')).toBe('Keep this')
+  selectType('Workflow')
+  expect(hint.hidden).toBe(true)
 })
 
 test('failed type and body save prevents navigation until repaired', async () => {

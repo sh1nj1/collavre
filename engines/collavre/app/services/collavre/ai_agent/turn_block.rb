@@ -13,14 +13,15 @@ module Collavre
       end
 
       # +notice+ is called with the sender's locale and returns the message.
-      def block!(&notice)
+      # A persisted block replaces the notice, including on Main where no notice can be posted.
+      def block!(record_block: nil, &notice)
         @task.with_lock do
           raise CancelledError if Orchestration::ExecutionFence.superseded?(@task, @execution_generation)
           raise CancelledError unless @task.status.in?(%w[running delegated])
 
           @task.update!(status: "failed")
         end
-        post_notice(notice)
+        post_notice(notice) unless record_block&.call
         raise CancelledError
       end
 
@@ -32,9 +33,12 @@ module Collavre
         return unless @creative && @task.topic_id
 
         locale = @principal&.locale.presence || I18n.default_locale
+        content = notice.call(locale)
+        return unless content
+
         @creative.comments.create!(
           topic_id: @task.topic_id, user: @agent, skip_default_user: true, skip_dispatch: true,
-          content: notice.call(locale)
+          content: content
         )
       rescue StandardError => e
         Rails.logger.error("[AiAgent::TurnBlock] notice for task #{@task.id} failed: #{e.class}")

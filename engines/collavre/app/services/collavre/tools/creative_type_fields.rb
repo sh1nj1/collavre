@@ -30,8 +30,9 @@ module Collavre
         "match ({{ match }}); it runs only while the saver is admin of both the rule and the replying " \
         "Creative, and any edit needs that admin to save it again; topic_name, topic_seed, topic_source, run and emits " \
         "do not apply. " \
-        "pre_routing takes only {type: 'block'|'ask', reason: 'Liquid template'} or {type: 'context', " \
-        "content: 'Liquid template (required)'}: block stops the turn, ask waits for approval, context adds text " \
+        "pre_routing accepts {type: 'drop'} to discard GitHub PR discussion before saving (raw body, " \
+        "Liquid comment.author_login and comment.event, no judge or author_agent), {type: 'block'|'ask', reason: 'Liquid template'} or {type: 'context', " \
+        "content: 'Liquid template (required)'}: block folds the message and excludes it from agent history, ask waits for approval, context adds text " \
         "for the agent; reason is up to 500 characters, content up to 4000; the same saver rules apply. " \
         "when (optional conditions): {source: [event sources], author_agent: true|false, body_contains: [strings], " \
         "body_pattern: 'regular expression', liquid: 'Liquid condition', scope: 'direct'|'subtree', " \

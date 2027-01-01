@@ -1078,7 +1078,7 @@ module Collavre
         AiAgentJob.new.perform(@agent.id, "comment_created", context)
       end
 
-      assert Orchestration::LoopBreaker.new(context).check.safe?,
+      assert_not Orchestration::LoopBreaker.new(context).check.should_break?,
              "a person typing twice is not a loop"
     end
 

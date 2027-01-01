@@ -3,26 +3,30 @@ module Collavre
     class ChildPage
       PAGE_SIZE = 50
       INITIAL_ROW_TARGET = 40
+      CONTINUATION_ROW_TARGET = 200
+
+      attr_reader :remaining
 
       # Bound materialization before the batched level reads. Deeper branches
       # can still displace siblings during the final depth-first walk.
-      def self.limit_expanded(rows, children_index, &expanded)
+      def limit_expanded(rows, &expanded)
         branches = rows.select(&expanded)
         ActiveRecord::Associations::Preloader.new(records: branches, associations: :origin).call
-        children_index.index(branches)
+        @children_index.index(branches)
         count = 0
         rows.each_with_index do |row, i|
-          count += 1 + children_index.child_ids(row).size
-          return rows.take(i + 1) if count >= INITIAL_ROW_TARGET
+          count += 1 + @children_index.child_ids(row).size
+          return rows.take(i + 1) if count >= remaining
         end
         rows
       end
 
-      def initialize(pagination, root_count, children_index)
+      def initialize(pagination, root_count, children_index, params)
+        continuing = params["cursor"].present? || params.key?("tree_root_id")
         @children_index = children_index
         @pagination = pagination
         @root_count = root_count
-        @remaining = INITIAL_ROW_TARGET
+        @remaining = continuing ? CONTINUATION_ROW_TARGET : INITIAL_ROW_TARGET
       end
 
       # Unwind in reading order: the innermost unfinished list resumes
@@ -57,7 +61,9 @@ module Collavre
         "#{row.sequence},#{row.id}"
       end
 
-      def self.call(scope, cursor:)
+      def self.call(scope, cursor:, paged:)
+        return [ scope.to_a, {} ] unless paged
+
         if cursor.present?
           cursor = /\A(-?\d{1,19}),([0-9]{1,19})\z/.match(cursor.to_s)
           raise ActionController::BadRequest unless cursor
@@ -66,10 +72,11 @@ module Collavre
         end
 
         rows = scope.limit(PAGE_SIZE + 1).to_a
-        return [ rows, nil ] if rows.size <= PAGE_SIZE
-
-        rows.pop
-        [ rows, cursor_for(rows.last) ]
+        if rows.size > PAGE_SIZE
+          rows.pop
+          next_cursor = cursor_for(rows.last)
+        end
+        [ rows, { has_more: next_cursor.present?, next_cursor: next_cursor } ]
       end
     end
   end

@@ -5,7 +5,7 @@ module Collavre
     class Rule < Data.define(:creative_id, :event_name, :conditions, :handler_type, :agent_ids, :emits, :tool, :directive, :transition, :transition_key)
       TOPIC_NAME_MAX_LENGTH = 255
       # pre_routing directives: stop the turn, ask before it, or add context.
-      DIRECTIVE_TYPES = %w[block ask context].freeze
+      DIRECTIVE_TYPES = %w[block ask context drop].freeze
       HANDLER_TYPES = (%w[agent human none tool emit] + DIRECTIVE_TYPES).freeze
       # Hook events run every matching rule instead of routing the event to
       # one responder, so each takes only its own hook handlers.
@@ -36,7 +36,7 @@ module Collavre
 
       def self.parse(creative, diagnostics: [], validate_liquid: false)
         rule, errors = Parser.new(creative, diagnostics).parse
-        if validate_liquid && rule && !Conditions.valid_liquid?(rule.conditions["liquid"])
+        if rule && (validate_liquid || rule.handler_type == "drop") && !Conditions.valid_liquid?(rule.conditions["liquid"])
           diagnostics << :invalid_liquid
           return [ nil, errors + [ error(:invalid_liquid) ] ]
         end
@@ -137,6 +137,8 @@ module Collavre
             add_fatal(:invalid_emitter)
           elsif (mismatch = hook_handler_mismatch)
             add_fatal(mismatch)
+          elsif @handler_type == "drop"
+            validate_drop
           elsif @handler_type == "emit"
             validate_emitter
           elsif payload.key?("transition") || payload.key?("transition_key")
@@ -146,6 +148,16 @@ module Collavre
           elsif !hook_event && @conditions.key?("judge")
             add_fatal(:judge_requires_hook)
           end
+        end
+
+        # Never broaden a destructive rule by ignoring an unknown condition.
+        # Ingestion is synchronous and must not call a judge under a channel lock.
+        def validate_drop
+          allowed = %w[source scope body_contains body_pattern liquid]
+          invalid = @conditions.fetch("body_contains", []).any?(&:blank?) ||
+            payload.fetch("when", {}).keys.difference(allowed).any? ||
+            payload["handler"].keys != [ "type" ] || payload.keys.difference(%w[on handler when]).any?
+          add_fatal(:invalid_structure) if invalid
         end
 
         def validate_emitter

@@ -65,7 +65,8 @@ module Collavre
 
       attr_reader :liquid_error
 
-      def initialize(conditions, context, rule_id: nil, &judge)
+      def initialize(conditions, context, rule_id: nil, strict_liquid: false, &judge)
+        @strict_liquid = strict_liquid
         @judge = judge
         @conditions = conditions
         @context = context
@@ -121,7 +122,8 @@ module Collavre
         template.resource_limits.render_length_limit = 16_384
         template.resource_limits.render_score_limit = 10_000
         template.resource_limits.assign_score_limit = 65_536
-        template.render!(@context.except("agent", :agent).deep_dup).strip == "true"
+        template.render!(@context.except("agent", :agent).deep_dup,
+          strict_variables: @strict_liquid, strict_filters: @strict_liquid).strip == "true"
       rescue StandardError => e
         @liquid_error = true
         Rails.logger.error("[Workflow::Conditions] Liquid error=#{e.class.name} rule_id=#{@rule_id.inspect}")

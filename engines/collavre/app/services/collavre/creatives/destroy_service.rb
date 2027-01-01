@@ -12,8 +12,10 @@ module Collavre
 
       # Returns the ids of every creative the call removed, including links that
       # went with a destroyed origin, so clients can drop exactly those nodes.
+      # Yields the candidates first, while their place in the tree is still known.
       def call
         candidate_ids = removal_candidate_ids
+        yield candidate_ids if block_given?
         if @delete_with_children
           destroy_descendants_recursively(@creative)
         else

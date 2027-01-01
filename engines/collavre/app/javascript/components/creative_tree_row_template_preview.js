@@ -27,7 +27,7 @@ export function renderTemplatePreview(row, onClick = nothing) {
   return html`
     <div class="template-preview" @click=${onClick}>
       <div class="template-preview-screen">
-        <iframe src=${`${url}?v=${version(row.descriptionHtml)}`} title=${title ?? nothing} loading="lazy"
+        <iframe src=${`${url}?v=${version((row.templatePreset || "") + row.descriptionHtml)}`} title=${title ?? nothing} loading="lazy"
                 ?inert=${!row.isTitle}></iframe>
       </div>
       ${row.isTitle ? html`<a href=${url} target="_blank" rel="noopener">${open}</a>` : nothing}

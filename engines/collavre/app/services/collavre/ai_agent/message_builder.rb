@@ -211,11 +211,22 @@ module Collavre
       # a reference card for it (see append_referenced_creative_contexts), and
       # the link text in this entry already tells the agent what to retrieve.
       #
+      # Another agent's handoff is a request for a turn of its own. This turn
+      # answers a different message, so reading the handoff here is context,
+      # not an answer to it.
+      #
       # Decided here rather than at Orchestration::DeliveryRecord, which reads
       # the :comment_id tag as a delivery claim: this is the only place that
       # knows what was rendered.
       def delivered_whole?(comment)
-        !comment.images.attached?
+        !comment.images.attached? && !handoff?(comment)
+      end
+
+      # Only a comment newer than the anchor can be recorded as delivered, so
+      # older ones skip the mention lookup.
+      def handoff?(comment)
+        comment.id > @context.dig("comment", "id").to_i && comment.user&.ai_user? &&
+          comment.user_id != @agent.id && MentionParser.routing_users(comment.content).include?(@agent)
       end
 
       # Appends the newest chat history that fits, oldest first, and returns
@@ -247,7 +258,7 @@ module Collavre
       end
 
       def chat_history_scope(creative_id)
-        scope = Comment.public_only.without_approval_action.where(creative_id: creative_id)
+        scope = Comment.public_only.unblocked.without_approval_action.where(creative_id: creative_id)
                        .where(topic_id: trigger_comment&.topic_id)
                        .where.not(user_id: nil)
                        .includes(:user, :images_attachments)
@@ -309,7 +320,7 @@ module Collavre
         # :trigger message, so history-only placement would lose them entirely.
         anchor_size = payload_text.length
         merged_blocks = merged_trigger.blocks
-        payload_text = (merged_blocks.map(&:text) + [ payload_text ]).join("\n\n") if merged_blocks.any?
+        payload_text = merged_trigger.join_with(payload_text)
         payload_text = Orchestration::ResponseContext.prepend_to(payload_text, @context)
         # A resumed turn is told what its interrupted attempt already did, in the
         # trigger for the same reason as the merged blocks above.

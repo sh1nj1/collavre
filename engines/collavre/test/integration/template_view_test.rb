@@ -80,6 +80,16 @@ module Collavre
       assert_response :not_found
     end
 
+    test "linked pages open inside the reader's guide" do
+      source = block("Linked article")
+      block("Article body", source)
+      link = Creative.create!(user: @user, parent: @root, origin: source)
+      get view_path(@root, page: link.id)
+      assert_response :success
+      assert_select "main h1", "Linked article"
+      assert_select "main section", /Article body/
+    end
+
     test "a private guide renders for its reader and links stay in the view" do
       get view_path(@root)
       assert_response :success

@@ -119,9 +119,9 @@ describe('Enter on a new creative saves it in the background', () => {
     form.dataset.discardFailedDraftMessage = 'Discard it?'
     const typeRoot = document.createElement('div')
     typeRoot.dataset.creativeTypeEditor = ''
-    typeRoot.dataset.options = JSON.stringify([{ name: 'General', value: '' }, { name: 'Workflow', value: 'workflow' }, { name: '⚡ 워크플로 규칙', value: 'workflow_rule' }])
+    typeRoot.dataset.options = JSON.stringify([{ name: 'Template', value: 'template' }, { name: 'General', value: '' }, { name: 'Workflow', value: 'workflow' }, { name: '⚡ 워크플로 규칙', value: 'workflow_rule' }])
     typeRoot.dataset.addLabel = 'Add %{name}'
-    typeRoot.innerHTML = '<button type="button" class="creative-type-trigger"><span data-type-value></span></button><input type="hidden" name="creative[creative_type]" disabled><div class="common-popup" style="display:none"><input id="type" role="combobox"><ul></ul></div><button type="button" data-type-cancel>Cancel</button><span role="alert"></span><a hidden>Rules</a>'
+    typeRoot.innerHTML = '<button type="button" class="creative-type-trigger"><span data-type-value></span></button><input type="hidden" name="creative[creative_type]" disabled><div class="common-popup" style="display:none"><input id="type" role="combobox"><ul></ul></div><button type="button" data-type-cancel>Cancel</button><span role="alert"></span><a hidden>Rules</a><fieldset data-template-presets hidden disabled><input type="radio" name="template_preset_choice" value="docs" data-source="{{ root.label }}"><input type="hidden" name="creative[template_preset]" disabled></fieldset>'
     form.appendChild(typeRoot)
     initializeCreativeRowEditor()
     document.getElementById('metadata-popup').style.display = 'none'
@@ -2037,7 +2037,10 @@ describe('Enter on a new creative saves it in the background', () => {
     expect(saveMock).not.toHaveBeenCalled()
   })
 
-  test('selecting a workflow rule on a blank row posts its localized description immediately', async () => {
+  test.each([
+    ['워크플로 규칙', 'workflow_rule', '⚡ 워크플로 규칙'],
+    ['Template', 'template', ''],
+  ])('selecting %s on a blank row only seeds the workflow rule', async (label, type, title) => {
     let submitted
     saveMock.mockImplementationOnce((_url, method, form) => {
       submitted = new FormData(form)
@@ -2047,15 +2050,28 @@ describe('Enter on a new creative saves it in the background', () => {
     await flush()
     const input = document.getElementById('type')
     input.focus()
-    input.value = '워크플로 규칙'
+    input.value = label
     input.dispatchEvent(new Event('input'))
     input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }))
     await flush()
     expect(saveMock).toHaveBeenCalledTimes(1)
     expect(saveMock.mock.calls[0][1]).toBe('POST')
-    expect(submitted.get('creative[creative_type]')).toBe('workflow_rule')
-    expect(submitted.get('creative[description]')).toContain('⚡ 워크플로 규칙')
-    expect(submitted.get('creative[markdown_source]')).toBe('⚡ 워크플로 규칙')
+    expect(submitted.get('creative[creative_type]')).toBe(type)
+    if (type === 'template') {
+      expect(submitted.get('creative[template_preset]')).toBeNull()
+      expect(submitted.get('creative[description]')).not.toContain('Docs')
+      saveMock.mockImplementationOnce((_url, method, form) => {
+        submitted = new FormData(form)
+        return Promise.resolve(created(78))
+      })
+      document.querySelector('[data-template-presets] input').click()
+      await flush()
+      expect(submitted.get('creative[template_preset]')).toBe('docs')
+      expect(submitted.get('creative[markdown_source]')).toBe('Docs\n\n```liquid\n{{ root.label }}\n```')
+    } else {
+      expect(submitted.get('creative[description]')).toContain(title)
+      expect(submitted.get('creative[markdown_source]')).toBe(title)
+    }
   })
 
   test('a new row with only a type chosen is created before a held frame swap goes ahead', async () => {

@@ -13,7 +13,7 @@ module Collavre
         topic = comment&.topic
         return text unless topic&.sub_topic?
 
-        anchor = Comment.public_only.find_by(
+        anchor = Comment.public_only.unblocked.find_by(
           id: topic.anchor_comment_id, creative_id: topic.creative_id, topic_id: topic.parent_topic_id
         )
         return text unless anchor

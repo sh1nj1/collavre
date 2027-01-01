@@ -381,3 +381,72 @@ test('passes workspace content to the sidebar even without a center row', () => 
   dispatchCreativeTreeStream({ action: 'updated', creative: { id: 7, workspace_content: content } })
   expect(listener.mock.calls[0][0].detail.content).toEqual(content)
 })
+
+test('subtree completion removes linked placements without invalidating the tree', async () => {
+  document.body.innerHTML = '<div id="creatives"><creative-tree-row creative-id="3"></creative-tree-row><creative-tree-row creative-id="4"></creative-tree-row></div>'
+  const invalidate = jest.fn()
+  const destroyed = jest.fn()
+  document.addEventListener('workspace-tree:invalidate', invalidate)
+  document.addEventListener('creative-destroyed', destroyed, { once: true })
+  await fakeTurbo.StreamActions.creative_subtree_result.call({
+    getAttribute: () => JSON.stringify({ id: 1, ids: [1, 2, 3] }),
+  })
+  document.removeEventListener('workspace-tree:invalidate', invalidate)
+  expect(destroyed.mock.calls[0][0].detail).toEqual({ creativeIds: ['1', '2', '3'], completeIds: true, removesSubtree: true })
+  expect(document.querySelector('[creative-id="3"]')).toBeNull()
+  expect(document.querySelector('[creative-id="4"]')).toBeTruthy()
+  expect(invalidate).not.toHaveBeenCalled()
+})
+
+test('a rejected job clears the pending root and requests recovery', async () => {
+  document.body.innerHTML = '<div id="creatives" data-pending-subtree-id="1"></div>'
+  const invalidate = jest.fn()
+  document.addEventListener('workspace-tree:invalidate', invalidate, { once: true })
+  await fakeTurbo.StreamActions.creative_subtree_result.call({
+    getAttribute: () => JSON.stringify({ id: 1, ids: [] }),
+  })
+  expect(document.querySelector('[data-pending-subtree-id]')).toBeNull()
+  expect(invalidate.mock.calls[0][0].detail.failedSubtreeId).toBe('1')
+})
+
+test('completion updates the parent progress and removes the final child toggle', async () => {
+  document.body.innerHTML = '<creative-tree-row creative-id="5" has-children></creative-tree-row><div class="creative-children" id="creative-children-5"><creative-tree-row creative-id="6"></creative-tree-row></div>'
+  await fakeTurbo.StreamActions.creative_subtree_result.call({
+    getAttribute: () => JSON.stringify({ id: 6, ids: [6], job_id: 'ok', ancestors: [{ id: 5, progress: 0.5 }] }),
+  })
+  const row = document.querySelector('[creative-id="5"]')
+  expect(row.hasAttribute('has-children')).toBe(false)
+  expect(row.dataset.progressValue).toBe('0.5')
+})
+
+test('a stream connection recovers a failure it missed', async () => {
+  document.body.innerHTML = '<div id="creatives" data-pending-subtree-id="9" data-pending-subtree-job="offline"></div>'
+  const previous = global.fetch
+  global.fetch = jest.fn().mockResolvedValue({
+    ok: true, status: 200, headers: new Headers(), json: async () => ({ id: 9, ids: [], job_id: 'offline' }),
+  })
+  const recovered = new Promise(resolve => {
+    document.addEventListener('workspace-tree:invalidate', resolve, { once: true })
+  })
+  document.dispatchEvent(new CustomEvent('creative-tree-stream:connected'))
+  expect((await recovered).detail.failedSubtreeId).toBe('9')
+  expect(document.querySelector('[data-pending-subtree-id]')).toBeNull()
+  global.fetch = previous
+})
+
+test('a delete acknowledged after the stream reconnected asks for the outcome it missed', async () => {
+  const { acknowledgeDelete, visibleNodes } = await import('../subtree_deletion')
+  const previous = global.fetch
+  global.fetch = jest.fn(async () => ({ status: 200, ok: true, headers: new Headers(), json: async () => ({ id: 12, ids: [], job_id: 'late-ack' }) }))
+  document.body.innerHTML = '<div id="creatives"></div>'
+  const tree = document.getElementById('creatives')
+  document.dispatchEvent(new CustomEvent('creative-tree-stream:connected'))
+  expect(global.fetch).not.toHaveBeenCalled()
+
+  acknowledgeDelete(12, 'late-ack')
+  expect(visibleNodes(tree, [{ id: 12 }])).toEqual([])
+  await new Promise(resolve => setTimeout(resolve, 0))
+  expect(global.fetch.mock.calls[0][0]).toContain('/creatives/subtree_deletions/late-ack')
+  expect(visibleNodes(tree, [{ id: 12 }])).toHaveLength(1)
+  global.fetch = previous
+})

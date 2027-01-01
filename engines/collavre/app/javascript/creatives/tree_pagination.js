@@ -30,7 +30,7 @@ export function nextTreeRequest(tree, currentUrl, pagination) {
   const target = branchTarget(tree, branch)
   if (!target?.dataset.loadUrl) return {}
   const url = new URL(target.dataset.loadUrl, window.location.origin)
-  url.searchParams.set('tree_root_id', new URL(currentUrl, window.location.origin).searchParams.get('id'))
+  url.searchParams.set('tree_root_id', new URL(currentUrl, window.location.origin).searchParams.get('id') || '')
   return { target, url: branch.next_cursor ? nextTreeUrl(url, branch) : url.pathname + url.search }
 }
 
@@ -40,6 +40,8 @@ export function advanceTreePage(pagination, data) {
 
   if (data.next_cursor) branch.next_cursor = data.next_cursor
   else pagination.branches.shift()
+  // Finish newly interrupted descendants before resuming this list.
+  if (data.branches?.length) pagination.branches.unshift(...data.branches)
   return pagination.branches.length || pagination.next_cursor ? pagination : null
 }
 

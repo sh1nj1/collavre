@@ -29,6 +29,7 @@ class CreativeDeleteMenuTest < ActionDispatch::IntegrationTest
                       "[data-turbo-action='advance']", creative_path(@creative) do
           assert_select "[name='_method'][value='delete']"
           assert_select "[name='delete_with_children'][value='true']"
+          assert_select "[name='background'][value='true']"
           assert_select "#delete-current-creative-btn", text: I18n.t("collavre.creatives.index.delete", locale: locale)
         end
         assert_select "#creative-overflow-menu form[data-turbo-confirm=?]",
@@ -46,6 +47,245 @@ class CreativeDeleteMenuTest < ActionDispatch::IntegrationTest
     assert_select "#creative-overflow-menu form[action=?][data-turbo-frame='_top']", creative_path(@creative)
     assert_select "#creative-overflow-menu form[data-turbo-confirm=?]",
       I18n.t("collavre.creatives.index.are_you_sure_delete_with_children")
+  end
+
+  teardown do
+    ActiveJob::Base.queue_adapter = @original_adapter if @original_adapter
+  end
+
+  test "inline recursive delete acknowledges the queue before removing anything" do
+    @original_adapter = ActiveJob::Base.queue_adapter
+    ActiveJob::Base.queue_adapter = :test
+    assert_enqueued_with(job: Collavre::CreativeSubtreeDestroyJob, args: [ @creative.id, @user.id ]) do
+      delete creative_path(@creative), params: { delete_with_children: "true", background: "true" },
+        headers: { "Accept" => "application/json" }
+    end
+
+    assert_response :accepted
+    assert_nil response.headers["X-Destroyed-Creative-Ids"]
+    assert Creative.exists?(@child.id)
+    broadcasts = []
+    Turbo::StreamsChannel.stub(:broadcast_action_to, ->(*, **options) { broadcasts << options }) do
+      perform_enqueued_jobs(only: Collavre::CreativeSubtreeDestroyJob)
+    end
+    result = broadcasts.find { |entry| entry[:action] == :creative_subtree_result }
+    payload = JSON.parse(result.fetch(:attributes).fetch(:data))
+    assert_predicate response.headers["X-Subtree-Job"], :present?
+    assert_equal response.headers["X-Subtree-Job"], payload["job_id"]
+    assert_equal [ { "id" => @parent.id, "progress" => @parent.reload.progress } ],
+      payload["ancestors"].map { |ancestor| ancestor.slice("id", "progress") }
+    assert_not Creative.exists?(@creative.id)
+    assert_not Creative.exists?(@child.id)
+  end
+
+  test "the outcome turns an emptied parent into a toggle and keeps a rollup that still has children" do
+    grandparent = Creative.create!(user: @user, description: "Delete menu grandparent")
+    @parent.update!(parent: grandparent)
+    job = Collavre::CreativeSubtreeDestroyJob.new(@creative.id, @user.id)
+    job.perform_now
+
+    controls = job.class.outcome(@user, job.job_id)[:ancestors].to_h { |ancestor| [ ancestor[:id], ancestor[:progress_html] ] }
+    assert_includes controls.fetch(@parent.id), "data-progress-toggle"
+    assert_not_includes controls.fetch(grandparent.id), "data-progress-toggle"
+  end
+
+  test "the outcome includes readable parents that lost a link to anything in the deleted subtree" do
+    branch = Creative.create!(user: @user, description: "Other branch")
+    link_parents = [ @creative, @child ].map do |origin|
+      Creative.create!(user: @user, parent: branch, description: "Link parent").tap do |parent|
+        Creative.create!(user: @user, parent: parent, origin: origin)
+      end
+    end
+    private_parent = Creative.create!(user: users(:two), description: "Private link parent")
+    Creative.create!(user: users(:two), parent: private_parent, origin: @creative)
+    job = Collavre::CreativeSubtreeDestroyJob.new(@creative.id, @user.id)
+    job.perform_now
+
+    controls = job.class.outcome(@user, job.job_id)[:ancestors].to_h { |ancestor| [ ancestor[:id], ancestor[:progress_html] ] }
+    assert_equal [ @parent, branch, *link_parents ].map(&:id).sort, controls.keys.sort
+    link_parents.each { |parent| assert_includes controls.fetch(parent.id), "data-progress-toggle" }
+    assert_not_includes controls.fetch(branch.id), "data-progress-toggle"
+  end
+
+  test "the outcome follows progress through links to surviving ancestors, including a cycle" do
+    @child.update!(progress: 1)
+    Creative.create!(user: @user, parent: @parent, description: "Unfinished sibling")
+    middle, top = [ "Middle branch", "Top branch" ].map { |name| Creative.create!(user: @user, description: name) }
+    link = Creative.create!(user: @user, parent: middle, origin: @parent)
+    Creative.create!(user: @user, parent: top, origin: middle)
+    Creative.create!(user: @user, parent: @parent, origin: top)
+    chain = Creative.create!(user: @user, description: "Chained branch")
+    chained_link = Creative.create!(user: @user, parent: chain, origin: link)
+    private_branch = Creative.create!(user: users(:two), description: "Private branch")
+    Creative.create!(user: users(:two), parent: private_branch, origin: @parent)
+    job = Collavre::CreativeSubtreeDestroyJob.new(@creative.id, @user.id)
+    job.perform_now
+
+    progress = job.class.outcome(@user, job.job_id)[:ancestors].to_h { |ancestor| [ ancestor[:id], ancestor[:progress] ] }
+    # A link has its own entry only when another link names it as the origin.
+    assert_equal [ @parent, middle, top, link, chain ].to_h { |creative| [ creative.id, creative.reload.progress ] }, progress
+    assert_not_includes progress, chained_link.id
+  end
+
+  test "the outcome keeps the rollup of a linked ancestor whose origin still has children" do
+    Creative.create!(user: @user, parent: @parent, description: "Unfinished sibling")
+    link = Creative.create!(user: @user, origin: @parent)
+    Creative.create!(user: @user, origin: link)
+    job = Collavre::CreativeSubtreeDestroyJob.new(@creative.id, @user.id)
+    job.perform_now
+
+    controls = job.class.outcome(@user, job.job_id)[:ancestors].to_h { |ancestor| [ ancestor[:id], ancestor[:progress_html] ] }
+    assert_equal [ @parent.id, link.id ].sort, controls.keys.sort
+    controls.each_value { |control| assert_not_includes control, "data-progress-toggle" }
+  end
+
+  test "menu renders the parent with only the pending root while deletion is queued" do
+    @original_adapter = ActiveJob::Base.queue_adapter
+    ActiveJob::Base.queue_adapter = :test
+    assert_enqueued_with(job: Collavre::CreativeSubtreeDestroyJob) do
+      delete creative_path(@creative), params: { delete_with_children: true, background: true },
+        headers: { "Turbo-Frame" => "creative-workspace-content" }
+    end
+
+    assert_redirected_to creatives_path(id: @parent.id)
+    assert Creative.exists?(@creative.id)
+    follow_redirect! headers: { "Turbo-Frame" => "creative-workspace-content" }
+    assert_select "#creatives[data-pending-subtree-id=?][data-pending-subtree-job]", @creative.id.to_s
+    assert_select "template[data-destroyed-creative-ids]", count: 0
+  end
+
+  test "a refused root rolls back partial deletion and reports failure" do
+    child = @child
+    service = Object.new
+    service.define_singleton_method(:call) do
+      child.destroy!
+      [ child.id ]
+    end
+    broadcasts = []
+    Collavre::Creatives::DestroyService.stub(:new, ->(*) { service }) do
+      Turbo::StreamsChannel.stub(:broadcast_action_to, ->(*, **options) { broadcasts << options }) do
+        Collavre::CreativeSubtreeDestroyJob.perform_now(@creative.id, @user.id)
+      end
+    end
+    assert Creative.exists?(@child.id)
+    assert_empty JSON.parse(broadcasts.last[:attributes][:data])["ids"]
+  end
+
+  test "a delete that cannot be queued reports failure and removes nothing" do
+    Collavre::CreativeSubtreeDestroyJob.stub(:perform_later, false) do
+      params = { delete_with_children: "true", background: "true" }
+      delete creative_path(@creative), params: params, headers: { "Accept" => "application/json" }
+      assert_response :service_unavailable
+
+      delete creative_path(@creative), params: params
+      assert_redirected_to creative_path(@creative)
+      assert_equal I18n.t("collavre.creatives.index.delete_failed"), flash[:alert]
+    end
+    assert Creative.exists?(@child.id)
+  end
+
+  test "a delete that raises reports failure before the error propagates" do
+    job = Collavre::CreativeSubtreeDestroyJob.new(@creative.id, @user.id)
+    Collavre::Creatives::DestroyService.stub(:new, ->(**) { raise ArgumentError, "broken" }) do
+      assert_raises(ArgumentError) { job.perform(@creative.id, @user.id) }
+    end
+    assert_empty job.class.outcome(@user, job.job_id)[:ids]
+    assert Creative.exists?(@creative.id)
+  end
+
+  test "a retry after the broadcast failed sends the stored outcome again" do
+    link = Creative.create!(user: @user, parent: @parent, origin: @creative)
+    job = Collavre::CreativeSubtreeDestroyJob.new(@creative.id, @user.id)
+    fail_result = ->(*, **options) { raise IOError, "cable down" if options[:action] == :creative_subtree_result }
+    Turbo::StreamsChannel.stub(:broadcast_action_to, fail_result) do
+      assert_raises(IOError) { job.perform(@creative.id, @user.id) }
+    end
+    assert_not Creative.exists?(@creative.id)
+    stored = job.class.outcome(@user, job.job_id)
+    assert_equal [ @creative.id, @child.id, link.id ].sort, stored[:ids].sort
+
+    broadcasts = []
+    Turbo::StreamsChannel.stub(:broadcast_action_to, ->(*, **options) { broadcasts << options }) do
+      job.perform(@creative.id, @user.id)
+    end
+
+    assert_equal stored, job.class.outcome(@user, job.job_id)
+    assert_equal stored[:ids], JSON.parse(broadcasts.sole[:attributes][:data])["ids"]
+  end
+
+  test "a retry after a failed delete deletes instead of repeating the failure" do
+    job = Collavre::CreativeSubtreeDestroyJob.new(@creative.id, @user.id)
+    Collavre::Creatives::DestroyService.stub(:new, ->(**) { raise ArgumentError, "broken" }) do
+      assert_raises(ArgumentError) { job.perform(@creative.id, @user.id) }
+    end
+    job.perform(@creative.id, @user.id)
+
+    assert_not Creative.exists?(@creative.id)
+    assert_includes job.class.outcome(@user, job.job_id)[:ids], @creative.id
+  end
+
+  test "an outcome missed on the stream can be read back by the user who asked for the delete" do
+    @original_adapter = ActiveJob::Base.queue_adapter
+    ActiveJob::Base.queue_adapter = :test
+    delete creative_path(@creative), params: { delete_with_children: "true", background: "true" },
+      headers: { "Accept" => "application/json" }
+    outcome_path = "/creatives/subtree_deletions/#{response.headers["X-Subtree-Job"]}"
+
+    get outcome_path, as: :json
+    assert_response :no_content
+
+    readable_at_broadcast = nil
+    job_id = File.basename(outcome_path)
+    refusal = Object.new
+    refusal.define_singleton_method(:call) { [] }
+    record = lambda do |*, **options|
+      next unless options[:action] == :creative_subtree_result
+      readable_at_broadcast = Collavre::CreativeSubtreeDestroyJob.outcome(@user, job_id)
+    end
+    Collavre::Creatives::DestroyService.stub(:new, ->(*) { refusal }) do
+      Turbo::StreamsChannel.stub(:broadcast_action_to, record) do
+        perform_enqueued_jobs(only: Collavre::CreativeSubtreeDestroyJob)
+      end
+    end
+
+    assert_not_nil readable_at_broadcast
+    get outcome_path, as: :json
+    assert_response :success
+    assert_equal({ "id" => @creative.id, "ids" => [], "job_id" => job_id }, response.parsed_body.slice("id", "ids", "job_id"))
+    assert Creative.exists?(@creative.id)
+
+    sign_in_as(users(:two), password: "password")
+    get outcome_path, as: :json
+    assert_response :no_content
+  end
+
+  test "an outcome read back later reports ancestors as they are now" do
+    grandparent = Creative.create!(user: @user, description: "Delete menu grandparent")
+    @parent.update!(parent: grandparent)
+    unshared = Creative.create!(user: users(:two), description: "Unshared link parent")
+    share = CreativeShare.create!(creative: unshared, user: @user, permission: :read)
+    Creative.create!(user: users(:two), parent: unshared, origin: @creative)
+    job = Collavre::CreativeSubtreeDestroyJob.new(@creative.id, @user.id)
+    job.perform_now
+    assert_includes job.class.outcome(@user, job.job_id)[:ancestors].pluck(:id), unshared.id
+
+    Creative.create!(user: @user, parent: @parent, description: "Added while offline", progress: 1)
+    share.destroy!
+    get "/creatives/subtree_deletions/#{job.job_id}", as: :json
+
+    assert_response :success
+    ancestors = response.parsed_body["ancestors"].index_by { |ancestor| ancestor["id"] }
+    assert_equal [ @parent.id, grandparent.id ].sort, ancestors.keys.sort
+    assert_equal 1, ancestors[@parent.id]["progress"]
+    assert_not_includes ancestors[@parent.id]["progress_html"], "data-progress-toggle"
+  end
+
+  test "worker checks current permissions before deleting and tolerates a repeated delivery" do
+    job = Collavre::CreativeSubtreeDestroyJob
+    job.perform_now(@creative.id, users(:two).id)
+    assert Creative.exists?(@child.id)
+    2.times { job.perform_now(@creative.id, @user.id) }
+    assert_not Creative.exists?(@child.id)
   end
 
   test "workspace deletion submitted into the center frame renders the parent there" do

@@ -2,7 +2,14 @@
   <%= tag.div(flash[:alert], class: "flash-alert") if flash[:alert] %>
   <%= form_with url: request.path, method: :patch, local: true, class: "profile-form" do |f| %>
     <% @fields.group_by(&:group).each do |group, fields| %>
-      <fieldset>
+      <% if group == :ai_worker %>
+        <% pool_size = Collavre::ApplicationRecord.connection_pool.size %>
+        <fieldset data-controller="worker-pool" data-action="input->worker-pool#update change->worker-pool#update"
+                  data-worker-pool-size-value="<%= pool_size %>"
+                  data-worker-pool-warning-value="<%= t("admin.settings.ai_worker_pool_warning", size: pool_size) %>">
+      <% else %>
+        <fieldset>
+      <% end %>
         <legend><%= t("admin.settings.#{group}") %></legend>
         <% if %i[jev_routing agent_prompt].include?(group) %>
           <p class="setting-hint"><%= t("admin.settings.#{group}_hint") %></p>
@@ -13,7 +20,9 @@
             <%= render "collavre/admin/settings/input", f: f, field: field, name: field.name, value: value %>
           <% end %>
         <% end %>
-        <% if group == :screening %>
+        <% if group == :ai_worker %>
+          <p role="alert" class="flash-alert" data-worker-pool-target="output" hidden></p>
+        <% elsif group == :screening %>
           <%= link_to t("admin.settings.screening_credentials"), collavre.admin_integrations_path %>
         <% end %>
       </fieldset>

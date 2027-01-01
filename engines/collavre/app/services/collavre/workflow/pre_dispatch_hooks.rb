@@ -70,7 +70,7 @@ module Collavre
       def evaluate(resolver)
         matches = PreRoutingHooks.matches(@trigger)
         resolver.rules.each_with_object([]) do |rule, evaluated|
-          next unless rule.event_name == EVENT && authorized?(rule)
+          next unless rule.event_name == EVENT && rule.handler_type != "drop" && authorized?(rule)
           matched = matches.fetch(PreRoutingHooks.fingerprint(rule, resolver, context)) do
             Conditions.new({}, context).match?(rule.conditions, rule_id: rule.creative_id,
               anchor_id: resolver.anchor_for(rule.creative_id))
@@ -146,9 +146,9 @@ module Collavre
         text = AiAgent::ReviewHandler.prepend_context(text, anchor, @agent)
         text = AiAgent::CreativeQuoteContext.prepend_to(text, anchor)
         text = AiAgent::SubTopicContext.prepend_to(text, anchor, @agent)
-        text = AiAgent::PromptLocale.with(@agent) { Orchestration::ResponseContext.prepend_to(text, @trigger) }
-        blocks = merged_trigger.blocks
-        blocks.any? ? (blocks.map(&:text) + [ text.to_s ]).join("\n\n") : text
+        AiAgent::PromptLocale.with(@agent) do
+          merged_trigger.join_with(Orchestration::ResponseContext.prepend_to(text, @trigger))
+        end
       end
 
       def record(rule, result)

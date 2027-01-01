@@ -3,6 +3,8 @@ require "json"
 
 module CollavreOpenclaw
   class OpenclawAdapter
+    include OpenclawTransport
+
     class LifecycleCheckError < StandardError
       attr_reader :original
 
@@ -161,18 +163,7 @@ module CollavreOpenclaw
       errored = false
 
       begin
-        client = ConnectionManager.instance.connection_for(@user)
-        payload = build_ws_chat_payload
-
-        Rails.logger.info("[CollavreOpenclaw] Sending via WebSocket (session: #{session_key}, first: #{@first_message}, changed: #{@context_changed})")
-
-        client.chat_send(
-          session_key: session_key,
-          message: payload[:message],
-          attachments: payload[:attachments],
-          on_run_id: method(:handle_run_id),
-          lifecycle_check: @lifecycle_check
-        ) do |event|
+        send_websocket do |event|
           case event[:state]
           when "delta"
             if event[:text].present?
@@ -250,6 +241,8 @@ module CollavreOpenclaw
     def handle_run_id(run_id)
       @handed_off = true
       persist_run_id_on_comment(run_id)
+    ensure
+      ProviderWait.release_connection
     end
 
     # Claim the run for the solicited reply so the same run's final, re-delivered
@@ -549,28 +542,19 @@ module CollavreOpenclaw
       max_retries = CollavreOpenclaw.config.max_retries
 
       begin
-        connection = build_connection
         buffer = +""
-        request_headers = build_headers
-
-        response = connection.post do |req|
-          req.url api_endpoint
-          request_headers.each { |k, v| req.headers[k] = v }
-          req.body = payload.to_json
-
-          req.options.on_data = proc do |chunk, _size, env|
-            if env&.status.nil? || (env.status >= 200 && env.status < 300)
-              buffer << chunk
-              @handed_off = true if env&.response_headers&.[]("content-type")&.include?("application/json")
-              process_sse_buffer(buffer, &block)
-              # A peer can keep the socket active indefinitely by sending an
-              # event without its terminating blank line. Completed events are
-              # checked inside the parser after handoff classification; poll
-              # here only when an unterminated fragment remains.
-              @lifecycle_check&.call if buffer.present?
-            else
-              buffer << chunk
-            end
+        response = post_stream(payload) do |chunk, env|
+          if env&.status.nil? || (env.status >= 200 && env.status < 300)
+            buffer << chunk
+            @handed_off = true if env&.response_headers&.[]("content-type")&.include?("application/json")
+            process_sse_buffer(buffer, &block)
+            # A peer can keep the socket active indefinitely by sending an
+            # event without its terminating blank line. Completed events are
+            # checked inside the parser after handoff classification; poll
+            # here only when an unterminated fragment remains.
+            @lifecycle_check&.call if buffer.present?
+          else
+            buffer << chunk
           end
         end
 
@@ -665,7 +649,11 @@ module CollavreOpenclaw
     def wrap_lifecycle_check(check)
       return nil unless check
 
-      ->(*args) { LifecycleCheckError.wrap { check.call(*args) } }
+      lambda do |*args|
+        LifecycleCheckError.wrap { check.call(*args) }
+      ensure
+        ProviderWait.release_connection
+      end
     end
 
     # Exceptions raised by the service's streaming callback are application

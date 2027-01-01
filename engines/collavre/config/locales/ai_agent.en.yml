@@ -4,6 +4,7 @@ en:
       task_stuck: "⚠️ Task '%{task_name}' assigned to %{agent_name} has been stuck for %{minutes} minutes."
       system_comment: "[System] Task '%{task_name}' by %{agent_name} appears stuck. Admin attention required."
     ai_agent:
+      merged_messages: "(%{count} messages are waiting for your answer. Handle the requests in every one of them, not only the last.)"
       chat_history:
         omitted:
           one: "(1 earlier comment omitted to fit the context budget.)"

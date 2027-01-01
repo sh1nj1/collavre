@@ -17,6 +17,16 @@ export class CreativeTypeEditor {
     this.trigger = this.root.querySelector('.creative-type-trigger')
     this.label = this.trigger.querySelector('[data-type-value]')
     this.cancelButton = this.root.querySelector('[data-type-cancel]')
+    this.presets = form.querySelector('[data-template-presets]')
+    // Like the type, a preset is only submitted once picked, so an unrelated
+    // save cannot restore one that was changed elsewhere in the meantime.
+    this.presetField = this.presets?.querySelector('[type=hidden]')
+    this.presets?.addEventListener('click', event => {
+      if (!event.target.matches('input[type=radio]')) return
+      this.submitPreset(event.target.value)
+      this.field.disabled = false
+      onChange(event.target.dataset.source)
+    })
     this.options = JSON.parse(this.root.dataset.options)
     this.popup = new SearchCombobox(this.root.querySelector('.common-popup'), {
       input: this.input, allowCustom: true, addLabel: this.root.dataset.addLabel,
@@ -48,6 +58,11 @@ export class CreativeTypeEditor {
     this.input.addEventListener('input', () => this.show(this.input.value))
     this.input.addEventListener('keydown', event => this.keydown(event))
     this.input.addEventListener('blur', () => this.popup.hide())
+  }
+
+  submitPreset(value) {
+    this.presetField.value = value
+    this.presetField.disabled = false
   }
 
   select(item) {
@@ -99,6 +114,7 @@ export class CreativeTypeEditor {
     this.label.textContent = this.options.find(item => item.value === this.field.value)?.name || this.protectedLabels[this.field.value] || this.field.value
     this.trigger.title = this.label.textContent
     this.cancelButton.hidden = this.field.value === this.baseline
+    if (this.presets) this.presets.hidden = this.presets.disabled = this.field.value !== 'template'
   }
 
   load(data = {}) {
@@ -106,6 +122,10 @@ export class CreativeTypeEditor {
     this.popup.hide()
     this.error.textContent = ''
     this.baseline = data.creative_type || ''
+    for (const input of this.presets?.querySelectorAll('[type=radio]') || []) {
+      input.checked = this.baseline === 'template' && input.value === (data.template_preset ?? data.data?.template_preset)
+    }
+    if (this.presetField) this.presetField.disabled = true
     this.field.value = this.baseline
     this.field.disabled = true
     this.syncSelection()
@@ -122,14 +142,30 @@ export class CreativeTypeEditor {
   }
 
   acknowledgeSave(snapshot, data, currentTree, savedTree) {
-    if (!currentTree || currentTree === savedTree) this.saved(data, snapshot.creativeType)
+    if (!currentTree || currentTree === savedTree) this.saved(data, snapshot.creativeType, snapshot.templatePreset)
     return snapshot
   }
 
-  saved(data, value) {
+  get templatePreset() {
+    return this.presetField?.matches(':enabled') ? this.presetField.value : undefined
+  }
+
+  // Whether a type or preset picked during the save still has to be sent.
+  keepsNewerPick(value, savedPreset, preset) {
+    if (this.templatePreset !== undefined && this.templatePreset !== savedPreset) return true
+    if (this.value === undefined || this.field.value === value) return false
+    // The saved type dropped the preset; a template restored mid-save sends it again.
+    if (this.baseline !== 'template' && this.field.value === 'template' && preset) this.submitPreset(preset.value)
+    return true
+  }
+
+  saved(data, value, savedPreset) {
     if (!this.root) return
     this.baseline = data.creative_type ?? this.baseline
-    if (this.value !== undefined && this.field.value !== value) return this.restoreLabel()
+    const preset = this.presets?.querySelector('input:checked')
+    if (this.keepsNewerPick(value, savedPreset, preset)) return this.restoreLabel()
+    if (this.baseline !== 'template' && preset) preset.checked = false
+    if (this.presetField) this.presetField.disabled = true
     this.error.textContent = ''
     this.field.value = data.creative_type ?? value ?? this.field.value
     this.field.disabled = true

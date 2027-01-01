@@ -12,11 +12,17 @@ module Collavre
       # The Liquid to render, or nil. The block decides whether the reader may
       # see custom code.
       def read(template)
-        case name = name(template)
-        when "default" then nil
-        when *BUILT_IN then Collavre::Engine.root.join("app/views/collavre/creatives/#{name}.liquid").read
-        else fragment(template).at_css("pre code, pre")&.text if yield
-        end
+        # A preset is a starting point. Never expose a private copy's edits.
+        code = fragment(template).at_css("pre code, pre")
+        return code.text if code && yield
+
+        built_in(name(template))
+      end
+
+      def built_in(key)
+        return unless BUILT_IN.include?(key)
+
+        Collavre::Engine.root.join("app/views/collavre/creatives/#{key}.liquid").read
       end
 
       def default?(template)
@@ -37,7 +43,8 @@ module Collavre
       end
 
       def name(template)
-        fragment(template).text.strip.downcase
+        # Older templates select their layout by name alone.
+        template.data&.dig("template_preset").presence || fragment(template).text.strip.downcase
       end
 
       def fragment(template)

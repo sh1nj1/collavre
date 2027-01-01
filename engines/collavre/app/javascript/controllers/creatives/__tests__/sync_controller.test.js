@@ -65,6 +65,27 @@ describe('CreativesSyncController subscribe timing', () => {
     document.removeEventListener('creative-sync:refetch', refetch)
   })
 
+  test('every connection of the CRUD stream asks for missed delete outcomes', async () => {
+    const stream = document.querySelector('.creative-tree-stream')
+    const connected = jest.fn()
+    document.addEventListener('creative-tree-stream:connected', connected)
+    await new Promise(resolve => setTimeout(resolve, 0))
+    expect(connected).not.toHaveBeenCalled()
+    stream.setAttribute('connected', '')
+    await Promise.resolve()
+    expect(connected).toHaveBeenCalledTimes(1)
+    stream.removeAttribute('connected')
+    stream.setAttribute('connected', '')
+    await Promise.resolve()
+    expect(connected).toHaveBeenCalledTimes(2)
+
+    // A tree rendered under a live stream has no transition to wait for.
+    container.replaceWith(container.cloneNode(true))
+    await new Promise(resolve => setTimeout(resolve, 0))
+    expect(connected).toHaveBeenCalledTimes(3)
+    document.removeEventListener('creative-tree-stream:connected', connected)
+  })
+
   test('session submission clears the browser cache', async () => {
     const previous = global.indexedDB
     global.indexedDB = { deleteDatabase: jest.fn() }

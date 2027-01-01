@@ -103,7 +103,11 @@ function toggleRows(root, rule, handlerType) {
   toggle('comment-condition', COMMENTLESS_EVENTS.includes(rule.on))
   toggle('who-row', hook || !['agent', 'tool'].includes(handlerType))
   toggle('tool-row', !hook || handlerType !== 'tool')
-  toggle('hook-only', !hook || handlerType === 'emit')
+  const dropping = handlerType === 'drop'
+  toggle('hook-only', !hook || handlerType === 'emit' || (dropping && !rule.when?.judge))
+  if (dropping && rule.when?.author_agent == null) {
+    root.querySelector('[data-field="when.author_agent"]').closest('label').hidden = true
+  }
   toggle('emit-row', handlerType !== 'emit')
   toggle('transition-key-row', handlerType !== 'emit' || rule.transition !== 'false_to_true')
   toggle('custom-row', !String(rule.on).includes('.'))

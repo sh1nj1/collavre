@@ -17,6 +17,7 @@ const toolHandler = handler => ({
 
 // block and ask may carry a reason; context requires content and nothing else.
 function decisionHandler(type, handler) {
+  if (type === 'drop') return { type }
   if (type === 'context') return { type, content: typeof handler.content === 'string' ? handler.content : '' }
   return typeof handler.reason === 'string' ? { type, reason: handler.reason } : { type }
 }
@@ -24,7 +25,7 @@ function decisionHandler(type, handler) {
 // Hook events act around an agent turn instead of routing to a responder:
 // post_response runs a tool after a reply; pre_routing decides whether and how
 // a turn is handed to its agent. Each allows only its own handler types.
-export const HOOK_HANDLERS = { github_pr_checked: ['emit'], post_response: ['tool'], pre_routing: ['context', 'ask', 'block'] }
+export const HOOK_HANDLERS = { github_pr_checked: ['emit'], post_response: ['tool'], pre_routing: ['context', 'ask', 'block', 'drop'] }
 export const HOOK_EVENTS = Object.keys(HOOK_HANDLERS)
 export const ROUTED_HANDLERS = ['agent', 'human', 'none', 'tool']
 export const DECISION_HANDLERS = HOOK_HANDLERS.pre_routing

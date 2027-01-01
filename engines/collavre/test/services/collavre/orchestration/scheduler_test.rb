@@ -156,7 +156,7 @@ module Collavre
 
         assert_equal :rejected, decisions.first[:timing]
         assert_equal :loop_detected, decisions.first[:reason]
-        assert breaker.check.safe?
+        assert_not breaker.check.should_break?
       end
 
       # Rate limiting

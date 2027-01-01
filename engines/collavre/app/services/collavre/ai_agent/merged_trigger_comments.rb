@@ -38,7 +38,7 @@ module Collavre
       # excluded from the trigger cannot be the reason the turn is allowed.
       def self.in_turn(ids, context)
         context ||= {}
-        relation = Comment.public_only.without_approval_action.where(id: ids)
+        relation = Comment.public_only.unblocked.without_approval_action.where(id: ids)
         creative_id = context.dig("creative", "id")
         relation = relation.where(creative_id: creative_id) if creative_id
         # topic_id nil is a real scope (a creative's Main topic), so key? rather
@@ -49,10 +49,7 @@ module Collavre
 
       # Prefix `content` with the merged comments, oldest first.
       def self.prepend_to(content, context, agent:)
-        blocks = self.for(context, agent: agent)
-        return content if blocks.empty?
-
-        (blocks.map(&:text) + [ content.to_s ]).join("\n\n")
+        new(context, agent: agent).join_with(content)
       end
 
       def initialize(context, agent:)
@@ -88,6 +85,16 @@ module Collavre
             .order(:id)
             .map { |c| Block.new(comment: c, text: label(c), images: image_blobs(c)) }
         )
+      end
+
+      # The merged comments followed by `content`, under a line saying that each
+      # one is a message to answer: read without it, they look like background
+      # for the last message and their requests are skipped.
+      def join_with(content)
+        return content if blocks.empty?
+
+        notice = InternalPrompt.fetch(:merged_messages, count: blocks.size + 1)
+        [ notice, *blocks.map(&:text), content.to_s ].join("\n\n")
       end
 
       private
