@@ -38,6 +38,23 @@ class AiAgentServiceTest < ActiveSupport::TestCase
     )
   end
 
+  test "queued channel alert loses its workspace without fallback when feedback access is revoked" do
+    monitor = users(:two)
+    creative = Creative.create!(user: @user, description: "Monitor")
+    share = CreativeShare.create!(creative: creative, user: monitor, permission: :feedback)
+    alert = creative.comments.create!(user: Collavre::Channel.bot_user, content: "Checks failed")
+    @task.update!(trigger_event_payload: alert.dispatch_payload.merge(workspace_user_id: monitor.id))
+    service = AiAgentService.new(@task)
+    assert_equal monitor, service.send(:workspace_user)
+
+    service.send(:check_channel_authorization!)
+    share.update!(permission: :read)
+    assert_nil AiAgentService.new(@task).send(:workspace_user)
+    assert_nil service.send(:workspace_user)
+    assert_raises(Collavre::CancelledError) { service.send(:check_channel_authorization!) }
+    assert_equal "cancelled", @task.reload.status
+  end
+
   test "quota suspension preserves partial output and unwinds without completing the task" do
     @task.update!(trigger_event_payload: Collavre::Orchestration::ExecutionFence.stamp(@task.trigger_event_payload))
     previous = ActiveJob::Base.queue_adapter
