@@ -6,6 +6,8 @@ module Collavre
       def execute_authorized_conversation
         check_kollavy_authorization!
         if @agent.claude_channel_agent?
+          # This path never reaches stream_response, which rechecks the monitor.
+          check_channel_authorization!
           delegate_to_claude_channel
         else
           execute_llm_conversation
@@ -52,7 +54,29 @@ module Collavre
         nil
       end
 
+      def channel_workspace?
+        @context.key?("workspace_user_id") && Channel.bot?(@original_comment&.user)
+      end
+
+      def channel_workspace_user
+        user = User.find_by(id: @context["workspace_user_id"])
+        return if !user || user.ai_user? || Channel.bot?(user)
+
+        user if Creatives::PermissionChecker.current_tree_allowed?(@original_comment.creative_id, user, :feedback)
+      end
+
+      # The client may already hold the principal selected during prompt preparation.
+      def check_channel_authorization!
+        return unless channel_workspace? && @context["workspace_user_id"]
+        return if channel_workspace_user
+
+        @task.cancel_if_active!
+        raise CancelledError
+      end
+
       def workspace_user
+        return channel_workspace_user if channel_workspace?
+
         @workspace_user ||= begin
           carried_principal = @context.key?("workspace_user_id")
           carried_user = User.find_by(id: @context["workspace_user_id"])

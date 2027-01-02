@@ -175,6 +175,7 @@ module Collavre
       # boundary so a terminal turn cannot start remote tool side effects.
       @lifecycle_manager.check_cancelled!(force: true)
       check_kollavy_authorization!
+      check_channel_authorization!
       check_replay_authorization!
       response = client.chat(messages_data, tools: @agent.tools || []) do |delta|
         @lifecycle_manager.check_cancelled!

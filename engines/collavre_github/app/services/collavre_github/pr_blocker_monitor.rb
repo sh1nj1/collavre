@@ -78,6 +78,17 @@ module CollavreGithub
       (runs + statuses).to_h
     end
 
+    def post_blocker(key, **options)
+      channel.inject_into_topic!(channel.blocker_message(key, **options), workspace: { workspace_user_id: monitor_user_id })
+    end
+
+    def monitor_user_id
+      user = Collavre::User.find_by(id: channel.config["monitor_user_id"])
+      return if !user || user.ai_user? || Collavre::Channel.bot?(user)
+
+      user.id if Collavre::Creatives::PermissionChecker.current_tree_allowed?(channel.topic.creative_id, user, :feedback)
+    end
+
     def record_blockers(head, mergeable, failures)
       previous = channel.config.fetch("pr_blockers", {})
       notified = previous["head"] == head ? previous.fetch("check_ids", []) : []
@@ -85,12 +96,10 @@ module CollavreGithub
       conflict = mergeable.nil? ? previous["conflict"] : !mergeable
 
       if conflict && !previous["conflict"]
-        channel.inject_into_topic!(channel.blocker_message("merge_conflict_message"))
+        post_blocker("merge_conflict_message")
       end
       if new_failures.any?
-        channel.inject_into_topic!(
-          channel.blocker_message("failed_checks_message", checks: new_failures.values.map(&:squish).uniq.join(", "))
-        )
+        post_blocker("failed_checks_message", checks: new_failures.values.map(&:squish).uniq.join(", "))
       end
 
       current = { "head" => head, "conflict" => conflict, "check_ids" => notified | failures.keys }

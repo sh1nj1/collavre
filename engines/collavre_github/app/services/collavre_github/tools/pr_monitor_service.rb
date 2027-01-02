@@ -21,7 +21,7 @@ module CollavreGithub
         Collavre::Tools::TopicAuthorizer.authorize_feedback!(topic)
         state = remote_pr_state(topic, repo, pr_number) || "open"
         channel = if state == "open"
-          PrMonitorScope.new(topic, repo, pr_number).attach { attach_open_channel(topic, repo, pr_number) }
+          claim_monitor(PrMonitorScope.new(topic, repo, pr_number).attach { attach_open_channel(topic, repo, pr_number) })
         else
           register_closed_channel(topic, repo, pr_number, state)
         end
@@ -53,6 +53,25 @@ module CollavreGithub
         channel
       end
 
+      def monitor_user_id
+        turn = Collavre::Current.agent_turn
+        user = turn ? turn[:user] : Collavre::Current.user
+        user.id if user && !user.ai_user? && !Collavre::Channel.bot?(user)
+      end
+
+      # Runs after PrMonitorScope releases the creative. Polling and webhooks hold
+      # the channel lock while their comments update the creative's counter, so
+      # waiting for a live channel with the creative locked would deadlock.
+      def claim_monitor(channel)
+        principal = monitor_user_id
+        return channel if channel.nil? || principal.nil? || channel.config["monitor_user_id"]
+
+        channel.with_lock do
+          channel.update!(config: channel.config.merge("monitor_user_id" => principal)) unless channel.config["monitor_user_id"]
+        end
+        channel
+      end
+
       def register_closed_channel(topic, repo, pr_number, state)
         channel = lookup_channel(topic, repo, pr_number)
         channel ||= create_closed_channel(topic, repo, pr_number, state)
@@ -79,14 +98,16 @@ module CollavreGithub
       # chip resurfaces under the not_dismissed render scope.
       sig { params(topic: Collavre::Topic, repo: String, pr_number: Integer).returns([ CollavreGithub::GithubPrChannel, Symbol ]) }
       def find_or_attach_channel(topic, repo, pr_number)
+        principal = monitor_user_id
         Collavre::ChannelAttacher.call(
           channel_class: CollavreGithub::GithubPrChannel,
           lookup: -> { lookup_channel(topic, repo, pr_number) },
           create_attrs: {
             topic_id: topic.id,
-            config: { "repo_full_name" => repo, "pr_number" => pr_number, "pr_state" => "open" }
+            config: { "repo_full_name" => repo, "pr_number" => pr_number, "pr_state" => "open", "monitor_user_id" => principal }
           },
           on_reactivate: ->(channel) {
+            channel.config["monitor_user_id"] = principal
             channel.pr_state = "open" if channel.pr_state != "open"
           }
         )
