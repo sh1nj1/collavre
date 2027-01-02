@@ -70,6 +70,34 @@ module CollavreGithub
         assert_equal updates, channel.config.slice(*updates.keys)
       end
 
+      test "claims a live monitor only after releasing the creative lock" do
+        channel = PrMonitorScope.new(@topic, "owner/repo", 77).auto_attach
+        scope = PrMonitorScope.new(@topic, "owner/repo", 77)
+        attach = scope.method(:attach)
+        creative_locked = false
+        claims = []
+        tracked_attach = lambda do |&block|
+          creative_locked = true
+          attach.call(&block)
+        ensure
+          creative_locked = false
+        end
+        record = lambda do |*, payload|
+          claims << creative_locked if payload[:sql].match?(/\AUPDATE "channels"/)
+        end
+
+        PrMonitorScope.stub(:new, scope) do
+          scope.stub(:attach, tracked_attach) do
+            ActiveSupport::Notifications.subscribed(record, "sql.active_record") do
+              PrMonitorService.new.call(topic_id: @topic.id, pr_url: "https://github.com/owner/repo/pull/77")
+            end
+          end
+        end
+
+        assert_equal [ false ], claims
+        assert_equal @user.id, channel.reload.config["monitor_user_id"]
+      end
+
       test "claims an auto-attached monitor once and resets it on reactivation" do
         channel = PrMonitorScope.new(@topic, "owner/repo", 77).auto_attach
         args = { topic_id: @topic.id, pr_url: "https://github.com/owner/repo/pull/77" }
