@@ -53,6 +53,12 @@ module CollavreGithub
         channel
       end
 
+      def monitor_user_id
+        turn = Collavre::Current.agent_turn
+        user = turn ? turn[:user] : Collavre::Current.user
+        user.id if user && !user.ai_user? && !Collavre::Channel.bot?(user)
+      end
+
       def register_closed_channel(topic, repo, pr_number, state)
         channel = lookup_channel(topic, repo, pr_number)
         channel ||= create_closed_channel(topic, repo, pr_number, state)
@@ -79,14 +85,17 @@ module CollavreGithub
       # chip resurfaces under the not_dismissed render scope.
       sig { params(topic: Collavre::Topic, repo: String, pr_number: Integer).returns([ CollavreGithub::GithubPrChannel, Symbol ]) }
       def find_or_attach_channel(topic, repo, pr_number)
+        principal = monitor_user_id
         Collavre::ChannelAttacher.call(
           channel_class: CollavreGithub::GithubPrChannel,
           lookup: -> { lookup_channel(topic, repo, pr_number) },
           create_attrs: {
             topic_id: topic.id,
-            config: { "repo_full_name" => repo, "pr_number" => pr_number, "pr_state" => "open" }
+            config: { "repo_full_name" => repo, "pr_number" => pr_number, "pr_state" => "open", "monitor_user_id" => principal }
           },
+          on_noop: ->(channel) { channel.config["monitor_user_id"] ||= principal },
           on_reactivate: ->(channel) {
+            channel.config["monitor_user_id"] = principal
             channel.pr_state = "open" if channel.pr_state != "open"
           }
         )

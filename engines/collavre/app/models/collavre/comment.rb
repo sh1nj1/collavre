@@ -248,6 +248,7 @@ module Collavre
     # resumes, restarts) to ensure a single source of truth (no payload drift).
     def dispatch_payload
       {
+        **channel_workspace.to_h.slice(:workspace_user_id),
         comment: {
           id: id,
           content: content,

@@ -42,6 +42,7 @@ module CollavreGithub
         { id: 5, context: "Deploy", state: "pending" }
       ])
 
+      @channel.update!(config: @channel.config.merge("monitor_user_id" => users(:one).id))
       dispatched = []
       dispatch = lambda do |event, payload, **|
         dispatched << [ event, payload ]
@@ -62,8 +63,20 @@ module CollavreGithub
       assert_not checks.private?
       assert_equal @channel.pr_url, @channel.reload.latest_link
       assert_equal %w[comment_created comment_created], dispatched.map(&:first)
+      assert_equal [ users(:one).id ] * 2, dispatched.map { |_, payload| payload.fetch(:workspace_user_id) }
       assert_equal [ conflict.id, checks.id ], dispatched.map { |_, payload| payload.dig(:comment, :id) }
       assert_equal [ @topic.id, @topic.id ], dispatched.map { |_, payload| payload.dig(:topic, :id) }
+    end
+
+    test "a missing or unauthorized monitor never borrows the bot or topic owner's workspace" do
+      dispatched = []
+      capture = ->(_event, payload, **) { dispatched << payload.fetch(:workspace_user_id); [] }
+      Collavre::SystemEvents::Dispatcher.stub(:dispatch, capture) do
+        PrBlockerSweepJob.perform_now
+        @channel.reload.update!(config: @channel.config.except("pr_blockers").merge("monitor_user_id" => users(:two).id))
+        PrBlockerSweepJob.perform_now
+      end
+      assert_equal [ nil, nil ], dispatched
     end
 
     test "polling drops bot status updates across discussion types and preserves actual feedback" do

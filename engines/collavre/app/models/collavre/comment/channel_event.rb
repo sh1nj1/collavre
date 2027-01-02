@@ -8,6 +8,10 @@ module Collavre
       extend ActiveSupport::Concern
 
       included do
+        # Only the initial dispatch carries this identity. An explicit nil
+        # prevents fallback to the Channel bot when access has been revoked.
+        attr_accessor :channel_workspace
+
         # Ambient routing must hand this comment to an agent instead of judging
         # it not worth a reply. Not persisted: it only travels in the dispatch
         # payload of the commit that created the comment.

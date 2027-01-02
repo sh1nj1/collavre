@@ -48,6 +48,22 @@ module CollavreGithub
         assert_equal @topic.id, channel.topic_id
         assert_equal "owner/repo", channel.repo_full_name
         assert_equal 77, channel.pr_number
+        assert_equal @user.id, channel.config["monitor_user_id"]
+      end
+
+      test "claims an auto-attached monitor once and resets it on reactivation" do
+        channel = PrMonitorScope.new(@topic, "owner/repo", 77).auto_attach
+        args = { topic_id: @topic.id, pr_url: "https://github.com/owner/repo/pull/77" }
+        PrMonitorService.new.call(**args)
+        assert_equal @user.id, channel.reload.config["monitor_user_id"]
+
+        Collavre::Current.set(agent_turn: { user: nil }) do
+          PrMonitorService.new.call(**args)
+          assert_equal @user.id, channel.reload.config["monitor_user_id"]
+          channel.dismiss!
+          PrMonitorService.new.call(**args)
+          assert_nil channel.reload.config["monitor_user_id"]
+        end
       end
 
       test "tells the caller that a localhost install receives PR events by polling" do
