@@ -51,6 +51,25 @@ module CollavreGithub
         assert_equal @user.id, channel.config["monitor_user_id"]
       end
 
+      test "claim preserves polling and webhook updates made after lookup" do
+        channel = PrMonitorScope.new(@topic, "owner/repo", 77).auto_attach
+        updates = { "pr_blockers" => { "ci" => "failed" }, "discussion_event_ids" => [ "review-1" ] }
+        service = PrMonitorService.new
+        lookup = service.method(:lookup_channel)
+        concurrent_update = lambda do |*args|
+          stale = lookup.call(*args)
+          channel.update!(config: channel.config.merge(updates))
+          stale
+        end
+
+        service.stub(:lookup_channel, concurrent_update) do
+          service.call(topic_id: @topic.id, pr_url: "https://github.com/owner/repo/pull/77")
+        end
+
+        assert_equal @user.id, channel.reload.config["monitor_user_id"]
+        assert_equal updates, channel.config.slice(*updates.keys)
+      end
+
       test "claims an auto-attached monitor once and resets it on reactivation" do
         channel = PrMonitorScope.new(@topic, "owner/repo", 77).auto_attach
         args = { topic_id: @topic.id, pr_url: "https://github.com/owner/repo/pull/77" }

@@ -88,7 +88,9 @@ module CollavreGithub
         principal = monitor_user_id
         Collavre::ChannelAttacher.call(
           channel_class: CollavreGithub::GithubPrChannel,
-          lookup: -> { lookup_channel(topic, repo, pr_number) },
+          # PrMonitorScope holds the creative lock. Reload under the channel lock
+          # before checking state or writing config shared with polling and webhooks.
+          lookup: -> { lookup_channel(topic, repo, pr_number)&.lock! },
           create_attrs: {
             topic_id: topic.id,
             config: { "repo_full_name" => repo, "pr_number" => pr_number, "pr_state" => "open", "monitor_user_id" => principal }
