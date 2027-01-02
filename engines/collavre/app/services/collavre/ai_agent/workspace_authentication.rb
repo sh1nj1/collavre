@@ -6,6 +6,8 @@ module Collavre
       def execute_authorized_conversation
         check_kollavy_authorization!
         if @agent.claude_channel_agent?
+          # This path never reaches stream_response, which rechecks the monitor.
+          check_channel_authorization!
           delegate_to_claude_channel
         else
           execute_llm_conversation

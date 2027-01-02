@@ -55,6 +55,46 @@ class AiAgentServiceTest < ActiveSupport::TestCase
     assert_equal "cancelled", @task.reload.status
   end
 
+  test "channel alert reaches a Claude session only while its monitor keeps feedback access" do
+    agent = User.create!(email: "cc-monitor@agent.collavre.local", password: SecureRandom.hex(32), name: "Claude Monitor",
+                         llm_vendor: "anthropic", llm_model: "claude-code", created_by_id: @user.id, searchable: false)
+    monitor = users(:two)
+    creative = Creative.create!(user: @user, description: "Monitor")
+    share = CreativeShare.create!(creative: creative, user: monitor, permission: :feedback)
+    CreativeShare.create!(creative: creative, user: agent, permission: :feedback)
+    Collavre::AgentSubscription.create!(agent_id: agent.id, token: SecureRandom.hex(8))
+    topic = creative.topics.create!(name: "PR", user: @user)
+    alert = creative.comments.create!(user: Collavre::Channel.bot_user, topic: topic, content: "Checks failed", skip_dispatch: true)
+    context = alert.dispatch_payload.merge(workspace_user_id: monitor.id).deep_stringify_keys
+    delivered = []
+    presence = []
+    run = lambda do
+      Collavre::ClaudeChannelPresenceJob.stub :perform_later, ->(id) { presence << id } do
+        ActionCable.server.stub :broadcast, ->(_channel, data) { delivered << data if data[:type] == "dispatch" } do
+          Collavre::AiAgentJob.perform_now(agent.id, "comment_created", context)
+        end
+      end
+      Task.where(agent: agent).order(:id).last
+    end
+
+    allowed = run.call
+    assert allowed.delegated?
+    assert_not_empty delivered
+    assert_equal [ allowed.id ], presence
+    allowed.update!(status: "done")
+    Collavre::Orchestration::ResourceTracker.for(agent).release!(allowed.id)
+    delivered.clear
+    presence.clear
+
+    share.update!(permission: :read)
+    revoked = run.call
+    assert_not_equal allowed, revoked
+    assert_empty delivered
+    assert_empty presence
+    assert_equal "cancelled", revoked.status
+    assert_not revoked.task_actions.exists?(action_type: "delegated")
+  end
+
   test "quota suspension preserves partial output and unwinds without completing the task" do
     @task.update!(trigger_event_payload: Collavre::Orchestration::ExecutionFence.stamp(@task.trigger_event_payload))
     previous = ActiveJob::Base.queue_adapter
